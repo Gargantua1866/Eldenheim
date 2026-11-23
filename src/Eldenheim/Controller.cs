@@ -1692,8 +1692,8 @@ namespace Eldenheim
                     }
                 }
                 float scale = Mathf.Max(reach, 0.8f) * 0.9f / 7f;
-                // The prefab turns as the curved sword's sweep goes; a sweep the other way mirrors it.
-                _wind.transform.localScale = new Vector3(turn < 0f ? -scale : scale, scale, scale);
+                // The prefab turns against the curved sword's sweep: mirrored, it turns with it (either way round).
+                _wind.transform.localScale = new Vector3(turn > 0f ? -scale : scale, scale, scale);
             }
             foreach (ParticleSystem ps in _windPs ?? new ParticleSystem[0])
             {
