@@ -69,7 +69,7 @@ impl Out {
         self.str(d.source);
         for v in [
             d.total, d.input_from, d.input_dodge_from, d.cancel_light, d.cancel_heavy, d.cancel_dodge, d.cancel_jump,
-            d.cancel_guard, d.cancel_move, d.cancel_left, d.iframes.0, d.iframes.1,
+            d.cancel_guard, d.cancel_move, d.cancel_left, d.cancel_skill, d.iframes.0, d.iframes.1,
         ] {
             self.f32(v);
         }
@@ -148,14 +148,14 @@ const SWAPS: [SwapKind; 6] = [
     SwapKind::ToTwoHandRight, SwapKind::ToTwoHandLeft, SwapKind::ToOneHandFromRight, SwapKind::ToOneHandFromLeft,
     SwapKind::NextWeapon, SwapKind::NextLeft,
 ];
-const KINDS: [AttackKind; 39] = {
+const KINDS: [AttackKind; 43] = {
     use AttackKind::*;
     [
         Light1, Light2, Light3, Light4, Light5, Light6, RunLight, RunHeavy, RollAttack, CrouchAttack, BackstepAttack,
         Heavy1Charge, Heavy1, Heavy2Charge, Heavy2, GuardCounter, JumpLightLand, JumpLightLandShort, JumpHeavyLand,
         JumpHeavyLandShort, LeftLight1, LeftLight2, LeftLight3, LeftLight4, LeftLight5, LeftLight6, PairedLight1,
         PairedLight2, PairedLight3, PairedLight4, PairedLight5, PairedLight6, PairedRun, PairedRoll, PairedBackstep,
-        PairedJumpLand, PairedJumpLandShort, Feint1, Feint2,
+        PairedJumpLand, PairedJumpLandShort, Feint1, Feint2, Skill1, Skill2, Skill1Weak, Skill2Weak,
     ]
 };
 
@@ -211,7 +211,8 @@ fn export_data(path: &str) {
     // 3: each hit ends with a byte, its throw (0 none, 1 right hand, 2 left).
     // 4: so does each air attack; each action ends with its guard window.
     // 5: then its next-attack windows (light: from, to, swing; heavy: from, to).
-    o.u32(5);
+    // 6: the skill button's window, after the left-hand one.
+    o.u32(6);
     for v in [
         extracted::WALK_SPEED, extracted::RUN_SPEED, extracted::RUN_BACK_SPEED, extracted::RUN_SIDE_SPEED,
         extracted::SPRINT_SPEED, extracted::CROUCH_WALK_SPEED, extracted::CROUCH_RUN_SPEED, extracted::MAX_HP,

@@ -148,6 +148,17 @@ WEAPONS = [
 # their attacks' bullets (TAE event 2) become hits flagged as throws, which a
 # host that can launch projectiles (Eldenheim) fires. Other classes' bullets
 # are effects (the hand-to-hand arts' gusts) and stay out.
+# Weapon skills by class: (TAE file, animation id) per part. A skill's file is
+# a(600 + SwordArtsParam swordArtsTypeNew): Spinning Slash (row 103, type 3)
+# is a603, its attacks the "[AOW] Spinning Slash" AtkParam rows. Each class
+# family has its own pair (40000/40010 light weapons; 40200/40210 the
+# greatsword grip; 40300 polearms, 42400 twinblades, not used yet), and each
+# part a copy 5 on for too little FP (weaker attack rows).
+SKILLS = {
+    name: {"Skill1": ("a603", base), "Skill2": ("a603", base + 10), "Skill1Weak": ("a603", base + 5), "Skill2Weak": ("a603", base + 15)}
+    for name, base in (("Curved Sword", 40000), ("Curved Greatsword", 40200))
+}
+
 THROWS = ("Smithscript Spear", "Smithscript Hammer", "Smithscript Axe", "Smithscript Dagger", "Spear of the Impaler")
 DEFAULT_WEAPON = "Longsword"
 
@@ -275,6 +286,8 @@ F_IN_COMMON, F_CANCEL_R1, F_CANCEL_R2, F_JUMP_FRAMES = 87, 115, 116, 132
 # From when the left-hand attack button takes over: inside a paired chain,
 # and anywhere else.
 F_CANCEL_L1_PAIRED, F_CANCEL_LH = 117, 16
+# From when the skill button goes on to the skill's next part (Spinning Slash: 25 of 94).
+F_CANCEL_SKILL = 103
 SP_CHARGING = 100280
 # Guarding through an attack (the Carian Knight's Sword's charging heavies).
 F_GUARD = 3
@@ -576,9 +589,11 @@ class Source:
         seconds both sides freeze for when the hit lands, radius of the hit
         capsule, whether it sits on the left-hand weapon, the dummy point the
         capsule is anchored on)."""
-        # Weapons without their own rows fall back to their class's.
-        for var in (variation, variation // 100 * 100):
-            row = self.behavior.get(100000000 + var * 1000 + judge_id)
+        # Weapons without their own rows fall back to their class's. Skills'
+        # judges (3000 on) are rows of their own: Spinning Slash's 3220 is 300000220.
+        rows = [300000000 + judge_id - 3000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
+        for row_id in rows:
+            row = self.behavior.get(row_id)
             if row is not None:
                 break
         else:
@@ -828,6 +843,9 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
         "cancel_guard: %s" % fnum(cancel["guard"]),
         "cancel_move: %s" % fnum(cancel["move"]),
         "cancel_left: %s" % fnum(cancel["left"]),
+        # The skill button: a skill's own follow-up window (and, on its last
+        # part, starting over), else wherever a light attack may cut in.
+        "cancel_skill: %s" % fnum(first(anim, F_CANCEL_SKILL) if first(anim, F_CANCEL_SKILL) != NEVER else cancel["light"]),
         "iframes: (%.1f, %.1f)" % iframes,
         "jump_frames: %s" % str(bool(windows(anim, F_JUMP_FRAMES))).lower(),
         "stamina: %.1f" % stamina,
@@ -958,6 +976,12 @@ def gather(src):
                 blade = src.strike_blade(weapon["file"], AIR_PAIRED, start, end, left_handed("Paired", judge, got[5]), weapon["blade"], got[6])
                 air.append((index, False, "paired", start, end, got[0], got[4], blade, 0, weapon["file"], AIR_PAIRED))
                 break
+    # Weapon skills (one-handed ids: they play the same however the weapon is held).
+    for index, weapon in enumerate(weapons):
+        for kind, (file, anim_id) in SKILLS.get(weapon["name"], {}).items():
+            literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"])
+            if literal:
+                attacks.append((index, False, kind, literal, file, anim_id))
     return weapons, attacks, air
 
 

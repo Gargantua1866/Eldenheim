@@ -156,6 +156,7 @@ namespace Eldenheim
             {
                 // A multi-hit jump attack's later blows, as their frames come in the air (keys 20 on).
                 int after = SimPlayer.LaterBlow(p.AirAttackState.Value, out ActionDef later);
+                _share = 1f / ((after >= 0 ? later.Hits.Length - after : 0) + (hand == Swinging.Both ? 2 : 1));
                 for (int i = after; after >= 0 && i < later.Hits.Length; i++)
                 {
                     ActiveHit blow = p.AirBlowHit(i);
@@ -189,6 +190,7 @@ namespace Eldenheim
             }
             Hit[] hits = p.Act.Id.Def().Hits;
             int count = hits.Length;
+            _share = 1f / Mathf.Max(count, 1);
             for (int i = 0; i < count; i++)
             {
                 if ((p.Act.Landed & (1u << i)) != 0)
@@ -525,6 +527,7 @@ namespace Eldenheim
             }
             _hitThisWindow.Clear();
             _hitThisWindow.UnionWith(struck);
+            _adrenalineMult = 0f;
             bool landed = false;
             float stop = hit.Stop * Consts.HIT_STOP_SCALE;
             float radius = Mathf.Max(hit.Radius, 0.05f, main != null ? main.Radius : 0f);
@@ -571,6 +574,10 @@ namespace Eldenheim
                 landed |= Slam(vp, p, mainItem, hit, _slamAt.Value, stop, log);
             }
             _slamAt = null;
+            if (_adrenalineMult > 0f)
+            {
+                Adrenaline(vp, p, mainItem);
+            }
             struck.UnionWith(_hitThisWindow);
             if (landed && Settings.HitStop.Value)
             {
@@ -664,6 +671,10 @@ namespace Eldenheim
                 if (weapon.m_shared.m_dodgeable && character.IsDodgeInvincible())
                 {
                     return false;
+                }
+                if (enemy && thrown == null)
+                {
+                    _adrenalineMult = Mathf.Max(_adrenalineMult, character.m_enemyAdrenalineMultiplier);
                 }
             }
             // ClosestPoint only measures these (it logs a warning for any other).
@@ -771,6 +782,22 @@ namespace Eldenheim
             CombatLog.Dealt($"{(p.State == StateKind.Act ? p.Act.Id.ToString() : "air attack")} → {go.name.Replace("(Clone)", "")} ({weapon.m_shared.m_name}, x{factor:0.00})", data.GetTotalDamage());
             log.Add("Hit " + LastHit);
             return true;
+        }
+
+        // Adrenaline (Attack.DoMeleeAttack): a swing that struck an enemy earns its attack's m_attackAdrenaline,
+        // times the most any struck enemy gives. Valheim's swing is one blow; an Eldenheim action's windows
+        // (a multi-hit attack, both hands in power stance) share it. Nothing for a miss, nor for a skill
+        // (which spends it).
+        private float _adrenalineMult, _share = 1f;
+
+        private void Adrenaline(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon)
+        {
+            if (weapon == null || p.State == StateKind.Act && SimPlayer.SkillPart(p.Act.Id) != 0)
+            {
+                return;
+            }
+            Attack attack = Heavy(p) && weapon.m_shared.m_secondaryAttack != null ? weapon.m_shared.m_secondaryAttack : weapon.m_shared.m_attack;
+            vp.AddAdrenaline((attack?.m_attackAdrenaline ?? 1f) * _adrenalineMult * _share);
         }
 
         // A window's first contact (anything solid, the ground too), and the windows that slammed this swing.
@@ -1222,7 +1249,8 @@ namespace Eldenheim
             if (opens != null)
             {
                 // A fully charged heavy sounds heavier.
-                bool charged = !air && act.IsAttack && (act.Kind == AttackKind.Heavy1Charge || act.Kind == AttackKind.Heavy2Charge);
+                bool charged = !air && act.IsAttack && (act.Kind == AttackKind.Heavy1Charge || act.Kind == AttackKind.Heavy2Charge
+                                                        || act.Kind == AttackKind.Skill1 || act.Kind == AttackKind.Skill2);
                 // Not before the charge is kept: let go earlier, it becomes the uncharged heavy, with its own sounds.
                 float earliest = charged && act.Def().HasCharge ? act.Def().ChargeTo : 0f;
                 for (int i = 0; i < opens.Length; i++)

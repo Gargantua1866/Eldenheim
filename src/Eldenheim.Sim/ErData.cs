@@ -38,9 +38,9 @@ namespace Eldenheim.Sim
         {
             using (var r = new BinaryReader(File.OpenRead(path)))
             {
-                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHDT" || r.ReadUInt32() != 5)
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHDT" || r.ReadUInt32() != 6)
                 {
-                    throw new IOException("not an eldenheim_data.bin of version 5: make the data again (EldenheimSetup, or the README's steps)");
+                    throw new IOException("not an eldenheim_data.bin of version 6: make the data again (EldenheimSetup, or the README's steps)");
                 }
                 WALK_SPEED = r.ReadSingle();
                 RUN_SPEED = r.ReadSingle();
@@ -128,6 +128,7 @@ namespace Eldenheim.Sim
                 CancelGuard = r.ReadSingle(),
                 CancelMove = r.ReadSingle(),
                 CancelLeft = r.ReadSingle(),
+                CancelSkill = r.ReadSingle(),
                 IframesFrom = r.ReadSingle(),
                 IframesTo = r.ReadSingle(),
                 JumpFrames = r.ReadByte() != 0,

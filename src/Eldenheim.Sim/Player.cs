@@ -39,7 +39,7 @@ namespace Eldenheim.Sim
         /// <summary>Movement stick: x right, y forward, relative to the camera.</summary>
         public Vec2 Mv;
         public float CamYaw;
-        public Button Dodge, Jump, Light, Heavy, Guard;
+        public Button Dodge, Jump, Light, Heavy, Guard, Skill;
         public bool Crouch, Lock, Walk, TwoHandRight, TwoHandLeft, NextWeapon, NextLeft;
 
         public float Tilt() => F.Min(Mv.Length(), 1f);
@@ -58,7 +58,7 @@ namespace Eldenheim.Sim
         }
     }
 
-    public enum Req : byte { Light, Heavy, Left, Dodge, Jump }
+    public enum Req : byte { Light, Heavy, Left, Dodge, Jump, Skill }
 
     public enum LeftButton { Guard, Attack }
 
@@ -278,6 +278,11 @@ namespace Eldenheim.Sim
         /// backstep the way it went. 0: the sandbox's turning.
         /// </summary>
         public float BackstepAttackTurn;
+        /// <summary>
+        /// Eldenheim: whether the host's FP (Valheim's adrenaline) pays for a weapon
+        /// skill's part (1 or 2); false plays the part's weaker copy. Null: always.
+        /// </summary>
+        public Func<ActionId, bool> SkillPaid;
         /// <summary>Whether stamina regenerated on the last step (the host pauses its own regeneration otherwise).</summary>
         public bool Regenerating { get; private set; }
         private bool _crouchQueued;
@@ -739,6 +744,10 @@ namespace Eldenheim.Sim
                 {
                     Buffer = PairedOnLight && Paired() ? Req.Left : Req.Light;
                 }
+                if (inp.Skill.Pressed && !inAir && SkillOf(1, out _))
+                {
+                    Buffer = Req.Skill;
+                }
             }
         }
 
@@ -806,6 +815,9 @@ namespace Eldenheim.Sim
                             break;
                         case Req.Heavy when Sprinting:
                             attack = Pick(AttackKind.RunHeavy, AttackKind.Heavy1Charge);
+                            break;
+                        case Req.Skill:
+                            attack = SkillOf(1, out ActionId first) ? first : (ActionId?)null;
                             break;
                         case Req.Heavy when GuardCounterReady():
                             attack = Pick(AttackKind.GuardCounter, AttackKind.Heavy1Charge);
@@ -1089,6 +1101,7 @@ namespace Eldenheim.Sim
                     case Req.Heavy: opens = def.CancelHeavy; break;
                     case Req.Left: opens = def.CancelLeft; break;
                     case Req.Dodge: opens = def.CancelDodge; break;
+                    case Req.Skill: opens = def.CancelSkill; break;
                     default: opens = def.CancelJump; break;
                 }
                 if (a.F >= opens)
@@ -1111,6 +1124,7 @@ namespace Eldenheim.Sim
                                 return false;
                             case Req.Light: next = NextLight(a.Id, a.F); break;
                             case Req.Heavy: next = NextHeavy(a.Id, a.F); break;
+                            case Req.Skill: next = SkillOf(SkillPart(a.Id) == 1 ? 2 : 1, out ActionId s) ? s : (ActionId?)null; break;
                             default: next = NextLeft(a.Id, a.F); break;
                         }
                         if (next is ActionId n)
@@ -1678,6 +1692,31 @@ namespace Eldenheim.Sim
                 single = AttackKind.LeftLight1;
             }
             return PickLeft(new[] { paired, AttackKind.PairedLight1 }, new[] { single, AttackKind.LeftLight1 });
+        }
+
+        /// <summary>A skill action's part (1 or 2), or 0.</summary>
+        public static int SkillPart(ActionId id) =>
+            !id.IsAttack ? 0 : id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill1Weak ? 1 : id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill2Weak ? 2 : 0;
+
+        /// <summary>
+        /// The weapon skill's part (1 or 2) for the moveset in hand: its full one if the
+        /// host's FP pays (SkillPaid), else its weaker copy. Skills are one-handed data:
+        /// they play the same however the weapon is held.
+        /// </summary>
+        private bool SkillOf(int part, out ActionId id)
+        {
+            var m = new Moveset(Moveset().Weapon, false);
+            AttackKind full = part == 1 ? AttackKind.Skill1 : AttackKind.Skill2, weak = part == 1 ? AttackKind.Skill1Weak : AttackKind.Skill2Weak;
+            id = ActionId.Attack(m, full);
+            if (!m.Has(full))
+            {
+                return false;
+            }
+            if (SkillPaid != null && m.Has(weak) && !SkillPaid(id))
+            {
+                id = ActionId.Attack(m, weak);
+            }
+            return true;
         }
 
         private ActionId? NextHeavy(ActionId from, float f)

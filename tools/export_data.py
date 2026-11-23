@@ -27,7 +27,7 @@ KINDS = [
     "JumpLightLandShort", "JumpHeavyLand", "JumpHeavyLandShort", "LeftLight1", "LeftLight2", "LeftLight3",
     "LeftLight4", "LeftLight5", "LeftLight6", "PairedLight1", "PairedLight2", "PairedLight3", "PairedLight4",
     "PairedLight5", "PairedLight6", "PairedRun", "PairedRoll", "PairedBackstep", "PairedJumpLand",
-    "PairedJumpLandShort", "Feint1", "Feint2",
+    "PairedJumpLandShort", "Feint1", "Feint2", "Skill1", "Skill2", "Skill1Weak", "Skill2Weak",
 ]
 ENUMS = {"Load": LOADS, "Dir": DIRS, "HurtLevel": LEVELS, "JumpKind": JUMPS, "SwapKind": SWAPS, "AttackKind": KINDS}
 
@@ -157,7 +157,7 @@ class Out:
         self.str(d["name"])
         self.str(d["source"])
         for f in ("total", "input_from", "input_dodge_from", "cancel_light", "cancel_heavy", "cancel_dodge",
-                  "cancel_jump", "cancel_guard", "cancel_move", "cancel_left"):
+                  "cancel_jump", "cancel_guard", "cancel_move", "cancel_left", "cancel_skill"):
             self.f32(d[f])
         self.f32(d["iframes"][0])
         self.f32(d["iframes"][1])
@@ -219,7 +219,7 @@ def all_base():
 def export(text):
     o = Out()
     o.b += b"EHDT"
-    o.u32(5)  # 5: next-attack windows after the guard window (see simtrace)
+    o.u32(6)  # 6: the skill button's window after the left one (see simtrace)
     for name in ("WALK_SPEED", "RUN_SPEED", "RUN_BACK_SPEED", "RUN_SIDE_SPEED", "SPRINT_SPEED", "CROUCH_WALK_SPEED",
                  "CROUCH_RUN_SPEED", "MAX_HP", "MAX_STAMINA"):
         o.f32(float(const(text, name)))

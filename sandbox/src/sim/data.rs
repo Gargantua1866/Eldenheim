@@ -298,6 +298,12 @@ pub enum AttackKind {
     /// and `Heavy2Charge`.
     Feint1,
     Feint2,
+    /// The weapon skill (Eldenheim), its first and second part; `Weak`: too
+    /// little FP, its weaker copy.
+    Skill1,
+    Skill2,
+    Skill1Weak,
+    Skill2Weak,
 }
 
 impl AttackKind {
@@ -430,6 +436,8 @@ pub struct ActionDef {
     pub cancel_move: f32,
     /// From when a left-hand attack can take over.
     pub cancel_left: f32,
+    /// From when the skill button can take over (a skill's next part).
+    pub cancel_skill: f32,
     /// Invincibility window, `from <= frame < to`.
     pub iframes: (f32, f32),
     /// Low attacks pass underneath while this is airborne.

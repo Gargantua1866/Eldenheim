@@ -44,6 +44,7 @@ namespace Eldenheim
             Try(h, typeof(MonoUpdaters), "FixedUpdate", prefix: nameof(PhysicsStep));
             Try(h, typeof(Attack), "AddHitPoint", prefix: nameof(AttackHitPoint));
             Try(h, typeof(MeleeWeaponTrail), nameof(MeleeWeaponTrail.CustomFixedUpdate), prefix: nameof(TrailStep));
+            Try(h, typeof(Player), nameof(Player.GetMaxAdrenaline), postfix: nameof(MaxAdrenaline));
             try
             {
                 h.Patch(AccessTools.Method(typeof(Player), "UpdateStats", new[] { typeof(float) }),
@@ -337,6 +338,19 @@ namespace Eldenheim
                 {
                     gui.Hide();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Weapon skills spend adrenaline as Elden Ring's FP: with Eldenheim on, the local player has
+        /// a bar of 100 without a trinket (Valheim's is 0 then, so it neither fills nor shows). A
+        /// trinket's own maximum, and its effect when the bar fills, are left as they are.
+        /// </summary>
+        private static void MaxAdrenaline(Player __instance, ref float __result)
+        {
+            if (__result <= 0f && Settings.Enabled.Value && (object)__instance == Player.m_localPlayer)
+            {
+                __result = 100f;
             }
         }
 

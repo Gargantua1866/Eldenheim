@@ -474,6 +474,7 @@ namespace Eldenheim
             PairedCrouchAttack = true,
             CanAfford = CanAfford,
             CanAffordAir = CanAffordAir,
+            SkillPaid = SkillPaid,
             // Valheim's fall damage passes 50 (of its 100 cap) beyond 12 m.
             HeavyLandingFall = 12f,
             EarlyRollAttacks = true,
@@ -1810,7 +1811,10 @@ namespace Eldenheim
             // LeftJoystickInventory and DodgeInInventory let the stick walk and B dodge there.
             bool padInventory = !input && ZInput.IsGamepadActive() && InventoryGui.IsVisible() && !Menu.IsVisible()
                                 && (Settings.LeftJoystickInventory.Value || Settings.DodgeInInventory.Value);
-            _bindings.Gather(input || padInventory || Bindings.ForcedStick.HasValue || Bindings.Forced.Count > 0, menu, camYaw, padInventory, Hud.InRadial());
+            Bindings.MoveValheimButtons(Active);
+            // Through a Forsaken power's animation the player stands still, as in Valheim.
+            bool powering = Powering();
+            _bindings.Gather(!powering && (input || padInventory || Bindings.ForcedStick.HasValue || Bindings.Forced.Count > 0), menu, camYaw, padInventory, Hud.InRadial());
             LockSwitching(input && !menu && !Hud.InRadial());
             // Every rendered frame, at this frame's point between sim ticks (the
             // physics step runs at 50 Hz: a pose made there steps visibly).
@@ -2932,6 +2936,39 @@ namespace Eldenheim
         /// </summary>
         private bool CanAfford(ActionId id)
         {
+            if (!CanAffordStamina(id))
+            {
+                return false;
+            }
+            // A skill's part paid in full spends its FP (adrenaline) as it starts.
+            if (id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill2)
+            {
+                float fp = SkillFp(id);
+                if (!Settings.SkillsFree.Value && fp > 0f)
+                {
+                    _vp.AddAdrenaline(-fp);
+                }
+                Log.Add($"skill: {id} ({(Settings.SkillsFree.Value ? "free" : fp + " adrenaline")})");
+            }
+            return true;
+        }
+
+        // Elden Ring's FP for each part of a class's skill (SwordArtsParam: Spinning Slash, row 103, 6 then 12),
+        // spent as Valheim's adrenaline.
+        private static readonly Dictionary<string, float[]> SkillCosts = new Dictionary<string, float[]>
+        {
+            { "Curved Sword", new[] { 6f, 12f } },
+            { "Curved Greatsword", new[] { 6f, 12f } },
+        };
+
+        private static float SkillFp(ActionId id) =>
+            SkillCosts.TryGetValue(id.Moveset.Info.Name, out float[] fp) ? fp[SimPlayer.SkillPart(id) - 1] : 0f;
+
+        /// <summary>The sim asks whether a skill's part plays in full: enough adrenaline for its FP (or SkillsFree).</summary>
+        private bool SkillPaid(ActionId id) => Settings.SkillsFree.Value || _vp.GetAdrenaline() >= SkillFp(id);
+
+        private bool CanAffordStamina(ActionId id)
+        {
             Hit[] hits = id.Def().Hits;
             if (hits.Length == 0 || Settings.NegativeStamina.Value)
             {
@@ -3608,7 +3645,8 @@ namespace Eldenheim
             {
                 return;
             }
-            float want = Active ? 1f : 0f;
+            // Using a Forsaken power, Valheim's own animation shows (Powering).
+            float want = Active && !Powering() ? 1f : 0f;
             _weight = Mathf.MoveTowards(_weight, want, dt / 0.15f);
             _pose.Weight = _weight;
             if (!Active || _chooser == null)
@@ -3741,6 +3779,19 @@ namespace Eldenheim
         }
 
         internal static bool IsJumpAct(ActionTag t) => t == ActionTag.Jump || t >= ActionTag.LandLight && t <= ActionTag.LandFall;
+
+        private static readonly int GuardianPowerState = Animator.StringToHash("gpower");
+
+        /// <summary>
+        /// Valheim's animator is in its Forsaken power state (Player.StartGuardianPower's "gpower" trigger,
+        /// which also fires the power itself from the clip's event). Eldenheim keeps the player (grip, sim)
+        /// but its pose fades out, so Valheim's animation shows; each weapon stays on its hand's attach point.
+        /// Synced triggers play it on other clients' animators too, so this holds for remote players as well.
+        /// </summary>
+        private bool Powering() =>
+            _animator != null && _animator.isInitialized
+            && (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == GuardianPowerState
+                || _animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).shortNameHash == GuardianPowerState);
 
         public void FadeOutPose(float dt)
         {

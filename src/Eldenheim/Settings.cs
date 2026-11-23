@@ -48,6 +48,8 @@ namespace Eldenheim
         public static ConfigEntry<bool> ParrySound;
         public static ConfigEntry<int> ParryVolume;
         public static ConfigEntry<bool> IframeDebug;
+        public static ConfigEntry<bool> SkillsFree;
+        public static ConfigEntry<string> RadialWheelButton;
         public static ConfigEntry<bool> GuardCounterSound;
         public static ConfigEntry<int> GuardCounterVolume;
         public static ConfigEntry<int> GuardBreakVolume;
@@ -75,6 +77,9 @@ namespace Eldenheim
             new[] { "Guard", "Valheim:Block", "<Gamepad>/leftShoulder", "Guard, or the left-hand attack." },
             new[] { "Crouch", "Valheim:Crouch", "<Gamepad>/leftStickPress", "Crouch (toggle)." },
             new[] { "Walk", "Valheim:ToggleWalk", "", "Walk (toggle)." },
+            new[] { "Skill", "<Keyboard>/f", "<Gamepad>/leftTrigger", "The weapon skill (Elden Ring's Ash of War, on the classes that have one: Curved Sword and Curved Greatsword's Spinning Slash); " +
+                                                                  "press again in it for its next part. Each part spends adrenaline as Elden Ring spends FP; without enough, it plays weaker. " +
+                                                                  "On the gamepad, a Valheim button on the same trigger moves: the radial wheel to RadialWheelButton, sheathing (in the layout that has it there) is off while Eldenheim plays." },
             new[] { "LockOn", "<Keyboard>/capsLock", "<Gamepad>/rightStickPress", "Lock on; with nothing to lock onto, recentre the camera (unless NoLockOnRecentre)." },
             new[] { "TwoHandModifier", "Valheim:Use", "Valheim:JoyUse", "Hold, then attack (right) or guard (left) to two-hand; held while equipping, the item goes to the left hand. " +
                                                                        "On a gamepad it counts for equipping once held a moment, so the Use tap that equips in the inventory goes to the right hand." },
@@ -270,6 +275,9 @@ namespace Eldenheim
             LeftJoystickInventory = Bind(c, CONTROLS, "LeftJoystickInventory", true, Controls(
                 "Gamepad, inventory open. Off (Valheim): the left stick and the D-pad move the selection and the player stands still. " +
                 "On: the left stick walks and only the D-pad moves the selection."));
+            RadialWheelButton = Bind(c, CONTROLS, "RadialWheelButton", "<Gamepad>/dpad/down", Controls(
+                "Where Valheim's radial wheel (held) goes when its gamepad button is the one the Skill action uses (the left trigger in Valheim's " +
+                "alternative layouts). D-pad down: a tap still sits, a hold opens the wheel. Empty: the wheel stays where it is."));
             DodgeInInventory = Bind(c, CONTROLS, "DodgeInInventory", true, Controls(
                 "Gamepad, inventory open. Off (Valheim): B closes the inventory. On: B dodges and sprints as usual (with LeftJoystickInventory, " +
                 "in the stick's direction) and only Y closes the inventory. B still closes the dialogs opened from it (split, skills...)."));
@@ -421,6 +429,8 @@ namespace Eldenheim
             IframeDebug = Bind(c, DEBUG, "IframeDebug", false,
                 "Shows invincibility: a pale blue capsule round the player while hits pass through, and at the top of the screen the current " +
                 "action's frame and its i-frame window (Elden Ring's or, with ValheimIframes, Valheim's).");
+            SkillsFree = Bind(c, DEBUG, "SkillsFree", false,
+                "For testing: weapon skills play in full without spending adrenaline.");
             HitboxDebug = Bind(c, DEBUG, "HitboxDebug", false,
                 "Draws the weapons' hit capsules: each held item's always (green, red while a hit window is open) and Elden Ring's own blade " +
                 "path during a window (yellow). A hit lands where either touches.");

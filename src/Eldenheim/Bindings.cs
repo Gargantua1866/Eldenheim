@@ -32,7 +32,7 @@ namespace Eldenheim
         // Gamepad with the inventory open: only these actions (DodgeInInventory).
         private bool _padInventory;
         private static readonly string[] Actions =
-            { "Dodge", "Sprint", "Jump", "LightAttack", "HeavyAttack", "Guard", "Crouch", "Walk", "LockOn", "TwoHandModifier" };
+            { "Dodge", "Sprint", "Jump", "LightAttack", "HeavyAttack", "Guard", "Skill", "Crouch", "Walk", "LockOn", "TwoHandModifier" };
         private bool _sprintHeld;
 
         private static readonly Bindings Probe = new Bindings();
@@ -184,7 +184,7 @@ namespace Eldenheim
                     _was[k] = false;
                 }
                 _pending.Mv = default;
-                _pending.Dodge.Held = _pending.Jump.Held = _pending.Light.Held = _pending.Heavy.Held = _pending.Guard.Held = false;
+                _pending.Dodge.Held = _pending.Jump.Held = _pending.Light.Held = _pending.Heavy.Held = _pending.Guard.Held = _pending.Skill.Held = false;
                 return;
             }
             Vector2 stick = ForcedStick ?? (padInventory && !Settings.LeftJoystickInventory.Value ? Vector2.zero : ReadStick());
@@ -232,10 +232,11 @@ namespace Eldenheim
             bool light = Edge("LightAttack", out bool lp, out bool lr);
             bool heavy = Edge("HeavyAttack", out bool hp, out bool hr);
             bool guard = Edge("Guard", out bool gp, out bool gr);
+            bool skill = Edge("Skill", out bool sp, out bool sr);
             if (menuOpen && Forced.Count == 0)
             {
                 // A click in the inventory is not a swing.
-                light = heavy = guard = lp = hp = gp = false;
+                light = heavy = guard = skill = lp = hp = gp = sp = false;
                 modifier = false;
             }
             if (modifier)
@@ -249,6 +250,7 @@ namespace Eldenheim
             Feed(ref _pending.Light, light, lp, lr);
             Feed(ref _pending.Heavy, heavy, hp, hr);
             Feed(ref _pending.Guard, guard, gp, gr);
+            Feed(ref _pending.Skill, skill, sp, sr);
             Edge("Crouch", out bool cp, out _);
             _pending.Crouch |= cp && !menuOpen;
             Edge("Walk", out bool wp, out _);
@@ -285,6 +287,61 @@ namespace Eldenheim
             return v;
         }
 
+        // Valheim gamepad buttons this mod moved off a path: name → that path.
+        private static readonly Dictionary<string, string> Moved = new Dictionary<string, string>();
+
+        /// <summary>
+        /// Every frame: Valheim's own gamepad buttons on the Skill action's button move off it
+        /// (Valheim's alternative layouts have the radial wheel and, tapped, sheathing on the left
+        /// trigger). The wheel goes to RadialWheelButton (D-pad down: Valheim sits on a tap there
+        /// and now opens the wheel on a hold); sheathing is off while Eldenheim plays. A layout
+        /// change rebuilds Valheim's buttons, so this runs each frame.
+        /// </summary>
+        public static void MoveValheimButtons(bool active)
+        {
+            string skill = Settings.Enabled.Value ? Settings.Gamepad["Skill"].Value : "";
+            string wheel = Settings.RadialWheelButton.Value;
+            Move("JoyRadial", skill, string.IsNullOrEmpty(wheel) ? null : wheel);
+            Move("JoyHide", skill, active ? "" : null);
+        }
+
+        /// <summary>Override name's bindings on path <paramref name="from"/> to <paramref name="to"/> ("": off; null: Valheim's own again).</summary>
+        private static void Move(string name, string from, string to)
+        {
+            UnityEngine.InputSystem.InputAction action = ZInput.instance?.GetButtonDef(name)?.ButtonAction;
+            if (action == null)
+            {
+                return;
+            }
+            bool move = to != null && !string.IsNullOrEmpty(from) && !from.StartsWith("Valheim:");
+            Moved.TryGetValue(name, out string was);
+            for (int i = 0; i < action.bindings.Count; i++)
+            {
+                UnityEngine.InputSystem.InputBinding b = action.bindings[i];
+                // (Not a binding Valheim itself overrode: its trigger swap.)
+                if (move && b.path == from && (b.overridePath == null || from == was))
+                {
+                    if (b.overridePath != to)
+                    {
+                        action.ApplyBindingOverride(i, to);
+                    }
+                }
+                else if (b.path == was && b.overridePath != null)
+                {
+                    // Only what this mod moved goes back (Valheim's own trigger swap is left alone).
+                    action.RemoveBindingOverride(i);
+                }
+            }
+            if (move)
+            {
+                Moved[name] = from;
+            }
+            else
+            {
+                Moved.Remove(name);
+            }
+        }
+
         /// <summary>The input for one tick; one-shot flags are cleared once taken.</summary>
         public Input Take()
         {
@@ -294,6 +351,7 @@ namespace Eldenheim
             _pending.Light.Pressed = _pending.Light.Released = false;
             _pending.Heavy.Pressed = _pending.Heavy.Released = false;
             _pending.Guard.Pressed = _pending.Guard.Released = false;
+            _pending.Skill.Pressed = _pending.Skill.Released = false;
             _pending.Crouch = _pending.Lock = _pending.TwoHandRight = _pending.TwoHandLeft = false;
             _pending.NextWeapon = _pending.NextLeft = false;
             return i;

@@ -25,6 +25,8 @@ namespace Eldenheim.Sim
         JumpHeavyLandShort, LeftLight1, LeftLight2, LeftLight3, LeftLight4, LeftLight5, LeftLight6, PairedLight1,
         PairedLight2, PairedLight3, PairedLight4, PairedLight5, PairedLight6, PairedRun, PairedRoll, PairedBackstep,
         PairedJumpLand, PairedJumpLandShort, Feint1, Feint2,
+        // The weapon skill: its two parts, and their copies for too little FP.
+        Skill1, Skill2, Skill1Weak, Skill2Weak,
     }
 
     public static class Consts
@@ -112,7 +114,7 @@ namespace Eldenheim.Sim
     {
         public string Name, Source;
         public float Total, InputFrom, InputDodgeFrom;
-        public float CancelLight, CancelHeavy, CancelDodge, CancelJump, CancelGuard, CancelMove, CancelLeft;
+        public float CancelLight, CancelHeavy, CancelDodge, CancelJump, CancelGuard, CancelMove, CancelLeft, CancelSkill;
         public float IframesFrom, IframesTo;
         public bool JumpFrames;
         public float Stamina;
