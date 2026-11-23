@@ -68,9 +68,9 @@ Eldenheim has 59 Elden Ring movesets. Any can be picked for any Valheim weapon c
 | Light greatswords | Milady |
 | Greatswords | Claymore, Knight's Greatsword |
 | Colossal swords | Colossal Sword, Zweihander, Godslayer's Greatsword |
-| Thrusting swords | Rapier |
+| Thrusting swords | Rapier, Estoc, Rogier's Rapier |
 | Heavy thrusting swords | Heavy Thrusting Sword, Great Épée |
-| Curved swords | Curved Sword, Shamshir, Flowing Curved Sword |
+| Curved swords | Curved Sword, Beastman's Curved Sword, Shamshir, Flowing Curved Sword |
 | Curved greatswords | Curved Greatsword, Zamor Curved Sword |
 | Katanas | Uchigatana, Serpentbone Blade, Meteoric Ore Blade |
 | Great katanas | Great Katana, Rakshasa's Great Katana |
@@ -135,12 +135,15 @@ backstep's attack. Milady's unique attack chain is included.
   moveset. Do it again to go back to one hand.
 - **Weapon skills (Ashes of War):** press the skill button (F / LT) for the
   class's skill, and again during it for its next part. So far only
-  Spinning Slash, on Curved Swords and Curved Greatswords (slower, as in
+  Spinning Slash, on Curved Sword, Beastman's Curved Sword and Curved Greatsword (slower, as in
   Elden Ring). Each part spends adrenaline the way Elden Ring spends FP
   (6, then 12); without enough, that part plays its weaker version and
-  swings quieter. Adrenaline comes from hitting enemies (a multi-hit or
-  power-stance attack earns one swing's worth in all) and Valheim's blocks
-  and dodges. With Eldenheim on, the bar shows and holds up to 100 without a
+  swings quieter, with a plain trail. A full part draws a whiter trail with a
+  sharp line at the tip, and Spinning Slash raises a ring of wind round your
+  feet. With a weapon in each hand, the off-hand one shows in its sheath
+  while the skill plays. Adrenaline comes from hitting enemies (a
+  multi-hit or power-stance attack earns one swing's worth in all; heavies
+  earn what lights do) and Valheim's blocks and dodges. With Eldenheim on, the bar shows and holds up to 100 without a
   trinket; a trinket keeps its own maximum and effect.
 - **Smithscript throws:** the Smithscript Dagger throws itself on every
   attack, and the Smithscript Spear, Axe and Hammer on their heavies. The

@@ -262,6 +262,7 @@ namespace Eldenheim
             _remoteRight = RemoteItem(_remoteRight, RightHash(_vis), RightQuality(_vis), 0);
             _remoteLeft = RemoteItem(_remoteLeft, LeftHash(_vis), LeftQuality(_vis), LeftVariant(_vis));
             HandVisuals(Sim);
+            SkillWind(Sim);
             TrackBlades();
             _combat.RemoteTrails(_vp, Sim, _rightBlade, _leftBlade);
             RemoteSounds();
@@ -975,7 +976,7 @@ namespace Eldenheim
                 {
                     left.transform.SetParent(want, false);
                 }
-                bool show = (p.Grip == Grip.OneHand || twoLeft) && SwapHiding() != SwapKind.NextLeft && !(twoLeft ? thrownRight : thrownLeft);
+                bool show = (p.Grip == Grip.OneHand && !SkillSheathesLeft(p) || twoLeft) && SwapHiding() != SwapKind.NextLeft && !(twoLeft ? thrownRight : thrownLeft);
                 Show(left, show);
             }
             if (right != null)
@@ -1423,9 +1424,16 @@ namespace Eldenheim
         /// shield) on the back, where Valheim keeps it sheathed, with Valheim's
         /// equip sound; going back to one hand draws it again.
         /// </summary>
+        /// <summary>
+        /// A weapon in each hand, one-handed: a skill (the right weapon's) shows the left one in its
+        /// sheath while it plays, as two-handing does; only the look, nothing is unequipped or heard.
+        /// </summary>
+        private bool SkillSheathesLeft(SimPlayer p) =>
+            p.Grip == Grip.OneHand && p.State == StateKind.Act && SimPlayer.SkillPart(p.Act.Id) != 0 && Right != null && Hands.IsHandWeapon(Left);
+
         private void SheatheIdleHand(SimPlayer p)
         {
-            ItemDrop.ItemData idle = p.Grip == Grip.TwoHandRight ? Left : p.Grip == Grip.TwoHandLeft ? Right : null;
+            ItemDrop.ItemData idle = p.Grip == Grip.TwoHandRight || SkillSheathesLeft(p) ? Left : p.Grip == Grip.TwoHandLeft ? Right : null;
             if (Hands.IsPair(Right))
             {
                 idle = null;
@@ -1601,6 +1609,90 @@ namespace Eldenheim
 
         private Transform _crossRight, _crossLeft, _crossBone, _facedRight;
         private Matrix4x4 _crossLocal;
+
+        // --- A skill's wind ------------------------------------------------------
+        //
+        // Elden Ring's Spinning Slash raises a ring of wind round the feet as it spins.
+        // Valheim's nearest is the Fallen Valkyrie's spin (fx_fallenfalkyrie_spin): its
+        // "Swirl Edge" particles alone (no feathers, sound or networking), shrunk from its
+        // 7 m to about 1.5 m and paled, on the player, emitting through the hit windows.
+        // Every client makes its own from the synced action.
+
+        private static GameObject _windPrefab;
+        private static bool _windLooked;
+        private GameObject _wind;
+        private ParticleSystem[] _windPs;
+        private bool _windOn;
+
+        private void SkillWind(SimPlayer p)
+        {
+            bool on = false;
+            if (p != null && p.State == StateKind.Act && SimPlayer.SkillPart(p.Act.Id) != 0)
+            {
+                Hit[] hits = p.Act.Id.Def().Hits;
+                on = hits.Length > 0 && p.Act.F >= hits[0].From - 4f && p.Act.F <= hits[hits.Length - 1].To;
+            }
+            if (on == _windOn)
+            {
+                return;
+            }
+            _windOn = on;
+            if (on && _wind == null)
+            {
+                MakeWind();
+            }
+            foreach (ParticleSystem ps in _windPs ?? new ParticleSystem[0])
+            {
+                if (ps == null)
+                {
+                    continue;
+                }
+                if (on)
+                {
+                    ps.Clear();
+                    ps.Play();
+                }
+                else
+                {
+                    ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                }
+            }
+        }
+
+        private void MakeWind()
+        {
+            if (!_windLooked && ZNetScene.instance != null)
+            {
+                _windLooked = true;
+                _windPrefab = ZNetScene.instance.GetPrefab("fx_fallenfalkyrie_spin")?.transform.Find("Swirl Edge")?.gameObject;
+                if (_windPrefab == null)
+                {
+                    Plugin.Report("skill wind: fx_fallenfalkyrie_spin's Swirl Edge not found");
+                }
+            }
+            if (_windPrefab == null)
+            {
+                return;
+            }
+            _wind = Instantiate(_windPrefab, transform, false);
+            _wind.name = "EldenheimSkillWind";
+            foreach (Transform child in _wind.transform)
+            {
+                Destroy(child.gameObject);
+            }
+            _wind.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+            _wind.transform.localScale = Vector3.one * 0.22f;
+            _windPs = _wind.GetComponents<ParticleSystem>();
+            foreach (ParticleSystem ps in _windPs)
+            {
+                ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                ParticleSystem.MainModule main = ps.main;
+                main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                main.loop = true;
+                main.startLifetimeMultiplier *= 0.4f;
+                main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.45f);
+            }
+        }
 
         private void RestoreHandVisuals()
         {
@@ -2273,6 +2365,7 @@ namespace Eldenheim
             _expected = target;
             _body.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(_yawFrom, _yawTo, alpha), 0f);
             HandVisuals(p);
+            SkillWind(p);
             Publish(true);
             DrawHitboxes();
             if (_chooser != null && _chooser.Shown != null)
@@ -2958,6 +3051,7 @@ namespace Eldenheim
         private static readonly Dictionary<string, float[]> SkillCosts = new Dictionary<string, float[]>
         {
             { "Curved Sword", new[] { 6f, 12f } },
+            { "Beastman's Curved Sword", new[] { 6f, 12f } },
             { "Curved Greatsword", new[] { 6f, 12f } },
         };
 

@@ -796,8 +796,9 @@ namespace Eldenheim
             {
                 return;
             }
-            Attack attack = Heavy(p) && weapon.m_shared.m_secondaryAttack != null ? weapon.m_shared.m_secondaryAttack : weapon.m_shared.m_attack;
-            vp.AddAdrenaline((attack?.m_attackAdrenaline ?? 1f) * _adrenalineMult * _share);
+            // The primary attack's amount for heavies too: Valheim's secondary earns more for a slow
+            // swing, and Eldenheim's heavies come much faster.
+            vp.AddAdrenaline((weapon.m_shared.m_attack?.m_attackAdrenaline ?? 1f) * _adrenalineMult * _share);
         }
 
         // A window's first contact (anything solid, the ground too), and the windows that slammed this swing.
@@ -1274,7 +1275,8 @@ namespace Eldenheim
                         // Not on a throw: the weapon has left the hand, and the trail would draw from the one reforming there.
                         if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i))
                         {
-                            Trails(by, true);
+                            // A skill's part paid in full draws brighter, its tip sharp.
+                            Trails(by, true, !air && act.IsAttack && (act.Kind == AttackKind.Skill1 || act.Kind == AttackKind.Skill2));
                             _trailed.Add(by);
                         }
                         // Held a few frames past the window, as the vanilla clips do.
@@ -1301,8 +1303,48 @@ namespace Eldenheim
             _trailed.Clear();
         }
 
+        private const string SkillTip = "EldenheimSkillTip";
+        private static readonly AccessTools.FieldRef<MeleeWeaponTrail, Color[]> TrailColours = AccessTools.FieldRefAccess<MeleeWeaponTrail, Color[]>("_colors");
+        private static readonly AccessTools.FieldRef<MeleeWeaponTrail, float> TrailLife = AccessTools.FieldRefAccess<MeleeWeaponTrail, float>("_lifeTime");
+        // Each trail's own colours, kept the first time a swing changes them.
+        private static readonly Dictionary<MeleeWeaponTrail, Color[]> OwnColours = new Dictionary<MeleeWeaponTrail, Color[]>();
+
+        /// <summary>A trail's colours, whiter and more opaque.</summary>
+        private static Color[] Whiter(Color[] own)
+        {
+            if (own == null || own.Length == 0)
+            {
+                return new[] { Color.white, Color.clear };
+            }
+            return own.Select(c => new Color(Mathf.Lerp(c.r, 1f, 0.7f), Mathf.Lerp(c.g, 1f, 0.7f), Mathf.Lerp(c.b, 1f, 0.7f), Mathf.Min(1f, c.a * 1.8f))).ToArray();
+        }
+
+        /// <summary>
+        /// A second, thin trail along the outer 15% of the blade, pure white: a skill's
+        /// sharp tip line (made once per held item, on child points so it swings with it).
+        /// </summary>
+        private static MeleeWeaponTrail TipTrail(Blade b)
+        {
+            Transform found = b.Instance.transform.Find(SkillTip);
+            if (found != null)
+            {
+                return found.GetComponent<MeleeWeaponTrail>();
+            }
+            if (!b.Valid)
+            {
+                return null;
+            }
+            MeleeWeaponTrail trail = AddTrail(b, SkillTip, 0.85f);
+            if (trail != null)
+            {
+                TrailColours(trail) = new[] { Color.white, new Color(1f, 1f, 1f, 0.7f), Color.clear };
+                TrailLife(trail) *= 1.2f;
+            }
+            return trail;
+        }
+
         /// <summary>The white swing trail of whatever that hand holds (VisEquipment only does the right item).</summary>
-        private static void Trails(Blade b, bool on)
+        private static void Trails(Blade b, bool on, bool bright = false)
         {
             if (b?.Instance == null)
             {
@@ -1311,10 +1353,23 @@ namespace Eldenheim
             if (on && b.Valid && b.Item?.m_shared.m_skillType == Skills.SkillType.Spears
                 && b.Instance.GetComponentInChildren<MeleeWeaponTrail>(true) == null && Controller.MovesetClass(b.Item) == "Guardian's Swordspear")
             {
-                AddTrail(b);
+                AddTrail(b, "EldenheimTrailTip", 0.6f);
             }
+            MeleeWeaponTrail tip = on && bright ? TipTrail(b) : b.Instance.transform.Find(SkillTip)?.GetComponent<MeleeWeaponTrail>();
             foreach (MeleeWeaponTrail trail in b.Instance.GetComponentsInChildren<MeleeWeaponTrail>(true))
             {
+                if (trail == tip || trail.name == SkillTip)
+                {
+                    continue;
+                }
+                if (on)
+                {
+                    if (!OwnColours.TryGetValue(trail, out Color[] own))
+                    {
+                        OwnColours[trail] = own = TrailColours(trail);
+                    }
+                    TrailColours(trail) = bright ? Whiter(own) : own;
+                }
                 // A trail adds a point only once its own object has moved 10 cm, and most (Warfare's
                 // all but the scythe's) sit at the grip: ER's swings turn the blade about the hand, so
                 // a short window could pass with no point at all. Every centimetre instead.
@@ -1333,6 +1388,15 @@ namespace Eldenheim
                 }
                 trail.Emit = on;
             }
+            if (tip != null && (bright || !on))
+            {
+                if (on)
+                {
+                    ((System.Collections.IList)TrailPoints.GetValue(tip)).Clear();
+                    ((System.Collections.IList)TrailSmoothed.GetValue(tip)).Clear();
+                }
+                tip.Emit = on;
+            }
         }
 
         private static readonly System.Reflection.FieldInfo TrailPoints = AccessTools.Field(typeof(MeleeWeaponTrail), "m_points");
@@ -1346,20 +1410,20 @@ namespace Eldenheim
         /// added like the iron sword's, along the head's part of the blade (its
         /// outer 40%), on child points of the item so it swings with it.
         /// </summary>
-        private static void AddTrail(Blade b)
+        private static MeleeWeaponTrail AddTrail(Blade b, string name, float from01)
         {
             GameObject donor = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab("SwordIron") : null;
             MeleeWeaponTrail look = donor != null ? donor.GetComponentInChildren<MeleeWeaponTrail>(true) : null;
             if (look == null)
             {
-                return;
+                return null;
             }
             Transform item = b.Instance.transform;
-            var from = new GameObject("EldenheimTrailBase").transform;
-            var to = new GameObject("EldenheimTrailTip").transform;
+            var from = new GameObject(name + "Base").transform;
+            var to = new GameObject(name).transform;
             from.SetParent(item, false);
             to.SetParent(item, false);
-            from.position = Vector3.Lerp(b.A, b.B, 0.6f);
+            from.position = Vector3.Lerp(b.A, b.B, from01);
             to.position = b.B;
             MeleeWeaponTrail trail = to.gameObject.AddComponent<MeleeWeaponTrail>();
             foreach (string f in TrailLooks)
@@ -1370,6 +1434,7 @@ namespace Eldenheim
             AccessTools.Field(typeof(MeleeWeaponTrail), "_base").SetValue(trail, from);
             AccessTools.Field(typeof(MeleeWeaponTrail), "_tip").SetValue(trail, to);
             trail.Emit = false;
+            return trail;
         }
 
         // --- Swing sounds ------------------------------------------------------

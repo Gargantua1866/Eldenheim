@@ -47,7 +47,8 @@ WEAPONS = [
     ("Longsword", 2000000),
     ("Claymore", 3180000),
     ("Greatsword", 4000000),
-    ("Rapier", 5000000),
+    # The Estoc (style a145: its own heavies; the Rapier, the plain thrusting sword, is further down).
+    ("Estoc", 5000000),
     ("Uchigatana", 9000000),
     ("Club", 11000000),
     ("Battle Axe", 14000000),
@@ -141,6 +142,11 @@ WEAPONS = [
     # its own charged heavies).
     ("Spear of the Impaler", 17500000),
     ("Messmer Soldier's Spear", 17510000),
+    # ER's Rapier (the thrusting swords' own moveset), Rogier's Rapier (style
+    # a146, its own heavies) and the Beastman's Curved Sword (style a161).
+    ("Rapier", 5020000),
+    ("Rogier's Rapier", 5030000),
+    ("Beastman's Curved Sword", 7010000),
     ("Shield", 30000000),
 ]
 
@@ -156,7 +162,7 @@ WEAPONS = [
 # part a copy 5 on for too little FP (weaker attack rows).
 SKILLS = {
     name: {"Skill1": ("a603", base), "Skill2": ("a603", base + 10), "Skill1Weak": ("a603", base + 5), "Skill2Weak": ("a603", base + 15)}
-    for name, base in (("Curved Sword", 40000), ("Curved Greatsword", 40200))
+    for name, base in (("Curved Sword", 40000), ("Beastman's Curved Sword", 40000), ("Curved Greatsword", 40200))
 }
 
 THROWS = ("Smithscript Spear", "Smithscript Hammer", "Smithscript Axe", "Smithscript Dagger", "Spear of the Impaler")
@@ -179,7 +185,7 @@ BLADES = {
     "Longsword": ((0.0, 0.1), (0.0, 0.96)),
     "Claymore": ((0.0, 0.13), (0.0, 1.37)),
     "Greatsword": ((0.0, 0.15), (0.0, 1.8)),
-    "Rapier": ((0.0, 0.1), (0.0, 1.08)),
+    "Estoc": ((0.0, 0.1), (0.0, 1.08)),
     "Uchigatana": ((0.0, 0.1), (0.0, 1.03)),
     "Club": ((0.0, 0.2), (0.0, 0.57)),
     "Battle Axe": ((0.0, 0.45), (0.12, 0.66)),
@@ -237,6 +243,9 @@ BLADES = {
     "Main-gauche": ((0.0, 0.05), (0.0, 0.42)),
     "Spear of the Impaler": ((0.0, 0.8), (0.0, 2.2)),
     "Messmer Soldier's Spear": ((0.0, 0.8), (0.0, 2.3)),
+    "Rapier": ((0.0, 0.1), (0.0, 0.98)),
+    "Rogier's Rapier": ((0.0, 0.1), (0.0, 1.0)),
+    "Beastman's Curved Sword": ((0.0, 0.1), (0.05, 0.85)),
     "Shield": ((-0.28, 0.0), (0.28, 0.0)),
 }
 
