@@ -792,13 +792,17 @@ namespace Eldenheim
 
         private void Adrenaline(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon)
         {
-            if (weapon == null || p.State == StateKind.Act && SimPlayer.SkillPart(p.Act.Id) != 0)
+            if (weapon == null || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
             {
                 return;
             }
-            // The primary attack's amount for heavies too: Valheim's secondary earns more for a slow
-            // swing, and Eldenheim's heavies come much faster.
-            vp.AddAdrenaline((weapon.m_shared.m_attack?.m_attackAdrenaline ?? 1f) * _adrenalineMult * _share);
+            // Valheim's larger amount (a one-hander's secondary, a two-hander's primary) for a charged
+            // heavy or a guard counter; Eldenheim's lights and heavies come much faster than Valheim's
+            // swings, so an uncharged heavy earns 0.7 of it and a light 0.4, to the tenth.
+            float most = Mathf.Max(weapon.m_shared.m_attack?.m_attackAdrenaline ?? 1f, weapon.m_shared.m_secondaryAttack?.m_attackAdrenaline ?? 0f);
+            AttackKind k = p.AirAttackState.HasValue ? SimPlayer.LandingOf(p.AirAttackState.Value) : p.State == StateKind.Act ? p.Act.Id.Kind : AttackKind.Light1;
+            float share = Charged(p) || k == AttackKind.GuardCounter ? 1f : Heavy(p) ? 0.7f : 0.4f;
+            vp.AddAdrenaline(Mathf.Round(most * share * 10f) / 10f * _adrenalineMult * _share);
         }
 
         // A window's first contact (anything solid, the ground too), and the windows that slammed this swing.
@@ -1251,7 +1255,7 @@ namespace Eldenheim
             {
                 // A fully charged heavy sounds heavier.
                 bool charged = !air && act.IsAttack && (act.Kind == AttackKind.Heavy1Charge || act.Kind == AttackKind.Heavy2Charge
-                                                        || act.Kind == AttackKind.Skill1 || act.Kind == AttackKind.Skill2);
+                                                        || SimPlayer.FullSkill(act));
                 // Not before the charge is kept: let go earlier, it becomes the uncharged heavy, with its own sounds.
                 float earliest = charged && act.Def().HasCharge ? act.Def().ChargeTo : 0f;
                 for (int i = 0; i < opens.Length; i++)
@@ -1276,7 +1280,7 @@ namespace Eldenheim
                         if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i))
                         {
                             // A skill's part paid in full draws brighter, its tip sharp.
-                            Trails(by, true, !air && act.IsAttack && (act.Kind == AttackKind.Skill1 || act.Kind == AttackKind.Skill2));
+                            Trails(by, true, !air && SimPlayer.FullSkill(act));
                             _trailed.Add(by);
                         }
                         // Held a few frames past the window, as the vanilla clips do.

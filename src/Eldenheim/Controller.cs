@@ -312,27 +312,32 @@ namespace Eldenheim
         /// category but differ by style (Claymore 125, Inseparable Sword 128);
         /// the sandbox's "Greatsword" is the colossal swords.
         /// </summary>
-        private static string ClassOf(ItemDrop.ItemData item, bool twoHanded, bool dual)
-        {
+        private static string ClassOf(ItemDrop.ItemData item, bool twoHanded, bool dual) =>
             // Valheim files torches under clubs; ER has its own torch moveset.
+            item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch ? "Torch"
+            : MovesetKey(item, twoHanded, dual) is string key ? Settings.ClassFor(key) : null;
+
+        /// <summary>The F1 Movesets (and Weapon Skills) entry for a Valheim weapon, or null (torches, tools...).</summary>
+        private static string MovesetKey(ItemDrop.ItemData item, bool twoHanded, bool dual)
+        {
             if (item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch)
             {
-                return "Torch";
+                return null;
             }
             switch (item.m_shared.m_skillType)
             {
-                case Skills.SkillType.Swords: return Settings.ClassFor(dual ? "PairedSwords" : twoHanded ? "TwoHandedSwords" : "OneHandedSwords");
-                case Skills.SkillType.Knives: return Settings.ClassFor("Knives");
-                case Skills.SkillType.Clubs: return Settings.ClassFor(twoHanded ? "TwoHandedClubs" : "OneHandedClubs");
+                case Skills.SkillType.Swords: return dual ? "PairedSwords" : twoHanded ? "TwoHandedSwords" : "OneHandedSwords";
+                case Skills.SkillType.Knives: return "Knives";
+                case Skills.SkillType.Clubs: return twoHanded ? "TwoHandedClubs" : "OneHandedClubs";
                 // The dual axes are a power stance of one-handed axes.
-                case Skills.SkillType.Axes: return Settings.ClassFor(twoHanded && !dual ? "TwoHandedAxes" : "OneHandedAxes");
-                case Skills.SkillType.Polearms: return Settings.ClassFor("Polearms");
-                case Skills.SkillType.Spears: return Settings.ClassFor("Spears");
+                case Skills.SkillType.Axes: return twoHanded && !dual ? "TwoHandedAxes" : "OneHandedAxes";
+                case Skills.SkillType.Polearms: return "Polearms";
+                case Skills.SkillType.Spears: return "Spears";
                 // Knuckles and claws (bare hands stay Fist).
-                case Skills.SkillType.Unarmed: return Settings.ClassFor("Knuckles");
+                case Skills.SkillType.Unarmed: return "Knuckles";
                 default:
                     int skill = (int)item.m_shared.m_skillType;
-                    return skill == ScytheSkill ? Settings.ClassFor("Scythes") : skill == ThrowingSkill ? Settings.ClassFor("ThrowingAxes") : null;
+                    return skill == ScytheSkill ? "Scythes" : skill == ThrowingSkill ? "ThrowingAxes" : null;
             }
         }
 
@@ -1425,11 +1430,11 @@ namespace Eldenheim
         /// equip sound; going back to one hand draws it again.
         /// </summary>
         /// <summary>
-        /// A weapon in each hand, one-handed: a skill (the right weapon's) shows the left one in its
+        /// Something in each hand, one-handed: a skill (the right weapon's) shows the left one (weapon, shield, torch) in its
         /// sheath while it plays, as two-handing does; only the look, nothing is unequipped or heard.
         /// </summary>
         private bool SkillSheathesLeft(SimPlayer p) =>
-            p.Grip == Grip.OneHand && p.State == StateKind.Act && SimPlayer.SkillPart(p.Act.Id) != 0 && Right != null && Hands.IsHandWeapon(Left);
+            p.Grip == Grip.OneHand && p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id) && Right != null && Left != null && Left != Right && !Hands.IsPair(Left);
 
         private void SheatheIdleHand(SimPlayer p)
         {
@@ -1624,22 +1629,71 @@ namespace Eldenheim
         private ParticleSystem[] _windPs;
         private bool _windOn;
 
+        private ActionId _windAct;
+        private float _windF;
+        private int _windHit = -1;
+
+        /// <summary>
+        /// Spinning Slash paid in full: the wind rises again for each hit window (from 4 frames before it),
+        /// as wide as the blade's tip reaches and turning the way the blade sweeps. Not for a weak part.
+        /// </summary>
         private void SkillWind(SimPlayer p)
         {
-            bool on = false;
-            if (p != null && p.State == StateKind.Act && SimPlayer.SkillPart(p.Act.Id) != 0)
+            int hit = -1;
+            Hit[] hits = null;
+            bool acting = p != null && p.State == StateKind.Act;
+            if (acting && SimPlayer.FullSkill(p.Act.Id) && ErData.Skills[p.Act.Id.Skill].Name == "Spinning Slash")
             {
-                Hit[] hits = p.Act.Id.Def().Hits;
-                on = hits.Length > 0 && p.Act.F >= hits[0].From - 4f && p.Act.F <= hits[hits.Length - 1].To;
+                hits = p.Act.Id.Def().Hits;
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    if (p.Act.F >= hits[i].From - 4f && p.Act.F <= hits[i].To)
+                    {
+                        hit = i;
+                    }
+                }
             }
-            if (on == _windOn)
+            if (acting && (p.Act.Id != _windAct || p.Act.F < _windF))
+            {
+                _windHit = -1;
+            }
+            if (acting)
+            {
+                _windAct = p.Act.Id;
+                _windF = p.Act.F;
+            }
+            bool on = hit >= 0;
+            bool again = on && hit != _windHit;
+            if (on == _windOn && !again)
             {
                 return;
             }
             _windOn = on;
-            if (on && _wind == null)
+            if (on)
             {
-                MakeWind();
+                _windHit = hit;
+                if (_wind == null)
+                {
+                    MakeWind();
+                }
+                if (_wind == null)
+                {
+                    return;
+                }
+                // The tip's reach (the prefab's ring has a 7 m radius) and which way it sweeps.
+                float reach = 0f, turn = 0f;
+                float[][] blade = hits[hit].Blade;
+                for (int i = 0; i < blade.Length; i++)
+                {
+                    reach = Mathf.Max(reach, Mathf.Sqrt(blade[i][3] * blade[i][3] + blade[i][5] * blade[i][5]));
+                    if (i > 0)
+                    {
+                        turn += blade[i - 1][3] * blade[i][5] - blade[i - 1][5] * blade[i][3];
+                    }
+                }
+                float scale = Mathf.Max(reach, 0.8f) * 0.9f / 7f;
+                // The prefab turns as the curved sword's sweep goes; a sweep the other way mirrors it.
+                _wind.transform.localScale = new Vector3(turn < 0f ? -scale : scale, scale, scale);
             }
             foreach (ParticleSystem ps in _windPs ?? new ParticleSystem[0])
             {
@@ -1647,14 +1701,11 @@ namespace Eldenheim
                 {
                     continue;
                 }
+                // Each window starts it anew (the last ring fades on).
+                ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
                 if (on)
                 {
-                    ps.Clear();
                     ps.Play();
-                }
-                else
-                {
-                    ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
                 }
             }
         }
@@ -1681,7 +1732,6 @@ namespace Eldenheim
                 Destroy(child.gameObject);
             }
             _wind.transform.localPosition = new Vector3(0f, 0.15f, 0f);
-            _wind.transform.localScale = Vector3.one * 0.22f;
             _windPs = _wind.GetComponents<ParticleSystem>();
             foreach (ParticleSystem ps in _windPs)
             {
@@ -1690,7 +1740,7 @@ namespace Eldenheim
                 main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 main.loop = true;
                 main.startLifetimeMultiplier *= 0.4f;
-                main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.45f);
+                main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.2f);
             }
         }
 
@@ -1891,6 +1941,7 @@ namespace Eldenheim
                 return;
             }
             SyncEquipment(force: false);
+            Sim.Skill = SkillFor(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             if (_playerController == null)
             {
                 _playerController = _vp.GetComponent<PlayerController>();
@@ -3033,8 +3084,8 @@ namespace Eldenheim
             {
                 return false;
             }
-            // A skill's part paid in full spends its FP (adrenaline) as it starts.
-            if (id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill2)
+            // A skill's attack paid in full spends its FP (adrenaline) as it starts.
+            if (SimPlayer.FullSkill(id))
             {
                 float fp = SkillFp(id);
                 if (!Settings.SkillsFree.Value && fp > 0f)
@@ -3046,17 +3097,52 @@ namespace Eldenheim
             return true;
         }
 
-        // Elden Ring's FP for each part of a class's skill (SwordArtsParam: Spinning Slash, row 103, 6 then 12),
-        // spent as Valheim's adrenaline.
-        private static readonly Dictionary<string, float[]> SkillCosts = new Dictionary<string, float[]>
+        /// <summary>
+        /// Elden Ring's FP for a skill's action (SwordArtsParam, per button: L1, L2, R1, R2), spent as
+        /// Valheim's adrenaline. A chain's first part is the skill button's (L2), its later parts R2's
+        /// (Spinning Slash 6, then 12); a stance costs L2's (0 for Square Off), its light R1's, its heavy R2's.
+        /// </summary>
+        private static float SkillFp(ActionId id)
         {
-            { "Curved Sword", new[] { 6f, 12f } },
-            { "Beastman's Curved Sword", new[] { 6f, 12f } },
-            { "Curved Greatsword", new[] { 6f, 12f } },
-        };
+            if (id.Skill < 0 || id.Skill >= ErData.Skills.Length)
+            {
+                return 0f;
+            }
+            float[] fp = ErData.Skills[id.Skill].Fp;
+            float cost;
+            switch (id.Kind)
+            {
+                case AttackKind.SkillLight: case AttackKind.SkillLightWeak: cost = fp[2]; break;
+                case AttackKind.SkillHeavy: case AttackKind.SkillHeavyWeak: cost = fp[3]; break;
+                case AttackKind.SkillStance: cost = fp[1]; break;
+                default: cost = SimPlayer.ChainPart(id) > 1 && fp[3] >= 0f ? fp[3] : fp[1]; break;
+            }
+            return Mathf.Max(cost, 0f);
+        }
 
-        private static float SkillFp(ActionId id) =>
-            SkillCosts.TryGetValue(id.Moveset.Info.Name, out float[] fp) ? fp[SimPlayer.SkillPart(id) - 1] : 0f;
+        /// <summary>
+        /// The skill a held item plays: the F1 choice for its Valheim weapon type (Weapon Skills), its
+        /// Elden Ring class's own by default; -1 for none.
+        /// </summary>
+        private static int SkillFor(ItemDrop.ItemData item)
+        {
+            if (item == null || ErData.Skills.Length == 0)
+            {
+                return -1;
+            }
+            string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
+            string choice = key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill;
+            if (choice == Settings.NoSkill)
+            {
+                return -1;
+            }
+            if (choice != Settings.ClassDefaultSkill)
+            {
+                return ErData.SkillIndex(choice);
+            }
+            int weapon = MovesetClass(item) is string name ? Weapon(name) : -1;
+            return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
+        }
 
         /// <summary>The sim asks whether a skill's part plays in full: enough adrenaline for its FP (or SkillsFree).</summary>
         private bool SkillPaid(ActionId id) => Settings.SkillsFree.Value || _vp.GetAdrenaline() >= SkillFp(id);

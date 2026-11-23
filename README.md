@@ -133,17 +133,28 @@ backstep's attack. Milady's unique attack chain is included.
 - **Two-handing:** hold Use and press light attack (right weapon) or guard
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
-- **Weapon skills (Ashes of War):** press the skill button (F / LT) for the
-  class's skill, and again during it for its next part. So far only
-  Spinning Slash, on Curved Sword, Beastman's Curved Sword and Curved Greatsword (slower, as in
-  Elden Ring). Each part spends adrenaline the way Elden Ring spends FP
-  (6, then 12); without enough, that part plays its weaker version and
-  swings quieter, with a plain trail. A full part draws a whiter trail with a
-  sharp line at the tip, and Spinning Slash raises a ring of wind round your
-  feet. With a weapon in each hand, the off-hand one shows in its sheath
-  while the skill plays. Adrenaline comes from hitting enemies (a
-  multi-hit or power-stance attack earns one swing's worth in all; heavies
-  earn what lights do) and Valheim's blocks and dodges. With Eldenheim on, the bar shows and holds up to 100 without a
+- **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
+  weapon's skill. Chain skills (Spinning Slash, Double Slash, Sword Dance,
+  Impaling Thrust, Piercing Fang, Repeating Thrust): press again during one
+  for its next part. Stance skills (Square Off, Unsheathe, Overhead Stance):
+  hold the button to stay in the stance, then light or heavy attack for its
+  two attacks; let go to leave it. Each weapon type plays its Elden Ring
+  class's own skill (Curved Swords: Spinning Slash, Straight Swords: Square
+  Off, Thrusting Swords: Impaling Thrust, Katanas: Unsheathe, Great Katanas:
+  Overhead Stance); F1 → 5b - Weapon Skills picks another, or none. Bigger
+  weapons play Elden Ring's slower variant where it has one.
+- **FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
+  costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,
+  its heavy 8). Without enough, it plays Elden Ring's weaker version: about
+  two thirds of the damage, normal sound and trail, no extra effects. Paid
+  in full it swings louder, with a whiter trail and a sharp line at the tip;
+  Spinning Slash raises a ring of wind round your feet on each hit. With
+  something in the off hand (a weapon, shield or torch), it shows on your
+  back while a skill plays. Adrenaline comes from hitting enemies (a
+  charged heavy or guard counter earns what Valheim's best attack of that
+  weapon does, an uncharged heavy 0.7 of it, a light 0.4; a multi-hit or
+  power-stance attack shares one swing's worth) and Valheim's blocks and
+  dodges. With Eldenheim on, the bar shows and holds up to 50 without a
   trinket; a trinket keeps its own maximum and effect.
 - **Smithscript throws:** the Smithscript Dagger throws itself on every
   attack, and the Smithscript Spear, Axe and Hammer on their heavies. The

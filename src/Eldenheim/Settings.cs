@@ -49,6 +49,22 @@ namespace Eldenheim
         public static ConfigEntry<int> ParryVolume;
         public static ConfigEntry<bool> IframeDebug;
         public static ConfigEntry<bool> SkillsFree;
+
+        /// <summary>The Weapon Skills choices beside the skills themselves.</summary>
+        public const string ClassDefaultSkill = "Class default", NoSkill = "None";
+
+        /// <summary>The weapon skills, as tools/extract.py's SKILL_ROWS names them (the data file's order is its own).</summary>
+        public static readonly string[] SkillNames =
+        {
+            "Spinning Slash", "Double Slash", "Sword Dance", "Impaling Thrust", "Piercing Fang", "Repeating Thrust",
+            "Square Off", "Unsheathe", "Overhead Stance",
+        };
+
+        private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =
+            new System.Collections.Generic.Dictionary<string, ConfigEntry<string>>();
+
+        /// <summary>The skill chosen for a Valheim weapon type (a Movesets key).</summary>
+        public static string SkillChoice(string key) => Skills.TryGetValue(key, out ConfigEntry<string> e) ? e.Value : ClassDefaultSkill;
         public static ConfigEntry<string> RadialWheelButton;
         public static ConfigEntry<bool> GuardCounterSound;
         public static ConfigEntry<int> GuardCounterVolume;
@@ -77,8 +93,8 @@ namespace Eldenheim
             new[] { "Guard", "Valheim:Block", "<Gamepad>/leftShoulder", "Guard, or the left-hand attack." },
             new[] { "Crouch", "Valheim:Crouch", "<Gamepad>/leftStickPress", "Crouch (toggle)." },
             new[] { "Walk", "Valheim:ToggleWalk", "", "Walk (toggle)." },
-            new[] { "Skill", "<Keyboard>/f", "<Gamepad>/leftTrigger", "The weapon skill (Elden Ring's Ash of War, on the classes that have one: Curved Sword and Curved Greatsword's Spinning Slash); " +
-                                                                  "press again in it for its next part. Each part spends adrenaline as Elden Ring spends FP; without enough, it plays weaker. " +
+            new[] { "Skill", "<Keyboard>/f", "<Gamepad>/leftTrigger", "The weapon skill (Elden Ring's Ash of War; which one: 5b - Weapon Skills). Press again in a chain skill for its next part; " +
+                                                                  "hold for a stance skill, then light or heavy attack. Each attack spends adrenaline as Elden Ring spends FP; without enough, it plays weaker. " +
                                                                   "On the gamepad, a Valheim button on the same trigger moves: the radial wheel to RadialWheelButton, sheathing (in the layout that has it there) is off while Eldenheim plays." },
             new[] { "LockOn", "<Keyboard>/capsLock", "<Gamepad>/rightStickPress", "Lock on; with nothing to lock onto, recentre the camera (unless NoLockOnRecentre)." },
             new[] { "TwoHandModifier", "Valheim:Use", "Valheim:JoyUse", "Hold, then attack (right) or guard (left) to two-hand; held while equipping, the item goes to the left hand. " +
@@ -195,7 +211,7 @@ namespace Eldenheim
         // The F1 menu's sections, numbered so they list in this order. Those
         // marked (server) follow the server's values in multiplayer (BalanceSync).
         public const string GENERAL = "1 - General", CONTROLS = "2 - Controls", KEYBOARD = "3 - Keyboard & Mouse", GAMEPAD = "4 - Gamepad",
-            MOVESETS = "5 - Movesets", COMBAT = "6 - Combat (server)", STAMINA = "7 - Stamina & Movement (server)", VISUALS = "8 - Visuals",
+            MOVESETS = "5 - Movesets", SKILLS = "5b - Weapon Skills", COMBAT = "6 - Combat (server)", STAMINA = "7 - Stamina & Movement (server)", VISUALS = "8 - Visuals",
             SOUND = "9 - Sound", DEBUG = "Debug";
 
         private static System.Collections.Generic.Dictionary<ConfigDefinition, string> _orphans;
@@ -331,6 +347,16 @@ namespace Eldenheim
                     MovesetVersion++;
                 };
                 Moveset[m[0]] = entry;
+            }
+            int skillOrder = Movesets.Length;
+            var skillChoices = new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames).ToArray();
+            foreach (string[] m in Movesets)
+            {
+                Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
+                    "The weapon skill (Skill button) for these weapons. Class default: the one its Elden Ring class has in Elden Ring " +
+                    "(Curved Swords: Spinning Slash; Straight Swords: Square Off; Thrusting Swords: Impaling Thrust; Katanas: Unsheathe; " +
+                    "Great Katanas: Overhead Stance), or none. Any skill plays on any weapon, in its variant for the weapon's size where " +
+                    "Elden Ring has one.", new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));
             }
             ThrowSpears = Bind(c, MOVESETS, "ThrowSpears", false,
                 "Off (Elden Ring's Smithscript Spear): the spear heavy throws a spear and the one in your hand stays. " +

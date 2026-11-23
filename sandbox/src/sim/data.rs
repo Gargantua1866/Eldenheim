@@ -304,6 +304,25 @@ pub enum AttackKind {
     Skill2,
     Skill1Weak,
     Skill2Weak,
+    Skill3,
+    Skill3Weak,
+    /// A held skill's stance: entering it, held, let go; and the light and
+    /// heavy attacks from it (`Weak`: too little FP).
+    SkillStance,
+    SkillLoop,
+    SkillStanceEnd,
+    SkillLight,
+    SkillLightWeak,
+    SkillHeavy,
+    SkillHeavyWeak,
+}
+
+/// A weapon skill (Eldenheim): its name, whether it is a held stance, and
+/// Elden Ring's FP per button (L1, L2, R1, R2; -1 none).
+pub struct SkillInfo {
+    pub name: &'static str,
+    pub stance: bool,
+    pub fp: [i16; 4],
 }
 
 impl AttackKind {

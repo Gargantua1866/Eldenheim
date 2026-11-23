@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import hkanim
 import paths
 from erfmt import open_bnd
-from extract import BASE, REACTIONS, SWAPS, Source, blend_frames, gather
+from extract import BASE, REACTIONS, SWAPS, Source, blend_frames, gather, skill_clips
 from skel import fk, qrot
 
 SRC = paths.er_files() / "chr"
@@ -101,6 +101,7 @@ def wanted_clips(src, gathered=None):
     wanted = [(file, anim_id) for file, anim_id in wanted if src.hkx_name(file, anim_id)]
     wanted += [(file, anim_id) for *_rest, file, anim_id in attacks]
     wanted += [(file, anim_id) for *_rest, file, anim_id in air]
+    wanted += skill_clips(src)
     return list(dict.fromkeys(wanted))
 
 

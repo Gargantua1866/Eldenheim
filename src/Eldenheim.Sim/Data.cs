@@ -27,6 +27,7 @@ namespace Eldenheim.Sim
         PairedJumpLand, PairedJumpLandShort, Feint1, Feint2,
         // The weapon skill: its two parts, and their copies for too little FP.
         Skill1, Skill2, Skill1Weak, Skill2Weak,
+        Skill3, Skill3Weak, SkillStance, SkillLoop, SkillStanceEnd, SkillLight, SkillLightWeak, SkillHeavy, SkillHeavyWeak,
     }
 
     public static class Consts
@@ -80,6 +81,14 @@ namespace Eldenheim.Sim
         public float Attack;
         public float Weight;
         public byte[] Stance;
+    }
+
+    /// <summary>A weapon skill: its name, whether it is a held stance, Elden Ring's FP per button (L1, L2, R1, R2; -1 none).</summary>
+    public class SkillInfo
+    {
+        public string Name;
+        public bool Stance;
+        public float[] Fp;
     }
 
     public class SwapDef
@@ -296,7 +305,10 @@ namespace Eldenheim.Sim
         public static ActionId Hurt(HurtLevel l, Dir d) => new ActionId(ActionTag.Hurt, (byte)l, (byte)d);
 
         public bool IsAttack => Tag == ActionTag.Attack;
-        public Moveset Moveset => new Moveset(A, B != 0);
+        public Moveset Moveset => new Moveset(A, B == 1);
+        /// <summary>A weapon skill's action (B = 2 + its index in ErData.Skills), or -1.</summary>
+        public int Skill => Tag == ActionTag.Attack && B >= 2 ? B - 2 : -1;
+        public static ActionId SkillAction(int weapon, int skill, AttackKind k) => new ActionId(ActionTag.Attack, (byte)weapon, (byte)(2 + skill), (byte)k);
         public AttackKind Kind => (AttackKind)C;
         public bool IsRollLike => Tag == ActionTag.Roll || Tag == ActionTag.CrouchRoll;
 
@@ -373,7 +385,7 @@ namespace Eldenheim.Sim
                 case ActionTag.LandStrafe:
                     return $"{Tag}({(Dir)A})";
                 case ActionTag.Attack:
-                    return $"Attack({(A < ErData.Weapons.Length ? ErData.Weapons[A].Name : A.ToString())}{(B != 0 ? " 2H" : "")}, {(AttackKind)C})";
+                    return $"Attack({(A < ErData.Weapons.Length ? ErData.Weapons[A].Name : A.ToString())}{(B == 1 ? " 2H" : B >= 2 && B - 2 < ErData.Skills.Length ? " " + ErData.Skills[B - 2].Name : "")}, {(AttackKind)C})";
                 case ActionTag.Hurt:
                     return $"Hurt({(HurtLevel)A}, {(Dir)B})";
                 default:

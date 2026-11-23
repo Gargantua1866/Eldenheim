@@ -28,6 +28,7 @@ KINDS = [
     "LeftLight4", "LeftLight5", "LeftLight6", "PairedLight1", "PairedLight2", "PairedLight3", "PairedLight4",
     "PairedLight5", "PairedLight6", "PairedRun", "PairedRoll", "PairedBackstep", "PairedJumpLand",
     "PairedJumpLandShort", "Feint1", "Feint2", "Skill1", "Skill2", "Skill1Weak", "Skill2Weak",
+    "Skill3", "Skill3Weak", "SkillStance", "SkillLoop", "SkillStanceEnd", "SkillLight", "SkillLightWeak", "SkillHeavy", "SkillHeavyWeak",
 ]
 ENUMS = {"Load": LOADS, "Dir": DIRS, "HurtLevel": LEVELS, "JumpKind": JUMPS, "SwapKind": SWAPS, "AttackKind": KINDS}
 
@@ -219,7 +220,7 @@ def all_base():
 def export(text):
     o = Out()
     o.b += b"EHDT"
-    o.u32(6)  # 6: the skill button's window after the left one (see simtrace)
+    o.u32(7)  # 7: skills, keyed weapon, 2 + skill, kind, and their table at the end (see simtrace)
     for name in ("WALK_SPEED", "RUN_SPEED", "RUN_BACK_SPEED", "RUN_SIDE_SPEED", "SPRINT_SPEED", "CROUCH_WALK_SPEED",
                  "CROUCH_RUN_SPEED", "MAX_HP", "MAX_STAMINA"):
         o.f32(float(const(text, name)))
@@ -245,6 +246,15 @@ def export(text):
                 d = attack.get((float(w), two, k))
                 if d is not None:
                     actions.append(([12, w, two, k], d))
+    skill = func_body(text, "skill")
+    start = text.index("pub const SKILLS: &[SkillInfo] = &[") + len("pub const SKILLS: &[SkillInfo] = ")
+    skills = Parser(text[start:text.index("\n];", start) + 2]).value()
+    for w in range(len(weapons)):
+        for s in range(len(skills)):
+            for k in range(len(KINDS)):
+                d = skill.get((float(w), float(s), k))
+                if d is not None:
+                    actions.append(([12, w, 2 + s, k], d))
     o.u32(len(actions))
     for key, d in actions:
         for b in key:
@@ -273,6 +283,17 @@ def export(text):
         o.str(s["end"])
         for f in ("start_len", "end_len", "apply", "free_from"):
             o.f32(s[f])
+    o.u32(len(skills))
+    for s in skills:
+        o.str(s["name"])
+        o.u8(s["stance"])
+        for v in s["fp"]:
+            o.f32(v)
+    start = text.index("pub const DEFAULT_SKILLS: &[i8] = ") + len("pub const DEFAULT_SKILLS: &[i8] = ")
+    defaults = Parser(text[start:text.index(";", start)]).value()
+    o.u32(len(defaults))
+    for d in defaults:
+        o.u8(int(d) & 0xFF)
     print("data: %d actions, %d air attacks, %d weapons" % (len(actions), len(airs), len(weapons)), file=sys.stderr)
     return bytes(o.b)
 

@@ -154,16 +154,57 @@ WEAPONS = [
 # their attacks' bullets (TAE event 2) become hits flagged as throws, which a
 # host that can launch projectiles (Eldenheim) fires. Other classes' bullets
 # are effects (the hand-to-hand arts' gusts) and stay out.
-# Weapon skills by class: (TAE file, animation id) per part. A skill's file is
-# a(600 + SwordArtsParam swordArtsTypeNew): Spinning Slash (row 103, type 3)
-# is a603, its attacks the "[AOW] Spinning Slash" AtkParam rows. Each class
-# family has its own pair (40000/40010 light weapons; 40200/40210 the
-# greatsword grip; 40300 polearms, 42400 twinblades, not used yet), and each
-# part a copy 5 on for too little FP (weaker attack rows).
-SKILLS = {
-    name: {"Skill1": ("a603", base), "Skill2": ("a603", base + 10), "Skill1Weak": ("a603", base + 5), "Skill2Weak": ("a603", base + 15)}
-    for name, base in (("Curved Sword", 40000), ("Beastman's Curved Sword", 40000), ("Curved Greatsword", 40200))
-}
+# Weapon skills (Eldenheim): (name, SwordArtsParam row, layout). A skill's
+# file is a(600 + the row's type, its u16 at byte 24): Spinning Slash (row
+# 103, type 3) is a603, its attacks the "[AOW] Spinning Slash" AtkParam rows
+# (judges 3000 on: see Source.judge). "chain": parts 40000, 40010, 40020, each
+# pressed during the last (the follow-up window, ChrActionFlag 103); "stance":
+# held, 40050 enters it, 40051 loops while held, 40053 lets go, and a light or
+# heavy press in it plays 40060 or 40070. Each attack has a copy 5 on for too
+# little FP (weaker attack rows).
+SKILL_ROWS = [
+    ("Spinning Slash", 103, "chain"),
+    ("Double Slash", 112, "chain"),
+    ("Sword Dance", 124, "chain"),
+    ("Impaling Thrust", 101, "chain"),
+    ("Piercing Fang", 102, "chain"),
+    ("Repeating Thrust", 109, "chain"),
+    ("Square Off", 115, "stance"),
+    ("Unsheathe", 114, "stance"),
+    ("Overhead Stance", 4110, "stance"),
+]
+CHAIN_PARTS = [("Skill1", 0), ("Skill1Weak", 5), ("Skill2", 10), ("Skill2Weak", 15), ("Skill3", 20), ("Skill3Weak", 25)]
+STANCE_PARTS = [("SkillStance", 50), ("SkillLoop", 51), ("SkillStanceEnd", 53), ("SkillLight", 60), ("SkillLightWeak", 65),
+                ("SkillHeavy", 70), ("SkillHeavyWeak", 75)]
+# Each chain skill has a variant per family of weapon (chosen in the game's
+# own code, GetSwordArtsDiffCategory, so not readable from the files): +200
+# the greatsword grip (Spinning Slash's curved greatsword hits at frame 26, not
+# 18), +300 a polearm's grip, +2400 twinblades; others the base. ESTIMATED by
+# category from the grips; a family the skill lacks plays the base.
+SKILL_FAMILY = {36: 300, 37: 300, 38: 300, 50: 300, 25: 200, 26: 200, 31: 200, 32: 200, 35: 200, 39: 200, 40: 200, 61: 200, 24: 2400}
+# No skills: torches, claws, fists, whips, the shield, throwing blades, hand-to-hand arts, beast claws.
+NO_SKILLS = {21, 22, 42, 43, 48, 53, 55, 62}
+
+
+def skill_parts(src, row, layout, category):
+    """(kind, file, anim id) of a skill's parts for a weapon category."""
+    file = "a%d" % (600 + struct.unpack_from("<H", src.arts[row], 24)[0])
+    off = SKILL_FAMILY.get(category, 0) if layout == "chain" else 0
+    if src.anim(file, 40000 + off) is None:
+        off = 0
+    out = []
+    for kind, d in CHAIN_PARTS if layout == "chain" else STANCE_PARTS:
+        anim_id = 40000 + off + d
+        if src.anim(file, anim_id) is not None and src.hkx_name(file, anim_id) is not None:
+            out.append((kind, file, anim_id))
+    return out
+
+
+def skill_clips(src):
+    """Every skill clip any class plays (for the animation baker)."""
+    cats = {src.weapon(row)["category"] for _name, row in WEAPONS} - NO_SKILLS
+    return list(dict.fromkeys((f, a) for _n, row, layout in SKILL_ROWS for c in sorted(cats) for _k, f, a in skill_parts(src, row, layout, c)))
+
 
 THROWS = ("Smithscript Spear", "Smithscript Hammer", "Smithscript Axe", "Smithscript Dagger", "Spear of the Impaler")
 DEFAULT_WEAPON = "Longsword"
@@ -460,6 +501,7 @@ class Source:
         self.behavior = param.rows("BehaviorParam_PC")
         self.atk = param.rows("AtkParam_Pc")
         self.weapons = param.rows("EquipParamWeapon")
+        self.arts = param.rows("SwordArtsParam")
         self.bullets = None
         self.skeleton = None
 
@@ -591,6 +633,8 @@ class Source:
             # Greatsword and Inseparable Sword 128).
             # spAtkcategory, a u16 (Rakshasa's Great Katana: 953).
             "alt": struct.unpack_from("<H", row, 0xEE)[0],
+            # Its own weapon skill (swordArtsParamId).
+            "skill_row": struct.unpack_from("<i", row, 408)[0],
         }
 
     def judge(self, variation, judge_id):
@@ -599,8 +643,9 @@ class Source:
         capsule, whether it sits on the left-hand weapon, the dummy point the
         capsule is anchored on)."""
         # Weapons without their own rows fall back to their class's. Skills'
-        # judges (3000 on) are rows of their own: Spinning Slash's 3220 is 300000220.
-        rows = [300000000 + judge_id - 3000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
+        # judges (3000 on) are rows of their own: Spinning Slash's 3220 is
+        # 300000220, Shadow of the Erdtree's 6060 (Overhead Stance) 600000060.
+        rows = [judge_id // 3000 * 300000000 + judge_id % 3000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
         for row_id in rows:
             row = self.behavior.get(row_id)
             if row is not None:
@@ -985,12 +1030,6 @@ def gather(src):
                 blade = src.strike_blade(weapon["file"], AIR_PAIRED, start, end, left_handed("Paired", judge, got[5]), weapon["blade"], got[6])
                 air.append((index, False, "paired", start, end, got[0], got[4], blade, 0, weapon["file"], AIR_PAIRED))
                 break
-    # Weapon skills (one-handed ids: they play the same however the weapon is held).
-    for index, weapon in enumerate(weapons):
-        for kind, (file, anim_id) in SKILLS.get(weapon["name"], {}).items():
-            literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"])
-            if literal:
-                attacks.append((index, False, kind, literal, file, anim_id))
     return weapons, attacks, air
 
 
@@ -1007,7 +1046,7 @@ def main():
         "//! AtkParam_Pc.",
         "",
         "use super::data::{",
-        "    ActionDef, ActionId, AirAttackDef, AttackKind, Dir, Hit, HurtLevel, JumpKind, Load, SwapDef, SwapKind,",
+        "    ActionDef, ActionId, AirAttackDef, AttackKind, Dir, Hit, HurtLevel, JumpKind, Load, SkillInfo, SwapDef, SwapKind,",
         "    WeaponInfo, NEVER,",
         "};",
         "",
@@ -1060,6 +1099,33 @@ def main():
     for index, two_hand, kind, literal, _file, _anim_id in attacks:
         out.append("        (%d, %s, %s) => %s," % (index, str(two_hand).lower(), kind, literal))
     out += ["        _ => return None,", "    })", "}", ""]
+
+    # Weapon skills, for every class that can have one (Eldenheim plays them; the sandbox doesn't).
+    rows = [row for _n, row, _l in SKILL_ROWS]
+    defaults = [rows.index(w["skill_row"]) if w["skill_row"] in rows and w["category"] not in NO_SKILLS else -1 for w in weapons]
+    out += ["/// Weapon skills: name, held stance or not, Elden Ring's FP per button (L1, L2, R1, R2; -1 none).", "pub const SKILLS: &[SkillInfo] = &["]
+    for name, row, layout in SKILL_ROWS:
+        out.append('    SkillInfo { name: "%s", stance: %s, fp: [%d, %d, %d, %d] },' % (name, str(layout == "stance").lower(), *struct.unpack_from("<4h", src.arts[row], 16)))
+    out += ["];", "/// Each weapon class's own skill (an index into SKILLS; -1: none).",
+            "pub const DEFAULT_SKILLS: &[i8] = &[%s];" % ", ".join(str(d) for d in defaults), ""]
+    out += [
+        "#[rustfmt::skip]",
+        "pub fn skill(weapon: usize, skill: usize, kind: AttackKind) -> Option<ActionDef> {",
+        "    use AttackKind::*;",
+        "    Some(match (weapon, skill, kind) {",
+    ]
+    skills = 0
+    for index, weapon in enumerate(weapons):
+        if weapon["category"] in NO_SKILLS:
+            continue
+        for s_index, (_name, row, layout) in enumerate(SKILL_ROWS):
+            for kind, file, anim_id in skill_parts(src, row, layout, weapon["category"]):
+                literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"])
+                if literal:
+                    out.append("        (%d, %d, %s) => %s," % (index, s_index, kind, literal))
+                    skills += 1
+    out += ["        _ => return None,", "    })", "}", ""]
+    print("skills:", skills, "actions;", ", ".join("%s %s" % (w["name"], SKILL_ROWS[d][0]) for w, d in zip(weapons, defaults) if d >= 0))
 
     out += [
         "/// Jump attacks while still in the air.",

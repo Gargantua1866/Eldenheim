@@ -744,7 +744,7 @@ namespace Eldenheim.Sim
                 {
                     Buffer = PairedOnLight && Paired() ? Req.Left : Req.Light;
                 }
-                if (inp.Skill.Pressed && !inAir && SkillOf(1, out _))
+                if (inp.Skill.Pressed && !inAir && Skill >= 0)
                 {
                     Buffer = Req.Skill;
                 }
@@ -817,7 +817,7 @@ namespace Eldenheim.Sim
                             attack = Pick(AttackKind.RunHeavy, AttackKind.Heavy1Charge);
                             break;
                         case Req.Skill:
-                            attack = SkillOf(1, out ActionId first) ? first : (ActionId?)null;
+                            attack = SkillStart();
                             break;
                         case Req.Heavy when GuardCounterReady():
                             attack = Pick(AttackKind.GuardCounter, AttackKind.Heavy1Charge);
@@ -1035,6 +1035,23 @@ namespace Eldenheim.Sim
                 }
             }
 
+            // A held skill's stance: held on, it loops; let go (once entered), it ends.
+            // A light or heavy press in it plays the stance's attacks instead (NextLight/NextHeavy).
+            if (InStance(a.Id) && Buffer != Req.Light && Buffer != Req.Heavy)
+            {
+                bool over = a.F >= def.Total;
+                if (!inp.Skill.Held && (a.Id.Kind == AttackKind.SkillLoop || over) && HasSkill(AttackKind.SkillStanceEnd))
+                {
+                    Start(SkillId(AttackKind.SkillStanceEnd));
+                    return false;
+                }
+                if (inp.Skill.Held && over && HasSkill(AttackKind.SkillLoop))
+                {
+                    Start(SkillId(AttackKind.SkillLoop));
+                    return false;
+                }
+            }
+
             bool fixedFacing = target.HasValue && (a.Id.IsRollLike || a.Id.Tag == ActionTag.Backstep);
             if (a.Id.Tag == ActionTag.Jump && a.F <= JumpTurnFrames && hasWish && !target.HasValue)
             {
@@ -1124,7 +1141,7 @@ namespace Eldenheim.Sim
                                 return false;
                             case Req.Light: next = NextLight(a.Id, a.F); break;
                             case Req.Heavy: next = NextHeavy(a.Id, a.F); break;
-                            case Req.Skill: next = SkillOf(SkillPart(a.Id) == 1 ? 2 : 1, out ActionId s) ? s : (ActionId?)null; break;
+                            case Req.Skill: next = NextSkill(a.Id); break;
                             default: next = NextLeft(a.Id, a.F); break;
                         }
                         if (next is ActionId n)
@@ -1608,6 +1625,10 @@ namespace Eldenheim.Sim
 
         private ActionId? NextLight(ActionId from, float f)
         {
+            if (InStance(from) && SkillAct(AttackKind.SkillLight, AttackKind.SkillLightWeak) is ActionId stanceLight)
+            {
+                return stanceLight;
+            }
             // The attack's own say first (Milady's chains).
             int swing = from.Def().LightAt(f);
             if (swing != 0)
@@ -1694,33 +1715,74 @@ namespace Eldenheim.Sim
             return PickLeft(new[] { paired, AttackKind.PairedLight1 }, new[] { single, AttackKind.LeftLight1 });
         }
 
-        /// <summary>A skill action's part (1 or 2), or 0.</summary>
-        public static int SkillPart(ActionId id) =>
-            !id.IsAttack ? 0 : id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill1Weak ? 1 : id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill2Weak ? 2 : 0;
+        /// <summary>Eldenheim: the weapon skill in hand (an index into ErData.Skills), -1 for none. The host sets it.</summary>
+        public int Skill = -1;
 
-        /// <summary>
-        /// The weapon skill's part (1 or 2) for the moveset in hand: its full one if the
-        /// host's FP pays (SkillPaid), else its weaker copy. Skills are one-handed data:
-        /// they play the same however the weapon is held.
-        /// </summary>
-        private bool SkillOf(int part, out ActionId id)
+        /// <summary>A weapon skill's action.</summary>
+        public static bool IsSkill(ActionId id) => id.Skill >= 0;
+
+        /// <summary>A skill's attack paid for in full (its FP): not a weak copy, nor a stance's own moves.</summary>
+        public static bool FullSkill(ActionId id) =>
+            id.Skill >= 0 && (id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill3
+                              || id.Kind == AttackKind.SkillLight || id.Kind == AttackKind.SkillHeavy);
+
+        /// <summary>A chain skill's part (1-3), or 0.</summary>
+        public static int ChainPart(ActionId id) =>
+            id.Skill < 0 ? 0 : id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill1Weak ? 1
+            : id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill2Weak ? 2 : id.Kind == AttackKind.Skill3 || id.Kind == AttackKind.Skill3Weak ? 3 : 0;
+
+        /// <summary>In a held skill's stance (entering it or holding it).</summary>
+        public static bool InStance(ActionId id) => id.Skill >= 0 && (id.Kind == AttackKind.SkillStance || id.Kind == AttackKind.SkillLoop);
+
+        private bool Stance => Skill >= 0 && Skill < ErData.Skills.Length && ErData.Skills[Skill].Stance;
+
+        // Skills are one-handed data: they play the same however the weapon is held.
+        private ActionId SkillId(AttackKind k) => ActionId.SkillAction(Moveset().Weapon, Skill, k);
+
+        private bool HasSkill(AttackKind k) => Skill >= 0 && ErData.Action(SkillId(k)) != null;
+
+        /// <summary>The skill's action: in full if the host's FP pays (SkillPaid), else its weaker copy; null if it has none.</summary>
+        private ActionId? SkillAct(AttackKind full, AttackKind weak)
         {
-            var m = new Moveset(Moveset().Weapon, false);
-            AttackKind full = part == 1 ? AttackKind.Skill1 : AttackKind.Skill2, weak = part == 1 ? AttackKind.Skill1Weak : AttackKind.Skill2Weak;
-            id = ActionId.Attack(m, full);
-            if (!m.Has(full))
+            if (!HasSkill(full))
             {
-                return false;
+                return null;
             }
-            if (SkillPaid != null && m.Has(weak) && !SkillPaid(id))
+            ActionId id = SkillId(full);
+            if (weak != full && SkillPaid != null && HasSkill(weak) && !SkillPaid(id))
             {
-                id = ActionId.Attack(m, weak);
+                id = SkillId(weak);
             }
-            return true;
+            return id;
+        }
+
+        private ActionId? SkillStart() => Stance ? SkillAct(AttackKind.SkillStance, AttackKind.SkillStance) : SkillAct(AttackKind.Skill1, AttackKind.Skill1Weak);
+
+        /// <summary>The skill button in an action: a chain's next part (after its last, the first again); a stance ignores it.</summary>
+        private ActionId? NextSkill(ActionId from)
+        {
+            if (InStance(from))
+            {
+                return null;
+            }
+            int part = from.Skill == Skill ? ChainPart(from) : 0;
+            if (part == 1 && HasSkill(AttackKind.Skill2))
+            {
+                return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
+            }
+            if (part == 2 && HasSkill(AttackKind.Skill3))
+            {
+                return SkillAct(AttackKind.Skill3, AttackKind.Skill3Weak);
+            }
+            return SkillStart();
         }
 
         private ActionId? NextHeavy(ActionId from, float f)
         {
+            if (InStance(from) && SkillAct(AttackKind.SkillHeavy, AttackKind.SkillHeavyWeak) is ActionId stanceHeavy)
+            {
+                return stanceHeavy;
+            }
             if (GuardCounterReady())
             {
                 return Pick(AttackKind.GuardCounter, AttackKind.Heavy1Charge);

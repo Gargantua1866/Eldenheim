@@ -148,7 +148,7 @@ const SWAPS: [SwapKind; 6] = [
     SwapKind::ToTwoHandRight, SwapKind::ToTwoHandLeft, SwapKind::ToOneHandFromRight, SwapKind::ToOneHandFromLeft,
     SwapKind::NextWeapon, SwapKind::NextLeft,
 ];
-const KINDS: [AttackKind; 43] = {
+const KINDS: [AttackKind; 52] = {
     use AttackKind::*;
     [
         Light1, Light2, Light3, Light4, Light5, Light6, RunLight, RunHeavy, RollAttack, CrouchAttack, BackstepAttack,
@@ -156,6 +156,7 @@ const KINDS: [AttackKind; 43] = {
         JumpHeavyLandShort, LeftLight1, LeftLight2, LeftLight3, LeftLight4, LeftLight5, LeftLight6, PairedLight1,
         PairedLight2, PairedLight3, PairedLight4, PairedLight5, PairedLight6, PairedRun, PairedRoll, PairedBackstep,
         PairedJumpLand, PairedJumpLandShort, Feint1, Feint2, Skill1, Skill2, Skill1Weak, Skill2Weak,
+        Skill3, Skill3Weak, SkillStance, SkillLoop, SkillStanceEnd, SkillLight, SkillLightWeak, SkillHeavy, SkillHeavyWeak,
     ]
 };
 
@@ -212,7 +213,8 @@ fn export_data(path: &str) {
     // 4: so does each air attack; each action ends with its guard window.
     // 5: then its next-attack windows (light: from, to, swing; heavy: from, to).
     // 6: the skill button's window, after the left-hand one.
-    o.u32(6);
+    // 7: skills (Attack actions keyed weapon, 2 + skill, kind), and their table at the end.
+    o.u32(7);
     for v in [
         extracted::WALK_SPEED, extracted::RUN_SPEED, extracted::RUN_BACK_SPEED, extracted::RUN_SIDE_SPEED,
         extracted::SPRINT_SPEED, extracted::CROUCH_WALK_SPEED, extracted::CROUCH_RUN_SPEED, extracted::MAX_HP,
@@ -233,25 +235,34 @@ fn export_data(path: &str) {
         o.u8(w.stance[1]);
     }
 
-    let mut actions: Vec<(ActionId, ActionDef)> = vec![];
+    let mut actions: Vec<([u8; 4], ActionDef)> = vec![];
     for id in all_base() {
         if let Some(d) = extracted::base(id) {
-            actions.push((id, d));
+            actions.push((key(id), d));
         }
     }
     for w in 0..WEAPONS.len() {
         for two in [false, true] {
             for k in KINDS {
                 if let Some(d) = extracted::attack(w, two, k) {
-                    actions.push((ActionId::Attack(Moveset { weapon: w as u8, two_hand: two }, k), d));
+                    actions.push((key(ActionId::Attack(Moveset { weapon: w as u8, two_hand: two }, k)), d));
+                }
+            }
+        }
+    }
+    for w in 0..WEAPONS.len() {
+        for s in 0..extracted::SKILLS.len() {
+            for k in KINDS {
+                if let Some(d) = extracted::skill(w, s, k) {
+                    actions.push(([12, w as u8, 2 + s as u8, k as u8], d));
                 }
             }
         }
     }
     o.u32(actions.len() as u32);
-    for (id, d) in &actions {
-        for b in key(*id) {
-            o.u8(b);
+    for (k, d) in &actions {
+        for b in k {
+            o.u8(*b);
         }
         o.action(d);
     }
@@ -284,6 +295,18 @@ fn export_data(path: &str) {
         for v in [s.start_len, s.end_len, s.apply, s.free_from] {
             o.f32(v);
         }
+    }
+    o.u32(extracted::SKILLS.len() as u32);
+    for s in extracted::SKILLS {
+        o.str(s.name);
+        o.u8(s.stance as u8);
+        for v in s.fp {
+            o.f32(v as f32);
+        }
+    }
+    o.u32(extracted::DEFAULT_SKILLS.len() as u32);
+    for &d in extracted::DEFAULT_SKILLS {
+        o.u8(d as u8);
     }
     o.0.flush().unwrap();
     eprintln!("data: {} actions, {} air attacks, {} weapons", actions.len(), airs.len(), WEAPONS.len());

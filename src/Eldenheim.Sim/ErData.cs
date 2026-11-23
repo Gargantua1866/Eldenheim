@@ -16,7 +16,12 @@ namespace Eldenheim.Sim
         public static int DEFAULT_WEAPON, SHIELD, FIST, TORCH;
         public static WeaponInfo[] Weapons;
         public static SwapDef[] Swaps;
+        /// <summary>Weapon skills, and each weapon class's own (an index into Skills, -1 none).</summary>
+        public static SkillInfo[] Skills = new SkillInfo[0];
+        public static int[] DefaultSkills = new int[0];
         public static bool Loaded;
+
+        public static int SkillIndex(string name) => System.Array.FindIndex(Skills, s => s.Name == name);
 
         private static readonly Dictionary<int, ActionDef> Actions = new Dictionary<int, ActionDef>();
         private static readonly Dictionary<int, AirAttackDef> Airs = new Dictionary<int, AirAttackDef>();
@@ -38,9 +43,9 @@ namespace Eldenheim.Sim
         {
             using (var r = new BinaryReader(File.OpenRead(path)))
             {
-                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHDT" || r.ReadUInt32() != 6)
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHDT" || r.ReadUInt32() != 7)
                 {
-                    throw new IOException("not an eldenheim_data.bin of version 6: make the data again (EldenheimSetup, or the README's steps)");
+                    throw new IOException("not an eldenheim_data.bin of version 7: make the data again (EldenheimSetup, or the README's steps)");
                 }
                 WALK_SPEED = r.ReadSingle();
                 RUN_SPEED = r.ReadSingle();
@@ -107,6 +112,18 @@ namespace Eldenheim.Sim
                         Apply = r.ReadSingle(),
                         FreeFrom = r.ReadSingle(),
                     };
+                }
+
+                Skills = new SkillInfo[r.ReadUInt32()];
+                for (int i = 0; i < Skills.Length; i++)
+                {
+                    Skills[i] = new SkillInfo { Name = Str(r), Stance = r.ReadByte() != 0, Fp = new[] { r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle() } };
+                }
+                DefaultSkills = new int[r.ReadUInt32()];
+                for (int i = 0; i < DefaultSkills.Length; i++)
+                {
+                    byte d = r.ReadByte();
+                    DefaultSkills[i] = d == 255 ? -1 : d;
                 }
             }
             Loaded = true;

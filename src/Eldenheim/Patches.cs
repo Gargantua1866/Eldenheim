@@ -343,14 +343,14 @@ namespace Eldenheim
 
         /// <summary>
         /// Weapon skills spend adrenaline as Elden Ring's FP: with Eldenheim on, the local player has
-        /// a bar of 100 without a trinket (Valheim's is 0 then, so it neither fills nor shows). A
+        /// a bar of 50 without a trinket (Valheim's is 0 then, so it neither fills nor shows). A
         /// trinket's own maximum, and its effect when the bar fills, are left as they are.
         /// </summary>
         private static void MaxAdrenaline(Player __instance, ref float __result)
         {
             if (__result <= 0f && Settings.Enabled.Value && (object)__instance == Player.m_localPlayer)
             {
-                __result = 100f;
+                __result = 50f;
             }
         }
 
