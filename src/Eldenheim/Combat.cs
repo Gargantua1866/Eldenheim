@@ -199,7 +199,11 @@ namespace Eldenheim
                     continue;
                 }
                 ActiveHit hit = p.WindowHit(i);
-                if (hit != null)
+                if (hit != null && hits[i].Throw == 3)
+                {
+                    SkillBullet(vp, p, hit, i, hand == Swinging.Left ? left : right, log);
+                }
+                else if (hit != null)
                 {
                     Window(vp, p, hit, i, hand, right, left, log);
                 }
@@ -276,7 +280,7 @@ namespace Eldenheim
                 return (index == 0 || index == 15 || index == 16) && air.Def.Throw != 0;
             }
             Hit[] hits = p.State == StateKind.Act && p.Act.Id.IsAttack ? p.Act.Id.Def().Hits : null;
-            return hits != null && index < hits.Length && hits[index].Throw != 0;
+            return hits != null && index < hits.Length && (hits[index].Throw == 1 || hits[index].Throw == 2);
         }
 
         /// <summary>An attack that ends in a throw: a sledge's slam waits for it to land.</summary>
@@ -286,7 +290,7 @@ namespace Eldenheim
             {
                 return air.Def.Throw != 0;
             }
-            return p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Def().Hits.Any(h => h.Throw != 0);
+            return p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Def().Hits.Any(h => h.Throw == 1 || h.Throw == 2);
         }
 
         /// <summary>
@@ -311,7 +315,7 @@ namespace Eldenheim
             bool right = false, left = false;
             foreach (Hit h in p.Act.Id.Def().Hits)
             {
-                if (h.Throw != 0 && p.Act.F >= h.From && p.Act.F < h.From + ThrowReturnFrames)
+                if ((h.Throw == 1 || h.Throw == 2) && p.Act.F >= h.From && p.Act.F < h.From + ThrowReturnFrames)
                 {
                     right |= h.Throw == 1;
                     left |= h.Throw == 2;
@@ -722,7 +726,7 @@ namespace Eldenheim
             (special ?? attack)?.m_hitEffect.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID());
 
             Skills.SkillType skill = weapon.m_shared.m_skillType;
-            float factor = vp.GetRandomSkillFactor(skill) * (thrown?.Motion ?? MotionScale(p, hit)) * Settings.DamageScale.Value;
+            float factor = vp.GetRandomSkillFactor(skill) * (thrown?.Motion ?? MotionScale(p, hit)) * Settings.DamageScale.Value * BoostNow();
             var data = new HitData
             {
                 m_toolTier = (short)weapon.m_shared.m_toolTier,
@@ -803,6 +807,80 @@ namespace Eldenheim
             AttackKind k = p.AirAttackState.HasValue ? SimPlayer.LandingOf(p.AirAttackState.Value) : p.State == StateKind.Act ? p.Act.Id.Kind : AttackKind.Light1;
             float share = Charged(p) || k == AttackKind.GuardCounter ? 1f : Heavy(p) ? 0.7f : 0.4f;
             vp.AddAdrenaline(Mathf.Round(most * share * 10f) / 10f * _adrenalineMult * _share);
+        }
+
+        /// <summary>
+        /// Where a skill's bullet strikes (Elden Ring launches a bullet; here it is one strike over an
+        /// area, at its frame): round the player (radius, length 0: Storm Stomp's blast, the storms'
+        /// winds) or a line ahead (wind blades, the palm's blast). Metres, ESTIMATED from the skills' looks.
+        /// </summary>
+        /// Others (Phantom Slash's phantom: not made yet) strike nothing.
+        public static bool BulletShape(string skill, out float radius, out float length)
+        {
+            switch (skill)
+            {
+                case "Storm Blade": radius = 0.8f; length = 8f; break;
+                case "Vacuum Slice": radius = 1f; length = 10f; break;
+                case "Palm Blast": radius = 1.5f; length = 5f; break;
+                case "Stormcaller": radius = 3.5f; length = 0f; break;
+                case "Storm Stomp": case "Storm Assault": radius = 4f; length = 0f; break;
+                default: radius = length = 0f; return false;
+            }
+            return true;
+        }
+
+        /// <summary>A skill's bullet window: its area struck once (Storm Stomp: barely any damage, a great deal of stagger).</summary>
+        private void SkillBullet(VPlayer vp, SimPlayer p, ActiveHit hit, int index, Blade blade, List<string> log)
+        {
+            if (_struck.ContainsKey(index) || p.Act.Id.Skill < 0)
+            {
+                return;
+            }
+            _struck[index] = new HashSet<GameObject>();
+            string skill = ErData.Skills[p.Act.Id.Skill].Name;
+            if (!BulletShape(skill, out float radius, out float length))
+            {
+                return;
+            }
+            Vector3 a = vp.transform.position + Vector3.up * 0.9f, b = a + vp.transform.forward * length;
+            ActiveHit strike = skill == "Storm Stomp"
+                ? new ActiveHit { Attack = hit.Attack, Mv = hit.Mv, GuardDamage = hit.GuardDamage * 6f, Stop = hit.Stop, Radius = hit.Radius }
+                : hit;
+            _hitThisWindow.Clear();
+            float stop = hit.Stop * Consts.HIT_STOP_SCALE;
+            int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+            for (int c = 0; c < n; c++)
+            {
+                Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log);
+            }
+            _struck[index].UnionWith(_hitThisWindow);
+        }
+
+        // Determination, Royal Knight's Resolve: the next attack (every hit of the next action that
+        // strikes) hits harder, if it comes within 10 s (their SpEffects' duration).
+        private float _boost = 1f, _boostUntil;
+        private int _boostSerial = -1;
+
+        public void Boost(float mult)
+        {
+            _boost = mult;
+            _boostUntil = Time.time + 10f;
+            _boostSerial = -1;
+        }
+
+        private float BoostNow()
+        {
+            if (_boost <= 1f)
+            {
+                return 1f;
+            }
+            if (_boostSerial >= 0 ? _boostSerial != _actSerial : Time.time > _boostUntil)
+            {
+                _boost = 1f;
+                return 1f;
+            }
+            _boostSerial = _actSerial;
+            return _boost;
         }
 
         // A window's first contact (anything solid, the ground too), and the windows that slammed this swing.

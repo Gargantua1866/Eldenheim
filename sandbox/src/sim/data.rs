@@ -315,6 +315,11 @@ pub enum AttackKind {
     SkillLightWeak,
     SkillHeavy,
     SkillHeavyWeak,
+    /// Wild Strikes' striking loop, too little FP; a charged skill's finish
+    /// when let go (Charge Forth).
+    SkillLoopWeak,
+    SkillRelease,
+    SkillReleaseWeak,
 }
 
 /// A weapon skill (Eldenheim): its name, whether it is a held stance, and

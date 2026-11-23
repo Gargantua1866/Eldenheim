@@ -134,15 +134,30 @@ backstep's attack. Milady's unique attack chain is included.
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
 - **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
-  weapon's skill. Chain skills (Spinning Slash, Double Slash, Sword Dance,
-  Impaling Thrust, Piercing Fang, Repeating Thrust): press again during one
-  for its next part. Stance skills (Square Off, Unsheathe, Overhead Stance):
-  hold the button to stay in the stance, then light or heavy attack for its
-  two attacks; let go to leave it. Each weapon type plays its Elden Ring
-  class's own skill (Curved Swords: Spinning Slash, Straight Swords: Square
-  Off, Thrusting Swords: Impaling Thrust, Katanas: Unsheathe, Great Katanas:
-  Overhead Stance); F1 → 5b - Weapon Skills picks another, or none. Bigger
-  weapons play Elden Ring's slower variant where it has one.
+  weapon's skill. 28 so far:
+  - one press, again for the next part: Spinning Slash, Double Slash,
+    Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
+    Claw, Savage Lion's Claw, Dryleaf Whirlwind, Palm Blast, Giant Hunt,
+    Storm Blade, Storm Assault, Stormcaller, Vacuum Slice, Phantom Slash,
+    Storm Stomp, Earthshaker;
+  - held stances, then light or heavy attack for their two attacks: Square
+    Off, Unsheathe, Overhead Stance, Wing Stance;
+  - held strikes, light or heavy to finish: Wild Strikes, Spinning Strikes
+    (each turn of the loop spends FP);
+  - Stamp: a stomp, then light for the sweep or heavy for the upward cut;
+  - Charge Forth: hold to charge on, let go to finish;
+  - Determination and Royal Knight's Resolve: your next attack within 10 s
+    hits 1.5x / 1.8x harder (less without FP).
+
+  Bullets (Storm Blade's and Vacuum Slice's wind blades, Palm Blast,
+  Stormcaller's and Storm Assault's winds, Storm Stomp's blast) strike their
+  area once instead of flying; Storm Stomp barely hurts but staggers hard.
+  Phantom Slash plays without its phantom for now.
+  Each weapon type plays its Elden Ring class's own skill (Curved Swords:
+  Spinning Slash, Straight Swords: Square Off, Greatswords: Stamp, Axes:
+  Wild Strikes, Halberds: Charge Forth, ...); F1 → 5b - Weapon Skills picks
+  another, or none. Bigger weapons play Elden Ring's slower variant where it
+  has one.
 - **FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
   costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,
   its heavy 8). Without enough, it plays Elden Ring's weaker version: about

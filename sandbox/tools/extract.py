@@ -172,32 +172,72 @@ SKILL_ROWS = [
     ("Square Off", 115, "stance"),
     ("Unsheathe", 114, "stance"),
     ("Overhead Stance", 4110, "stance"),
+    # Both Stamps in one: the stomp (Sweep's, which has the size variants),
+    # then a light press sweeps and a heavy one cuts upward (Upward Cut's).
+    ("Stamp", 107, "stamp"),
+    ("Wild Strikes", 110, "stance"),
+    ("Spinning Strikes", 111, "stance"),
+    ("Lion's Claw", 100, "chain"),
+    ("Savage Lion's Claw", 4150, "chain"),
+    ("Dryleaf Whirlwind", 2000, "chain"),
+    ("Palm Blast", 4010, "tap"),
+    ("Charge Forth", 105, "charge"),
+    ("Giant Hunt", 116, "chain"),
+    ("Storm Blade", 210, "chain"),
+    ("Storm Assault", 122, "chain"),
+    ("Stormcaller", 123, "chain"),
+    ("Vacuum Slice", 220, "chain"),
+    ("Phantom Slash", 225, "chain"),
+    ("Wing Stance", 4120, "stance"),
+    ("Storm Stomp", 502, "chain"),
+    ("Determination", 600, "chain"),
+    ("Royal Knight's Resolve", 601, "chain"),
+    ("Earthshaker", 212, "chain"),
 ]
+# Other rows that are one of these skills (the Stamp's Upward Cut).
+SKILL_ALIASES = {106: 107}
+# Parts by layout: (kind, offset from 40000 plus the size variant). "stance":
+# held, 40050 enters it, 40051 loops while held (Wild Strikes: striking,
+# 40056 its weaker copy), 40053 lets go, a light or heavy press in it plays
+# 40060 or 40070. "charge" (Charge Forth): held through 40000's charge
+# window (TAE 67 100285) it charges on, let go there it finishes in 40001.
+# "tap" (Palm Blast): its quick press, 40001.
 CHAIN_PARTS = [("Skill1", 0), ("Skill1Weak", 5), ("Skill2", 10), ("Skill2Weak", 15), ("Skill3", 20), ("Skill3Weak", 25)]
-STANCE_PARTS = [("SkillStance", 50), ("SkillLoop", 51), ("SkillStanceEnd", 53), ("SkillLight", 60), ("SkillLightWeak", 65),
-                ("SkillHeavy", 70), ("SkillHeavyWeak", 75)]
+STANCE_PARTS = [("SkillStance", 50), ("SkillLoop", 51), ("SkillLoopWeak", 56), ("SkillStanceEnd", 53), ("SkillLight", 60),
+                ("SkillLightWeak", 65), ("SkillHeavy", 70), ("SkillHeavyWeak", 75)]
+LAYOUTS = {
+    "chain": CHAIN_PARTS,
+    "stance": STANCE_PARTS,
+    "charge": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 1), ("SkillReleaseWeak", 6)],
+    "tap": [("Skill1", 1), ("Skill1Weak", 6)],
+    "stamp": [("Skill1", 0), ("Skill1Weak", 5), ("SkillLight", 10), ("SkillLightWeak", 15)],
+}
+CHARGE_SP = {"charge": 100285}
 # Each chain skill has a variant per family of weapon (chosen in the game's
 # own code, GetSwordArtsDiffCategory, so not readable from the files): +200
 # the greatsword grip (Spinning Slash's curved greatsword hits at frame 26, not
 # 18), +300 a polearm's grip, +2400 twinblades; others the base. ESTIMATED by
 # category from the grips; a family the skill lacks plays the base.
 SKILL_FAMILY = {36: 300, 37: 300, 38: 300, 50: 300, 25: 200, 26: 200, 31: 200, 32: 200, 35: 200, 39: 200, 40: 200, 61: 200, 24: 2400}
-# No skills: torches, claws, fists, whips, the shield, throwing blades, hand-to-hand arts, beast claws.
-NO_SKILLS = {21, 22, 42, 43, 48, 53, 55, 62}
+# No skills: torches, claws, fists, whips, the shield, throwing blades, beast claws.
+NO_SKILLS = {21, 22, 42, 43, 48, 53, 62}
+
+
+def skill_file(src, row):
+    return "a%d" % (600 + struct.unpack_from("<H", src.arts[row], 24)[0])
 
 
 def skill_parts(src, row, layout, category):
     """(kind, file, anim id) of a skill's parts for a weapon category."""
-    file = "a%d" % (600 + struct.unpack_from("<H", src.arts[row], 24)[0])
-    off = SKILL_FAMILY.get(category, 0) if layout == "chain" else 0
+    file = skill_file(src, row)
+    off = SKILL_FAMILY.get(category, 0) if layout in ("chain", "stamp") else 0
     if src.anim(file, 40000 + off) is None:
         off = 0
-    out = []
-    for kind, d in CHAIN_PARTS if layout == "chain" else STANCE_PARTS:
-        anim_id = 40000 + off + d
-        if src.anim(file, anim_id) is not None and src.hkx_name(file, anim_id) is not None:
-            out.append((kind, file, anim_id))
-    return out
+    parts = [(kind, file, 40000 + off + d) for kind, d in LAYOUTS[layout]]
+    if layout == "stamp":
+        upward = skill_file(src, 106)
+        parts += [("SkillHeavy", upward, 40010), ("SkillHeavyWeak", upward, 40015)]
+    return [(kind, f, a) for kind, f, a in parts if src.anim(f, a) is not None and src.hkx_name(f, a) is not None]
 
 
 def skill_clips(src):
@@ -643,9 +683,9 @@ class Source:
         capsule, whether it sits on the left-hand weapon, the dummy point the
         capsule is anchored on)."""
         # Weapons without their own rows fall back to their class's. Skills'
-        # judges (3000 on) are rows of their own: Spinning Slash's 3220 is
-        # 300000220, Shadow of the Erdtree's 6060 (Overhead Stance) 600000060.
-        rows = [judge_id // 3000 * 300000000 + judge_id % 3000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
+        # judges (3000 on) are rows of their own, by thousands: Spinning Slash's
+        # 3220 is 300000220, Spinning Strikes' 4010 400000010, Overhead Stance's 6060 600000060.
+        rows = [judge_id // 1000 * 100000000 + judge_id % 1000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
         for row_id in rows:
             row = self.behavior.get(row_id)
             if row is not None:
@@ -670,8 +710,9 @@ class Source:
         to a Bullet row, whose first field is the AtkParam the throw hits with."""
         if self.bullets is None:
             self.bullets = param.rows("Bullet")
-        for var in (variation, variation // 100 * 100):
-            row = self.behavior.get(100000000 + var * 1000 + judge_id)
+        rows = [judge_id // 1000 * 100000000 + judge_id % 1000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
+        for row_id in rows:
+            row = self.behavior.get(row_id)
             if row is not None:
                 break
         else:
@@ -685,6 +726,13 @@ class Source:
         (mv,) = struct.unpack_from("<H", atk, 0x3E)
         (stam_dmg,) = struct.unpack_from("<H", atk, 0x46)
         (hit_stop,) = struct.unpack_from("<f", atk, 0x14)
+        if judge_id >= 3000 and mv == 0:
+            # A skill's bullet: its attack row holds flat values (atkPhys, atkStam) where the
+            # weapon's have corrections; read as one (Storm Blade's wind 150: 1.5x, Storm Stomp's 50).
+            (flat,) = struct.unpack_from("<H", atk, 0x50)
+            (stam,) = struct.unpack_from("<H", atk, 0x58)
+            mv = flat if flat != 0xFFFF else 0
+            stam_dmg = stam_dmg or (stam if stam != 0xFFFF else 100)
         return stamina, mv / 100.0, stam_dmg / 100.0, hit_stop, BLADE_RADIUS, False, -1
 
 
@@ -774,7 +822,8 @@ def air_throw(src, weapon, file, anim_id):
     return start, end, got[0], got[4], hand, src.blade(file, anim_id, start, end, hand == 2, weapon["blade"])
 
 
-def action_def(src, name, file, anim_id, variation, reaction=False, span=None, base=None, throws=False, spins=False):
+def action_def(src, name, file, anim_id, variation, reaction=False, span=None, base=None, throws=False, spins=False,
+               skill_bullets=False, charge_sp=SP_CHARGING):
     """Rust `ActionDef { .. }` literal for one animation, or None if it does not exist.
 
     Reactions carry no input window and their flags mean something narrower
@@ -819,7 +868,7 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
     hits = hit_events(anim)
     turns = sorted((frames(e.start), frames(e.end), round(e.f32(0), 1)) for e in anim.events if e.type == 224)
     charging = sorted(
-        (frames(e.start), frames(e.end)) for e in anim.events if e.type == 67 and e.s32(0) == SP_CHARGING
+        (frames(e.start), frames(e.end)) for e in anim.events if e.type == 67 and e.s32(0) == charge_sp
     )
 
     stamina = 0.0
@@ -882,6 +931,16 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
             if len(hit_list) == 1:
                 stamina = float(cost)
             print("  throw:", clip_name(file, anim_id), "frames %.0f-%.0f, judge %d, hand %d, mv %.2f, stamina %.0f" % (start, end, judge, hand, mv, cost))
+    # A skill's bullets (Storm Stomp's blast, Storm Blade's wind blade): hits of
+    # their own, flagged 3, which Eldenheim strikes as an area (Combat.SkillBullet).
+    if skill_bullets and variation is not None:
+        for start, end, judge, _hand in bullets(anim):
+            got = src.throw_judge(variation, judge)
+            if not got or got[1] <= 0.0:
+                continue
+            cost, mv, stam_dmg, hit_stop, radius, _left, _anchor = got
+            blade = src.blade(file, anim_id, start, end, False, span)
+            hit_list.append(hit_literal(start, end, mv, stam_dmg, cost, hit_stop, radius, blade, 3))
     charge = "Some((%.1f, %.1f))" % charging[0] if charging else "None"
 
     fields = [
@@ -899,7 +958,7 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
         "cancel_left: %s" % fnum(cancel["left"]),
         # The skill button: a skill's own follow-up window (and, on its last
         # part, starting over), else wherever a light attack may cut in.
-        "cancel_skill: %s" % fnum(first(anim, F_CANCEL_SKILL) if first(anim, F_CANCEL_SKILL) != NEVER else cancel["light"]),
+        "cancel_skill: %s" % fnum(next((f for f in (first(anim, F_CANCEL_SKILL), first(anim, F_CANCEL_R2)) if f != NEVER), cancel["light"])),
         "iframes: (%.1f, %.1f)" % iframes,
         "jump_frames: %s" % str(bool(windows(anim, F_JUMP_FRAMES))).lower(),
         "stamina: %.1f" % stamina,
@@ -1102,7 +1161,8 @@ def main():
 
     # Weapon skills, for every class that can have one (Eldenheim plays them; the sandbox doesn't).
     rows = [row for _n, row, _l in SKILL_ROWS]
-    defaults = [rows.index(w["skill_row"]) if w["skill_row"] in rows and w["category"] not in NO_SKILLS else -1 for w in weapons]
+    own = lambda w: SKILL_ALIASES.get(w["skill_row"], w["skill_row"])
+    defaults = [rows.index(own(w)) if own(w) in rows and w["category"] not in NO_SKILLS else -1 for w in weapons]
     out += ["/// Weapon skills: name, held stance or not, Elden Ring's FP per button (L1, L2, R1, R2; -1 none).", "pub const SKILLS: &[SkillInfo] = &["]
     for name, row, layout in SKILL_ROWS:
         out.append('    SkillInfo { name: "%s", stance: %s, fp: [%d, %d, %d, %d] },' % (name, str(layout == "stance").lower(), *struct.unpack_from("<4h", src.arts[row], 16)))
@@ -1120,7 +1180,8 @@ def main():
             continue
         for s_index, (_name, row, layout) in enumerate(SKILL_ROWS):
             for kind, file, anim_id in skill_parts(src, row, layout, weapon["category"]):
-                literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"])
+                literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"], skill_bullets=True,
+                                     charge_sp=CHARGE_SP.get(layout, SP_CHARGING))
                 if literal:
                     out.append("        (%d, %d, %s) => %s," % (index, s_index, kind, literal))
                     skills += 1

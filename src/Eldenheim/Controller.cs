@@ -1642,14 +1642,19 @@ namespace Eldenheim
             int hit = -1;
             Hit[] hits = null;
             bool acting = p != null && p.State == StateKind.Act;
-            if (acting && SimPlayer.FullSkill(p.Act.Id) && ErData.Skills[p.Act.Id.Skill].Name == "Spinning Slash")
+            float ring = 0f;
+            if (acting && SimPlayer.FullSkill(p.Act.Id))
             {
+                string skill = ErData.Skills[p.Act.Id.Skill].Name;
                 hits = p.Act.Id.Def().Hits;
                 for (int i = 0; i < hits.Length; i++)
                 {
-                    if (p.Act.F >= hits[i].From - 4f && p.Act.F <= hits[i].To)
+                    // Spinning Slash's every hit; a blast round the player (Storm Stomp, the storms) as wide as it reaches.
+                    bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f;
+                    if ((skill == "Spinning Slash" || blast) && p.Act.F >= hits[i].From - 4f && p.Act.F <= hits[i].To + (blast ? 8f : 0f))
                     {
                         hit = i;
+                        ring = blast && Combat.BulletShape(skill, out float r, out _) ? r : 0f;
                     }
                 }
             }
@@ -1690,6 +1695,11 @@ namespace Eldenheim
                     {
                         turn += blade[i - 1][3] * blade[i][5] - blade[i - 1][5] * blade[i][3];
                     }
+                }
+                if (ring > 0f)
+                {
+                    reach = ring / 0.9f;
+                    turn = 0f;
                 }
                 float scale = Mathf.Max(reach, 0.8f) * 0.9f / 7f;
                 // The prefab turns against the curved sword's sweep: mirrored, it turns with it (either way round).
@@ -3094,6 +3104,14 @@ namespace Eldenheim
                 }
                 Log.Add($"skill: {id} ({(Settings.SkillsFree.Value ? "free" : fp + " adrenaline")})");
             }
+            // The buffs: Elden Ring's next attack 1.5x (Determination) or 1.8x (Royal Knight's Resolve); weaker
+            // without FP (1.2x, 1.3x: ESTIMATED, the game's figures aren't in the SpEffect rows read so far).
+            string skill = id.Skill >= 0 && id.Skill < ErData.Skills.Length && SimPlayer.ChainPart(id) == 1 ? ErData.Skills[id.Skill].Name : null;
+            if (skill == "Determination" || skill == "Royal Knight's Resolve")
+            {
+                bool full = SimPlayer.FullSkill(id);
+                _combat.Boost(skill == "Determination" ? (full ? 1.5f : 1.2f) : (full ? 1.8f : 1.3f));
+            }
             return true;
         }
 
@@ -3112,7 +3130,9 @@ namespace Eldenheim
             float cost;
             switch (id.Kind)
             {
-                case AttackKind.SkillLight: case AttackKind.SkillLightWeak: cost = fp[2]; break;
+                // (The Stamp's follow-ups are R2's.)
+                case AttackKind.SkillLight: case AttackKind.SkillLightWeak: cost = fp[2] >= 0f ? fp[2] : fp[3]; break;
+                case AttackKind.SkillRelease: case AttackKind.SkillReleaseWeak: cost = 0f; break;
                 case AttackKind.SkillHeavy: case AttackKind.SkillHeavyWeak: cost = fp[3]; break;
                 case AttackKind.SkillStance: cost = fp[1]; break;
                 default: cost = SimPlayer.ChainPart(id) > 1 && fp[3] >= 0f ? fp[3] : fp[1]; break;
@@ -3461,7 +3481,7 @@ namespace Eldenheim
         private Vec3? ThrowFacing()
         {
             bool throwing = Sim.AirAttackState is AirAttack air ? air.Def.Throw != 0 && air.F < air.Def.To
-                : Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && Sim.Act.Id.Def().Hits.Any(h => h.Throw != 0 && Sim.Act.F < h.To);
+                : Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && Sim.Act.Id.Def().Hits.Any(h => (h.Throw == 1 || h.Throw == 2) && Sim.Act.F < h.To);
             if (!throwing || GameCamera.instance == null)
             {
                 return null;

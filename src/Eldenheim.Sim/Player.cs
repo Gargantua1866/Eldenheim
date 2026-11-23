@@ -1013,7 +1013,14 @@ namespace Eldenheim.Sim
                     return false;
                 }
             }
-            if (def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && !inp.Heavy.Held && a.Id.IsAttack)
+            // A charged skill (Charge Forth) let go in its charge window finishes.
+            if (IsSkill(a.Id) && def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && !inp.Skill.Held && HasSkill(AttackKind.SkillRelease))
+            {
+                bool weak = a.Id.Kind != AttackKind.Skill1 && HasSkill(AttackKind.SkillReleaseWeak);
+                Start(SkillId(weak ? AttackKind.SkillReleaseWeak : AttackKind.SkillRelease));
+                return false;
+            }
+            if (def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && !inp.Heavy.Held && a.Id.IsAttack && !IsSkill(a.Id))
             {
                 AttackKind release = a.Id.Kind == AttackKind.Heavy2Charge ? AttackKind.Heavy2 : AttackKind.Heavy1;
                 Moveset moveset = a.Id.Moveset;
@@ -1040,14 +1047,15 @@ namespace Eldenheim.Sim
             if (InStance(a.Id) && Buffer != Req.Light && Buffer != Req.Heavy)
             {
                 bool over = a.F >= def.Total;
-                if (!inp.Skill.Held && (a.Id.Kind == AttackKind.SkillLoop || over) && HasSkill(AttackKind.SkillStanceEnd))
+                if (!inp.Skill.Held && (a.Id.Kind != AttackKind.SkillStance || over) && HasSkill(AttackKind.SkillStanceEnd))
                 {
                     Start(SkillId(AttackKind.SkillStanceEnd));
                     return false;
                 }
-                if (inp.Skill.Held && over && HasSkill(AttackKind.SkillLoop))
+                // Each turn of the loop is paid again (Wild Strikes: 2 FP a turn), or plays weaker.
+                if (inp.Skill.Held && over && SkillAct(AttackKind.SkillLoop, AttackKind.SkillLoopWeak) is ActionId loop)
                 {
-                    Start(SkillId(AttackKind.SkillLoop));
+                    Start(loop);
                     return false;
                 }
             }
@@ -1114,7 +1122,8 @@ namespace Eldenheim.Sim
                 float opens;
                 switch (req)
                 {
-                    case Req.Light: opens = def.CancelLight; break;
+                    // A skill part with light and heavy follow-ups (the Stamp) takes both from its heavy window.
+                    case Req.Light: opens = ChainPart(a.Id) == 1 && HasSkill(AttackKind.SkillLight) ? def.CancelHeavy : def.CancelLight; break;
                     case Req.Heavy: opens = def.CancelHeavy; break;
                     case Req.Left: opens = def.CancelLeft; break;
                     case Req.Dodge: opens = def.CancelDodge; break;
@@ -1625,7 +1634,7 @@ namespace Eldenheim.Sim
 
         private ActionId? NextLight(ActionId from, float f)
         {
-            if (InStance(from) && SkillAct(AttackKind.SkillLight, AttackKind.SkillLightWeak) is ActionId stanceLight)
+            if ((InStance(from) || ChainPart(from) == 1) && SkillAct(AttackKind.SkillLight, AttackKind.SkillLightWeak) is ActionId stanceLight)
             {
                 return stanceLight;
             }
@@ -1724,7 +1733,8 @@ namespace Eldenheim.Sim
         /// <summary>A skill's attack paid for in full (its FP): not a weak copy, nor a stance's own moves.</summary>
         public static bool FullSkill(ActionId id) =>
             id.Skill >= 0 && (id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill3
-                              || id.Kind == AttackKind.SkillLight || id.Kind == AttackKind.SkillHeavy);
+                              || id.Kind == AttackKind.SkillLight || id.Kind == AttackKind.SkillHeavy || id.Kind == AttackKind.SkillLoop
+                              || id.Kind == AttackKind.SkillRelease);
 
         /// <summary>A chain skill's part (1-3), or 0.</summary>
         public static int ChainPart(ActionId id) =>
@@ -1732,7 +1742,8 @@ namespace Eldenheim.Sim
             : id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill2Weak ? 2 : id.Kind == AttackKind.Skill3 || id.Kind == AttackKind.Skill3Weak ? 3 : 0;
 
         /// <summary>In a held skill's stance (entering it or holding it).</summary>
-        public static bool InStance(ActionId id) => id.Skill >= 0 && (id.Kind == AttackKind.SkillStance || id.Kind == AttackKind.SkillLoop);
+        public static bool InStance(ActionId id) =>
+            id.Skill >= 0 && (id.Kind == AttackKind.SkillStance || id.Kind == AttackKind.SkillLoop || id.Kind == AttackKind.SkillLoopWeak);
 
         private bool Stance => Skill >= 0 && Skill < ErData.Skills.Length && ErData.Skills[Skill].Stance;
 
@@ -1779,7 +1790,7 @@ namespace Eldenheim.Sim
 
         private ActionId? NextHeavy(ActionId from, float f)
         {
-            if (InStance(from) && SkillAct(AttackKind.SkillHeavy, AttackKind.SkillHeavyWeak) is ActionId stanceHeavy)
+            if ((InStance(from) || ChainPart(from) == 1) && SkillAct(AttackKind.SkillHeavy, AttackKind.SkillHeavyWeak) is ActionId stanceHeavy)
             {
                 return stanceHeavy;
             }

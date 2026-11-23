@@ -57,7 +57,10 @@ namespace Eldenheim
         public static readonly string[] SkillNames =
         {
             "Spinning Slash", "Double Slash", "Sword Dance", "Impaling Thrust", "Piercing Fang", "Repeating Thrust",
-            "Square Off", "Unsheathe", "Overhead Stance",
+            "Square Off", "Unsheathe", "Overhead Stance", "Stamp", "Wild Strikes", "Spinning Strikes", "Lion's Claw",
+            "Savage Lion's Claw", "Dryleaf Whirlwind", "Palm Blast", "Charge Forth", "Giant Hunt", "Storm Blade", "Storm Assault",
+            "Stormcaller", "Vacuum Slice", "Phantom Slash", "Wing Stance", "Storm Stomp", "Determination", "Royal Knight's Resolve",
+            "Earthshaker",
         };
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =

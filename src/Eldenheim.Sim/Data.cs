@@ -27,7 +27,7 @@ namespace Eldenheim.Sim
         PairedJumpLand, PairedJumpLandShort, Feint1, Feint2,
         // The weapon skill: its two parts, and their copies for too little FP.
         Skill1, Skill2, Skill1Weak, Skill2Weak,
-        Skill3, Skill3Weak, SkillStance, SkillLoop, SkillStanceEnd, SkillLight, SkillLightWeak, SkillHeavy, SkillHeavyWeak,
+        Skill3, Skill3Weak, SkillStance, SkillLoop, SkillStanceEnd, SkillLight, SkillLightWeak, SkillHeavy, SkillHeavyWeak, SkillLoopWeak, SkillRelease, SkillReleaseWeak,
     }
 
     public static class Consts

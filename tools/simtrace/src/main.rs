@@ -148,7 +148,7 @@ const SWAPS: [SwapKind; 6] = [
     SwapKind::ToTwoHandRight, SwapKind::ToTwoHandLeft, SwapKind::ToOneHandFromRight, SwapKind::ToOneHandFromLeft,
     SwapKind::NextWeapon, SwapKind::NextLeft,
 ];
-const KINDS: [AttackKind; 52] = {
+const KINDS: [AttackKind; 55] = {
     use AttackKind::*;
     [
         Light1, Light2, Light3, Light4, Light5, Light6, RunLight, RunHeavy, RollAttack, CrouchAttack, BackstepAttack,
@@ -156,7 +156,7 @@ const KINDS: [AttackKind; 52] = {
         JumpHeavyLandShort, LeftLight1, LeftLight2, LeftLight3, LeftLight4, LeftLight5, LeftLight6, PairedLight1,
         PairedLight2, PairedLight3, PairedLight4, PairedLight5, PairedLight6, PairedRun, PairedRoll, PairedBackstep,
         PairedJumpLand, PairedJumpLandShort, Feint1, Feint2, Skill1, Skill2, Skill1Weak, Skill2Weak,
-        Skill3, Skill3Weak, SkillStance, SkillLoop, SkillStanceEnd, SkillLight, SkillLightWeak, SkillHeavy, SkillHeavyWeak,
+        Skill3, Skill3Weak, SkillStance, SkillLoop, SkillStanceEnd, SkillLight, SkillLightWeak, SkillHeavy, SkillHeavyWeak, SkillLoopWeak, SkillRelease, SkillReleaseWeak,
     ]
 };
 
