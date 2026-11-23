@@ -60,7 +60,7 @@ namespace Eldenheim
             "Square Off", "Unsheathe", "Overhead Stance", "Stamp", "Wild Strikes", "Spinning Strikes", "Lion's Claw",
             "Savage Lion's Claw", "Dryleaf Whirlwind", "Palm Blast", "Charge Forth", "Giant Hunt", "Storm Blade", "Storm Assault",
             "Stormcaller", "Vacuum Slice", "Phantom Slash", "Wing Stance", "Storm Stomp", "Determination", "Royal Knight's Resolve",
-            "Earthshaker",
+            "Earthshaker", "Kick",
         };
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =
@@ -353,12 +353,13 @@ namespace Eldenheim
             }
             int skillOrder = Movesets.Length;
             var skillChoices = new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames).ToArray();
-            foreach (string[] m in Movesets)
+            // Bare hands always kick: no choice for them.
+            foreach (string[] m in Movesets.Where(m => m[0] != "BareHands"))
             {
                 Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
                     "The weapon skill (Skill button) for these weapons. Class default: the one its Elden Ring class has in Elden Ring " +
                     "(Curved Swords: Spinning Slash; Straight Swords: Square Off; Thrusting Swords: Impaling Thrust; Katanas: Unsheathe; " +
-                    "Great Katanas: Overhead Stance), or none. Any skill plays on any weapon, in its variant for the weapon's size where " +
+                    "Great Katanas: Overhead Stance; Greatswords: Stamp; Axes: Wild Strikes; Halberds: Charge Forth; Clubs and maces: Kick), or none. Bare hands always Kick. Any skill plays on any weapon, in its variant for the weapon's size where " +
                     "Elden Ring has one.", new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));
             }
             ThrowSpears = Bind(c, MOVESETS, "ThrowSpears", false,

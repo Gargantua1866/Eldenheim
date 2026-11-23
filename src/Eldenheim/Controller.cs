@@ -35,6 +35,10 @@ namespace Eldenheim
         private readonly Bindings _bindings = new Bindings();
         private readonly PhysicsLevel _level = new PhysicsLevel();
         private readonly Combat _combat = new Combat();
+        private SkillFx _fx;
+
+        /// <summary>The weapon skills' own effects (SkillFx), made with the player's visual.</summary>
+        private SkillFx Fx => _fx ?? (_fx = new SkillFx(transform, Traverse.Create(_vp).Field("m_visual").GetValue<GameObject>()));
         private readonly Combat.Blade _rightBlade = new Combat.Blade(), _leftBlade = new Combat.Blade();
         private Steps _steps;
         private Chooser _chooser;
@@ -110,6 +114,7 @@ namespace Eldenheim
 
         private void OnDestroy()
         {
+            _fx?.Destroy();
             All.Remove(this);
             if (Local == this)
             {
@@ -264,6 +269,7 @@ namespace Eldenheim
             HandVisuals(Sim);
             SkillWind(Sim);
             TrackBlades();
+            Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null);
             _combat.RemoteTrails(_vp, Sim, _rightBlade, _leftBlade);
             RemoteSounds();
             // Nothing reads a remote's event log.
@@ -1698,7 +1704,7 @@ namespace Eldenheim
                 }
                 if (ring > 0f)
                 {
-                    reach = ring / 0.9f;
+                    reach = ring * 0.8f / 0.9f;
                     turn = 0f;
                 }
                 float scale = Mathf.Max(reach, 0.8f) * 0.9f / 7f;
@@ -1838,6 +1844,19 @@ namespace Eldenheim
             {
                 Track(_leftBlade, _retarget.LeftAttach, _bladeLeft, _rangeLeft);
                 _leftBlade.Radius = _radiusLeft;
+            }
+            // Phantom Slash: its phantom's weapon (the held one's copy, ahead) is what strikes.
+            Vector3 phantom = _fx?.PhantomOffset ?? Vector3.zero;
+            if (phantom != Vector3.zero)
+            {
+                foreach (Combat.Blade b in new[] { _rightBlade, _leftBlade })
+                {
+                    if (b.Valid)
+                    {
+                        b.A += phantom;
+                        b.B += phantom;
+                    }
+                }
             }
         }
 
@@ -2153,6 +2172,7 @@ namespace Eldenheim
         private void LateUpdate()
         {
             WritePose();
+            _fx?.LateUpdate();
             if (Active && Commands.Tracing)
             {
                 ChestPitch = MeasureChest();
@@ -2427,6 +2447,8 @@ namespace Eldenheim
             _body.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(_yawFrom, _yawTo, alpha), 0f);
             HandVisuals(p);
             SkillWind(p);
+            Fx.Update(p, _rightBlade, _leftBlade, true,
+                      (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting);
             Publish(true);
             DrawHitboxes();
             if (_chooser != null && _chooser.Shown != null)
@@ -3104,13 +3126,12 @@ namespace Eldenheim
                 }
                 Log.Add($"skill: {id} ({(Settings.SkillsFree.Value ? "free" : fp + " adrenaline")})");
             }
-            // The buffs: Elden Ring's next attack 1.5x (Determination) or 1.8x (Royal Knight's Resolve); weaker
-            // without FP (1.2x, 1.3x: ESTIMATED, the game's figures aren't in the SpEffect rows read so far).
+            // The buffs: Elden Ring's next attack 1.5x (Determination) or 1.8x (Royal Knight's Resolve);
+            // without the FP, the animation alone.
             string skill = id.Skill >= 0 && id.Skill < ErData.Skills.Length && SimPlayer.ChainPart(id) == 1 ? ErData.Skills[id.Skill].Name : null;
-            if (skill == "Determination" || skill == "Royal Knight's Resolve")
+            if ((skill == "Determination" || skill == "Royal Knight's Resolve") && SimPlayer.FullSkill(id))
             {
-                bool full = SimPlayer.FullSkill(id);
-                _combat.Boost(skill == "Determination" ? (full ? 1.5f : 1.2f) : (full ? 1.8f : 1.3f));
+                _combat.Boost(skill == "Determination" ? 1.5f : 1.8f);
             }
             return true;
         }
@@ -3144,11 +3165,16 @@ namespace Eldenheim
         /// The skill a held item plays: the F1 choice for its Valheim weapon type (Weapon Skills), its
         /// Elden Ring class's own by default; -1 for none.
         /// </summary>
-        private static int SkillFor(ItemDrop.ItemData item)
+        private int SkillFor(ItemDrop.ItemData item)
         {
-            if (item == null || ErData.Skills.Length == 0)
+            if (ErData.Skills.Length == 0)
             {
                 return -1;
+            }
+            if (item == null)
+            {
+                // Bare hands kick.
+                return Right == null && Left == null ? ErData.SkillIndex("Kick") : -1;
             }
             string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
             string choice = key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill;
@@ -3730,6 +3756,13 @@ namespace Eldenheim
             Character attacker = hit.GetAttacker();
             Vector3 from = attacker != null ? attacker.transform.position : hit.m_point - hit.m_dir;
             _hitFrom = Space.ToSim(from);
+            // The Stamp's brace takes less of a blow.
+            float taken = _fx?.DamageTaken ?? 1f;
+            if (taken < 1f)
+            {
+                hit.ApplyModifier(taken);
+                Log.Add($"stamp brace: damage x{taken:0.0}");
+            }
             // Infinite poise: hits hurt but neither stagger nor push; only a
             // heavy blow knocks down (Damaged). The sim judges i-frames and the
             // guard's arc; Valheim's block meter breaks the guard (Blocked).
@@ -3963,11 +3996,31 @@ namespace Eldenheim
             {
                 _pose.Set(slot, _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
             }
-            Vector3 world = transform.TransformPoint(hips);
+            Vector3 world = transform.TransformPoint(hips) + Vector3.up * SkillLift(Sim);
             _pose.SetHipsLocal(_retarget.Hips.parent.InverseTransformPoint(world));
         }
 
         private float _gripHold;
+
+        /// <summary>
+        /// Paid in full, Storm Assault's leap and Wing Stance's heavy rise higher than ER's own (its root
+        /// lift drawn again, about 1 m more: some 2 m at the top). The drawn body only: the sim stays grounded.
+        /// </summary>
+        private float SkillLift(SimPlayer p)
+        {
+            if (p == null || p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id) || _chooser == null)
+            {
+                return 0f;
+            }
+            string skill = ErData.Skills[p.Act.Id.Skill].Name;
+            float more = skill == "Storm Assault" ? 1.1f : skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy ? 1.1f : 0f;
+            if (more <= 0f)
+            {
+                return 0f;
+            }
+            p.Act.Id.Def().MotionAt(_chooser.Frame, out _, out float up, out _);
+            return Mathf.Max(up, 0f) * more;
+        }
 
         /// <summary>Valheim's shields as ER's: tower shields are greatshields (1), bucklers small shields (2), the rest medium (0).</summary>
         /// <summary>ER's guard style for a shield: 1 greatshield (any shield that can't parry: towers, the Serpent Scale), 2 small (bucklers), 0 medium.</summary>

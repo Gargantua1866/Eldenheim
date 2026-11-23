@@ -193,6 +193,8 @@ SKILL_ROWS = [
     ("Determination", 600, "chain"),
     ("Royal Knight's Resolve", 601, "chain"),
     ("Earthshaker", 212, "chain"),
+    # Bare hands' own (Eldenheim gives it to nothing else by default).
+    ("Kick", 503, "chain"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}
@@ -221,6 +223,8 @@ CHARGE_SP = {"charge": 100285}
 SKILL_FAMILY = {36: 300, 37: 300, 38: 300, 50: 300, 25: 200, 26: 200, 31: 200, 32: 200, 35: 200, 39: 200, 40: 200, 61: 200, 24: 2400}
 # No skills: torches, claws, fists, whips, the shield, throwing blades, beast claws.
 NO_SKILLS = {21, 22, 42, 43, 48, 53, 62}
+# Rows every class has, those included (Kick: bare hands' skill, whatever moveset they play).
+KICKS = {503}
 
 
 def skill_file(src, row):
@@ -700,6 +704,13 @@ class Source:
         (mv,) = struct.unpack_from("<H", atk, 0x3E)
         (stam_dmg,) = struct.unpack_from("<H", atk, 0x46)
         (hit_stop,) = struct.unpack_from("<f", atk, 0x14)
+        if judge_id >= 3000 and mv == 0:
+            # A skill's attack of flat values (Kick: atkPhys 30, atkStam 999), read as a bullet's
+            # (throw_judge); its stagger capped at 3x, the heaviest weapon blow's.
+            (flat,) = struct.unpack_from("<H", atk, 0x50)
+            (stam,) = struct.unpack_from("<H", atk, 0x58)
+            mv = flat if flat != 0xFFFF else 0
+            stam_dmg = stam_dmg or (min(stam, 300) if stam != 0xFFFF else 100)
         # Where the capsule is anchored: points numbered 10000-10999 are on
         # the left-hand weapon's model.
         (anchor,) = struct.unpack_from("<h", atk, 0x2C)
@@ -767,8 +778,13 @@ def next_heavy(anim):
     return effect_window(anim, SP_NEXT_HEAVY2) or (0.0, 0.0)
 
 
+# TAE event 307: an attack as event 1's, its judge third (Kick's 3085); read for skills' judges only.
+EVENT_SKILL_ATTACK = 307
+
+
 def hit_events(anim):
-    return sorted((frames(e.start), frames(e.end), e.s32(2)) for e in anim.events if e.type == 1)
+    return sorted((frames(e.start), frames(e.end), e.s32(2)) for e in anim.events
+                  if e.type == 1 or e.type == EVENT_SKILL_ATTACK and e.s32(2) >= 3000)
 
 
 # TAE event 608 (AnimSpeedGradient): the animation plays at a speed going
@@ -1176,9 +1192,10 @@ def main():
     ]
     skills = 0
     for index, weapon in enumerate(weapons):
-        if weapon["category"] in NO_SKILLS:
-            continue
         for s_index, (_name, row, layout) in enumerate(SKILL_ROWS):
+            # Skill-less classes (fists, claws, torches...) kick all the same: bare hands play them.
+            if weapon["category"] in NO_SKILLS and row not in KICKS:
+                continue
             for kind, file, anim_id in skill_parts(src, row, layout, weapon["category"]):
                 literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"], skill_bullets=True,
                                      charge_sp=CHARGE_SP.get(layout, SP_CHARGING))

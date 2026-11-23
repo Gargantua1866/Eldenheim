@@ -399,6 +399,20 @@ namespace Eldenheim.Anim
             bool bracing = p.Guarding && grounded && p.Speed < 0.05f && !p.Crouching && _rest == null;
             _brace = Mathf.Clamp01(_brace + (bracing ? step : -step) * 0.6f);
             LegsOverlay(guardClip, time, _brace);
+            // Walking in a held stance (Eldenheim): the walk's legs under the stance's upper body.
+            bool stanceWalk = p.State == StateKind.Act && SimPlayer.InStance(p.Act.Id) && p.StanceWalk.Length() > 0.05f;
+            _stanceLegs = Mathf.Clamp01(_stanceLegs + (stanceWalk ? step : -step));
+            if (_stanceLegs > 0f)
+            {
+                if (stanceWalk)
+                {
+                    Vec3 facing = p.Facing();
+                    float along = p.StanceWalk.Dot(facing), across = p.StanceWalk.Dot(new Vec3(facing.Z, 0f, -facing.X));
+                    _stanceDir = Mathf.Abs(along) >= Mathf.Abs(across) ? (along < 0f ? 1u : 0u) : (across < 0f ? 3u : 2u);
+                    _stancePhase += p.StanceWalk.Length() / ErData.WALK_SPEED * Consts.ANIM_FPS * dt;
+                }
+                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase);
+            }
             if (p.SwapState is Swap swap)
             {
                 SwapDef def = ErData.Swap(swap.Kind);
@@ -537,8 +551,11 @@ namespace Eldenheim.Anim
         private int[] _legs;
         private Quaternion _seat = Quaternion.identity;
 
-        /// <summary>The pelvis and legs from a clip (looped on the clock), rotations and positions.</summary>
-        private void LegsOverlay(string name, float time, float weight)
+        private float _stanceLegs, _stancePhase;
+        private uint _stanceDir;
+
+        /// <summary>The pelvis and legs from a clip (looped on the clock, or at a frame), rotations and positions.</summary>
+        private void LegsOverlay(string name, float time, float weight, float? frame = null)
         {
             if (weight <= 0f)
             {
@@ -562,7 +579,7 @@ namespace Eldenheim.Anim
                 }
                 _legs = list.ToArray();
             }
-            _clips.Sample(clip, time * Consts.ANIM_FPS, true, _layer);
+            _clips.Sample(clip, frame ?? time * Consts.ANIM_FPS, true, _layer);
             foreach (int b in _legs)
             {
                 Shown.Rot[b] = Quaternion.Slerp(Shown.Rot[b], _layer.Rot[b], weight);

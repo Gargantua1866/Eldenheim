@@ -134,25 +134,35 @@ backstep's attack. Milady's unique attack chain is included.
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
 - **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
-  weapon's skill. 28 so far:
+  weapon's skill. 29 so far:
   - one press, again for the next part: Spinning Slash, Double Slash,
     Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
     Claw, Savage Lion's Claw, Dryleaf Whirlwind, Palm Blast, Giant Hunt,
-    Storm Blade, Storm Assault, Stormcaller, Vacuum Slice, Phantom Slash,
-    Storm Stomp, Earthshaker;
+    Storm Blade (it goes on alternating sides), Storm Assault, Stormcaller,
+    Vacuum Slice, Phantom Slash, Storm Stomp, Earthshaker, Kick;
   - held stances, then light or heavy attack for their two attacks: Square
-    Off, Unsheathe, Overhead Stance, Wing Stance;
+    Off, Unsheathe, Overhead Stance, Wing Stance (you can walk while
+    holding them);
   - held strikes, light or heavy to finish: Wild Strikes, Spinning Strikes
-    (each turn of the loop spends FP);
+    (walkable too; each turn of the loop spends FP);
   - Stamp: a stomp, then light for the sweep or heavy for the upward cut;
+    paid in full, the stomp braces you (40% less damage for a moment, white
+    smoke off the body);
   - Charge Forth: hold to charge on, let go to finish;
   - Determination and Royal Knight's Resolve: your next attack within 10 s
-    hits 1.5x / 1.8x harder (less without FP).
+    hits 1.5x / 1.8x harder, the weapon glowing white till then (nothing
+    without FP).
 
-  Bullets (Storm Blade's and Vacuum Slice's wind blades, Palm Blast,
-  Stormcaller's and Storm Assault's winds, Storm Stomp's blast) strike their
-  area once instead of flying; Storm Stomp barely hurts but staggers hard.
-  Phantom Slash plays without its phantom for now.
+  Paid in full: Storm Blade fires a ring of wind trailing spiral threads,
+  Vacuum Slice a white crescent with a thin wake (both fly, through
+  enemies); Palm Blast, Stormcaller's and Storm Assault's winds and Storm
+  Stomp's gust strike their area once (Storm Stomp barely hurts but
+  staggers hard; the storms stagger hard too); Storm Assault and Wing
+  Stance's heavy leap about 2 m; Giant Hunt throws what it strikes about
+  3 m up; Earthshaker's last slam bursts rock and dust, striking all round
+  it; Phantom Slash sends a bright white phantom of you, with your weapon,
+  lunging ahead to strike. Without FP, none of these: the swing alone.
+  Bare hands always Kick (whatever their moveset), with no choice in F1.
   Each weapon type plays its Elden Ring class's own skill (Curved Swords:
   Spinning Slash, Straight Swords: Square Off, Greatswords: Stamp, Axes:
   Wild Strikes, Halberds: Charge Forth, ...); F1 → 5b - Weapon Skills picks

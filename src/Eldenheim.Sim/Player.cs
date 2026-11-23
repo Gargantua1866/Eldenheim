@@ -138,6 +138,8 @@ namespace Eldenheim.Sim
         public float DeadT;
         public float Speed;
         public Vec3 MoveDir;
+        /// <summary>Eldenheim: the walk while holding a stance (Square Off, Wild Strikes...), per second; zero standing.</summary>
+        public Vec3 StanceWalk;
         public bool Sprinting, Crouching, Guarding;
         public Load Load;
         public int Weapon;
@@ -1046,7 +1048,11 @@ namespace Eldenheim.Sim
             // A light or heavy press in it plays the stance's attacks instead (NextLight/NextHeavy).
             if (InStance(a.Id) && Buffer != Req.Light && Buffer != Req.Heavy)
             {
-                bool over = a.F >= def.Total;
+                // A loop that strikes (Wild Strikes, Spinning Strikes) goes on from the enter's
+                // follow-up window: its tail (frames 19-32) is only the way out.
+                bool striking = a.Id.Kind == AttackKind.SkillStance && def.CancelSkill > 0f && def.CancelSkill < def.Total
+                                && ErData.Action(SkillId(AttackKind.SkillLoop)) is ActionDef loopDef && loopDef.Hits.Length > 0;
+                bool over = a.F >= (striking ? def.CancelSkill : def.Total);
                 if (!inp.Skill.Held && (a.Id.Kind != AttackKind.SkillStance || over) && HasSkill(AttackKind.SkillStanceEnd))
                 {
                     Start(SkillId(AttackKind.SkillStanceEnd));
@@ -1087,6 +1093,18 @@ namespace Eldenheim.Sim
             def.MotionAt(prev, out float l0, out _, out float f0);
             def.MotionAt(a.F, out float l1, out _, out float f1);
             Vec3 step = Facing() * (f1 - f0) + LeftDir() * (l1 - l0);
+            // Eldenheim: a held stance walks where the stick points (ER's stand), at a slow walk,
+            // turning that way unless locked on.
+            StanceWalk = Vec3.Zero;
+            if (InStance(a.Id) && hasWish)
+            {
+                StanceWalk = wish * (ErData.WALK_SPEED * StanceWalkScale * F.Max(inp.Tilt(), 0.5f));
+                step += StanceWalk * Consts.DT;
+                if (!target.HasValue)
+                {
+                    Yaw = SimMath.TurnToward(Yaw, SimMath.YawOf(wish), F.ToRadians(StanceTurnRate) * Consts.DT);
+                }
+            }
             level.Slide(ref Pos, step);
 
             if (a.Id.Tag == ActionTag.Jump)
@@ -1727,6 +1745,9 @@ namespace Eldenheim.Sim
         /// <summary>Eldenheim: the weapon skill in hand (an index into ErData.Skills), -1 for none. The host sets it.</summary>
         public int Skill = -1;
 
+        /// <summary>A held stance's walk, of the walking speed; and how fast it turns to the stick (degrees a second). ESTIMATED.</summary>
+        public const float StanceWalkScale = 0.7f, StanceTurnRate = 240f;
+
         /// <summary>A weapon skill's action.</summary>
         public static bool IsSkill(ActionId id) => id.Skill >= 0;
 
@@ -1784,6 +1805,11 @@ namespace Eldenheim.Sim
             if (part == 2 && HasSkill(AttackKind.Skill3))
             {
                 return SkillAct(AttackKind.Skill3, AttackKind.Skill3Weak);
+            }
+            // Storm Blade's third swing is from the first's side: it goes on alternating, the second's next.
+            if (part == 3 && HasSkill(AttackKind.Skill2) && ErData.Skills[Skill].Name == "Storm Blade")
+            {
+                return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
             }
             return SkillStart();
         }

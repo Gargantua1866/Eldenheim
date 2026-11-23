@@ -199,7 +199,11 @@ namespace Eldenheim
                     continue;
                 }
                 ActiveHit hit = p.WindowHit(i);
-                if (hit != null && hits[i].Throw == 3)
+                if (hit != null && Quake(p, hits, i))
+                {
+                    QuakeAt(vp, p, hit, i, hand == Swinging.Left ? left : right, log);
+                }
+                else if (hit != null && hits[i].Throw == 3)
                 {
                     SkillBullet(vp, p, hit, i, hand == Swinging.Left ? left : right, log);
                 }
@@ -771,6 +775,7 @@ namespace Eldenheim
                 CurrentAttack(vp) = wasAttack;
                 CurrentSecondary(vp) = wasSecondary;
             }
+            Launch(p, character);
 
             if (weapon.m_shared.m_useDurability)
             {
@@ -814,20 +819,48 @@ namespace Eldenheim
         /// area, at its frame): round the player (radius, length 0: Storm Stomp's blast, the storms'
         /// winds) or a line ahead (wind blades, the palm's blast). Metres, ESTIMATED from the skills' looks.
         /// </summary>
-        /// Others (Phantom Slash's phantom: not made yet) strike nothing.
+        /// Storm Blade's and Vacuum Slice's fly (SkillFx's shots); others (Phantom Slash's: its phantom strikes) nothing.
         public static bool BulletShape(string skill, out float radius, out float length)
         {
             switch (skill)
             {
-                case "Storm Blade": radius = 0.8f; length = 8f; break;
-                case "Vacuum Slice": radius = 1f; length = 10f; break;
                 case "Palm Blast": radius = 1.5f; length = 5f; break;
-                case "Stormcaller": radius = 3.5f; length = 0f; break;
-                case "Storm Stomp": case "Storm Assault": radius = 4f; length = 0f; break;
+                case "Stormcaller": radius = 2.5f; length = 0f; break;
+                case "Storm Assault": radius = 2.2f; length = 0f; break;
+                case "Storm Stomp": radius = 2.4f; length = 0f; break;
                 default: radius = length = 0f; return false;
             }
             return true;
         }
+
+        /// <summary>
+        /// The storms' stagger: their winds' guard damage times this (Storm Stomp barely hurts, at 0.3 of
+        /// its bullet's own 0.5, and staggers most). ESTIMATED.
+        /// </summary>
+        private static void BulletScale(string skill, out float damage, out float stagger)
+        {
+            damage = skill == "Storm Stomp" ? 0.3f : 1f;
+            stagger = skill == "Storm Stomp" ? 6f : skill == "Storm Assault" || skill == "Stormcaller" ? 4f : 1f;
+        }
+
+        /// <summary>
+        /// A strike for a skill's shot (SkillFx): at the hit's values as they are when it flies, through
+        /// Strike as a throw's (its motion and stagger fixed then), the shot's own target once.
+        /// </summary>
+        public System.Func<Collider, Vector3, bool> ShotStrike(VPlayer vp, SimPlayer p, ItemDrop.ItemData item, Hit h, float stagger)
+        {
+            var hit = new ActiveHit { Attack = p.Act.Id.Moveset.Info.Attack, Mv = h.Mv, GuardDamage = h.GuardDamage * stagger, Stop = h.Stop, Radius = h.Radius };
+            var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit) };
+            var log = new List<string>();
+            return (collider, at) =>
+            {
+                _hitThisWindow.Clear();
+                return item != null && Strike(vp, p, item, hit, collider, at, hit.Stop * Consts.HIT_STOP_SCALE, log, thrown);
+            };
+        }
+
+        /// <summary>The pending boost (Determination 1.5, Royal Knight's Resolve 1.8), 0 for none: the weapon glows while it waits.</summary>
+        public float Boosting => _boost > 1f && (_boostSerial >= 0 ? _boostSerial == _actSerial : Time.time <= _boostUntil) ? _boost : 0f;
 
         /// <summary>A skill's bullet window: its area struck once (Storm Stomp: barely any damage, a great deal of stagger).</summary>
         private void SkillBullet(VPlayer vp, SimPlayer p, ActiveHit hit, int index, Blade blade, List<string> log)
@@ -838,14 +871,14 @@ namespace Eldenheim
             }
             _struck[index] = new HashSet<GameObject>();
             string skill = ErData.Skills[p.Act.Id.Skill].Name;
-            if (!BulletShape(skill, out float radius, out float length))
+            // Without the FP for it, no bullet (as ER's): the weaker part is its swing alone.
+            if (!SimPlayer.FullSkill(p.Act.Id) || !BulletShape(skill, out float radius, out float length))
             {
                 return;
             }
             Vector3 a = vp.transform.position + Vector3.up * 0.9f, b = a + vp.transform.forward * length;
-            ActiveHit strike = skill == "Storm Stomp"
-                ? new ActiveHit { Attack = hit.Attack, Mv = hit.Mv, GuardDamage = hit.GuardDamage * 6f, Stop = hit.Stop, Radius = hit.Radius }
-                : hit;
+            BulletScale(skill, out float damage, out float stagger);
+            var strike = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = hit.Stop, Radius = hit.Radius };
             _hitThisWindow.Clear();
             float stop = hit.Stop * Consts.HIT_STOP_SCALE;
             int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
@@ -854,6 +887,54 @@ namespace Eldenheim
                 Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log);
             }
             _struck[index].UnionWith(_hitThisWindow);
+        }
+
+        /// <summary>Earthshaker paid in full: its last blow (the slam's second, the follow-up's one) shakes the ground.</summary>
+        private static bool Quake(SimPlayer p, Hit[] hits, int i) =>
+            i == hits.Length - 1 && SimPlayer.FullSkill(p.Act.Id) && ErData.Skills[p.Act.Id.Skill].Name == "Earthshaker";
+
+        /// <summary>Earthshaker's quake: rock and dust where the head meets the ground, striking all round it (3 m, ESTIMATED).</summary>
+        private void QuakeAt(VPlayer vp, SimPlayer p, ActiveHit hit, int index, Blade blade, List<string> log)
+        {
+            if (_struck.ContainsKey(index))
+            {
+                return;
+            }
+            _struck[index] = new HashSet<GameObject>();
+            Vector3 at = blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f;
+            if (Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 3f, GroundMask, QueryTriggerInteraction.Ignore))
+            {
+                at = ground.point;
+            }
+            SkillFx.Fx(at, vp.transform.rotation, "vfx_troll_groundslam", "vfx_sledge_iron_hit");
+            SkillFx.Fx(at, "vfx_RockDestroyed_large", "vfx_RockDestroyed");
+            SkillFx.Fx(at, "sfx_rock_destroyed", "sfx_sledge_iron_hit");
+            const float radius = 3f;
+            _hitThisWindow.Clear();
+            int n = Physics.OverlapSphereNonAlloc(at + Vector3.up * 0.5f, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+            for (int c = 0; c < n; c++)
+            {
+                Strike(vp, p, Item(vp, blade), hit, _overlap[c], at, hit.Stop * Consts.HIT_STOP_SCALE, log);
+            }
+            _struck[index].UnionWith(_hitThisWindow);
+            AoeShown = (at, radius, Time.time);
+        }
+
+        /// <summary>Giant Hunt paid in full throws what it strikes about 3 m up (the owner's creatures; not players).</summary>
+        private static void Launch(SimPlayer p, Character character)
+        {
+            if (character == null || character.IsPlayer() || p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id)
+                || ErData.Skills[p.Act.Id.Skill].Name != "Giant Hunt" || character.GetComponent<ZNetView>()?.IsOwner() != true)
+            {
+                return;
+            }
+            Rigidbody body = character.GetComponent<Rigidbody>();
+            if (body != null && !body.isKinematic)
+            {
+                Vector3 v = body.linearVelocity;
+                // Up 3 m against gravity: v = sqrt(2 g h).
+                body.linearVelocity = new Vector3(v.x, Mathf.Sqrt(2f * -Physics.gravity.y * 3f), v.z);
+            }
         }
 
         // Determination, Royal Knight's Resolve: the next attack (every hit of the next action that
@@ -1336,8 +1417,14 @@ namespace Eldenheim
                                                         || SimPlayer.FullSkill(act));
                 // Not before the charge is kept: let go earlier, it becomes the uncharged heavy, with its own sounds.
                 float earliest = charged && act.Def().HasCharge ? act.Def().ChargeTo : 0f;
+                Hit[] own = !air && acting && act.IsAttack ? act.Def().Hits : null;
+                bool stomp = own != null && act.Skill >= 0 && ErData.Skills[act.Skill].Name == "Storm Stomp";
                 for (int i = 0; i < opens.Length; i++)
                 {
+                    if (stomp || own != null && i < own.Length && own[i].Throw == 3)
+                    {
+                        continue;
+                    }
                     if (f < closes[i])
                     {
                         Blade early = second == null ? swing : EarlyOwner(p, air, act, i, swing, second);
