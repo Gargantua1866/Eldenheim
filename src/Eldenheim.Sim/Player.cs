@@ -996,6 +996,9 @@ namespace Eldenheim.Sim
             return !Sprinting;
         }
 
+        /// <summary>The frame by which a tap skill (Palm Blast) still held charges instead (ER: held past its press). ESTIMATED.</summary>
+        public const float HoldFrame = 8f;
+
         private bool DoAct(Act a, Input inp, ILevel level, Vec3? target)
         {
             ActionDef def = a.Id.Def();
@@ -1020,6 +1023,22 @@ namespace Eldenheim.Sim
             {
                 bool weak = a.Id.Kind != AttackKind.Skill1 && HasSkill(AttackKind.SkillReleaseWeak);
                 Start(SkillId(weak ? AttackKind.SkillReleaseWeak : AttackKind.SkillRelease));
+                return false;
+            }
+            // Eldenheim: a tap skill (Palm Blast: a quick part with a charged one, its heavy, and no follow-ups)
+            // still held at HoldFrame becomes its charged part, carrying on from the same frame.
+            if (IsSkill(a.Id) && (a.Id.Kind == AttackKind.Skill1 || a.Id.Kind == AttackKind.Skill1Weak) && inp.Skill.Held
+                && a.F >= HoldFrame && a.F - Consts.DF * def.SpeedAt(a.F) < HoldFrame && HasSkill(AttackKind.SkillHeavy) && !HasSkill(AttackKind.SkillLight)
+                && !HasSkill(AttackKind.SkillStance))
+            {
+                bool weak = a.Id.Kind == AttackKind.Skill1Weak && HasSkill(AttackKind.SkillHeavyWeak);
+                ActionId hold = SkillId(weak ? AttackKind.SkillHeavyWeak : AttackKind.SkillHeavy);
+                float at = a.F;
+                Start(hold);
+                if (State == StateKind.Act && Act.Id == hold)
+                {
+                    Act.F = at;
+                }
                 return false;
             }
             // A leap (Ground Slam) lands where its root lift comes back down to the ground: its landing slam.
@@ -1066,6 +1085,13 @@ namespace Eldenheim.Sim
                                 && ErData.Action(SkillId(AttackKind.SkillLoop)) is ActionDef loopDef && loopDef.Hits.Length > 0;
                 bool over = a.F >= (striking ? def.CancelSkill : def.Total);
                 if (!inp.Skill.Held && (a.Id.Kind != AttackKind.SkillStance || over) && HasSkill(AttackKind.SkillStanceEnd))
+                {
+                    Start(SkillId(AttackKind.SkillStanceEnd));
+                    return false;
+                }
+                // Eldenheim: out of stamina, a loop that strikes (Wild Strikes, Spinning Strikes) can't go on: it ends as let go.
+                if (inp.Skill.Held && over && Stamina <= 0f && HasSkill(AttackKind.SkillStanceEnd)
+                    && ErData.Action(SkillId(AttackKind.SkillLoop)) is ActionDef striker && striker.Hits.Length > 0)
                 {
                     Start(SkillId(AttackKind.SkillStanceEnd));
                     return false;

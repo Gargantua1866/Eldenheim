@@ -65,6 +65,16 @@ TREE_MEDIA, TREE_RANDOM, TREE_ALL = 0, 1, 2
 # (a000_005800, its frame-0 event Play_c999999991 is the parry's ring).
 EXTRA_CLIPS = [("a00", 5800)]
 
+# Sounds the game plays from a skill's effects (its FFX and bullets, not its TAE), which a port plays
+# by id: each is baked as a clip of its own, "s<id>", with the one event at frame 0. Found by reading
+# the skills' FFX (sfx/sfxbnd_commoneffects) for the sound ids they hold: the Ashes of War's 44xxxx,
+# Palm Blast's 4511xx, and the generic 4500/4512/4912 of Loretta's Slash and Royal Knight's Resolve.
+EFFECT_SOUNDS = [
+    440001, 440011, 440070, 440071, 440150, 440180, 440181, 440182, 440183, 440400, 440402, 440470,
+    440560, 440561, 440562, 440563, 440630, 440631, 440632, 440633, 440634, 449990, 451100, 451101,
+    451103, 4500, 4512, 4912,
+]
+
 
 def write_tree(f, tree):
     kind, value = tree[0], tree[1]
@@ -162,6 +172,12 @@ def main(write_media=True):
             events.append((e.start * 30.0, index))
         if events:
             clips.append((clip_name(file, anim_id), sorted(events)))
+    for sid in EFFECT_SOUNDS:
+        index = resolve("Play_s%09d" % sid)
+        if index is None:
+            unresolved.add((5, sid))
+        else:
+            clips.append(("s%d" % sid, [(0.0, index)]))
 
     # The recordings, as Ogg Vorbis.
     media = sorted({m for t in trees for m in wwise.media_ids(t)})

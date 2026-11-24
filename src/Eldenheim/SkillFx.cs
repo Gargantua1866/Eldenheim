@@ -50,9 +50,36 @@ namespace Eldenheim
 
         private static string SkillOf(ActionId id) => id.Skill >= 0 && id.Skill < ErData.Skills.Length ? ErData.Skills[id.Skill].Name : null;
 
-        // The Stamp's brace: from its 6th frame to its 30th, 40% less damage taken (ESTIMATED: ER's
-        // stamps take less damage as they stomp), white smoke clinging to the body.
+        // The Stamp's brace: from its 6th frame to its 30th (at 30 a second, whatever follows it), 40% less
+        // damage taken (ESTIMATED: ER's stamps take less damage as they stomp), white smoke clinging to the body.
         private const float BraceFrom = 6f, BraceTo = 30f, BraceTaken = 0.6f;
+        private float _braceFrom = -1f, _braceTo = -1f;
+
+        /// <summary>
+        /// Elden Ring's own sounds for the skills' effects (ErSounds.PlayEffect: what the game plays from their
+        /// FFX and bullets), at their frames in a part paid in full: (skill, part, frame, sound id, seconds kept).
+        /// Kept short where the game's is a loop its effect stops.
+        /// </summary>
+        private static readonly (string Skill, AttackKind Part, float Frame, int Id, float Keep)[] ErSkillSounds =
+        {
+            ("Determination", AttackKind.Skill1, 7f, 440001, 1.5f), ("Determination", AttackKind.Skill1, 12f, 440011, 1.5f),
+            ("Royal Knight's Resolve", AttackKind.Skill1, 7f, 440001, 1.5f), ("Royal Knight's Resolve", AttackKind.Skill1, 12f, 4512, 3f),
+            ("Vacuum Slice", AttackKind.Skill1, 16f, 440561, 3f), ("Vacuum Slice", AttackKind.Skill1, 16f, 440562, 2.6f),
+            ("Vacuum Slice", AttackKind.Skill1, 19f, 440560, 0.8f), ("Vacuum Slice", AttackKind.Skill1, 45f, 440563, 0.7f),
+            ("Gravitas", AttackKind.Skill1, 28f, 440070, 3.2f), ("Gravitas", AttackKind.Skill1, 51f, 440071, 1.2f),
+            ("Waves of Darkness", AttackKind.Skill1, 13f, 440630, 2.6f), ("Waves of Darkness", AttackKind.Skill1, 39f, 440634, 1.2f),
+            ("Ground Slam", AttackKind.SkillRelease, 3f, 440470, 2.6f),
+            ("Phantom Slash", AttackKind.Skill1, 1f, 440400, 3.5f), ("Phantom Slash", AttackKind.Skill2, 1f, 440402, 3.5f),
+            ("Loretta's Slash", AttackKind.Skill1, 15f, 4500, 2f), ("Loretta's Slash", AttackKind.Skill1, 41f, 4912, 3f),
+            ("Loretta's Slash", AttackKind.Skill1, 41f, 4500, 2f),
+            ("Storm Stomp", AttackKind.Skill1, 15f, 440150, 2.5f), ("Storm Stomp", AttackKind.Skill1, 22f, 449990, 1.5f),
+            ("Storm Assault", AttackKind.Skill1, 4f, 440183, 2.4f), ("Storm Assault", AttackKind.Skill1, 4f, 440180, 1.2f),
+            ("Storm Assault", AttackKind.Skill1, 20f, 440181, 1f), ("Storm Assault", AttackKind.Skill1, 53f, 440182, 2.2f),
+            ("Storm Assault", AttackKind.Skill1, 53f, 440183, 2.4f),
+            // Palm Blast: the quick one's push and blast; held, the charge rising to its blast.
+            ("Palm Blast", AttackKind.Skill1, 0f, 451100, 0.9f), ("Palm Blast", AttackKind.Skill1, 16f, 451103, 2.5f),
+            ("Palm Blast", AttackKind.SkillHeavy, 9f, 451100, 2.1f), ("Palm Blast", AttackKind.SkillHeavy, 69f, 451101, 2.5f),
+        };
 
         /// <summary>
         /// Each frame, after the sim ticked. shoot makes strikes for the owner (null for others); boost is the
@@ -79,22 +106,41 @@ namespace Eldenheim
             _f = f;
 
             DamageTaken = 1f;
-            bool bracing = false;
             string skill = acting ? SkillOf(p.Act.Id) : null;
             bool full = acting && SimPlayer.FullSkill(p.Act.Id);
+            if (fresh && full && skill == "Stamp" && p.Act.Id.Kind == AttackKind.Skill1)
+            {
+                _braceFrom = Time.time + (BraceFrom - f) / 30f;
+                _braceTo = Time.time + (BraceTo - f) / 30f;
+            }
+            // Its own time, a follow-up or not.
+            bool bracing = Time.time >= _braceFrom && Time.time < _braceTo;
+            if (bracing)
+            {
+                DamageTaken = BraceTaken;
+            }
             if (full)
             {
-                if (skill == "Stamp" && p.Act.Id.Kind == AttackKind.Skill1 && f >= BraceFrom && f < BraceTo)
-                {
-                    bracing = true;
-                    DamageTaken = BraceTaken;
-                }
                 Hit[] hits = p.Act.Id.Def().Hits;
                 for (int i = 0; i < hits.Length; i++)
                 {
                     if (from < hits[i].From && f >= hits[i].From)
                     {
                         Window(p, skill, hits, i, shoot, right, aim);
+                    }
+                    // Gravitas' circle with its pull (the wind's moment, 4 frames before the bullet).
+                    if (skill == "Gravitas" && hits[i].Throw == 3 && System.Array.FindIndex(hits, o => o.Throw == 3) == i
+                        && from < hits[i].From - 4f && f >= hits[i].From - 4f)
+                    {
+                        GroundRing.Make(Tip(right) + Vector3.up * RingLift, 7f, Purple, 0f, 1.75f, true);
+                    }
+                }
+                Character who = _body.GetComponent<Character>();
+                foreach (var s in ErSkillSounds)
+                {
+                    if (s.Skill == skill && s.Part == p.Act.Id.Kind && from < s.Frame && f >= s.Frame)
+                    {
+                        ErSounds.PlayEffect(who, s.Id, 0f, s.Keep);
                     }
                 }
             }
@@ -124,17 +170,6 @@ namespace Eldenheim
                 // The stomp's own Elden Ring sounds (its brace's among them).
                 case "Stamp" when id.Kind == AttackKind.Skill1:
                     ErSounds.PlayAll(_body.GetComponent<Character>(), "a607_040000", BraceTo + 10f);
-                    break;
-                // Storm Stomp's gust, from the stomp's start, cut short as the blast passes.
-                case "Storm Stomp":
-                    Sound(at, 1.3f, "sfx_frozenking_frozentwirl_wind", "sfx_frozenking_frozentwirl_tornado");
-                    break;
-                case "Determination":
-                case "Royal Knight's Resolve":
-                    if (SimPlayer.ChainPart(id) == 1)
-                    {
-                        Sound(at, 3f, "sfx_weapons_lightning_enable", "sfx_StaffLightning_charge");
-                    }
                     break;
                 case "Phantom Slash":
                     StartPhantom();
@@ -166,27 +201,40 @@ namespace Eldenheim
                 return;
             }
             Vector3 dir = Aimed(aim);
-            Vector3 tip = Combat.GroundAt(right != null && right.Valid ? right.B : _body.position + _body.forward * 1.5f);
+            Vector3 tip = Tip(right) + Vector3.up * RingLift;
             switch (skill)
             {
                 case "Storm Blade":
-                    Shot.Wind(_body.position + Vector3.up * 1.1f + _body.forward * 0.6f, dir, shoot?.Invoke(h, 1f));
+                    // In front, the ring's top level with the head.
+                    Shot.Wind(_body.position + Vector3.up * (1.75f - Shot.WindRadius) + _body.forward * 1f, dir, shoot?.Invoke(h, 1f));
                     break;
                 case "Vacuum Slice":
                     Shot.Crescent(_body.position + Vector3.up * 1.1f + _body.forward * 0.6f, dir, shoot?.Invoke(h, 1f));
                     break;
-                case "Gravitas" when System.Array.FindIndex(hits, o => o.Throw == 3) == i:
-                    GroundRing.Make(tip, 7f, Purple, 0.25f, 1.6f, true);
-                    Sound(tip + Vector3.up, 3f, "sfx_staff_trollstav_cast", "sfx_staffthunderblood_cast");
-                    break;
                 case "Waves of Darkness":
-                    // Three waves round where the weapon went in, each wider, at ER's timing (Combat strikes them).
-                    GroundRing.Make(tip, 3f, Purple, 0f, 0.9f, false);
-                    GroundRing.Make(tip, 4.25f, Purple, 0.7f, 0.9f, false);
-                    GroundRing.Make(tip, 5.5f, Purple, 1.9f, 0.9f, false);
+                    // Three waves round where the weapon went in, each wider, at ER's timing (Combat strikes them), each its own burst.
+                    Character who = _body.GetComponent<Character>();
+                    float[] delay = { 0f, 0.7f, 1.9f };
+                    float[] radius = { 3f, 4.25f, 5.5f };
+                    int[] sound = { 440631, 440632, 440633 };
+                    for (int w = 0; w < 3; w++)
+                    {
+                        GroundRing.Make(tip, radius[w], Purple, delay[w], 0.9f, false);
+                        ErSounds.PlayEffect(who, sound[w], delay[w], 3f, tip);
+                    }
+                    break;
+                case "Palm Blast":
+                    // A golden shockwave off the palm, as wide as the blast reaches.
+                    Shockwave.Make(_body.position + Vector3.up * 1.2f + _body.forward * 1.3f, 2.4f, new Color(2.8f, 2f, 0.6f, 0.3f));
                     break;
             }
         }
+
+        /// <summary>The circles stand this far off the ground, clear of grass and bumps.</summary>
+        private const float RingLift = 0.5f;
+
+        /// <summary>The ground under the weapon's tip (or 1.5 m ahead).</summary>
+        private Vector3 Tip(Combat.Blade right) => Combat.GroundAt(right != null && right.Valid ? right.B : _body.position + _body.forward * 1.5f);
 
         /// <summary>Gravitas' and Waves of Darkness' glow: violet, over 1 for the bloom.</summary>
         private static readonly Color Purple = new Color(0.8f, 0.3f, 1.25f, 0.85f);
@@ -258,6 +306,9 @@ namespace Eldenheim
                     }
                 }
                 s.spatialBlend = 1f;
+                // A source made in code takes every reverb zone at full (reverbZoneMix 1): caves and houses echoed.
+                s.bypassReverbZones = true;
+                s.reverbZoneMix = 0f;
                 s.clip = sfx.m_audioClips[Random.Range(0, sfx.m_audioClips.Length)];
                 s.pitch = Random.Range(sfx.m_minPitch, sfx.m_maxPitch);
                 s.Play();
@@ -467,15 +518,17 @@ namespace Eldenheim
 
         // --- Phantom Slash: a see-through white copy of the player, swinging ahead of them -----
 
-        /// <summary>The phantom is this many frames ahead in the swing (it strikes first), and 1-2.2 m in front. ESTIMATED.</summary>
-        private const float PhantomLead = 16f;
+        /// <summary>The phantom is this many frames ahead in the swing (it strikes first), and this far in front. ESTIMATED.</summary>
+        private const float PhantomLead = 16f, PhantomAhead = 1.6f;
+
+        private Vector3 _phantomOrigin, _phantomPos;
+        private Quaternion _phantomRot;
 
         private GameObject _phantom;
         private Transform[] _from, _to;
         private Dictionary<Transform, Transform> _copyOf;
         private Material _phantomMat;
         private float _phantomAt, _phantomF;
-        private Vector3 _phantomOffset;
         private ActionId _phantomAct;
         private Quaternion[] _phantomLocal;
         private Ribbon _ribbon;
@@ -498,9 +551,10 @@ namespace Eldenheim
             ActionDef def = p.Act.Id.Def();
             _phantomAct = p.Act.Id;
             _phantomF = f + PhantomLead;
-            float strike = (def.FirstHit?.From ?? def.Total * 0.5f) - PhantomLead;
-            float u = Mathf.Clamp01(f / Mathf.Max(strike, 1f));
-            _phantomOffset = _body.forward * Mathf.Lerp(1f, 2.2f, u * u * (3f - 2f * u));
+            // Where the clip's own motion takes it, from where the player stood and the way they faced as it
+            // appeared (the player covers the same, a moment behind), PhantomAhead in front.
+            def.MotionAt(Mathf.Min(_phantomF, def.Total), out float side, out _, out float forward);
+            _phantomPos = _phantomOrigin + _phantomRot * new Vector3(-side, 0f, forward + PhantomAhead);
             float alpha = Mathf.Clamp01((Time.time - _phantomAt) / 0.15f) * Mathf.Clamp01((def.Total - 8f - _phantomF) / 12f);
             _phantomMat.color = new Color(1.05f, 1.1f, 1.2f, 0.26f * alpha);
 
@@ -518,7 +572,6 @@ namespace Eldenheim
                 {
                     _phantomStruck.Clear();
                     _phantomStrike = shoot?.Invoke(hits[i], 1f);
-                    Sound(_phantom.transform.position + Vector3.up, 2f, "sfx_ghosts_melee_attack", "sfx_sword_swing");
                 }
                 swinging |= f >= open - 3f && f <= close + 4f;
                 if (f >= open && f <= close && _phantomStrike != null && PhantomBlade(right, out Vector3 a, out Vector3 b))
@@ -568,7 +621,7 @@ namespace Eldenheim
                     _to[i].localRotation = _from[i].localRotation;
                 }
             }
-            _phantom.transform.SetPositionAndRotation(_visual.transform.position + _phantomOffset, _visual.transform.rotation);
+            _phantom.transform.SetPositionAndRotation(_phantomPos + (_visual.transform.position - _body.position), _phantomRot);
             if (_pose == null || _poseBones == null)
             {
                 return;
@@ -653,7 +706,9 @@ namespace Eldenheim
             _phantom = copy;
             _phantomAt = Time.time;
             _phantomF = PhantomLead;
-            _phantomOffset = _body.forward;
+            _phantomOrigin = _body.position;
+            _phantomRot = Quaternion.Euler(0f, _body.eulerAngles.y, 0f);
+            _phantomPos = _phantomOrigin + _phantomRot * Vector3.forward * PhantomAhead;
             _ribbon = new GameObject("EldenheimPhantomTrail").AddComponent<Ribbon>();
             LateUpdate();
         }
@@ -877,6 +932,54 @@ namespace Eldenheim
         }
     }
 
+    /// <summary>Palm Blast's blast: a glowing sphere swelling out to its radius in 0.3 s and fading, with a flash of light.</summary>
+    public class Shockwave : MonoBehaviour
+    {
+        private const float Life = 0.45f;
+        private float _start, _radius;
+        private Material _mat;
+        private Color _color;
+        private Light _light;
+
+        public static void Make(Vector3 at, float radius, Color color)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(go.GetComponent<Collider>());
+            go.name = "EldenheimShockwave";
+            go.transform.position = at;
+            go.transform.localScale = Vector3.zero;
+            Shockwave w = go.AddComponent<Shockwave>();
+            w._start = Time.time;
+            w._radius = radius;
+            w._color = color;
+            MeshRenderer r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = w._mat = SkillFx.Unlit(color, false);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            w._light = new GameObject("Light").AddComponent<Light>();
+            w._light.transform.SetParent(go.transform, false);
+            w._light.type = LightType.Point;
+            w._light.color = new Color(1f, 0.8f, 0.35f);
+            w._light.range = radius * 3f;
+        }
+
+        private void Update()
+        {
+            float t = (Time.time - _start) / Life;
+            if (t >= 1f)
+            {
+                Destroy(gameObject);
+                Destroy(_mat);
+                return;
+            }
+            // Out fast, easing; fading as it goes.
+            float u = 1f - Mathf.Min(t / 0.65f, 1f);
+            transform.localScale = Vector3.one * (_radius * 2f * (1f - u * u));
+            float fade = 1f - t;
+            _mat.color = new Color(_color.r, _color.g, _color.b, _color.a * fade * fade * fade);
+            _light.intensity = 3f * fade;
+        }
+    }
+
     /// <summary>
     /// A skill's shot (Storm Blade's wind ring, Vacuum Slice's crescent): flies straight, through
     /// creatures, striking each once (the owner's only), and ends at its range or on solid ground.
@@ -914,6 +1017,9 @@ namespace Eldenheim
         /// Storm Blade: a small whirl of wind flying flat, its particles left where they were made, so the
         /// turning ring draws its own spiral behind it. ESTIMATED: 16 m/s, 14 m.
         /// </summary>
+        /// <summary>Storm Blade's ring, half its width.</summary>
+        public const float WindRadius = 0.4f;
+
         public static void Wind(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike)
         {
             Shot s = Make("EldenheimStormBladeShot", at, dir, 16f, 14f, 0.8f, strike);
@@ -922,23 +1028,39 @@ namespace Eldenheim
                 _windLooked = true;
                 _windPrefab = ZNetScene.instance.GetPrefab("fx_fallenfalkyrie_spin")?.transform.Find("Swirl Edge")?.gameObject;
             }
-            if (_windPrefab != null)
+            if (_windPrefab == null)
+            {
+                return;
+            }
+            // The ring itself flies (its particles carried on at the shot's speed: in its own space they kept the
+            // prefab's 7 m speeds); a fainter copy leaves its particles where they were made, so the turning ring
+            // draws its spiral behind it.
+            foreach (bool trail in new[] { false, true })
             {
                 GameObject ring = Instantiate(_windPrefab, s.transform, false);
+                ring.name = trail ? "Spiral" : "Ring";
                 foreach (Transform child in ring.transform)
                 {
                     Destroy(child.gameObject);
                 }
                 // The prefab's ring (7 m round, flat as it lies on the ground for Spinning Slash), 0.8 m round, flat along the flight.
+                // Centred on the shot: the prefab sits it off its own origin.
+                ring.transform.localPosition = Vector3.zero;
                 ring.transform.localRotation = Quaternion.identity;
-                ring.transform.localScale = Vector3.one * (0.8f / 7f);
+                ring.transform.localScale = Vector3.one * (WindRadius * 2f / 7f);
                 foreach (ParticleSystem ps in ring.GetComponents<ParticleSystem>())
                 {
                     ParticleSystem.MainModule main = ps.main;
                     main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                     main.simulationSpace = ParticleSystemSimulationSpace.World;
+                    ParticleSystem.InheritVelocityModule inherit = ps.inheritVelocity;
+                    inherit.enabled = !trail;
+                    inherit.mode = ParticleSystemInheritVelocityMode.Current;
+                    inherit.curveMultiplier = 1f;
                     main.loop = true;
-                    main.startColor = new Color(0.92f, 0.95f, 1f, 0.45f);
+                    main.startColor = trail ? new Color(0.92f, 0.95f, 1f, 0.25f) : new Color(0.95f, 0.97f, 1f, 0.6f);
+                    // What it emitted as it was made, at the prefab's 7 m, would hang there as a big faint ring.
+                    ps.Clear(true);
                     ps.Play();
                 }
             }
@@ -974,7 +1096,7 @@ namespace Eldenheim
 
         private static Mesh _crescent;
 
-        /// <summary>A crescent in the xz plane, bowed forward (+z): 1.1 m tip to tip, thickest (0.16 m) mid-way, both faces.</summary>
+        /// <summary>A crescent in the xz plane, bowed forward (+z): 1.1 m tip to tip, thickest (0.28 m) mid-way, both faces.</summary>
         private static Mesh CrescentMesh()
         {
             if (_crescent != null)
@@ -987,7 +1109,7 @@ namespace Eldenheim
             for (int i = 0; i <= n; i++)
             {
                 float t = i / (float)n, a = Mathf.Lerp(-65f, 65f, t) * Mathf.Deg2Rad;
-                float thick = 0.16f * Mathf.Sin(t * Mathf.PI);
+                float thick = 0.28f * Mathf.Sin(t * Mathf.PI);
                 v.Add(new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a) - 0.7f) * 0.6f);
                 v.Add(new Vector3(Mathf.Sin(a) * (1f - thick), 0f, (Mathf.Cos(a) - 0.7f) - thick) * 0.6f);
                 if (i > 0)

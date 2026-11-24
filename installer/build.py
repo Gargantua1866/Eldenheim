@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 STAGE = ROOT / "build" / "installer"
 PLUGIN = STAGE / "plugin"
 SCRIPTS = sorted((ROOT / "sandbox" / "tools").glob("*.py")) + [
-    ROOT / "tools" / n for n in ("bake_unity.py", "export_data.py", "pick_sounds.py")]
+    ROOT / "tools" / n for n in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py")]
 PLUGIN_FILES = ["Eldenheim.dll", "Eldenheim.Sim.dll", "manifest.json", "icon.png", "README.md"]
 
 version = re.search(r'BepInPlugin\(Guid, "Eldenheim", "([\d.]+)"\)',
@@ -78,7 +78,7 @@ sep = os.pathsep
 data = [
     f"{ROOT / 'sandbox' / 'tools'}{sep}payload/sandbox/tools",
     f"{PLUGIN}{sep}payload/plugin",
-] + [f"{ROOT / 'tools' / n}{sep}payload/tools" for n in ("bake_unity.py", "export_data.py", "pick_sounds.py")]
+] + [f"{ROOT / 'tools' / n}{sep}payload/tools" for n in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py")]
 cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
        "--name", "EldenheimSetup", "--icon", str(ROOT / "src" / "Eldenheim" / "icon.png"),
        "--distpath", str(STAGE / "dist"), "--workpath", str(STAGE / "work"), "--specpath", str(STAGE),

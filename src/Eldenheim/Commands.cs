@@ -420,6 +420,43 @@ namespace Eldenheim
                     // radial: open Valheim's radial menu (its top level), as its button does.
                     Hud.instance.m_radialMenu.Open(Hud.instance.m_config);
                     break;
+                case "creatures":
+                    // creatures [R]: nearby creatures' health, mass, height, stagger (for tuning kicks and launches).
+                    foreach (Character ch in Character.GetAllCharacters())
+                    {
+                        if (ch != vp && Vector3.Distance(ch.transform.position, vp.transform.position) < (a.Length > 1 ? F(a[1]) : 15f))
+                        {
+                            Plugin.Report($"creature: {ch.name} hp {ch.GetHealth():0.0}/{ch.GetMaxHealth():0} mass {ch.GetComponent<Rigidbody>()?.mass:0} " +
+                                          $"height {ch.GetComponent<CapsuleCollider>()?.height * ch.transform.lossyScale.y:0.0} stagger factor {ch.m_staggerDamageFactor:0.00} " +
+                                          $"staggering {ch.IsStaggering()} boss {ch.IsBoss()} y {ch.transform.position.y:0.00} vy {ch.GetComponent<Rigidbody>()?.linearVelocity.y:0.0}");
+                        }
+                    }
+                    {
+                        Attack kick = vp.m_unarmedWeapon?.m_itemData.m_shared.m_secondaryAttack;
+                        Plugin.Report($"creature: unarmed heavy {kick?.m_attackAnimation} dmg x{kick?.m_damageMultiplier} force x{kick?.m_forceMultiplier} stagger x{kick?.m_staggerMultiplier}, " +
+                                      $"unarmed damage {vp.m_unarmedWeapon?.m_itemData.GetDamage().GetTotalDamage():0.0}");
+                    }
+                    break;
+                case "god":
+                    // god true|false: Valheim's god mode (a test's spawns can't kill the character).
+                    vp.SetGodMode(bool.Parse(a[1]));
+                    break;
+                case "skillwheel":
+                    // skillwheel: open the radial wheel's Weapon Skill page.
+                    SkillWheel.Open();
+                    break;
+                case "wheelhover":
+                    // wheelhover N: hover the open page's element N (its info box shows).
+                    SkillWheel.Hover(int.Parse(a[1]));
+                    break;
+                case "wheelpick":
+                    // wheelpick N: pick the open page's element N.
+                    SkillWheel.Pick(int.Parse(a[1]));
+                    break;
+                case "emote":
+                    // emote NAME [loop]: a Valheim emote (sit: emote sit loop).
+                    Plugin.Report($"emote {a[1]}: {vp.StartEmote(a[1], a.Length < 3)}");
+                    break;
                 case "vjump":
                     // vjump: Valheim's own jump (run with Eldenheim off: setting Enabled false).
                     vp.Jump(true);

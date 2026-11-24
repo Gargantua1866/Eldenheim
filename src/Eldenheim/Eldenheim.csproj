@@ -56,6 +56,7 @@
     <Copy SourceFiles="$(TargetPath);$(TargetDir)Eldenheim.Sim.dll" DestinationFolder="$(PluginDir)" />
     <Copy SourceFiles="$(BuildDir)\eldenheim_data.bin" DestinationFolder="$(PluginDir)" Condition="Exists('$(BuildDir)\eldenheim_data.bin')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(BuildDir)\eldenheim_anims_all.bin" DestinationFolder="$(PluginDir)" Condition="Exists('$(BuildDir)\eldenheim_anims_all.bin')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(BuildDir)\skill_text.txt" DestinationFolder="$(PluginDir)" Condition="Exists('$(BuildDir)\skill_text.txt')" SkipUnchangedFiles="true" />
     <ItemGroup>
       <!-- Only the recordings the plugin plays (tools/pick_sounds.py). -->
       <ErSound Include="$(BuildDir)\sounds\*.ogg" />

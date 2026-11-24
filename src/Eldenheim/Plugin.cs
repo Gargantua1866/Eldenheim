@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Eldenheim
 {
-    [BepInPlugin(Guid, "Eldenheim", "0.6.51")]
+    [BepInPlugin(Guid, "Eldenheim", "0.6.52")]
     // Loaded first when installed, so its dropdown style can be patched (InputDrawer.PatchDropdowns).
     [BepInDependency("_shudnal.ConfigurationManager", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -37,6 +37,7 @@ namespace Eldenheim
             var harmony = new Harmony(Guid);
             Patches.Apply(harmony);
             Hands.Apply(harmony);
+            SkillWheel.Apply(harmony);
             BalanceSync.Apply(harmony, Config);
             InputDrawer.PatchDropdowns(harmony);
             Report($"loaded {Info.Metadata.Version}");

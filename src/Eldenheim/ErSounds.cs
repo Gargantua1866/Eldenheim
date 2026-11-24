@@ -84,6 +84,59 @@ namespace Eldenheim
         private static bool _tried;
 
         private readonly List<(float At, int Tree)> _due = new List<(float, int)>();
+        // A skill's effect sounds, due at their times: (when, tree, seconds kept, where; null: on the body).
+        private readonly List<(float At, int Tree, float Keep, Vector3? Where)> _effects = new List<(float, int, float, Vector3?)>();
+
+        /// <summary>
+        /// One of a skill's effect sounds (tools: bake_sounds.EFFECT_SOUNDS, clip "s<id>"), after a delay,
+        /// cut with a fade after keep seconds (several are long loops the game stops with their effect).
+        /// At a point, or on the body. Every client plays its own.
+        /// </summary>
+        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null)
+        {
+            if (who == null || !Load() || !Clips.TryGetValue("s" + id, out var events))
+            {
+                return;
+            }
+            ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
+            foreach ((float t, int tree) in events)
+            {
+                if (tree >= 0 && tree < _trees.Length)
+                {
+                    s._effects.Add((Time.time + delay + t, tree, keep, at));
+                    foreach (int media in _trees[tree].All())
+                    {
+                        s.Clip(media + ".ogg");
+                    }
+                }
+            }
+        }
+
+        /// <summary>Starts loading the skills' effect sounds (the first one after loading would be silent).</summary>
+        public static void PreloadEffects(Character who)
+        {
+            if (who == null || !Load())
+            {
+                return;
+            }
+            ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
+            foreach (var entry in Clips)
+            {
+                if (entry.Key.Length > 1 && entry.Key[0] == 's' && char.IsDigit(entry.Key[1]))
+                {
+                    foreach ((float _, int tree) in entry.Value)
+                    {
+                        if (tree >= 0 && tree < _trees.Length)
+                        {
+                            foreach (int media in _trees[tree].All())
+                            {
+                                s.Clip(media + ".ogg");
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         /// <summary>Plays the sounds only this clip's action family has (the guard counter's), as if the clip began <paramref name="late"/> seconds ago.</summary>
         public static void PlaySignature(Character who, string clip, float late = 0f)
@@ -218,6 +271,25 @@ namespace Eldenheim
                     Play(sound);
                 }
             }
+            for (int i = _effects.Count - 1; i >= 0; i--)
+            {
+                if (_effects[i].At > Time.time)
+                {
+                    continue;
+                }
+                var e = _effects[i];
+                _effects.RemoveAt(i);
+                foreach (Recording sound in _trees[e.Tree].Pick())
+                {
+                    AudioClip clip = Clip(sound.Media + ".ogg");
+                    if (clip != null)
+                    {
+                        AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f),
+                            Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where);
+                        source.gameObject.AddComponent<FadeOut>().Begin(source, Mathf.Min(e.Keep, clip.length / Mathf.Max(0.05f, source.pitch)));
+                    }
+                }
+            }
         }
 
         /// <summary>Whether every recording the sound can play belongs to this clip's family alone (the id's last three digits).</summary>
@@ -248,10 +320,10 @@ namespace Eldenheim
             }
         }
 
-        private void Emit(AudioClip clip, float volume, float pitch)
+        private AudioSource Emit(AudioClip clip, float volume, float pitch, Vector3? at = null)
         {
             var host = new GameObject("eldenheim-sound");
-            host.transform.position = transform.position + Vector3.up * 1.2f;
+            host.transform.position = at ?? transform.position + Vector3.up * 1.2f;
             AudioSource source = host.AddComponent<AudioSource>();
             source.clip = clip;
             source.spatialBlend = 1f;
@@ -266,6 +338,7 @@ namespace Eldenheim
             source.pitch = pitch;
             source.Play();
             Destroy(host, clip.length / Mathf.Max(0.05f, source.pitch) + 0.2f);
+            return source;
         }
 
         private static UnityEngine.Audio.AudioMixerGroup _sfx;

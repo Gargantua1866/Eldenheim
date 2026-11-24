@@ -151,34 +151,45 @@ backstep's attack. Milady's unique attack chain is included.
     paid in full, the stomp braces you (40% less damage for a moment, white
     smoke off the body);
   - Charge Forth: hold to charge on, let go to finish;
+  - Palm Blast: tap for the quick blast, hold for the charged one;
   - Determination and Royal Knight's Resolve: your next attack within 10 s
     hits 1.5x / 1.8x harder, the weapon glowing white till then (nothing
-    without FP).
+    without FP; another weapon in hand ends it).
 
   Paid in full: Storm Blade fires a ring of wind that leaves its own
   spiral, Vacuum Slice an upright white crescent with a thin wake (both
-  fly through enemies and aim up or down with the camera); Palm Blast, Stormcaller's and Storm Assault's winds and Storm
+  fly through enemies and aim up or down with the camera); Palm Blast (a golden shockwave), Stormcaller's and Storm Assault's winds and Storm
   Stomp's gust strike their area once (Storm Stomp barely hurts but
   staggers hard; the storms stagger hard too); Storm Assault and Wing
-  Stance's heavy leap about 2 m; Giant Hunt throws what it strikes about
-  3 m up; Earthshaker's last slam bursts rock and dust, striking all round
-  it (Ground Slam's landing too); Phantom Slash sends a see-through white
-  phantom of you, with your weapon and a trail, swinging ahead of you and
-  striking first; Gravitas lays a glowing violet circle that hurts a
+  Stance's heavy leap about 2 m; Giant Hunt and the Stamp's upward cut
+  throw what they strike about 3 m up (not bosses or anything as big as a
+  troll); Earthshaker's slam bursts rock and dust on its second blow,
+  striking all round it (Ground Slam's landing too); Phantom Slash sends a
+  see-through white phantom of you, with your weapon and a trail, that
+  leaps ahead the way you aimed and strikes first, your own swing after it; Gravitas lays a glowing violet circle that hurts a
   little and pulls enemies in; Waves of Darkness three violet circles,
   each wider, where the weapon went in; Loretta's Slash leaps high with a
-  glowing cyan trail; the leaps (Storm Assault, Wing Stance's heavy,
+  glowing glintstone-blue trail; the leaps (Storm Assault, Wing Stance's heavy,
   Ground Slam, Loretta's Slash) carry your legs over low blows as a jump
-  does; Spinning Strikes' held spin turns arrows aside; a Kick at a raised
-  guard breaks it. Without FP, none of these: the swing alone.
-  Bare hands always Kick (whatever their moveset), with no choice in F1.
+  does; Spinning Strikes' held spin blocks arrows from any side (Valheim's
+  block, with that weapon); a Kick at a raised guard breaks it. Without FP,
+  none of these: the swing alone. The held strikes (Wild Strikes, Spinning
+  Strikes) stop when stamina runs out; the held stances (Square Off,
+  Unsheathe, Overhead Stance, Wing Stance) let stamina come back slowly, as
+  a raised guard does.
+  Bare hands always Kick (whatever their moveset), with no choice in F1:
+  Valheim's own kick's damage, with enough stagger to stagger a Greyling in
+  one and a Greydwarf in two. Two-handing bare hands kicks too, with an
+  off-hand item kept through a sheathe.
   The HUD shows the held weapon's skill beside the Forsaken power, and the
   combat log (Debug) lists adrenaline gained and spent.
   Each weapon type plays its Elden Ring class's own skill (Curved Swords:
   Spinning Slash, Straight Swords: Square Off, Greatswords: Stamp, Axes:
-  Wild Strikes, Halberds: Charge Forth, ...); F1 → 5b - Weapon Skills picks
-  another, or none. Bigger weapons play Elden Ring's slower variant where it
-  has one.
+  Wild Strikes, Halberds: Charge Forth, ...); the radial wheel's Weapon
+  Skill page (beside Weapons & Tools) or F1 → 5b - Weapon Skills picks
+  another, or none, for the held weapon's type. The wheel's page shows each
+  skill's adrenaline cost and Elden Ring's own description. Bigger weapons
+  play Elden Ring's slower variant where it has one.
 - **FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
   costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,
   its heavy 8). Without enough, it plays Elden Ring's weaker version: about
@@ -349,17 +360,22 @@ counters). Its sledges slam as vanilla's do, and its on-hit effects
 ## Sound
 
 Attacks, footsteps, rolls, jumps and landings use Valheim's own sounds and dust.
-Three sounds come from Elden Ring:
+These sounds come from Elden Ring:
 
 - the guard counter (F1 → 9 - Sound; quieter than the game's mix by default);
 - the guard break;
-- being parried (`ParrySound`, in place of Valheim's).
+- being parried (`ParrySound`, in place of Valheim's);
+- the Stamp's stomp and the effects of most weapon skills paid in full (the
+  storms, Vacuum Slice, Gravitas, Waves of Darkness, Phantom Slash, Palm
+  Blast, Ground Slam, Loretta's Slash, the buffs).
 
-Each is the recording that the matching Elden Ring animation plays on its first
+The first three are the recordings that the matching Elden Ring animation plays on its first
 frame (`a000_019500` for the guard break, `a000_005800` for being parried).
-`tools/pick_sounds.py` copies those three recordings from the sandbox's
+The skills' are what the game plays from their effects and bullets, by sound id
+(`EFFECT_SOUNDS` in `sandbox/tools/bake_sounds.py`, baked as clips `s<id>`).
+`tools/pick_sounds.py` copies those recordings from the sandbox's
 `assets/sounds/` into `build/sounds/`, and the build copies them and
-`assets/player_sounds.bin` to the plugin. Without those files, the three moments play only Valheim's
+`assets/player_sounds.bin` to the plugin. Without those files, these moments play only Valheim's
 sounds.
 
 The F1 sections marked *(server)* (6 - Combat, 7 - Stamina & Movement) follow
@@ -421,6 +437,13 @@ below.
    ```bash
    python tools/pick_sounds.py
    ```
+
+   ```bash
+   python tools/skill_text.py
+   ```
+
+   (The skills' descriptions for the radial wheel, from the game's English
+   item texts: `build/skill_text.txt`.)
 
 5. Build the plugin:
 

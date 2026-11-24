@@ -46,6 +46,8 @@ namespace Eldenheim
             Try(h, typeof(MeleeWeaponTrail), nameof(MeleeWeaponTrail.CustomFixedUpdate), prefix: nameof(TrailStep));
             Try(h, typeof(Player), nameof(Player.GetMaxAdrenaline), postfix: nameof(MaxAdrenaline));
             Try(h, typeof(Player), nameof(Player.AddAdrenaline), prefix: nameof(AdrenalineBefore), postfix: nameof(AdrenalineAfter));
+            Try(h, typeof(Character), "UpdateGroundContact", prefix: nameof(GroundContact));
+            Try(h, typeof(Character), nameof(Character.CustomFixedUpdate), postfix: nameof(LaunchStep));
             try
             {
                 h.Patch(AccessTools.Method(typeof(Player), "UpdateStats", new[] { typeof(float) }),
@@ -208,10 +210,42 @@ namespace Eldenheim
                 }
                 return;
             }
+            // An emote (sitting too) plays Valheim's own animation (Controller.Emoting): moving or any button ends
+            // it, as in Valheim, whose own check never sees them (they are Eldenheim's, zeroed below).
+            if (__instance.InEmote() && (movedir != Vector3.zero || attack || secondaryAttack || block || blockHold || jump || crouch || dodge))
+            {
+                StopEmote(__instance);
+            }
             // Every combat and movement button is Eldenheim's while it owns the player.
             movedir = Vector3.zero;
             attack = attackHold = secondaryAttack = secondaryAttackHold = false;
             block = blockHold = jump = crouch = run = autoRun = dodge = false;
+        }
+
+        private static readonly System.Action<Character> StopEmote = AccessTools.MethodDelegate<System.Action<Character>>(AccessTools.Method(typeof(Character), "StopEmote"));
+
+        private static readonly AccessTools.FieldRef<Character, bool> GroundContactField = AccessTools.FieldRefAccess<Character, bool>("m_groundContact");
+
+        // A creature just launched (Combat.Launch) isn't put back on the ground by the touch it had before.
+        private static bool GroundContact(Character __instance)
+        {
+            if (Combat.Launched.Count == 0 || Combat.LaunchSpeed(__instance) == null)
+            {
+                return true;
+            }
+            GroundContactField(__instance) = false;
+            return false;
+        }
+
+        // ...and rises at the throw's own speed till its top, whatever Valheim's movement did this step.
+        private static void LaunchStep(Character __instance)
+        {
+            if (Combat.Launched.Count == 0 || !(Combat.LaunchSpeed(__instance) is float up) || !__instance.TryGetComponent(out Rigidbody body))
+            {
+                return;
+            }
+            Vector3 v = body.linearVelocity;
+            body.linearVelocity = new Vector3(v.x, up, v.z);
         }
 
         private static readonly AccessTools.FieldRef<CharacterAnimEvent, Character> AnimCharacter = AccessTools.FieldRefAccess<CharacterAnimEvent, Character>("m_character");

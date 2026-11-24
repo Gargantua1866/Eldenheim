@@ -201,11 +201,6 @@ namespace Eldenheim
                     continue;
                 }
                 ActiveHit hit = p.WindowHit(i);
-                if (hit != null && SkillName(p) == "Phantom Slash" && SimPlayer.FullSkill(p.Act.Id))
-                {
-                    // Its phantom strikes, ahead (SkillFx), not the player's own weapon.
-                    continue;
-                }
                 if (hit != null && Quake(p, hits, i))
                 {
                     QuakeAt(vp, p, hit, i, hand == Swinging.Left ? left : right, log);
@@ -670,6 +665,12 @@ namespace Eldenheim
         // A kick strikes with the foot whatever is held: bare-hand damage and sounds (set per swing, AfterTick and Swings).
         private static bool _kicking;
 
+        /// <summary>
+        /// The kick's stagger on top of Valheim's kick's own: a Greyling (20 health) staggers at one, a Greydwarf
+        /// (40) at two (Valheim staggers at half the health in stagger damage; the kick's damage is about 4.5).
+        /// </summary>
+        private const float KickStagger = 2.5f;
+
         public static string SkillName(SimPlayer p) =>
             p != null && p.State == StateKind.Act && p.Act.Id.Skill >= 0 && p.Act.Id.Skill < ErData.Skills.Length ? ErData.Skills[p.Act.Id.Skill].Name : null;
 
@@ -746,16 +747,20 @@ namespace Eldenheim
             (special ?? attack)?.m_hitEffect.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID());
 
             Skills.SkillType skill = weapon.m_shared.m_skillType;
-            float factor = vp.GetRandomSkillFactor(skill) * (thrown?.Motion ?? MotionScale(p, hit)) * Settings.DamageScale.Value * BoostNow();
+            // A kick is Valheim's own (the unarmed heavy): its damage, push and stagger, not Elden Ring's motion value.
+            Attack kick = _kicking && thrown == null ? weapon.m_shared.m_secondaryAttack : null;
+            float motion = kick != null ? kick.m_damageMultiplier : thrown?.Motion ?? MotionScale(p, hit);
+            float factor = vp.GetRandomSkillFactor(skill) * motion * Settings.DamageScale.Value * BoostNow();
             var data = new HitData
             {
                 m_toolTier = (short)weapon.m_shared.m_toolTier,
                 m_skillLevel = vp.GetSkillLevel(skill),
                 m_itemLevel = (short)weapon.m_quality,
                 m_itemWorldLevel = (byte)weapon.m_worldLevel,
-                m_pushForce = weapon.m_shared.m_attackForce * factor * PushScale(weapon, slam) * Settings.WeaponKnockbackScale.Value,
+                m_pushForce = weapon.m_shared.m_attackForce * factor * (kick?.m_forceMultiplier ?? 1f) * PushScale(weapon, slam) * Settings.WeaponKnockbackScale.Value,
                 m_backstabBonus = weapon.m_shared.m_backstabBonus,
-                m_staggerMultiplier = (attack?.m_staggerMultiplier ?? 1f) * (thrown?.Guard ?? GuardScale(p, hit)) * Settings.PoiseScale.Value,
+                m_staggerMultiplier = (kick != null ? kick.m_staggerMultiplier * KickStagger : (attack?.m_staggerMultiplier ?? 1f) * (thrown?.Guard ?? GuardScale(p, hit)))
+                                      * Settings.PoiseScale.Value,
                 m_dodgeable = weapon.m_shared.m_dodgeable,
                 m_blockable = weapon.m_shared.m_blockable,
                 m_skill = skill,
@@ -776,7 +781,8 @@ namespace Eldenheim
                 Vector3 to = pull.Value - character.transform.position;
                 to.y = 0f;
                 float mass = character.GetComponent<Rigidbody>()?.mass ?? 50f;
-                float v = Mathf.Min(Mathf.Sqrt(200f * Mathf.Max(to.magnitude - 1f, 0f)), 35f);
+                // Gravitas draws them most of the way (its pull, ESTIMATED: 0.7 of the way to a metre off).
+                float v = Mathf.Min(Mathf.Sqrt(200f * 0.7f * Mathf.Max(to.magnitude - 1f, 0f)), 30f);
                 data.m_dir = to.normalized;
                 data.m_pushForce = v * mass / 2.5f;
             }
@@ -793,6 +799,8 @@ namespace Eldenheim
             }
             CurrentAttack(vp) = current;
             CurrentSecondary(vp) = heavy;
+            // Thrown up before the blow lands: one it kills falls as a ragdoll with the body's speed.
+            Launch(p, character);
             try
             {
                 destructible.Damage(data);
@@ -802,7 +810,6 @@ namespace Eldenheim
                 CurrentAttack(vp) = wasAttack;
                 CurrentSecondary(vp) = wasSecondary;
             }
-            Launch(p, character);
             // A kick at a raised guard breaks it at once (ER fills its guard meter).
             if (_kicking && character is Humanoid guard && guard.IsBlocking())
             {
@@ -876,7 +883,7 @@ namespace Eldenheim
         /// </summary>
         private static void BulletScale(string skill, out float damage, out float stagger)
         {
-            damage = skill == "Storm Stomp" ? 0.3f : 1f;
+            damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" ? 0.6f : 1f;
             // Valheim's stagger is the damage times this: Storm Stomp's, at so little damage, needs a great deal.
             stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
         }
@@ -982,10 +989,10 @@ namespace Eldenheim
             return Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 8f, GroundMask, QueryTriggerInteraction.Ignore) ? ground.point : at;
         }
 
-        /// <summary>Earthshaker paid in full: its last blow (the slam's second, the follow-up's one) shakes the ground.</summary>
+        /// <summary>Earthshaker paid in full: its slam's last blow (its second; the follow-up has none) shakes the ground; Ground Slam's landing.</summary>
         private static bool Quake(SimPlayer p, Hit[] hits, int i) =>
             i == hits.Length - 1 && SimPlayer.FullSkill(p.Act.Id)
-            && (SkillName(p) == "Earthshaker" || SkillName(p) == "Ground Slam" && p.Act.Id.Kind == AttackKind.SkillRelease);
+            && (SkillName(p) == "Earthshaker" && SimPlayer.ChainPart(p.Act.Id) == 1 || SkillName(p) == "Ground Slam" && p.Act.Id.Kind == AttackKind.SkillRelease);
 
         /// <summary>Earthshaker's quake: rock and dust where the head meets the ground, striking all round it (3 m, ESTIMATED).</summary>
         private void QuakeAt(VPlayer vp, SimPlayer p, ActiveHit hit, int index, Blade blade, List<string> log)
@@ -1014,6 +1021,33 @@ namespace Eldenheim
 
         private static readonly AccessTools.FieldRef<Character, float> LastGroundTouch = AccessTools.FieldRefAccess<Character, float>("m_lastGroundTouch");
 
+        /// <summary>The heaviest and tallest a launch throws up. ESTIMATED from Valheim's creatures (a Greydwarf Brute goes, a Troll doesn't).</summary>
+        private const float LaunchMaxMass = 120f, LaunchMaxHeight = 3f;
+
+        /// <summary>
+        /// Launched creatures: when, and how fast up. Till the top of the throw, Patches skips Valheim's ground
+        /// contact (the collision it saw before the lift would count them on the ground again, capping them at
+        /// 3 m/s up) and, after each of their physics steps, holds the body to the throw's own upward speed
+        /// (Valheim's movement took most of it away: 11 m/s gave 1.1 m).
+        /// </summary>
+        public static readonly Dictionary<Character, (float Start, float Up)> Launched = new Dictionary<Character, (float, float)>();
+
+        /// <summary>A launched creature's upward speed now, or null once past the top.</summary>
+        public static float? LaunchSpeed(Character c)
+        {
+            if (!Launched.TryGetValue(c, out var l))
+            {
+                return null;
+            }
+            float up = l.Up + Physics.gravity.y * (Time.time - l.Start);
+            if (up <= 0f)
+            {
+                Launched.Remove(c);
+                return null;
+            }
+            return up;
+        }
+
         /// <summary>
         /// Giant Hunt and the Stamp's upward cut, paid in full, throw what they strike about 3 m up (the
         /// owner's creatures; not players). Valheim caps a body on the ground at 3 m/s up, and counts it on
@@ -1033,11 +1067,24 @@ namespace Eldenheim
                 Plugin.Report($"launch: {character.name} not launched (owner {character.GetComponent<ZNetView>()?.IsOwner()}, body {body != null})");
                 return;
             }
+            // Not the big ones: bosses, and anything too heavy or tall (trolls, bears, Morgens, Lox, the great Seekers).
+            float height = character.GetComponent<CapsuleCollider>()?.height * character.transform.lossyScale.y ?? 0f;
+            if (character.IsBoss() || body.mass > LaunchMaxMass || height > LaunchMaxHeight)
+            {
+                Plugin.Report($"launch: {character.name} too big (mass {body.mass:0}, {height:0.0} m{(character.IsBoss() ? ", boss" : "")})");
+                return;
+            }
             LastGroundTouch(character) = 1f;
+            foreach (Character gone in Launched.Where(l => l.Key == null || Time.time - l.Value.Start > 3f).Select(l => l.Key).ToList())
+            {
+                Launched.Remove(gone);
+            }
             body.position += Vector3.up * 0.15f;
             Vector3 v = body.linearVelocity;
             // Up 3 m against gravity: v = sqrt(2 g h).
-            body.linearVelocity = new Vector3(v.x, Mathf.Sqrt(2f * -Physics.gravity.y * 3f), v.z);
+            float up = Mathf.Sqrt(2f * -Physics.gravity.y * 3f);
+            Launched[character] = (Time.time, up);
+            body.linearVelocity = new Vector3(v.x, up, v.z);
             Plugin.Report($"launch: {character.name} up at {body.linearVelocity.y:0.0} m/s");
         }
 
@@ -1046,11 +1093,25 @@ namespace Eldenheim
         private float _boost = 1f, _boostUntil;
         private int _boostSerial = -1;
 
-        public void Boost(float mult)
+        public void Boost(float mult, ItemDrop.ItemData item = null)
         {
             _boost = mult;
             _boostUntil = Time.time + 10f;
             _boostSerial = -1;
+            _boostItem = item;
+        }
+
+        // The weapon a buff was cast with: another in hand ends it (as ER's goes with its armament).
+        private ItemDrop.ItemData _boostItem;
+
+        /// <summary>Each tick: a buff ends once its weapon is no longer the one held.</summary>
+        public void BoostHeld(ItemDrop.ItemData held)
+        {
+            if (_boost > 1f && _boostItem != null && held != _boostItem)
+            {
+                _boost = 1f;
+                _boostItem = null;
+            }
         }
 
         private float BoostNow()
@@ -1523,9 +1584,9 @@ namespace Eldenheim
                 // Not before the charge is kept: let go earlier, it becomes the uncharged heavy, with its own sounds.
                 float earliest = charged && act.Def().HasCharge ? act.Def().ChargeTo : 0f;
                 Hit[] own = !air && acting && act.IsAttack ? act.Def().Hits : null;
-                // No swing of the weapon's own: Storm Stomp's (a gust), Ground Slam's (a quake), Phantom Slash's in full (its phantom's).
+                // No swing of the weapon's own: Storm Stomp's (a gust), Ground Slam's (a quake).
                 string own_skill = own != null && act.Skill >= 0 ? ErData.Skills[act.Skill].Name : null;
-                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Phantom Slash" && SimPlayer.FullSkill(act);
+                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam";
                 for (int i = 0; i < opens.Length; i++)
                 {
                     if (stomp || own != null && i < own.Length && own[i].Throw == 3)
@@ -1631,8 +1692,8 @@ namespace Eldenheim
         }
 
         /// <summary>The white swing trail of whatever that hand holds (VisEquipment only does the right item).</summary>
-        /// <summary>Loretta's Slash's trail: glowing cyan (HDR, over 1, for the bloom).</summary>
-        private static readonly Color LorettaCyan = new Color(0.35f, 1.6f, 2.1f, 1f);
+        /// <summary>Loretta's Slash's trail: glowing glintstone blue (HDR, well over 1, for the bloom).</summary>
+        private static readonly Color LorettaCyan = new Color(0.3f, 1.1f, 3.2f, 1f);
 
         private static void Trails(Blade b, bool on, bool bright = false, Color? tint = null)
         {

@@ -115,6 +115,14 @@ namespace Eldenheim
         private void OnDestroy()
         {
             _fx?.Destroy();
+            if (Local == this && _skillLabel != null)
+            {
+                _skillLabel.gameObject.SetActive(false);
+            }
+            if (Local == this && _skillIcon != null)
+            {
+                _skillIcon.gameObject.SetActive(false);
+            }
             All.Remove(this);
             if (Local == this)
             {
@@ -247,6 +255,7 @@ namespace Eldenheim
                 Active = true;
                 BuildPose();
                 ErSounds.Preload(_vp);
+                ErSounds.PreloadEffects(_vp);
             }
             else if (!on && Active)
             {
@@ -543,6 +552,7 @@ namespace Eldenheim
             SyncEquipment(force: true);
             _steps?.Silence();
             ErSounds.Preload(_vp);
+            ErSounds.PreloadEffects(_vp);
         }
 
         private void Exit()
@@ -1657,7 +1667,8 @@ namespace Eldenheim
                 for (int i = 0; i < hits.Length; i++)
                 {
                     // Spinning Slash's every hit; a blast round the player (Storm Stomp, the storms) as wide as it reaches.
-                    bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f;
+                    bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f
+                                 && skill != "Gravitas" && skill != "Waves of Darkness";
                     if ((skill == "Spinning Slash" || blast) && p.Act.F >= hits[i].From - 4f && p.Act.F <= hits[i].To + (blast ? 8f : 0f))
                     {
                         hit = i;
@@ -1865,9 +1876,11 @@ namespace Eldenheim
         }
 
         private ErPose _phantomEr;
-        private TMPro.TMP_Text _skillLabel;
-        private UnityEngine.UI.Image _skillIcon;
-        private string _skillShown;
+        // One label for the HUD, whichever character is the local one (a respawn makes a new Controller).
+        private static TMPro.TMP_Text _skillLabel;
+        private static UnityEngine.UI.Image _skillIcon;
+        private static string _skillShown;
+        private static Vector3? _skillAt;
 
         /// <summary>
         /// The held weapon's skill, in white beside the Forsaken power's name (its font and size), a small
@@ -1882,6 +1895,14 @@ namespace Eldenheim
             }
             if (_skillLabel == null)
             {
+                // (A HUD remade by Valheim drops the old ones with it.)
+                foreach (Transform old in hud.m_gpRoot.parent)
+                {
+                    if (old.name == "EldenheimSkillName" || old.name == "EldenheimSkillIcon")
+                    {
+                        Destroy(old.gameObject);
+                    }
+                }
                 GameObject text = Instantiate(hud.m_gpName.gameObject, hud.m_gpRoot.parent, false);
                 text.name = "EldenheimSkillName";
                 _skillLabel = text.GetComponent<TMPro.TMP_Text>();
@@ -1912,10 +1933,15 @@ namespace Eldenheim
                 _skillLabel.text = name;
                 _skillShown = name;
             }
-            // Just right of the power's icon and name block, centred on it.
-            var corners = new Vector3[4];
-            hud.m_gpRoot.GetWorldCorners(corners);
-            Vector3 at = (corners[2] + corners[3]) * 0.5f;
+            // Just right of the power's icon and name block, centred on it. While Valheim hides that block (no
+            // power chosen), where it last was shown.
+            if (hud.m_gpRoot.gameObject.activeInHierarchy || !_skillAt.HasValue)
+            {
+                var corners = new Vector3[4];
+                hud.m_gpRoot.GetWorldCorners(corners);
+                _skillAt = (corners[2] + corners[3]) * 0.5f;
+            }
+            Vector3 at = _skillAt.Value;
             float size = _skillLabel.fontSize * _skillLabel.transform.lossyScale.y;
             var iconRect = (RectTransform)_skillIcon.transform;
             iconRect.sizeDelta = new Vector2(_skillLabel.fontSize * 1.2f, _skillLabel.fontSize * 1.2f);
@@ -2061,6 +2087,7 @@ namespace Eldenheim
             }
             SyncEquipment(force: false);
             Sim.Skill = SkillFor(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
+            _combat.BoostHeld(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             if (_playerController == null)
             {
                 _playerController = _vp.GetComponent<PlayerController>();
@@ -2074,7 +2101,8 @@ namespace Eldenheim
             bool padInventory = !input && ZInput.IsGamepadActive() && InventoryGui.IsVisible() && !Menu.IsVisible()
                                 && (Settings.LeftJoystickInventory.Value || Settings.DodgeInInventory.Value);
             Bindings.MoveValheimButtons(Active);
-            // Through a Forsaken power's animation the player stands still, as in Valheim.
+            // Through a Forsaken power's animation the player stands still, as in Valheim. (An emote ends on any
+            // input, Patches.SetControls, so that goes on.)
             bool powering = Powering();
             _bindings.Gather(!powering && (input || padInventory || Bindings.ForcedStick.HasValue || Bindings.Forced.Count > 0), menu, camYaw, padInventory, Hud.InRadial());
             LockSwitching(input && !menu && !Hud.InRadial());
@@ -2611,8 +2639,16 @@ namespace Eldenheim
             Hitboxes.End();
         }
 
+        private static readonly System.Action<Character> StopEmote = AccessTools.MethodDelegate<System.Action<Character>>(AccessTools.Method(typeof(Character), "StopEmote"));
+
         private void Tick(Input inp)
         {
+            // An emote (sitting too) ends on moving or any button, as in Valheim (whose own check sees none of Eldenheim's input).
+            if ((inp.Wish(out _) || inp.Dodge.Pressed || inp.Jump.Pressed || inp.Light.Pressed || inp.Heavy.Pressed || inp.Guard.Pressed
+                 || inp.Skill.Pressed || inp.Crouch) && _vp.InEmote())
+            {
+                StopEmote(_vp);
+            }
             Exhaustion();
             // The sim's stamina is a view of Valheim's, in the sandbox's units.
             float scale = ErData.MAX_STAMINA / Mathf.Max(_vp.GetMaxStamina(), 1f);
@@ -2717,7 +2753,31 @@ namespace Eldenheim
             if (!Sim.Regenerating || waiting)
             {
                 RegenTimer(_vp) = Mathf.Max(RegenTimer(_vp), 0.05f);
+                if (!waiting && Holding())
+                {
+                    StanceRegen();
+                }
             }
+        }
+
+        /// <summary>A held stance that doesn't strike (Square Off, Unsheathe, Overhead Stance, Wing Stance), entered or held on.</summary>
+        private bool Holding() =>
+            Sim.State == StateKind.Act && Sim.Act.Id.Skill >= 0
+            && (Sim.Act.Id.Kind == AttackKind.SkillStance || Sim.Act.Id.Kind == AttackKind.SkillLoop || Sim.Act.Id.Kind == AttackKind.SkillLoopWeak)
+            && Sim.Act.Id.Def().Hits.Length == 0;
+
+        /// <summary>Valheim's stamina regeneration (Player.UpdateStats) at its guard's 0.8, for a tick.</summary>
+        private void StanceRegen()
+        {
+            float max = _vp.GetMaxStamina(), now = _vp.GetStamina();
+            if (now >= max || _vp.IsEncumbered())
+            {
+                return;
+            }
+            float rate = (_vp.m_staminaRegen + (1f - now / max) * _vp.m_staminaRegen * _vp.m_staminaRegenTimeMultiplier) * 0.8f;
+            float mult = 1f;
+            _vp.GetSEMan().ModifyStaminaRegen(ref mult);
+            _vp.AddStamina(rate * mult * Consts.DT * Game.m_staminaRegenRate);
         }
 
         // Running dry in an attack: the bar stays empty until that attack is
@@ -3224,7 +3284,7 @@ namespace Eldenheim
             string skill = id.Skill >= 0 && id.Skill < ErData.Skills.Length && SimPlayer.ChainPart(id) == 1 ? ErData.Skills[id.Skill].Name : null;
             if ((skill == "Determination" || skill == "Royal Knight's Resolve") && SimPlayer.FullSkill(id))
             {
-                _combat.Boost(skill == "Determination" ? 1.5f : 1.8f);
+                _combat.Boost(skill == "Determination" ? 1.5f : 1.8f, Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             }
             return true;
         }
@@ -3234,7 +3294,7 @@ namespace Eldenheim
         /// Valheim's adrenaline. A chain's first part is the skill button's (L2), its later parts R2's
         /// (Spinning Slash 6, then 12); a stance costs L2's (0 for Square Off), its light R1's, its heavy R2's.
         /// </summary>
-        private static float SkillFp(ActionId id)
+        public static float SkillFp(ActionId id)
         {
             if (id.Skill < 0 || id.Skill >= ErData.Skills.Length)
             {
@@ -3247,7 +3307,8 @@ namespace Eldenheim
                 // (The Stamp's follow-ups are R2's.)
                 case AttackKind.SkillLight: case AttackKind.SkillLightWeak: cost = fp[2] >= 0f ? fp[2] : fp[3]; break;
                 case AttackKind.SkillRelease: case AttackKind.SkillReleaseWeak: cost = 0f; break;
-                case AttackKind.SkillHeavy: case AttackKind.SkillHeavyWeak: cost = fp[3]; break;
+                // (Palm Blast's charged part carries on from its quick one, paid as that began.)
+                case AttackKind.SkillHeavy: case AttackKind.SkillHeavyWeak: cost = ErData.Skills[id.Skill].Name == "Palm Blast" ? 0f : fp[3]; break;
                 case AttackKind.SkillStance: cost = fp[1]; break;
                 default: cost = SimPlayer.ChainPart(id) > 1 && fp[3] >= 0f ? fp[3] : fp[1]; break;
             }
@@ -3266,8 +3327,8 @@ namespace Eldenheim
             }
             if (item == null)
             {
-                // Bare hands kick.
-                return Right == null && Left == null ? ErData.SkillIndex("Kick") : -1;
+                // Bare hands kick: both empty, or the bare right hand held two-handed (an off-hand item kept through a sheathe).
+                return Right == null && (Left == null || Sim != null && Sim.Grip == Grip.TwoHandRight) ? ErData.SkillIndex("Kick") : -1;
             }
             string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
             string choice = key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill;
@@ -3280,6 +3341,24 @@ namespace Eldenheim
                 return ErData.SkillIndex(choice);
             }
             int weapon = MovesetClass(item) is string name ? Weapon(name) : -1;
+            return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
+        }
+
+        /// <summary>The held weapon (the main hand's, the left when it alone is held two-handed); null for bare hands.</summary>
+        public ItemDrop.ItemData SkillItem => Sim != null && Sim.Grip == Grip.TwoHandLeft ? Left : Right;
+
+        /// <summary>The held weapon's Weapon Skills key (its Valheim weapon type); null for bare hands (always Kick).</summary>
+        public string SkillKey()
+        {
+            ItemDrop.ItemData item = SkillItem;
+            return item == null ? null : MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
+        }
+
+        /// <summary>The skill the held weapon's class has in Elden Ring (Class default); -1 for none.</summary>
+        public int ClassSkill()
+        {
+            ItemDrop.ItemData item = SkillItem;
+            int weapon = item != null && MovesetClass(item) is string name ? Weapon(name) : -1;
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
 
@@ -3882,9 +3961,14 @@ namespace Eldenheim
             if (hit.m_ranged && Sim.State == StateKind.Act && (Sim.Act.Id.Kind == AttackKind.SkillLoop || Sim.Act.Id.Kind == AttackKind.SkillLoopWeak)
                 && Sim.Act.Id.Skill >= 0 && ErData.Skills[Sim.Act.Id.Skill].Name == "Spinning Strikes")
             {
-                SkillFx.Fx(hit.m_point != Vector3.zero ? hit.m_point : transform.position + Vector3.up, "sfx_metal_shield_blocked", "sfx_metal_blocked");
-                Log.Add("Incoming ranged: deflected by Spinning Strikes");
-                return false;
+                // Blocked as Valheim blocks, with the spinning weapon (its block power, stamina, sound, the block
+                // meter), from whatever side: the spin turns it whichever way the arrow comes.
+                _deflecting = true;
+                BlockingNow = hit.m_blockable;
+                hit.m_dir = -transform.forward;
+                hit.m_staggerMultiplier = stagger;
+                Log.Add("Incoming ranged: blocked by Spinning Strikes");
+                return true;
             }
             HitResult result = Sim.ReceiveHit(new Incoming { Damage = 0f, Stamina = 0f, From = _hitFrom, Low = low, Level = HurtLevel.Small }, _level);
             Log.Add($"Incoming {hit.GetTotalDamage():0} at {(hips != null ? hit.m_point.y - hips.position.y : 0f):+0.00;-0.00} m from the hips → {result}");
@@ -3924,12 +4008,18 @@ namespace Eldenheim
             : Sim != null && (Sim.GuardUp() || Sim.AttackGuard() || Sim.State == StateKind.Act && Sim.Act.Id == ActionId.GuardHit);
 
         /// <summary>The item that guards (Valheim's GetCurrentBlocker): its block power, parry bonus and sound.</summary>
-        public ItemDrop.ItemData Blocker => Sim == null ? null : Sim.Grip == Grip.TwoHandRight || Sim.GuardsWithRight() || Sim.AttackGuard() ? Right : Left;
+        public ItemDrop.ItemData Blocker => Sim == null ? null
+            : _deflecting ? (Sim.Grip == Grip.TwoHandLeft ? Left : Right) ?? Left ?? Right
+            : Sim.Grip == Grip.TwoHandRight || Sim.GuardsWithRight() || Sim.AttackGuard() ? Right : Left;
+
+        // Spinning Strikes blocks the arrow being judged.
+        private bool _deflecting;
 
         /// <summary>After Valheim applied a hit: one that took a large share of maximum health, unblocked, knocks the player down.</summary>
         public void Damaged(float lost)
         {
             _judging = false;
+            _deflecting = false;
             if (_meterBefore >= 0f)
             {
                 // After all of Valheim's damage: both its block and the blow's remainder fill the meter.
@@ -3985,8 +4075,8 @@ namespace Eldenheim
             {
                 return;
             }
-            // Using a Forsaken power, Valheim's own animation shows (Powering).
-            float want = Active && !Powering() ? 1f : 0f;
+            // Using a Forsaken power or an emote (sitting too), Valheim's own animation shows.
+            float want = Active && !Powering() && !Emoting() ? 1f : 0f;
             _weight = Mathf.MoveTowards(_weight, want, dt / 0.15f);
             _pose.Weight = _weight;
             if (!Active || _chooser == null)
@@ -4123,7 +4213,8 @@ namespace Eldenheim
                 return 0f;
             }
             string skill = ErData.Skills[p.Act.Id.Skill].Name;
-            float more = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy ? 1.1f : 0f;
+            float more = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy
+                         || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1 ? 1.1f : 0f;
             if (more <= 0f)
             {
                 return 0f;
@@ -4177,6 +4268,12 @@ namespace Eldenheim
             _animator != null && _animator.isInitialized
             && (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == GuardianPowerState
                 || _animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).shortNameHash == GuardianPowerState);
+
+        /// <summary>
+        /// Valheim plays an emote (sitting too): its animator's emote state, or a looping one set. Its pose
+        /// shows as a Forsaken power's does; synced, so for remote players as well.
+        /// </summary>
+        private bool Emoting() => _vp != null && _animator != null && _animator.isInitialized && _vp.InEmote();
 
         public void FadeOutPose(float dt)
         {

@@ -208,7 +208,7 @@ SKILL_ALIASES = {106: 107}
 # 40056 its weaker copy), 40053 lets go, a light or heavy press in it plays
 # 40060 or 40070. "charge" (Charge Forth): held through 40000's charge
 # window (TAE 67 100285) it charges on, let go there it finishes in 40001.
-# "tap" (Palm Blast): its quick press, 40001.
+# "tap" (Palm Blast): its quick press, 40001; held on (Eldenheim's sim, HoldFrame), its charged 40000.
 CHAIN_PARTS = [("Skill1", 0), ("Skill1Weak", 5), ("Skill2", 10), ("Skill2Weak", 15), ("Skill3", 20), ("Skill3Weak", 25)]
 STANCE_PARTS = [("SkillStance", 50), ("SkillLoop", 51), ("SkillLoopWeak", 56), ("SkillStanceEnd", 53), ("SkillLight", 60),
                 ("SkillLightWeak", 65), ("SkillHeavy", 70), ("SkillHeavyWeak", 75)]
@@ -216,7 +216,7 @@ LAYOUTS = {
     "chain": CHAIN_PARTS,
     "stance": STANCE_PARTS,
     "charge": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 1), ("SkillReleaseWeak", 6)],
-    "tap": [("Skill1", 1), ("Skill1Weak", 6)],
+    "tap": [("Skill1", 1), ("Skill1Weak", 6), ("SkillHeavy", 0), ("SkillHeavyWeak", 5)],
     "stamp": [("Skill1", 0), ("Skill1Weak", 5), ("SkillLight", 10), ("SkillLightWeak", 15)],
     "leap": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 4), ("SkillReleaseWeak", 9)],
 }

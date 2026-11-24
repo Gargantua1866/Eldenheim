@@ -406,7 +406,17 @@ namespace Eldenheim
                     WeaponKnockbackScale.Value = tenth;
                 }
             };
-            PoiseScale = Bind(c, COMBAT, "StaggerScale", 1f, Combat("Multiplies how much each swing staggers."), balance);
+            PoiseScale = Bind(c, COMBAT, "StaggerScale", 1f, Combat("Multiplies how much each swing staggers (and each skill's blast). 1 = Eldenheim's; 0 = none.",
+                new AcceptableValueRange<float>(0f, 3f)), balance);
+            // Kept to one decimal (the slider gives any value).
+            PoiseScale.SettingChanged += (_, __) =>
+            {
+                float tenth = (float)System.Math.Round(PoiseScale.Value, 1);
+                if (PoiseScale.Value != tenth)
+                {
+                    PoiseScale.Value = tenth;
+                }
+            };
             ValheimIframes = Bind(c, COMBAT, "ValheimIframes", false,
                 Combat("Off (Elden Ring): rolls are invincible for frames 0-13 at 30 per second (0.43 s; 0-12 when heavily loaded), the backstep for " +
                        "0-7 (0.23 s). On (Valheim): every roll and backstep is invincible from its start for as long as Valheim's own dodge is (0.44 s), " +

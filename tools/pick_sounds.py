@@ -4,7 +4,8 @@
     a0xx_032700), the recordings no other action family uses (as
     ErSounds.Own decides at runtime);
   - the guard break's and the parry's (ErSounds.GuardBreakFile, ParryFile);
-  - every sound of the clips in ALL_SOUNDS (the Stamp's stomp: ErSounds.PlayAll).
+  - every sound of the clips in ALL_SOUNDS (the Stamp's stomp: ErSounds.PlayAll), and of the
+    skills' effect sounds (clips "s<id>", bake_sounds.EFFECT_SOUNDS: ErSounds.PlayEffect).
 
 Reads the sandbox's player_sounds.bin (ERSD v2) and sounds/*.ogg, made by
 sandbox/tools/setup.py. A recording not baked there (bake_sounds.py
@@ -68,7 +69,7 @@ def used_media(data):
                     families[media].add(name[-3:])
     used = set(FIXED)
     for name, events in clips.items():
-        if name in ALL_SOUNDS:
+        if name in ALL_SOUNDS or name.startswith("s"):
             for tree in events:
                 if tree < len(trees):
                     used.update(trees[tree])
