@@ -172,7 +172,7 @@ namespace Eldenheim
                     ErSounds.PlayAll(_body.GetComponent<Character>(), "a607_040000", BraceTo + 10f);
                     break;
                 case "Phantom Slash":
-                    StartPhantom();
+                    StartPhantom(id);
                     break;
             }
         }
@@ -224,8 +224,11 @@ namespace Eldenheim
                     }
                     break;
                 case "Palm Blast":
-                    // A golden shockwave off the palm, as wide as the blast reaches.
-                    Shockwave.Make(_body.position + Vector3.up * 1.2f + _body.forward * 1.3f, 2.4f, new Color(2.8f, 2f, 0.6f, 0.3f));
+                    // A golden shockwave a metre past the right palm: the charged one as wide as its blast reaches,
+                    // the quick one smaller.
+                    bool charged = p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak;
+                    Vector3 palm = right != null && right.Valid ? right.B : _body.position + Vector3.up * 1.2f + _body.forward * 0.3f;
+                    Shockwave.Make(palm + _body.forward * 1f, charged ? 2.4f : 1.3f, new Color(2.8f, 2f, 0.6f, 0.3f));
                     break;
             }
         }
@@ -521,7 +524,18 @@ namespace Eldenheim
         /// <summary>The phantom is this many frames ahead in the swing (it strikes first), and this far in front. ESTIMATED.</summary>
         private const float PhantomLead = 16f, PhantomAhead = 1.6f;
 
+        /// <summary>
+        /// A follow-up's phantom appears this close in front (at PhantomAhead it showed up behind the enemy the
+        /// first had reached); with a locked target, a phantom stops this far short of it, its weapon's reach.
+        /// ESTIMATED.
+        /// </summary>
+        private const float PhantomFollowAhead = 0.5f, PhantomReach = 1.4f;
+
+        /// <summary>The owner's locked-on target (the Controller's, each frame); null for none and for others' players.</summary>
+        public Character Target;
+
         private Vector3 _phantomOrigin, _phantomPos;
+        private float _phantomAhead = PhantomAhead, _phantomTravel = 1f;
         private Quaternion _phantomRot;
 
         private GameObject _phantom;
@@ -554,7 +568,7 @@ namespace Eldenheim
             // Where the clip's own motion takes it, from where the player stood and the way they faced as it
             // appeared (the player covers the same, a moment behind), PhantomAhead in front.
             def.MotionAt(Mathf.Min(_phantomF, def.Total), out float side, out _, out float forward);
-            _phantomPos = _phantomOrigin + _phantomRot * new Vector3(-side, 0f, forward + PhantomAhead);
+            _phantomPos = _phantomOrigin + _phantomRot * new Vector3(-side * _phantomTravel, 0f, forward * _phantomTravel + _phantomAhead);
             float alpha = Mathf.Clamp01((Time.time - _phantomAt) / 0.15f) * Mathf.Clamp01((def.Total - 8f - _phantomF) / 12f);
             _phantomMat.color = new Color(1.05f, 1.1f, 1.2f, 0.26f * alpha);
 
@@ -656,7 +670,7 @@ namespace Eldenheim
             }
         }
 
-        private void StartPhantom()
+        private void StartPhantom(ActionId id)
         {
             EndPhantom();
             if (_visual == null)
@@ -708,7 +722,20 @@ namespace Eldenheim
             _phantomF = PhantomLead;
             _phantomOrigin = _body.position;
             _phantomRot = Quaternion.Euler(0f, _body.eulerAngles.y, 0f);
-            _phantomPos = _phantomOrigin + _phantomRot * Vector3.forward * PhantomAhead;
+            _phantomAhead = SimPlayer.ChainPart(id) > 1 ? PhantomFollowAhead : PhantomAhead;
+            _phantomTravel = 1f;
+            Vector3 to = Target != null && !Target.IsDead() ? Target.transform.position - _body.position : Vector3.zero;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.01f)
+            {
+                // Locked on: towards the target, going only as far as reaches it (never further than it would go).
+                _phantomRot = Quaternion.LookRotation(to);
+                id.Def().MotionAt(id.Def().Total, out _, out _, out float travel);
+                float want = to.magnitude - PhantomReach;
+                _phantomAhead = Mathf.Clamp(want, 0.3f, _phantomAhead);
+                _phantomTravel = travel > 0.01f ? Mathf.Clamp01((want - _phantomAhead) / travel) : 1f;
+            }
+            _phantomPos = _phantomOrigin + _phantomRot * Vector3.forward * _phantomAhead;
             _ribbon = new GameObject("EldenheimPhantomTrail").AddComponent<Ribbon>();
             LateUpdate();
         }
@@ -1018,7 +1045,7 @@ namespace Eldenheim
         /// turning ring draws its own spiral behind it. ESTIMATED: 16 m/s, 14 m.
         /// </summary>
         /// <summary>Storm Blade's ring, half its width.</summary>
-        public const float WindRadius = 0.4f;
+        public const float WindRadius = 0.3f;
 
         public static void Wind(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike)
         {
@@ -1058,7 +1085,20 @@ namespace Eldenheim
                     inherit.mode = ParticleSystemInheritVelocityMode.Current;
                     inherit.curveMultiplier = 1f;
                     main.loop = true;
-                    main.startColor = trail ? new Color(0.92f, 0.95f, 1f, 0.25f) : new Color(0.95f, 0.97f, 1f, 0.6f);
+                    main.startColor = trail ? new Color(0.92f, 0.95f, 1f, 0.4f) : new Color(0.95f, 0.97f, 1f, 0.6f);
+                    // No burst as it starts: made before the shot first moves, it stayed there as a ring in front
+                    // of the player. The trail copy emits by distance too, a longer wake behind.
+                    ParticleSystem.EmissionModule emission = ps.emission;
+                    emission.SetBursts(new ParticleSystem.Burst[0]);
+                    if (emission.rateOverTimeMultiplier <= 0f)
+                    {
+                        emission.rateOverTimeMultiplier = 60f;
+                    }
+                    if (trail)
+                    {
+                        emission.rateOverDistanceMultiplier = 25f;
+                        main.startLifetimeMultiplier *= 1.5f;
+                    }
                     // What it emitted as it was made, at the prefab's 7 m, would hang there as a big faint ring.
                     ps.Clear(true);
                     ps.Play();
@@ -1096,7 +1136,10 @@ namespace Eldenheim
 
         private static Mesh _crescent;
 
-        /// <summary>A crescent in the xz plane, bowed forward (+z): 1.1 m tip to tip, thickest (0.28 m) mid-way, both faces.</summary>
+        /// <summary>
+        /// A crescent in the xz plane, bowed forward (+z): 1.1 m tip to tip, thickest (0.28 m) mid-way, and some
+        /// depth across that plane (0.1 m mid-way, tapering to the tips): a slab, not a sheet seen edge-on.
+        /// </summary>
         private static Mesh CrescentMesh()
         {
             if (_crescent != null)
@@ -1106,17 +1149,27 @@ namespace Eldenheim
             const int n = 24;
             var v = new List<Vector3>();
             var tri = new List<int>();
+            // Four vertices a step: outer and inner edge, each above and below the plane.
             for (int i = 0; i <= n; i++)
             {
                 float t = i / (float)n, a = Mathf.Lerp(-65f, 65f, t) * Mathf.Deg2Rad;
-                float thick = 0.28f * Mathf.Sin(t * Mathf.PI);
-                v.Add(new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a) - 0.7f) * 0.6f);
-                v.Add(new Vector3(Mathf.Sin(a) * (1f - thick), 0f, (Mathf.Cos(a) - 0.7f) - thick) * 0.6f);
+                float bulge = Mathf.Sin(t * Mathf.PI);
+                float thick = 0.28f * bulge, depth = 0.05f / 0.6f * bulge;
+                Vector3 outer = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a) - 0.7f);
+                Vector3 inner = new Vector3(Mathf.Sin(a) * (1f - thick), 0f, (Mathf.Cos(a) - 0.7f) - thick);
+                v.Add((outer + Vector3.up * depth) * 0.6f);
+                v.Add((outer - Vector3.up * depth) * 0.6f);
+                v.Add((inner + Vector3.up * depth) * 0.6f);
+                v.Add((inner - Vector3.up * depth) * 0.6f);
                 if (i > 0)
                 {
-                    int k = i * 2;
-                    tri.AddRange(new[] { k - 2, k - 1, k, k - 1, k + 1, k });
-                    tri.AddRange(new[] { k - 2, k, k - 1, k - 1, k, k + 1 });
+                    int k = i * 4, j = k - 4;
+                    // Top (outer-up, inner-up), bottom (outer-down, inner-down), outer and inner rims: each both ways round.
+                    foreach ((int p, int q) in new[] { (0, 2), (1, 3), (0, 1), (2, 3) })
+                    {
+                        tri.AddRange(new[] { j + p, j + q, k + p, j + q, k + q, k + p });
+                        tri.AddRange(new[] { j + p, k + p, j + q, j + q, k + p, k + q });
+                    }
                 }
             }
             _crescent = new Mesh { name = "EldenheimCrescent" };

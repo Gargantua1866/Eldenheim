@@ -298,6 +298,9 @@ namespace Eldenheim.Anim
             frame = _phase * last;
         }
 
+        /// <summary>The blend for a part carried on mid-way (seconds). ESTIMATED.</summary>
+        private const float CarryBlend = 0.25f;
+
         private static float Frac(float x) => x - Mathf.Floor(x);
 
         /// <summary>
@@ -325,6 +328,13 @@ namespace Eldenheim.Anim
                 _from.CopyFrom(_blended);
                 _fade = 0f;
                 _fadeLen = _hasShown ? clip.Blend / Consts.ANIM_FPS : 0f;
+                // A quick skill held on into its charged part (Palm Blast) carries on mid-way in another clip,
+                // whose own blend is for starting from rest: too short there, the pose jumped.
+                if (_hasShown && p.State == StateKind.Act && p.Act.F > 2f
+                    && (p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak))
+                {
+                    _fadeLen = Mathf.Max(_fadeLen, CarryBlend);
+                }
             }
             _fade += dt;
             float t = _fadeLen > 0f ? Mathf.Clamp01(_fade / _fadeLen) : 1f;

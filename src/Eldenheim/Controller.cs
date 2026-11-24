@@ -1794,7 +1794,10 @@ namespace Eldenheim
                 ParticleSystem.MainModule main = ps.main;
                 main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 main.loop = true;
-                main.startLifetimeMultiplier *= 0.4f;
+                // Left where they rose as the player moves on, a little longer: a trail that runs into the copy left
+                // behind (LeaveWind) instead of a ring sliding off it.
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.startLifetimeMultiplier *= 0.6f;
                 main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.2f);
             }
         }
@@ -2577,6 +2580,7 @@ namespace Eldenheim
             HandVisuals(p);
             SkillWind(p);
             Fx.Bind(_retarget?.Bones, _retarget?.RightAttach, _retarget?.LeftAttach, _retarget?.Hips, PhantomPose);
+            Fx.Target = LockTarget;
             Fx.Update(p, _rightBlade, _leftBlade, true,
                       (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting, _vp.GetLookDir());
             SkillHud();
