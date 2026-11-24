@@ -1019,7 +1019,18 @@ namespace Eldenheim
                 _lastRightInstance = right;
                 _lastLeftInstance = left;
                 ItemDrop.ItemData inRight = twoLeft ? Left : Right;
-                _bladeRight = BladeAxis(_retarget.RightAttach, inRight, out _rangeRight, out _radiusRight);
+                // Two-handing the left brings it onto the right attach point, where the right weapon stays hidden:
+                // measured without that one (an atgeir there was taken for the sword's blade).
+                Transform away = twoLeft && right != null && right != left && right.transform.parent == _retarget.RightAttach ? right.transform : null;
+                away?.SetParent(null, false);
+                try
+                {
+                    _bladeRight = BladeAxis(_retarget.RightAttach, inRight, out _rangeRight, out _radiusRight);
+                }
+                finally
+                {
+                    away?.SetParent(_retarget.RightAttach, false);
+                }
                 _leftShield = Left != null && Left.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield;
                 if (_chooser != null)
                 {
@@ -2750,7 +2761,9 @@ namespace Eldenheim
         private void PauseRegen()
         {
             bool waiting = Sim.Buffer == Req.Light || Sim.Buffer == Req.Heavy || Sim.Buffer == Req.Left;
-            if (!Sim.Regenerating || waiting)
+            // A stance's end (lowering the weapon, striking nothing) regenerates as standing does.
+            bool lowering = Sim.State == StateKind.Act && Sim.Act.Id.Kind == AttackKind.SkillStanceEnd && Sim.Act.Id.Def().Hits.Length == 0;
+            if ((!Sim.Regenerating || waiting) && !lowering)
             {
                 RegenTimer(_vp) = Mathf.Max(RegenTimer(_vp), 0.05f);
                 if (!waiting && Holding())

@@ -711,8 +711,12 @@ namespace Eldenheim
             }
             // Otherwise the blade is inside it, or it's a non-convex mesh ClosestPoint can't
             // measure (an Ancient tree: its bounds' centre is high in the crown): where the blade is.
-            // Something solid was struck: a sledge's heavy slams here.
-            _slamAt = _slamAt ?? point;
+            // Something solid was struck: a sledge's heavy slams here. Not by a throw or a skill (their strikes
+            // don't clear it after: the next heavy slammed where a skill had struck, however far away).
+            if (thrown == null && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
+            {
+                _slamAt = _slamAt ?? point;
+            }
             if (thrown == null && weapon.m_shared.m_attack?.m_attackType == Attack.AttackType.Area && !Slamming(p) && !_impactDone)
             {
                 // A sledge's hit sound is in its trigger list (its hit list is empty): a swing that doesn't slam still sounds it, once.
@@ -762,7 +766,7 @@ namespace Eldenheim
                 m_staggerMultiplier = (kick != null ? kick.m_staggerMultiplier * KickStagger : (attack?.m_staggerMultiplier ?? 1f) * (thrown?.Guard ?? GuardScale(p, hit)))
                                       * Settings.PoiseScale.Value,
                 m_dodgeable = weapon.m_shared.m_dodgeable,
-                m_blockable = weapon.m_shared.m_blockable,
+                m_blockable = weapon.m_shared.m_blockable && !PiercesGuard(p),
                 m_skill = skill,
                 m_skillRaiseAmount = attack?.m_raiseSkillAmount ?? 1f,
                 m_damage = weapon.GetDamage(),
@@ -838,6 +842,7 @@ namespace Eldenheim
         // (a multi-hit attack, both hands in power stance) share it. Nothing for a miss, nor for a skill
         // (which spends it).
         private float _adrenalineMult, _share = 1f;
+        private const float FistAdrenaline = 2f;
 
         private void Adrenaline(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon)
         {
@@ -852,7 +857,10 @@ namespace Eldenheim
             AttackKind k = p.AirAttackState.HasValue ? SimPlayer.LandingOf(p.AirAttackState.Value) : p.State == StateKind.Act ? p.Act.Id.Kind : AttackKind.Light1;
             float share = Charged(p) || k == AttackKind.GuardCounter ? 1f : Heavy(p) ? 0.7f : 0.4f;
             CombatLog.AdrenalineReason = $"{(p.State == StateKind.Act ? p.Act.Id.ToString() : "air attack")} hit ({weapon.m_shared.m_name})";
-            vp.AddAdrenaline(Mathf.Round(most * share * 10f) / 10f * _adrenalineMult * _share);
+            // Fists (knuckles, claws, bare hands) strike in quick flurries of small windows that split it: twice
+            // as much for them (ESTIMATED).
+            float fists = weapon.m_shared.m_skillType == Skills.SkillType.Unarmed ? FistAdrenaline : 1f;
+            vp.AddAdrenaline(Mathf.Round(most * share * fists * 10f) / 10f * _adrenalineMult * _share);
         }
 
         /// <summary>
@@ -939,7 +947,8 @@ namespace Eldenheim
                 a = b = GroundAt(blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f) + Vector3.up * 0.5f;
                 if (skill == "Gravitas")
                 {
-                    pull = a;
+                    // Towards the player, just before them (the ring's centre could fall behind: they were drawn backwards).
+                    pull = vp.transform.position + vp.transform.forward;
                 }
                 else
                 {
@@ -1053,6 +1062,22 @@ namespace Eldenheim
         /// owner's creatures; not players). Valheim caps a body on the ground at 3 m/s up, and counts it on
         /// the ground for 0.2 s after it last touched: lifted clear and marked off it, it flies.
         /// </summary>
+        /// <summary>
+        /// The skills whose text says they go through a guard: Impaling Thrust, Piercing Fang, Square Off's
+        /// upward slash (its light). Unblockable, played in full.
+        /// </summary>
+        private static bool PiercesGuard(SimPlayer p)
+        {
+            string skill = SkillName(p);
+            if (skill == null || !SimPlayer.FullSkill(p.Act.Id))
+            {
+                return false;
+            }
+            AttackKind kind = p.Act.Id.Kind;
+            return skill == "Impaling Thrust" || skill == "Piercing Fang"
+                || skill == "Square Off" && (kind == AttackKind.SkillLight || kind == AttackKind.SkillLightWeak);
+        }
+
         private static void Launch(SimPlayer p, Character character)
         {
             string skill = SkillName(p);
