@@ -195,6 +195,11 @@ SKILL_ROWS = [
     ("Earthshaker", 212, "chain"),
     # Bare hands' own (Eldenheim gives it to nothing else by default).
     ("Kick", 503, "chain"),
+    # A leap: 40000 up and down (TAE root lift), landing in 40004 where it meets the ground.
+    ("Ground Slam", 506, "leap"),
+    ("Loretta's Slash", 1165, "chain"),
+    ("Gravitas", 209, "chain"),
+    ("Waves of Darkness", 508, "chain"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}
@@ -213,6 +218,7 @@ LAYOUTS = {
     "charge": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 1), ("SkillReleaseWeak", 6)],
     "tap": [("Skill1", 1), ("Skill1Weak", 6)],
     "stamp": [("Skill1", 0), ("Skill1Weak", 5), ("SkillLight", 10), ("SkillLightWeak", 15)],
+    "leap": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 4), ("SkillReleaseWeak", 9)],
 }
 CHARGE_SP = {"charge": 100285}
 # Each chain skill has a variant per family of weapon (chosen in the game's
@@ -546,6 +552,9 @@ class Source:
         self.atk = param.rows("AtkParam_Pc")
         self.weapons = param.rows("EquipParamWeapon")
         self.arts = param.rows("SwordArtsParam")
+        # Skill judges' rows: 3 + variation + judge, the variation 0 for Ashes of War and
+        # the own weapon's for its unique skill (Loretta's Slash: 1810, the War Sickle's).
+        self.skill_var = 0
         self.bullets = None
         self.skeleton = None
 
@@ -689,7 +698,7 @@ class Source:
         # Weapons without their own rows fall back to their class's. Skills'
         # judges (3000 on) are rows of their own, by thousands: Spinning Slash's
         # 3220 is 300000220, Spinning Strikes' 4010 400000010, Overhead Stance's 6060 600000060.
-        rows = [judge_id // 1000 * 100000000 + judge_id % 1000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
+        rows = [judge_id // 1000 * 100000000 + v * 1000 + judge_id % 1000 for v in (0, self.skill_var)] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
         for row_id in rows:
             row = self.behavior.get(row_id)
             if row is not None:
@@ -707,9 +716,9 @@ class Source:
         if judge_id >= 3000 and mv == 0:
             # A skill's attack of flat values (Kick: atkPhys 30, atkStam 999), read as a bullet's
             # (throw_judge); its stagger capped at 3x, the heaviest weapon blow's.
-            (flat,) = struct.unpack_from("<H", atk, 0x50)
+            flat = max(v for v in struct.unpack_from("<4H", atk, 0x50) if v != 0xFFFF) if any(v != 0xFFFF for v in struct.unpack_from("<4H", atk, 0x50)) else 0
             (stam,) = struct.unpack_from("<H", atk, 0x58)
-            mv = flat if flat != 0xFFFF else 0
+            mv = flat
             stam_dmg = stam_dmg or (min(stam, 300) if stam != 0xFFFF else 100)
         # Where the capsule is anchored: points numbered 10000-10999 are on
         # the left-hand weapon's model.
@@ -721,7 +730,7 @@ class Source:
         to a Bullet row, whose first field is the AtkParam the throw hits with."""
         if self.bullets is None:
             self.bullets = param.rows("Bullet")
-        rows = [judge_id // 1000 * 100000000 + judge_id % 1000] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
+        rows = [judge_id // 1000 * 100000000 + v * 1000 + judge_id % 1000 for v in (0, self.skill_var)] if judge_id >= 3000 else [100000000 + var * 1000 + judge_id for var in (variation, variation // 100 * 100)]
         for row_id in rows:
             row = self.behavior.get(row_id)
             if row is not None:
@@ -731,7 +740,15 @@ class Source:
         (ref_id,) = struct.unpack_from("<i", row, 0x0C)
         (stamina,) = struct.unpack_from("<i", row, 0x14)
         bullet = self.bullets.get(ref_id) if row[0x09] == 1 else None
-        atk = self.atk.get(struct.unpack_from("<i", bullet, 0x00)[0]) if bullet is not None else None
+        atk = self.atk.get(struct.unpack_from("<i", bullet, 0x00)[0] or -1) if bullet is not None else None
+        # A bullet that only waits (Waves of Darkness' first) strikes through the one it makes
+        # (HitBulletID, 0x68): the first down its chain with an attack.
+        for _ in range(8):
+            if atk is not None or bullet is None:
+                break
+            (child,) = struct.unpack_from("<i", bullet, 0x68)
+            bullet = self.bullets.get(child) if child > 100 else None
+            atk = self.atk.get(struct.unpack_from("<i", bullet, 0x00)[0] or -1) if bullet is not None else None
         if atk is None:
             return None
         (mv,) = struct.unpack_from("<H", atk, 0x3E)
@@ -740,9 +757,9 @@ class Source:
         if judge_id >= 3000 and mv == 0:
             # A skill's bullet: its attack row holds flat values (atkPhys, atkStam) where the
             # weapon's have corrections; read as one (Storm Blade's wind 150: 1.5x, Storm Stomp's 50).
-            (flat,) = struct.unpack_from("<H", atk, 0x50)
+            flats = [v for v in struct.unpack_from("<4H", atk, 0x50) if v != 0xFFFF]
             (stam,) = struct.unpack_from("<H", atk, 0x58)
-            mv = flat if flat != 0xFFFF else 0
+            mv = max(flats) if flats else 0
             stam_dmg = stam_dmg or (stam if stam != 0xFFFF else 100)
         return stamina, mv / 100.0, stam_dmg / 100.0, hit_stop, BLADE_RADIUS, False, -1
 
@@ -1191,17 +1208,24 @@ def main():
         "    Some(match (weapon, skill, kind) {",
     ]
     skills = 0
+    # A unique skill's home variation: the first weapon of the game's that has it.
+    home = {}
+    for wid, wrow in sorted(param.rows("EquipParamWeapon").items()):
+        sk = struct.unpack_from("<i", wrow, 408)[0]
+        if sk >= 1000 and sk not in home:
+            home[sk] = src.weapon(wid)["variation"]
     for index, weapon in enumerate(weapons):
         for s_index, (_name, row, layout) in enumerate(SKILL_ROWS):
-            # Skill-less classes (fists, claws, torches...) kick all the same: bare hands play them.
-            if weapon["category"] in NO_SKILLS and row not in KICKS:
-                continue
+            src.skill_var = home.get(row, 0) if row >= 1000 else 0
+            # Skill-less classes (fists, claws, torches...) have every skill too, for the F1 choice
+            # (knuckles playing Palm Blast) and bare hands' Kick; by default they have none.
             for kind, file, anim_id in skill_parts(src, row, layout, weapon["category"]):
                 literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"], skill_bullets=True,
                                      charge_sp=CHARGE_SP.get(layout, SP_CHARGING))
                 if literal:
                     out.append("        (%d, %d, %s) => %s," % (index, s_index, kind, literal))
                     skills += 1
+    src.skill_var = 0
     out += ["        _ => return None,", "    })", "}", ""]
     print("skills:", skills, "actions;", ", ".join("%s %s" % (w["name"], SKILL_ROWS[d][0]) for w, d in zip(weapons, defaults) if d >= 0))
 

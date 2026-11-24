@@ -3,7 +3,8 @@
   - each guard counter's own sounds: the clips of family "700" (a0xx_030700,
     a0xx_032700), the recordings no other action family uses (as
     ErSounds.Own decides at runtime);
-  - the guard break's and the parry's (ErSounds.GuardBreakFile, ParryFile).
+  - the guard break's and the parry's (ErSounds.GuardBreakFile, ParryFile);
+  - every sound of the clips in ALL_SOUNDS (the Stamp's stomp: ErSounds.PlayAll).
 
 Reads the sandbox's player_sounds.bin (ERSD v2) and sounds/*.ogg, made by
 sandbox/tools/setup.py. A recording not baked there (bake_sounds.py
@@ -22,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "sandbox" / "assets"
 OUT = ROOT / "build" / "sounds"
 FIXED = {599687853, 842851583}  # guard break, parry
+# Clips whose every sound Eldenheim plays (ErSounds.PlayAll): the Stamp's stomp.
+ALL_SOUNDS = {"a607_040000"}
 
 
 def read_tree(data, at):
@@ -64,6 +67,11 @@ def used_media(data):
                 for media in trees[tree]:
                     families[media].add(name[-3:])
     used = set(FIXED)
+    for name, events in clips.items():
+        if name in ALL_SOUNDS:
+            for tree in events:
+                if tree < len(trees):
+                    used.update(trees[tree])
     for name, events in clips.items():
         if name.endswith("700"):
             for tree in events:

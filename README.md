@@ -134,12 +134,14 @@ backstep's attack. Milady's unique attack chain is included.
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
 - **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
-  weapon's skill. 29 so far:
+  weapon's skill. 33 so far:
   - one press, again for the next part: Spinning Slash, Double Slash,
     Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
     Claw, Savage Lion's Claw, Dryleaf Whirlwind, Palm Blast, Giant Hunt,
     Storm Blade (it goes on alternating sides), Storm Assault, Stormcaller,
-    Vacuum Slice, Phantom Slash, Storm Stomp, Earthshaker, Kick;
+    Vacuum Slice, Phantom Slash, Storm Stomp, Earthshaker, Kick, Loretta's
+    Slash, Gravitas, Waves of Darkness;
+  - Ground Slam: a leap, slamming down where it lands;
   - held stances, then light or heavy attack for their two attacks: Square
     Off, Unsheathe, Overhead Stance, Wing Stance (you can walk while
     holding them);
@@ -153,16 +155,25 @@ backstep's attack. Milady's unique attack chain is included.
     hits 1.5x / 1.8x harder, the weapon glowing white till then (nothing
     without FP).
 
-  Paid in full: Storm Blade fires a ring of wind trailing spiral threads,
-  Vacuum Slice a white crescent with a thin wake (both fly, through
-  enemies); Palm Blast, Stormcaller's and Storm Assault's winds and Storm
+  Paid in full: Storm Blade fires a ring of wind that leaves its own
+  spiral, Vacuum Slice an upright white crescent with a thin wake (both
+  fly through enemies and aim up or down with the camera); Palm Blast, Stormcaller's and Storm Assault's winds and Storm
   Stomp's gust strike their area once (Storm Stomp barely hurts but
   staggers hard; the storms stagger hard too); Storm Assault and Wing
   Stance's heavy leap about 2 m; Giant Hunt throws what it strikes about
   3 m up; Earthshaker's last slam bursts rock and dust, striking all round
-  it; Phantom Slash sends a bright white phantom of you, with your weapon,
-  lunging ahead to strike. Without FP, none of these: the swing alone.
+  it (Ground Slam's landing too); Phantom Slash sends a see-through white
+  phantom of you, with your weapon and a trail, swinging ahead of you and
+  striking first; Gravitas lays a glowing violet circle that hurts a
+  little and pulls enemies in; Waves of Darkness three violet circles,
+  each wider, where the weapon went in; Loretta's Slash leaps high with a
+  glowing cyan trail; the leaps (Storm Assault, Wing Stance's heavy,
+  Ground Slam, Loretta's Slash) carry your legs over low blows as a jump
+  does; Spinning Strikes' held spin turns arrows aside; a Kick at a raised
+  guard breaks it. Without FP, none of these: the swing alone.
   Bare hands always Kick (whatever their moveset), with no choice in F1.
+  The HUD shows the held weapon's skill beside the Forsaken power, and the
+  combat log (Debug) lists adrenaline gained and spent.
   Each weapon type plays its Elden Ring class's own skill (Curved Swords:
   Spinning Slash, Straight Swords: Square Off, Greatswords: Stamp, Axes:
   Wild Strikes, Halberds: Charge Forth, ...); F1 → 5b - Weapon Skills picks

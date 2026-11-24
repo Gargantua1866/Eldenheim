@@ -120,6 +120,8 @@ namespace Eldenheim
         public void AfterTick(VPlayer vp, SimPlayer p, Blade right, Blade left, List<string> log)
         {
             Live = false;
+            _kicking = Kicking(p);
+            Pending(vp, p, log);
             ErCapsules.Clear();
             Swinging hand = Hand(p, right);
             Swings(vp, p, hand == Swinging.Left ? left : right, hand == Swinging.Both ? left : null);
@@ -199,6 +201,11 @@ namespace Eldenheim
                     continue;
                 }
                 ActiveHit hit = p.WindowHit(i);
+                if (hit != null && SkillName(p) == "Phantom Slash" && SimPlayer.FullSkill(p.Act.Id))
+                {
+                    // Its phantom strikes, ahead (SkillFx), not the player's own weapon.
+                    continue;
+                }
                 if (hit != null && Quake(p, hits, i))
                 {
                     QuakeAt(vp, p, hit, i, hand == Swinging.Left ? left : right, log);
@@ -558,7 +565,8 @@ namespace Eldenheim
             // a tick ago: a longer Valheim weapon reaches as far as it is drawn.
             // One item in both hands (claws, fists): either hand may land it.
             bool sameItem = hand == Swinging.Both && Item(vp, right) == Item(vp, left);
-            foreach (Blade b in sameItem ? new[] { right, left } : new[] { main })
+            // (Not a kick: the foot, the sim's capsule, strikes; the held item doesn't.)
+            foreach (Blade b in _kicking ? new Blade[0] : sameItem ? new[] { right, left } : new[] { main })
             {
                 if (b == null || !b.Valid)
                 {
@@ -657,10 +665,18 @@ namespace Eldenheim
 
         /// <summary>The item a hand strikes with: bare hands are Valheim's unarmed weapon.</summary>
         private static ItemDrop.ItemData Item(VPlayer vp, Blade b) =>
-            b?.Item ?? (vp.m_unarmedWeapon != null ? vp.m_unarmedWeapon.m_itemData : null);
+            (_kicking ? null : b?.Item) ?? (vp.m_unarmedWeapon != null ? vp.m_unarmedWeapon.m_itemData : null);
+
+        // A kick strikes with the foot whatever is held: bare-hand damage and sounds (set per swing, AfterTick and Swings).
+        private static bool _kicking;
+
+        public static string SkillName(SimPlayer p) =>
+            p != null && p.State == StateKind.Act && p.Act.Id.Skill >= 0 && p.Act.Id.Skill < ErData.Skills.Length ? ErData.Skills[p.Act.Id.Skill].Name : null;
+
+        private static bool Kicking(SimPlayer p) => SkillName(p) == "Kick";
 
         private bool Strike(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, Collider collider, Vector3 bladeMid, float stop, List<string> log,
-                            Thrown thrown = null, bool slam = false)
+                            Thrown thrown = null, bool slam = false, Vector3? pull = null)
         {
             GameObject go = Projectile.FindHitObject(collider);
             if (weapon == null || go == null || go == vp.gameObject || _hitThisWindow.Contains(go))
@@ -753,6 +769,17 @@ namespace Eldenheim
             data.SetAttacker(vp);
             data.m_damage.Modify(factor);
             vp.GetSEMan().ModifyAttack(skill, ref data);
+            if (pull.HasValue && character != null)
+            {
+                // Valheim pushes along the hit's direction (flat) at force / mass x 2.5, losing 100 m/s a second:
+                // that covers v^2 / 200, so the push that carries it most of the way in.
+                Vector3 to = pull.Value - character.transform.position;
+                to.y = 0f;
+                float mass = character.GetComponent<Rigidbody>()?.mass ?? 50f;
+                float v = Mathf.Min(Mathf.Sqrt(200f * Mathf.Max(to.magnitude - 1f, 0f)), 35f);
+                data.m_dir = to.normalized;
+                data.m_pushForce = v * mass / 2.5f;
+            }
             // Other mods read the attacker's current attack while it deals damage (Therzie's Warfare:
             // Vampirism, Bleeding, its other on-hit effects, some on secondary attacks only). Eldenheim
             // doesn't run Valheim's attacks: for this blow, the weapon's attack, the secondary for a heavy.
@@ -776,6 +803,12 @@ namespace Eldenheim
                 CurrentSecondary(vp) = wasSecondary;
             }
             Launch(p, character);
+            // A kick at a raised guard breaks it at once (ER fills its guard meter).
+            if (_kicking && character is Humanoid guard && guard.IsBlocking())
+            {
+                character.Stagger(data.m_dir);
+                log.Add("kick: guard broken");
+            }
 
             if (weapon.m_shared.m_useDurability)
             {
@@ -811,6 +844,7 @@ namespace Eldenheim
             float most = Mathf.Max(weapon.m_shared.m_attack?.m_attackAdrenaline ?? 1f, weapon.m_shared.m_secondaryAttack?.m_attackAdrenaline ?? 0f);
             AttackKind k = p.AirAttackState.HasValue ? SimPlayer.LandingOf(p.AirAttackState.Value) : p.State == StateKind.Act ? p.Act.Id.Kind : AttackKind.Light1;
             float share = Charged(p) || k == AttackKind.GuardCounter ? 1f : Heavy(p) ? 0.7f : 0.4f;
+            CombatLog.AdrenalineReason = $"{(p.State == StateKind.Act ? p.Act.Id.ToString() : "air attack")} hit ({weapon.m_shared.m_name})";
             vp.AddAdrenaline(Mathf.Round(most * share * 10f) / 10f * _adrenalineMult * _share);
         }
 
@@ -828,6 +862,9 @@ namespace Eldenheim
                 case "Stormcaller": radius = 2.5f; length = 0f; break;
                 case "Storm Assault": radius = 2.2f; length = 0f; break;
                 case "Storm Stomp": radius = 2.4f; length = 0f; break;
+                // Gravitas' widest ring (ER's three: 3.2, 5.2, 7 m), struck once; Waves of Darkness' first wave (Pending: 3, 4.25, 5.5).
+                case "Gravitas": radius = 7f; length = 0f; break;
+                case "Waves of Darkness": radius = 3f; length = 0f; break;
                 default: radius = length = 0f; return false;
             }
             return true;
@@ -840,7 +877,8 @@ namespace Eldenheim
         private static void BulletScale(string skill, out float damage, out float stagger)
         {
             damage = skill == "Storm Stomp" ? 0.3f : 1f;
-            stagger = skill == "Storm Stomp" ? 6f : skill == "Storm Assault" || skill == "Stormcaller" ? 4f : 1f;
+            // Valheim's stagger is the damage times this: Storm Stomp's, at so little damage, needs a great deal.
+            stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
         }
 
         /// <summary>
@@ -855,7 +893,10 @@ namespace Eldenheim
             return (collider, at) =>
             {
                 _hitThisWindow.Clear();
-                return item != null && Strike(vp, p, item, hit, collider, at, hit.Stop * Consts.HIT_STOP_SCALE, log, thrown);
+                log.Clear();
+                bool struck = item != null && Strike(vp, p, item, hit, collider, at, hit.Stop * Consts.HIT_STOP_SCALE, log, thrown);
+                Plugin.Report($"shot: {collider.name} ({LayerMask.LayerToName(collider.gameObject.layer)}) {(struck ? "struck" : "not struck")} {string.Join("; ", log)}");
+                return struck;
             };
         }
 
@@ -879,19 +920,72 @@ namespace Eldenheim
             Vector3 a = vp.transform.position + Vector3.up * 0.9f, b = a + vp.transform.forward * length;
             BulletScale(skill, out float damage, out float stagger);
             var strike = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = hit.Stop, Radius = hit.Radius };
+            Vector3? pull = null;
+            if (skill == "Gravitas" || skill == "Waves of Darkness")
+            {
+                // Round where the weapon went into the ground (Gravitas' three rings are one strike: its first bullet).
+                Hit[] all = p.Act.Id.Def().Hits;
+                if (skill == "Gravitas" && System.Array.FindIndex(all, h => h.Throw == 3) != index)
+                {
+                    return;
+                }
+                a = b = GroundAt(blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f) + Vector3.up * 0.5f;
+                if (skill == "Gravitas")
+                {
+                    pull = a;
+                }
+                else
+                {
+                    // The two later waves, wider, at ER's timing (its bullets' lives: 0.7 s, then 1.2 s more).
+                    _pending.Add((Time.time + 0.7f, a, 4.25f, strike, Item(vp, blade)));
+                    _pending.Add((Time.time + 1.9f, a, 5.5f, strike, Item(vp, blade)));
+                }
+            }
             _hitThisWindow.Clear();
             float stop = hit.Stop * Consts.HIT_STOP_SCALE;
             int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
             for (int c = 0; c < n; c++)
             {
-                Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log);
+                Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log, pull: pull);
             }
             _struck[index].UnionWith(_hitThisWindow);
+            log.Add($"bullet: {skill} radius {radius:0.0} m, {_hitThisWindow.Count} struck");
+        }
+
+        // Waves of Darkness' later waves, due at their times: (when, centre, radius, hit, item).
+        private readonly List<(float At, Vector3 At3, float Radius, ActiveHit Hit, ItemDrop.ItemData Item)> _pending =
+            new List<(float, Vector3, float, ActiveHit, ItemDrop.ItemData)>();
+
+        private void Pending(VPlayer vp, SimPlayer p, List<string> log)
+        {
+            for (int i = _pending.Count - 1; i >= 0; i--)
+            {
+                var w = _pending[i];
+                if (Time.time < w.At)
+                {
+                    continue;
+                }
+                _pending.RemoveAt(i);
+                _hitThisWindow.Clear();
+                int n = Physics.OverlapSphereNonAlloc(w.At3, w.Radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+                for (int c = 0; c < n; c++)
+                {
+                    Strike(vp, p, w.Item, w.Hit, _overlap[c], w.At3, w.Hit.Stop * Consts.HIT_STOP_SCALE, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit) });
+                }
+                log.Add($"wave: radius {w.Radius:0.0} m, {_hitThisWindow.Count} struck");
+            }
+        }
+
+        /// <summary>The ground under a point (or the point).</summary>
+        public static Vector3 GroundAt(Vector3 at)
+        {
+            return Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 8f, GroundMask, QueryTriggerInteraction.Ignore) ? ground.point : at;
         }
 
         /// <summary>Earthshaker paid in full: its last blow (the slam's second, the follow-up's one) shakes the ground.</summary>
         private static bool Quake(SimPlayer p, Hit[] hits, int i) =>
-            i == hits.Length - 1 && SimPlayer.FullSkill(p.Act.Id) && ErData.Skills[p.Act.Id.Skill].Name == "Earthshaker";
+            i == hits.Length - 1 && SimPlayer.FullSkill(p.Act.Id)
+            && (SkillName(p) == "Earthshaker" || SkillName(p) == "Ground Slam" && p.Act.Id.Kind == AttackKind.SkillRelease);
 
         /// <summary>Earthshaker's quake: rock and dust where the head meets the ground, striking all round it (3 m, ESTIMATED).</summary>
         private void QuakeAt(VPlayer vp, SimPlayer p, ActiveHit hit, int index, Blade blade, List<string> log)
@@ -902,10 +996,7 @@ namespace Eldenheim
             }
             _struck[index] = new HashSet<GameObject>();
             Vector3 at = blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f;
-            if (Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 3f, GroundMask, QueryTriggerInteraction.Ignore))
-            {
-                at = ground.point;
-            }
+            at = GroundAt(at);
             SkillFx.Fx(at, vp.transform.rotation, "vfx_troll_groundslam", "vfx_sledge_iron_hit");
             SkillFx.Fx(at, "vfx_RockDestroyed_large", "vfx_RockDestroyed");
             SkillFx.Fx(at, "sfx_rock_destroyed", "sfx_sledge_iron_hit");
@@ -918,23 +1009,36 @@ namespace Eldenheim
             }
             _struck[index].UnionWith(_hitThisWindow);
             AoeShown = (at, radius, Time.time);
+            log.Add($"quake: {SkillName(p)} at {at:F1}, {_hitThisWindow.Count} struck");
         }
 
-        /// <summary>Giant Hunt paid in full throws what it strikes about 3 m up (the owner's creatures; not players).</summary>
+        private static readonly AccessTools.FieldRef<Character, float> LastGroundTouch = AccessTools.FieldRefAccess<Character, float>("m_lastGroundTouch");
+
+        /// <summary>
+        /// Giant Hunt and the Stamp's upward cut, paid in full, throw what they strike about 3 m up (the
+        /// owner's creatures; not players). Valheim caps a body on the ground at 3 m/s up, and counts it on
+        /// the ground for 0.2 s after it last touched: lifted clear and marked off it, it flies.
+        /// </summary>
         private static void Launch(SimPlayer p, Character character)
         {
-            if (character == null || character.IsPlayer() || p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id)
-                || ErData.Skills[p.Act.Id.Skill].Name != "Giant Hunt" || character.GetComponent<ZNetView>()?.IsOwner() != true)
+            string skill = SkillName(p);
+            if (character == null || character.IsPlayer() || !SimPlayer.FullSkill(p.Act.Id)
+                || !(skill == "Giant Hunt" || skill == "Stamp" && p.Act.Id.Kind == AttackKind.SkillHeavy))
             {
                 return;
             }
             Rigidbody body = character.GetComponent<Rigidbody>();
-            if (body != null && !body.isKinematic)
+            if (character.GetComponent<ZNetView>()?.IsOwner() != true || body == null || body.isKinematic)
             {
-                Vector3 v = body.linearVelocity;
-                // Up 3 m against gravity: v = sqrt(2 g h).
-                body.linearVelocity = new Vector3(v.x, Mathf.Sqrt(2f * -Physics.gravity.y * 3f), v.z);
+                Plugin.Report($"launch: {character.name} not launched (owner {character.GetComponent<ZNetView>()?.IsOwner()}, body {body != null})");
+                return;
             }
+            LastGroundTouch(character) = 1f;
+            body.position += Vector3.up * 0.15f;
+            Vector3 v = body.linearVelocity;
+            // Up 3 m against gravity: v = sqrt(2 g h).
+            body.linearVelocity = new Vector3(v.x, Mathf.Sqrt(2f * -Physics.gravity.y * 3f), v.z);
+            Plugin.Report($"launch: {character.name} up at {body.linearVelocity.y:0.0} m/s");
         }
 
         // Determination, Royal Knight's Resolve: the next attack (every hit of the next action that
@@ -1343,6 +1447,7 @@ namespace Eldenheim
         /// </summary>
         public void Swings(VPlayer vp, SimPlayer p, Blade swing, Blade second = null, bool remote = false)
         {
+            _kicking = Kicking(p);
             bool air = p.AirAttackState.HasValue;
             bool acting = p.State == StateKind.Act;
             ActionId act = acting ? p.Act.Id : default;
@@ -1418,7 +1523,9 @@ namespace Eldenheim
                 // Not before the charge is kept: let go earlier, it becomes the uncharged heavy, with its own sounds.
                 float earliest = charged && act.Def().HasCharge ? act.Def().ChargeTo : 0f;
                 Hit[] own = !air && acting && act.IsAttack ? act.Def().Hits : null;
-                bool stomp = own != null && act.Skill >= 0 && ErData.Skills[act.Skill].Name == "Storm Stomp";
+                // No swing of the weapon's own: Storm Stomp's (a gust), Ground Slam's (a quake), Phantom Slash's in full (its phantom's).
+                string own_skill = own != null && act.Skill >= 0 ? ErData.Skills[act.Skill].Name : null;
+                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Phantom Slash" && SimPlayer.FullSkill(act);
                 for (int i = 0; i < opens.Length; i++)
                 {
                     if (stomp || own != null && i < own.Length && own[i].Throw == 3)
@@ -1445,7 +1552,8 @@ namespace Eldenheim
                         if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i))
                         {
                             // A skill's part paid in full draws brighter, its tip sharp.
-                            Trails(by, true, !air && SimPlayer.FullSkill(act));
+                            Trails(by, true, !air && SimPlayer.FullSkill(act),
+                                   !air && SimPlayer.FullSkill(act) && act.Skill >= 0 && ErData.Skills[act.Skill].Name == "Loretta's Slash" ? LorettaCyan : (Color?)null);
                             _trailed.Add(by);
                         }
                         // Held a few frames past the window, as the vanilla clips do.
@@ -1477,6 +1585,16 @@ namespace Eldenheim
         private static readonly AccessTools.FieldRef<MeleeWeaponTrail, float> TrailLife = AccessTools.FieldRefAccess<MeleeWeaponTrail, float>("_lifeTime");
         // Each trail's own colours, kept the first time a swing changes them.
         private static readonly Dictionary<MeleeWeaponTrail, Color[]> OwnColours = new Dictionary<MeleeWeaponTrail, Color[]>();
+
+        /// <summary>A trail's colours in one colour, keeping its fade, more opaque.</summary>
+        private static Color[] Tinted(Color[] own, Color tint)
+        {
+            if (own == null || own.Length == 0)
+            {
+                return new[] { tint, new Color(tint.r, tint.g, tint.b, 0f) };
+            }
+            return own.Select(c => new Color(tint.r, tint.g, tint.b, Mathf.Min(1f, c.a * 2f))).ToArray();
+        }
 
         /// <summary>A trail's colours, whiter and more opaque.</summary>
         private static Color[] Whiter(Color[] own)
@@ -1513,7 +1631,10 @@ namespace Eldenheim
         }
 
         /// <summary>The white swing trail of whatever that hand holds (VisEquipment only does the right item).</summary>
-        private static void Trails(Blade b, bool on, bool bright = false)
+        /// <summary>Loretta's Slash's trail: glowing cyan (HDR, over 1, for the bloom).</summary>
+        private static readonly Color LorettaCyan = new Color(0.35f, 1.6f, 2.1f, 1f);
+
+        private static void Trails(Blade b, bool on, bool bright = false, Color? tint = null)
         {
             if (b?.Instance == null)
             {
@@ -1537,7 +1658,7 @@ namespace Eldenheim
                     {
                         OwnColours[trail] = own = TrailColours(trail);
                     }
-                    TrailColours(trail) = bright ? Whiter(own) : own;
+                    TrailColours(trail) = tint.HasValue ? Tinted(own, tint.Value) : bright ? Whiter(own) : own;
                 }
                 // A trail adds a point only once its own object has moved 10 cm, and most (Warfare's
                 // all but the scythe's) sit at the grip: ER's swings turn the blade about the hand, so

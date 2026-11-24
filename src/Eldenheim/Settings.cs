@@ -60,7 +60,7 @@ namespace Eldenheim
             "Square Off", "Unsheathe", "Overhead Stance", "Stamp", "Wild Strikes", "Spinning Strikes", "Lion's Claw",
             "Savage Lion's Claw", "Dryleaf Whirlwind", "Palm Blast", "Charge Forth", "Giant Hunt", "Storm Blade", "Storm Assault",
             "Stormcaller", "Vacuum Slice", "Phantom Slash", "Wing Stance", "Storm Stomp", "Determination", "Royal Knight's Resolve",
-            "Earthshaker", "Kick",
+            "Earthshaker", "Kick", "Ground Slam", "Loretta's Slash", "Gravitas", "Waves of Darkness",
         };
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =
@@ -68,6 +68,15 @@ namespace Eldenheim
 
         /// <summary>The skill chosen for a Valheim weapon type (a Movesets key).</summary>
         public static string SkillChoice(string key) => Skills.TryGetValue(key, out ConfigEntry<string> e) ? e.Value : ClassDefaultSkill;
+
+        /// <summary>Test harness: a weapon type's Weapon Skills choice.</summary>
+        public static void SetSkill(string key, string value)
+        {
+            if (Skills.TryGetValue(key, out ConfigEntry<string> e))
+            {
+                e.Value = value;
+            }
+        }
         public static ConfigEntry<string> RadialWheelButton;
         public static ConfigEntry<bool> GuardCounterSound;
         public static ConfigEntry<int> GuardCounterVolume;

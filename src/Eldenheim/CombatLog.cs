@@ -22,7 +22,11 @@ namespace Eldenheim
         private const float WINDOW = 10f;
         private static readonly List<Entry> Stamina = new List<Entry>();
         private static readonly List<Entry> Damage = new List<Entry>();
-        private static float _staminaTotal, _damageTotal;
+        private static readonly List<Entry> Adrenaline = new List<Entry>();
+        private static float _staminaTotal, _damageTotal, _adrenalineTotal;
+
+        /// <summary>Why the next AddAdrenaline happens (Patches logs every one; unset, Valheim's own: blocks, dodges...).</summary>
+        public static string AdrenalineReason;
         private static bool _was;
         private static GUIStyle _style;
 
@@ -61,6 +65,21 @@ namespace Eldenheim
             Trim(Damage);
         }
 
+        /// <summary>Adrenaline gained (+) or spent (-), from Player.AddAdrenaline.</summary>
+        public static void AdrenalineChanged(float amount)
+        {
+            string what = AdrenalineReason ?? "Valheim (block, stagger...)";
+            AdrenalineReason = null;
+            // (Not the bar's slow drain: tiny amounts every frame.)
+            if (!On || Mathf.Abs(amount) < 0.05f)
+            {
+                return;
+            }
+            Adrenaline.Add(new Entry { At = Time.time, What = Localize(what), Amount = amount });
+            _adrenalineTotal += amount;
+            Trim(Adrenaline);
+        }
+
         private static string Localize(string s) => Localization.instance != null ? Localization.instance.Localize(s) : s;
 
         private static void Trim(List<Entry> list)
@@ -79,7 +98,8 @@ namespace Eldenheim
                 {
                     Stamina.Clear();
                     Damage.Clear();
-                    _staminaTotal = _damageTotal = 0f;
+                    Adrenaline.Clear();
+                    _staminaTotal = _damageTotal = _adrenalineTotal = 0f;
                     _was = false;
                 }
                 return;
@@ -94,12 +114,13 @@ namespace Eldenheim
             {
                 float recent = list.Where(e => now - e.At <= WINDOW).Sum(e => e.Amount);
                 var lines = list.Skip(System.Math.Max(0, list.Count - SHOWN)).Reverse()
-                    .Select(e => $"{now - e.At,5:0.0}s ago  {e.Amount,6:0.0}  {e.What}");
+                    .Select(e => $"{now - e.At,5:0.0}s ago  {e.Amount,6:+0.0;-0.0;0.0}  {e.What}");
                 return $"<b>{title}</b>  total {total:0.0}{unit}, last {WINDOW:0}s {recent:0.0}{unit}\n" + string.Join("\n", lines);
             }
             string text = Column("Stamina used", Stamina, _staminaTotal, "") + "\n\n" +
-                          Column("Damage dealt (before the target's resistances)", Damage, _damageTotal, "");
-            GUI.Box(new Rect(Screen.width - 490f, 260f, 470f, 26f + 17f * (2 * SHOWN + 4)), text, _style);
+                          Column("Damage dealt (before the target's resistances)", Damage, _damageTotal, "") + "\n\n" +
+                          Column("Adrenaline (gained +, spent on skills -)", Adrenaline, _adrenalineTotal, "");
+            GUI.Box(new Rect(Screen.width - 490f, 200f, 470f, 26f + 17f * (3 * SHOWN + 6)), text, _style);
         }
     }
 }

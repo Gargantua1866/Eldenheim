@@ -269,7 +269,8 @@ namespace Eldenheim
             HandVisuals(Sim);
             SkillWind(Sim);
             TrackBlades();
-            Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null);
+            Fx.Bind(_retarget?.Bones, _retarget?.RightAttach, _retarget?.LeftAttach, _retarget?.Hips, PhantomPose);
+            Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null, null);
             _combat.RemoteTrails(_vp, Sim, _rightBlade, _leftBlade);
             RemoteSounds();
             // Nothing reads a remote's event log.
@@ -1710,6 +1711,7 @@ namespace Eldenheim
                 float scale = Mathf.Max(reach, 0.8f) * 0.9f / 7f;
                 // The prefab turns against the curved sword's sweep: mirrored, it turns with it (either way round).
                 _wind.transform.localScale = new Vector3(turn > 0f ? -scale : scale, scale, scale);
+                LeaveWind();
             }
             foreach (ParticleSystem ps in _windPs ?? new ParticleSystem[0])
             {
@@ -1724,6 +1726,21 @@ namespace Eldenheim
                     ps.Play();
                 }
             }
+        }
+
+        /// <summary>A copy of the ring left where it rose, fading there, as the other goes on with the player (only to see).</summary>
+        private void LeaveWind()
+        {
+            GameObject left = Instantiate(_wind, _wind.transform.position, _wind.transform.rotation);
+            left.name = "EldenheimSkillWindLeft";
+            left.transform.localScale = _wind.transform.lossyScale;
+            foreach (ParticleSystem ps in left.GetComponents<ParticleSystem>())
+            {
+                ParticleSystem.MainModule main = ps.main;
+                main.loop = false;
+                ps.Play();
+            }
+            Destroy(left, 2.5f);
         }
 
         private void MakeWind()
@@ -1845,19 +1862,92 @@ namespace Eldenheim
                 Track(_leftBlade, _retarget.LeftAttach, _bladeLeft, _rangeLeft);
                 _leftBlade.Radius = _radiusLeft;
             }
-            // Phantom Slash: its phantom's weapon (the held one's copy, ahead) is what strikes.
-            Vector3 phantom = _fx?.PhantomOffset ?? Vector3.zero;
-            if (phantom != Vector3.zero)
+        }
+
+        private ErPose _phantomEr;
+        private TMPro.TMP_Text _skillLabel;
+        private UnityEngine.UI.Image _skillIcon;
+        private string _skillShown;
+
+        /// <summary>
+        /// The held weapon's skill, in white beside the Forsaken power's name (its font and size), a small
+        /// sword before it. Nothing when it has none.
+        /// </summary>
+        private void SkillHud()
+        {
+            Hud hud = Hud.instance;
+            if (hud == null || hud.m_gpRoot == null || hud.m_gpName == null)
             {
-                foreach (Combat.Blade b in new[] { _rightBlade, _leftBlade })
-                {
-                    if (b.Valid)
-                    {
-                        b.A += phantom;
-                        b.B += phantom;
-                    }
-                }
+                return;
             }
+            if (_skillLabel == null)
+            {
+                GameObject text = Instantiate(hud.m_gpName.gameObject, hud.m_gpRoot.parent, false);
+                text.name = "EldenheimSkillName";
+                _skillLabel = text.GetComponent<TMPro.TMP_Text>();
+                _skillLabel.color = Color.white;
+                _skillLabel.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+                _skillLabel.enableWordWrapping = false;
+                var rt = (RectTransform)text.transform;
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.sizeDelta = new Vector2(400f, rt.sizeDelta.y);
+                var icon = new GameObject("EldenheimSkillIcon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                icon.transform.SetParent(hud.m_gpRoot.parent, false);
+                _skillIcon = icon.GetComponent<UnityEngine.UI.Image>();
+                _skillIcon.sprite = ObjectDB.instance?.GetItemPrefab("SwordIron")?.GetComponent<ItemDrop>()?.m_itemData.GetIcon();
+                _skillIcon.preserveAspect = true;
+                ((RectTransform)icon.transform).pivot = new Vector2(0f, 0.5f);
+                Plugin.Report($"skill hud: label under {hud.m_gpRoot.parent.name}, font {_skillLabel.fontSize}, icon {(_skillIcon.sprite != null ? _skillIcon.sprite.name : "none")}");
+            }
+            string name = Sim != null && Sim.Skill >= 0 && Sim.Skill < ErData.Skills.Length ? ErData.Skills[Sim.Skill].Name : null;
+            bool show = name != null && Active && !Hud.IsUserHidden();
+            _skillLabel.gameObject.SetActive(show);
+            _skillIcon.gameObject.SetActive(show && _skillIcon.sprite != null);
+            if (!show)
+            {
+                return;
+            }
+            if (name != _skillShown)
+            {
+                _skillLabel.text = name;
+                _skillShown = name;
+            }
+            // Just right of the power's icon and name block, centred on it.
+            var corners = new Vector3[4];
+            hud.m_gpRoot.GetWorldCorners(corners);
+            Vector3 at = (corners[2] + corners[3]) * 0.5f;
+            float size = _skillLabel.fontSize * _skillLabel.transform.lossyScale.y;
+            var iconRect = (RectTransform)_skillIcon.transform;
+            iconRect.sizeDelta = new Vector2(_skillLabel.fontSize * 1.2f, _skillLabel.fontSize * 1.2f);
+            iconRect.position = at + Vector3.right * size * 0.4f;
+            _skillLabel.transform.position = at + Vector3.right * size * 1.8f;
+        }
+
+        /// <summary>SkillFx's phantom: the current act's clip at a frame, retargeted onto this player's bones.</summary>
+        private bool PhantomPose(float frame, Quaternion[] local, out Vector3 hips, out Quaternion right, out Quaternion left)
+        {
+            hips = Vector3.zero;
+            right = left = Quaternion.identity;
+            Clip clip = Sim != null && Sim.State == StateKind.Act && Clips != null ? Clips.Get(Sim.Act.Id.Def().Source) : null;
+            if (clip == null || _retarget == null || local.Length != _retarget.Bones.Count)
+            {
+                return false;
+            }
+            if (_phantomEr == null)
+            {
+                _phantomEr = new ErPose(Clips.Bones.Length);
+            }
+            Clips.Sample(clip, Mathf.Min(frame, clip.Frames - 1), false, _phantomEr);
+            _retarget.Solve(_phantomEr, local, out hips);
+            if (_retarget.RightAttach != null)
+            {
+                right = _retarget.RightAttachRotation(_phantomEr, _bladeRight);
+            }
+            if (_retarget.LeftAttach != null)
+            {
+                left = _retarget.LeftAttachRotation(_phantomEr, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis);
+            }
+            return true;
         }
 
         private const float FIST_REACH = 0.3f;
@@ -2447,8 +2537,10 @@ namespace Eldenheim
             _body.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(_yawFrom, _yawTo, alpha), 0f);
             HandVisuals(p);
             SkillWind(p);
+            Fx.Bind(_retarget?.Bones, _retarget?.RightAttach, _retarget?.LeftAttach, _retarget?.Hips, PhantomPose);
             Fx.Update(p, _rightBlade, _leftBlade, true,
-                      (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting);
+                      (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting, _vp.GetLookDir());
+            SkillHud();
             Publish(true);
             DrawHitboxes();
             if (_chooser != null && _chooser.Shown != null)
@@ -3122,6 +3214,7 @@ namespace Eldenheim
                 float fp = SkillFp(id);
                 if (!Settings.SkillsFree.Value && fp > 0f)
                 {
+                    CombatLog.AdrenalineReason = id.ToString();
                     _vp.AddAdrenaline(-fp);
                 }
                 Log.Add($"skill: {id} ({(Settings.SkillsFree.Value ? "free" : fp + " adrenaline")})");
@@ -3281,7 +3374,7 @@ namespace Eldenheim
         private const float ValheimDodgeIframes = 0.44f, ValheimDodgeGap = 0.92f;
 
         /// <summary>In the air and clear of the ground: hits below the hips miss (Incoming, the sim's Jumped).</summary>
-        private bool LegsClear() => Sim != null && Sim.Airborne() && Sim.Pos.Y - _level.Height(Sim.Pos.X, Sim.Pos.Z) > Consts.JUMP_CLEARANCE;
+        private bool LegsClear() => Sim != null && (Sim.Airborne() && Sim.Pos.Y - _level.Height(Sim.Pos.X, Sim.Pos.Z) > Consts.JUMP_CLEARANCE || SkillAirborne());
 
         private bool Below(Vector3 point) => _retarget?.Hips != null && point.y < _retarget.Hips.position.y;
 
@@ -3779,6 +3872,20 @@ namespace Eldenheim
             // the hips misses while the body is in the air, clear of the ground (the sim's JUMP_CLEARANCE).
             Transform hips = _retarget?.Hips;
             bool low = hit.m_point != Vector3.zero && Below(hit.m_point);
+            if (low && SkillAirborne())
+            {
+                // A leaping skill high enough: the blow passes under the legs (the sim's own Jumped is for its own air).
+                Log.Add("Incoming below the hips of a leaping skill: passes under");
+                return false;
+            }
+            // Spinning Strikes' held spin turns arrows (not its finishers).
+            if (hit.m_ranged && Sim.State == StateKind.Act && (Sim.Act.Id.Kind == AttackKind.SkillLoop || Sim.Act.Id.Kind == AttackKind.SkillLoopWeak)
+                && Sim.Act.Id.Skill >= 0 && ErData.Skills[Sim.Act.Id.Skill].Name == "Spinning Strikes")
+            {
+                SkillFx.Fx(hit.m_point != Vector3.zero ? hit.m_point : transform.position + Vector3.up, "sfx_metal_shield_blocked", "sfx_metal_blocked");
+                Log.Add("Incoming ranged: deflected by Spinning Strikes");
+                return false;
+            }
             HitResult result = Sim.ReceiveHit(new Incoming { Damage = 0f, Stamina = 0f, From = _hitFrom, Low = low, Level = HurtLevel.Small }, _level);
             Log.Add($"Incoming {hit.GetTotalDamage():0} at {(hips != null ? hit.m_point.y - hips.position.y : 0f):+0.00;-0.00} m from the hips → {result}");
             switch (result)
@@ -3971,7 +4078,10 @@ namespace Eldenheim
             _grip = gripping ? _retarget.GripLeftHand(_chooser.Shown, _local, hips, _gripHold, _chooser.GuardAlong, _chooser.GuardWeight) : 0f;
             // Kept out of the torso, the left hand comes off the handle: it opens as it leaves.
             // Not on guard: the hand stays on the weapon where ER's guard holds it.
-            if (Settings.ArmsOutOfTorso && !(guarding && _grip > 0f))
+            // (Nor through Spinning Strikes: the spin passes the arms over the head and round the body as ER's
+            // twinblade spin does, and pushing the left one out of the torso each frame made it jump.)
+            bool spinning = p.State == StateKind.Act && Combat.SkillName(p) == "Spinning Strikes";
+            if (Settings.ArmsOutOfTorso && !(guarding && _grip > 0f) && !spinning)
             {
                 _armOut = _retarget.KeepArmOut(1, _local, hips);
                 _gripRaw = _grip;
@@ -4013,13 +4123,35 @@ namespace Eldenheim
                 return 0f;
             }
             string skill = ErData.Skills[p.Act.Id.Skill].Name;
-            float more = skill == "Storm Assault" ? 1.1f : skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy ? 1.1f : 0f;
+            float more = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy ? 1.1f : 0f;
             if (more <= 0f)
             {
                 return 0f;
             }
             p.Act.Id.Def().MotionAt(_chooser.Frame, out _, out float up, out _);
             return Mathf.Max(up, 0f) * more;
+        }
+
+        /// <summary>
+        /// Paid in full, the leaping skills (Storm Assault, Wing Stance's heavy, Loretta's Slash, Ground Slam's
+        /// leap) carry the legs over low blows as a jump does, once the drawn body is that high (JUMP_CLEARANCE).
+        /// </summary>
+        private bool SkillAirborne()
+        {
+            SimPlayer p = Sim;
+            if (p == null || p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id) || _chooser == null)
+            {
+                return false;
+            }
+            string skill = ErData.Skills[p.Act.Id.Skill].Name;
+            bool leaps = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1
+                         || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy;
+            if (!leaps)
+            {
+                return false;
+            }
+            p.Act.Id.Def().MotionAt(_chooser.Frame, out _, out float up, out _);
+            return Mathf.Max(up, 0f) + SkillLift(p) > Consts.JUMP_CLEARANCE;
         }
 
         /// <summary>Valheim's shields as ER's: tower shields are greatshields (1), bucklers small shields (2), the rest medium (0).</summary>

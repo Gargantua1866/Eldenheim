@@ -45,6 +45,7 @@ namespace Eldenheim
             Try(h, typeof(Attack), "AddHitPoint", prefix: nameof(AttackHitPoint));
             Try(h, typeof(MeleeWeaponTrail), nameof(MeleeWeaponTrail.CustomFixedUpdate), prefix: nameof(TrailStep));
             Try(h, typeof(Player), nameof(Player.GetMaxAdrenaline), postfix: nameof(MaxAdrenaline));
+            Try(h, typeof(Player), nameof(Player.AddAdrenaline), prefix: nameof(AdrenalineBefore), postfix: nameof(AdrenalineAfter));
             try
             {
                 h.Patch(AccessTools.Method(typeof(Player), "UpdateStats", new[] { typeof(float) }),
@@ -354,7 +355,18 @@ namespace Eldenheim
             }
         }
 
-        private static void IsBlocking(Humanoid __instance, ref bool __result)
+        // The combat log's adrenaline column: what each AddAdrenaline changed for the local player.
+        private static void AdrenalineBefore(Player __instance, out float __state) => __state = __instance.GetAdrenaline();
+
+        private static void AdrenalineAfter(Player __instance, float __state)
+        {
+            if ((object)__instance == Player.m_localPlayer)
+            {
+                CombatLog.AdrenalineChanged(__instance.GetAdrenaline() - __state);
+            }
+        }
+
+                private static void IsBlocking(Humanoid __instance, ref bool __result)
         {
             Controller ctl = Owning(__instance);
             if (ctl != null)

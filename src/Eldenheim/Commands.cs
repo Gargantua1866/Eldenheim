@@ -775,6 +775,16 @@ namespace Eldenheim
                         Plugin.Report($"comps: {mb.GetType().FullName} on {mb.name} enabled {mb.enabled}");
                     }
                     break;
+                case "find":
+                    // find NAME: any objects in the scene named so: where, active, their renderers (enabled, bounds, material colour).
+                    foreach (GameObject found in Resources.FindObjectsOfTypeAll<GameObject>().Where(o => o.scene.IsValid() && o.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(6))
+                    {
+                        Renderer[] rs = found.GetComponentsInChildren<Renderer>(true);
+                        Renderer r0 = rs.FirstOrDefault(r => !(r is ParticleSystemRenderer));
+                        Plugin.Report($"find: {found.name} at {found.transform.position:F2} active {found.activeInHierarchy} renderers {rs.Length} ({rs.Count(r => r.enabled)} on)" +
+                                      (r0 != null ? $" first {r0.name} {r0.GetType().Name} bounds {r0.bounds.center:F1}/{r0.bounds.size:F1} mat {r0.sharedMaterial?.shader?.name} {r0.sharedMaterial?.color}" : ""));
+                    }
+                    break;
                 case "compsof":
                     // compsof NAME: component types on the player's objects whose name contains NAME, and under them.
                     foreach (Transform t in vp.GetComponentsInChildren<Transform>(true).Where(t => t.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(4))
@@ -876,11 +886,19 @@ namespace Eldenheim
                     // shaft: the right item's cross-section centres along its axis, and the left grip point, in the right attach's space.
                     Plugin.Report("shaft: " + c.ShaftSections());
                     break;
+                case "adrenaline":
+                    // adrenaline N: set the bar (for skills paid in full or not).
+                    vp.AddAdrenaline(F(a[1]) - vp.GetAdrenaline());
+                    Plugin.Report($"adrenaline: {vp.GetAdrenaline():0.0}/{vp.GetMaxAdrenaline():0}");
+                    break;
                 case "setting":
                     // setting KEY VALUE: any F1 setting, by its key (e.g. setting ThrowSpears true).
                     switch (a[1])
                     {
                         case "ThrowSpears": Settings.ThrowSpears.Value = bool.Parse(a[2]); break;
+                        case "SkillsFree": Settings.SkillsFree.Value = bool.Parse(a[2]); break;
+                        // setting Skill KEY NAME...: a weapon type's skill (Weapon Skills), e.g. setting Skill OneHandedSwords Storm Blade.
+                        case "Skill": Settings.SetSkill(a[2], string.Join(" ", a.Skip(3))); break;
                         case "NegativeStamina": Settings.NegativeStamina.Value = bool.Parse(a[2]); break;
                         case "CombatLog": Settings.CombatLog.Value = bool.Parse(a[2]); break;
                         case "EventLog": Settings.EventLog.Value = bool.Parse(a[2]); break;

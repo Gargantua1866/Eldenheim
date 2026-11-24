@@ -113,6 +113,30 @@ namespace Eldenheim
         }
 
         /// <summary>
+        /// Plays every sound of a clip up to a frame (tools/pick_sounds.py ships them: ALL_SOUNDS), from now as
+        /// the clip's start: the Stamp's stomp and brace, a607_040000.
+        /// </summary>
+        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue)
+        {
+            if (who == null || !Load() || !Clips.TryGetValue(clip, out var events))
+            {
+                return;
+            }
+            ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
+            foreach ((float at, int tree) in events)
+            {
+                if (at * 30f <= toFrame && tree >= 0 && tree < _trees.Length)
+                {
+                    s._due.Add((Time.time + at, tree));
+                    foreach (int media in _trees[tree].All())
+                    {
+                        s.Clip(media + ".ogg");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Starts loading every recording a guard counter can play (family
         /// "700"), so the first one after loading the world isn't silent
         /// (Vorbis loads a moment after it is asked for).

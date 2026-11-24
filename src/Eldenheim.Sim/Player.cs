@@ -1022,6 +1022,18 @@ namespace Eldenheim.Sim
                 Start(SkillId(weak ? AttackKind.SkillReleaseWeak : AttackKind.SkillRelease));
                 return false;
             }
+            // A leap (Ground Slam) lands where its root lift comes back down to the ground: its landing slam.
+            if (IsSkill(a.Id) && !def.HasCharge && (a.Id.Kind == AttackKind.Skill1 || a.Id.Kind == AttackKind.Skill1Weak) && HasSkill(AttackKind.SkillRelease))
+            {
+                def.MotionAt(a.F, out _, out float upWas, out _);
+                def.MotionAt(a.F + Consts.DF * def.SpeedAt(a.F), out _, out float upNow, out _);
+                if (upWas > 0f && upNow <= 0f)
+                {
+                    bool weak = a.Id.Kind == AttackKind.Skill1Weak && HasSkill(AttackKind.SkillReleaseWeak);
+                    Start(SkillId(weak ? AttackKind.SkillReleaseWeak : AttackKind.SkillRelease));
+                    return false;
+                }
+            }
             if (def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && !inp.Heavy.Held && a.Id.IsAttack && !IsSkill(a.Id))
             {
                 AttackKind release = a.Id.Kind == AttackKind.Heavy2Charge ? AttackKind.Heavy2 : AttackKind.Heavy1;
@@ -1746,7 +1758,7 @@ namespace Eldenheim.Sim
         public int Skill = -1;
 
         /// <summary>A held stance's walk, of the walking speed; and how fast it turns to the stick (degrees a second). ESTIMATED.</summary>
-        public const float StanceWalkScale = 0.7f, StanceTurnRate = 240f;
+        public const float StanceWalkScale = 0.85f, StanceTurnRate = 240f;
 
         /// <summary>A weapon skill's action.</summary>
         public static bool IsSkill(ActionId id) => id.Skill >= 0;
