@@ -130,11 +130,25 @@ namespace Eldenheim
             TMPro.TMP_Text text = __instance.m_amount;
             if (text != null && text.text != label)
             {
+                // White, a little larger, below the icon (on it, it hid the picture).
                 text.gameObject.SetActive(true);
+                text.color = Color.white;
                 text.enableAutoSizing = true;
-                text.fontSizeMin = 8f;
-                text.fontSizeMax = Mathf.Max(text.fontSizeMax, 14f);
+                text.fontSizeMin = 10f;
+                text.fontSizeMax = 17f;
                 text.enableWordWrapping = true;
+                text.alignment = TMPro.TextAlignmentOptions.Top;
+                Transform icon = IconOf(__instance)?.transform;
+                if (icon != null)
+                {
+                    var rt = text.rectTransform;
+                    rt.SetParent(icon, false);
+                    rt.anchorMin = new Vector2(-0.35f, 0f);
+                    rt.anchorMax = new Vector2(1.35f, 0f);
+                    rt.pivot = new Vector2(0.5f, 1f);
+                    rt.anchoredPosition = new Vector2(0f, -2f);
+                    rt.sizeDelta = new Vector2(0f, 40f);
+                }
                 text.text = label;
             }
             return false;
@@ -148,6 +162,44 @@ namespace Eldenheim
             }
             __instance.m_durability?.gameObject.SetActive(false);
             return false;
+        }
+
+        private static readonly AccessTools.FieldRef<RadialMenuElement, UnityEngine.UI.Image> IconOf =
+            AccessTools.FieldRefAccess<RadialMenuElement, UnityEngine.UI.Image>("m_icon");
+
+        // (Bound by reflection: the compiler can't pick among Unity's overloads without System.Memory's spans.)
+        private static readonly System.Func<Texture2D, byte[], bool, bool> LoadImage =
+            AccessTools.MethodDelegate<System.Func<Texture2D, byte[], bool, bool>>(
+                AccessTools.Method(typeof(ImageConversion), "LoadImage", new[] { typeof(Texture2D), typeof(byte[]), typeof(bool) }));
+
+        private static readonly Dictionary<string, Sprite> Icons = new Dictionary<string, Sprite>();
+
+        /// <summary>
+        /// Elden Ring's icon for a skill (skill_icons/&lt;name&gt;.png beside the DLL, from tools/skill_icons.py), or
+        /// "_ashofwar" for the Ash of War tab symbol; null without one.
+        /// </summary>
+        public static Sprite Icon(string name)
+        {
+            if (name == null)
+            {
+                return null;
+            }
+            if (!Icons.TryGetValue(name, out Sprite sprite))
+            {
+                string path = Path.Combine(Plugin.Dir, "skill_icons", name + ".png");
+                if (File.Exists(path))
+                {
+                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    if (LoadImage(tex, File.ReadAllBytes(path), false))
+                    {
+                        tex.wrapMode = TextureWrapMode.Clamp;
+                        sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                        sprite.name = "Eldenheim " + name;
+                    }
+                }
+                Icons[name] = sprite;
+            }
+            return sprite;
         }
 
         private static Dictionary<string, string> _texts;
@@ -178,13 +230,22 @@ namespace Eldenheim
             return _texts.TryGetValue(skill, out string t) ? t : "";
         }
 
-        /// <summary>A skill's adrenaline cost as Elden Ring shows FP: the skill button's, then its follow-ups' (R2) in brackets.</summary>
+        /// <summary>
+        /// A skill's adrenaline cost as Controller.SkillFp spends it: the skill button's, then each follow-up's in
+        /// its own brackets (a stance's or the Stamp's light, then heavy; a chain's next part), even when it costs
+        /// the same.
+        /// </summary>
         private static string Cost(int skill)
         {
-            float[] fp = Eldenheim.Sim.ErData.Skills[skill].Fp;
+            var info = Eldenheim.Sim.ErData.Skills[skill];
+            float[] fp = info.Fp;
             string main = Mathf.Max(fp[1], 0f).ToString("0");
-            float more = fp[3];
-            return more > 0f && more != fp[1] && Eldenheim.Sim.ErData.Skills[skill].Name != "Palm Blast" ? $"{main} ( {more:0} )" : main;
+            if (info.Stance || info.Name == "Stamp")
+            {
+                float light = fp[2] >= 0f ? fp[2] : fp[3];
+                return $"{main} ( {Mathf.Max(light, 0f):0} ) ( {Mathf.Max(fp[3], 0f):0} )";
+            }
+            return fp[3] >= 0f && info.Name != "Palm Blast" ? $"{main} ( {fp[3]:0} )" : main;
         }
 
         private static readonly System.Action<RadialMenuElement, string> SetName =
@@ -200,7 +261,7 @@ namespace Eldenheim
         {
             string IRadialConfig.LocalizedName => Title;
 
-            Sprite IRadialConfig.Sprite => ObjectDB.instance?.GetItemPrefab("SwordIron")?.GetComponent<ItemDrop>()?.m_itemData.GetIcon();
+            Sprite IRadialConfig.Sprite => Icon("_ashofwar") ?? ObjectDB.instance?.GetItemPrefab("SwordIron")?.GetComponent<ItemDrop>()?.m_itemData.GetIcon();
 
             void IRadialConfig.InitRadialConfig(RadialBase radial)
             {
@@ -242,6 +303,11 @@ namespace Eldenheim
                     Labels[copy] = label;
                     ItemElement el = Object.Instantiate(RadialData.SO.ItemElement);
                     el.Init(copy);
+                    Sprite icon = Icon(skillName) ?? (c == Settings.NoSkill ? null : Icon("_ashofwar"));
+                    if (icon != null)
+                    {
+                        IconOf(el).sprite = icon;
+                    }
                     string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "none"}" : c;
                     SetName(el, $"<color=orange>{title}</color>");
                     SetDescription(el, skill >= 0
@@ -250,10 +316,12 @@ namespace Eldenheim
                     string pick = c;
                     el.Interact = () =>
                     {
-                        if (key != null)
+                        // The weapon held now: one swapped to while the page was open gets the pick.
+                        string now = Controller.Local?.SkillKey();
+                        if (now != null && pick != "Kick")
                         {
-                            Settings.SetSkill(key, pick);
-                            Plugin.Report($"skill wheel: {key} → {pick}");
+                            Settings.SetSkill(now, pick);
+                            Plugin.Report($"skill wheel: {now} → {pick}");
                         }
                         return true;
                     };

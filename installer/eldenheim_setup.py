@@ -314,7 +314,7 @@ def generate_data(game, log):
     shutil.copytree(PAYLOAD / "sandbox" / "tools", WORK / "sandbox" / "tools", ignore=skip)
     (WORK / "sandbox" / "src" / "sim").mkdir(parents=True)
     (WORK / "tools").mkdir()
-    for name in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py"):
+    for name in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py", "skill_icons.py"):
         shutil.copy2(PAYLOAD / "tools" / name, WORK / "tools" / name)
     os.environ["ER_GAME_DIR"] = game
     os.environ["ER_FILES"] = str(WORK / "er-files")
@@ -331,6 +331,7 @@ def generate_data(game, log):
         ("Exporting the combat data", tools / "export_data.py", ["build/eldenheim_data.bin"]),
         ("Picking the sounds", tools / "pick_sounds.py", []),
         ("Reading the skills' descriptions", tools / "skill_text.py", []),
+        ("Reading the skills' icons", tools / "skill_icons.py", []),
     ]
     for n, (title, script, args) in enumerate(steps, 1):
         log("\n== %d/%d  %s ==" % (n, len(steps) + 1, title), step=n)
@@ -342,6 +343,8 @@ def generate_data(game, log):
         out["player_sounds.bin"] = sounds_bin
     for ogg in sorted((WORK / "build" / "sounds").glob("*.ogg")):
         out["sounds/" + ogg.name] = ogg
+    for png in sorted((WORK / "build" / "skill_icons").glob("*.png")):
+        out["skill_icons/" + png.name] = png
     return out
 
 
@@ -357,7 +360,7 @@ def tools_hash():
     """Changes when the bundled tools would make different data."""
     h = hashlib.sha256()
     for f in sorted((PAYLOAD / "sandbox" / "tools").rglob("*")) + [
-            PAYLOAD / "tools" / n for n in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py")]:
+            PAYLOAD / "tools" / n for n in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py", "skill_icons.py")]:
         if f.is_file() and "__pycache__" not in f.parts:
             h.update(f.name.encode() + f.read_bytes())
     return h.hexdigest()

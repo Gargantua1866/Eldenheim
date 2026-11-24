@@ -21,6 +21,9 @@ from extract import SKILL_ROWS  # noqa: E402
 
 OUT = ROOT / "build" / "skill_text.txt"
 BINDER = "msg/engus/item_dlc02.msgbnd.dcx"
+# Where Eldenheim's skill does more than Elden Ring's text says (the Stamp plays both Stamps).
+REWORD = {"Stamp": [("Follow up with a strong attack for a sweeping strike.",
+                     "Follow up with a normal attack for a sweeping strike, or a strong attack for an upward cut.")]}
 
 
 def fmg(data):
@@ -73,6 +76,8 @@ def main():
             continue
         # The caption opens with its own heading ("Skill: Lion's Claw"), which the wheel shows as the title.
         body = text.split("\n\n", 1)[1] if text.startswith("Skill:") and "\n\n" in text else text
+        for old, new in REWORD.get(name, []):
+            body = body.replace(old, new)
         lines.append(name + "\t" + body.strip().replace("\r", "").replace("\n", "\\n"))
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")

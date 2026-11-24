@@ -1915,7 +1915,7 @@ namespace Eldenheim
                 var icon = new GameObject("EldenheimSkillIcon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
                 icon.transform.SetParent(hud.m_gpRoot.parent, false);
                 _skillIcon = icon.GetComponent<UnityEngine.UI.Image>();
-                _skillIcon.sprite = ObjectDB.instance?.GetItemPrefab("SwordIron")?.GetComponent<ItemDrop>()?.m_itemData.GetIcon();
+                _skillIcon.sprite = SkillWheel.Icon("_ashofwar") ?? ObjectDB.instance?.GetItemPrefab("SwordIron")?.GetComponent<ItemDrop>()?.m_itemData.GetIcon();
                 _skillIcon.preserveAspect = true;
                 ((RectTransform)icon.transform).pivot = new Vector2(0f, 0.5f);
                 Plugin.Report($"skill hud: label under {hud.m_gpRoot.parent.name}, font {_skillLabel.fontSize}, icon {(_skillIcon.sprite != null ? _skillIcon.sprite.name : "none")}");
@@ -3328,7 +3328,10 @@ namespace Eldenheim
             if (item == null)
             {
                 // Bare hands kick: both empty, or the bare right hand held two-handed (an off-hand item kept through a sheathe).
-                return Right == null && (Left == null || Sim != null && Sim.Grip == Grip.TwoHandRight) ? ErData.SkillIndex("Kick") : -1;
+                // (Or the bare left held two-handed, the right's weapon sheathed.)
+                bool bare = Right == null && Left == null
+                    || Sim != null && (Sim.Grip == Grip.TwoHandRight && Right == null || Sim.Grip == Grip.TwoHandLeft && Left == null);
+                return bare ? ErData.SkillIndex("Kick") : -1;
             }
             string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
             string choice = key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill;

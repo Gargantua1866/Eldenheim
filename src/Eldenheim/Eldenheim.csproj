@@ -46,6 +46,7 @@
     <Reference Include="Unity.Mathematics" HintPath="$(ManagedDir)\Unity.Mathematics.dll" Private="false" />
     <Reference Include="Unity.TextMeshPro" HintPath="$(ManagedDir)\Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="$(ManagedDir)\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="UnityEngine.UIModule" HintPath="$(ManagedDir)\UnityEngine.UIModule.dll" Private="false" />
   </ItemGroup>
 
@@ -60,10 +61,13 @@
     <ItemGroup>
       <!-- Only the recordings the plugin plays (tools/pick_sounds.py). -->
       <ErSound Include="$(BuildDir)\sounds\*.ogg" />
+      <!-- tools/skill_icons.py: Elden Ring's skill icons for the radial wheel. -->
+      <SkillIcon Include="$(BuildDir)\skill_icons\*.png" />
     </ItemGroup>
     <RemoveDir Directories="$(PluginDir)\sounds" />
     <Copy SourceFiles="$(SandboxDir)\assets\player_sounds.bin" DestinationFolder="$(PluginDir)" Condition="Exists('$(SandboxDir)\assets\player_sounds.bin')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ErSound)" DestinationFolder="$(PluginDir)\sounds" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SkillIcon)" DestinationFolder="$(PluginDir)\skill_icons" SkipUnchangedFiles="true" />
     <!-- Thunderstore/Gale package files: zip the folder's contents (manifest.json at the zip root) for Gale's "Import local mod". -->
     <PropertyGroup>
       <ModVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(ProjectDir)Plugin.cs')), 'BepInPlugin\(Guid, "Eldenheim", "([\d.]+)"\)').Groups[1].Value)</ModVersion>
