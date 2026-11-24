@@ -69,7 +69,7 @@ def used_media(data):
                     families[media].add(name[-3:])
     used = set(FIXED)
     for name, events in clips.items():
-        if name in ALL_SOUNDS or name.startswith("s"):
+        if name in ALL_SOUNDS or name[:1] in ("s", "c") and name[1:].isdigit():
             for tree in events:
                 if tree < len(trees):
                     used.update(trees[tree])

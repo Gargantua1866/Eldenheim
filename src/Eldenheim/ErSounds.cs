@@ -83,7 +83,8 @@ namespace Eldenheim
         private const string ParryFile = "842851583.ogg";
         private static bool _tried;
 
-        private readonly List<(float At, int Tree)> _due = new List<(float, int)>();
+        // (Volume: a share, its setting's when queued.)
+        private readonly List<(float At, int Tree, float Volume)> _due = new List<(float, int, float)>();
         // A skill's effect sounds, due at their times: (when, tree, seconds kept, where; null: on the body).
         private readonly List<(float At, int Tree, float Keep, Vector3? Where)> _effects = new List<(float, int, float, Vector3?)>();
 
@@ -94,7 +95,8 @@ namespace Eldenheim
         /// </summary>
         public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null)
         {
-            if (who == null || !Load() || !Clips.TryGetValue("s" + id, out var events))
+            // A negative id is a character sound (bake_sounds.EFFECT_CHARACTER_SOUNDS, clip "c<id>").
+            if (who == null || !Load() || !Clips.TryGetValue(id >= 0 ? "s" + id : "c" + -id, out var events))
             {
                 return;
             }
@@ -122,7 +124,7 @@ namespace Eldenheim
             ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
             foreach (var entry in Clips)
             {
-                if (entry.Key.Length > 1 && entry.Key[0] == 's' && char.IsDigit(entry.Key[1]))
+                if (entry.Key.Length > 1 && (entry.Key[0] == 's' || entry.Key[0] == 'c') && char.IsDigit(entry.Key[1]))
                 {
                     foreach ((float _, int tree) in entry.Value)
                     {
@@ -151,7 +153,7 @@ namespace Eldenheim
             {
                 if (Own(tree, clip))
                 {
-                    s._due.Add((Time.time + at - late, tree));
+                    s._due.Add((Time.time + at - late, tree, Settings.GuardCounterVolume.Value / 100f));
                     queued++;
                     foreach (int media in _trees[tree].All())
                     {
@@ -180,7 +182,7 @@ namespace Eldenheim
             {
                 if (at * 30f <= toFrame && tree >= 0 && tree < _trees.Length)
                 {
-                    s._due.Add((Time.time + at, tree));
+                    s._due.Add((Time.time + at, tree, Settings.SkillVolume.Value / 100f));
                     foreach (int media in _trees[tree].All())
                     {
                         s.Clip(media + ".ogg");
@@ -264,11 +266,11 @@ namespace Eldenheim
                 {
                     continue;
                 }
-                int tree = _due[i].Tree;
+                var due = _due[i];
                 _due.RemoveAt(i);
-                foreach (Recording sound in _trees[tree].Pick())
+                foreach (Recording sound in _trees[due.Tree].Pick())
                 {
-                    Play(sound);
+                    Play(sound, due.Volume);
                 }
             }
             for (int i = _effects.Count - 1; i >= 0; i--)
@@ -284,7 +286,7 @@ namespace Eldenheim
                     AudioClip clip = Clip(sound.Media + ".ogg");
                     if (clip != null)
                     {
-                        AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f),
+                        AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * Settings.SkillVolume.Value / 100f,
                             Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where);
                         source.gameObject.AddComponent<FadeOut>().Begin(source, Mathf.Min(e.Keep, clip.length / Mathf.Max(0.05f, source.pitch)));
                     }
@@ -310,12 +312,12 @@ namespace Eldenheim
             return true;
         }
 
-        private void Play(Recording sound)
+        private void Play(Recording sound, float volume)
         {
             AudioClip clip = Clip(sound.Media + ".ogg");
             if (clip != null)
             {
-                Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * Settings.GuardCounterVolume.Value / 100f,
+                Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * volume,
                     Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f));
             }
         }

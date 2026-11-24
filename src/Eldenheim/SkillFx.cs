@@ -62,7 +62,8 @@ namespace Eldenheim
         /// </summary>
         private static readonly (string Skill, AttackKind Part, float Frame, int Id, float Keep)[] ErSkillSounds =
         {
-            ("Determination", AttackKind.Skill1, 7f, 440001, 1.5f), ("Determination", AttackKind.Skill1, 12f, 440011, 1.5f),
+            // (Determination: its effect's own, which holds 440001 too; with 440001 at frame 7 as well it sounded twice.)
+            ("Determination", AttackKind.Skill1, 12f, 440011, 1.5f),
             ("Royal Knight's Resolve", AttackKind.Skill1, 7f, 440001, 1.5f), ("Royal Knight's Resolve", AttackKind.Skill1, 12f, 4512, 3f),
             ("Vacuum Slice", AttackKind.Skill1, 16f, 440561, 3f), ("Vacuum Slice", AttackKind.Skill1, 16f, 440562, 2.6f),
             ("Vacuum Slice", AttackKind.Skill1, 19f, 440560, 0.8f), ("Vacuum Slice", AttackKind.Skill1, 45f, 440563, 0.7f),
@@ -72,6 +73,18 @@ namespace Eldenheim
             ("Phantom Slash", AttackKind.Skill1, 1f, 440400, 3.5f), ("Phantom Slash", AttackKind.Skill2, 1f, 440402, 3.5f),
             ("Loretta's Slash", AttackKind.Skill1, 15f, 4500, 2f), ("Loretta's Slash", AttackKind.Skill1, 41f, 4912, 3f),
             ("Loretta's Slash", AttackKind.Skill1, 41f, 4500, 2f),
+            // Its slash's own two (character sounds from its clip: negative ids, ErSounds.PlayEffect).
+            ("Loretta's Slash", AttackKind.Skill1, 41f, -103863100, 3f), ("Loretta's Slash", AttackKind.Skill1, 46f, -103861100, 3f),
+            ("Earthshaker", AttackKind.Skill1, 50f, 440150, 2.5f), ("Earthshaker", AttackKind.Skill1, 53f, 440101, 2.5f),
+            ("Earthshaker", AttackKind.Skill1, 53f, 440151, 2f),
+            // Stormcaller: the wind rising, each spin's whoosh and each tornado's (its bullets', 440181/2).
+            ("Stormcaller", AttackKind.Skill1, 23f, 440180, 1.2f),
+            ("Stormcaller", AttackKind.Skill1, 23f, 440183, 2.4f), ("Stormcaller", AttackKind.Skill1, 46f, 440183, 2.4f),
+            ("Stormcaller", AttackKind.Skill1, 71f, 440183, 2.4f),
+            ("Stormcaller", AttackKind.Skill1, 26f, 440181, 1f), ("Stormcaller", AttackKind.Skill1, 49f, 440181, 1f),
+            ("Stormcaller", AttackKind.Skill1, 74f, 440182, 2.2f),
+            ("Stormcaller", AttackKind.Skill2, 0f, 440180, 1.2f), ("Stormcaller", AttackKind.Skill2, 37f, 440183, 2.4f),
+            ("Stormcaller", AttackKind.Skill2, 27f, 440181, 1f), ("Stormcaller", AttackKind.Skill2, 41f, 440182, 2.2f),
             ("Storm Stomp", AttackKind.Skill1, 15f, 440150, 2.5f), ("Storm Stomp", AttackKind.Skill1, 22f, 449990, 1.5f),
             ("Storm Assault", AttackKind.Skill1, 4f, 440183, 2.4f), ("Storm Assault", AttackKind.Skill1, 4f, 440180, 1.2f),
             ("Storm Assault", AttackKind.Skill1, 20f, 440181, 1f), ("Storm Assault", AttackKind.Skill1, 53f, 440182, 2.2f),

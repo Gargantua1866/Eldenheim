@@ -72,8 +72,11 @@ EXTRA_CLIPS = [("a00", 5800)]
 EFFECT_SOUNDS = [
     440001, 440011, 440070, 440071, 440150, 440180, 440181, 440182, 440183, 440400, 440402, 440470,
     440560, 440561, 440562, 440563, 440630, 440631, 440632, 440633, 440634, 449990, 451100, 451101,
-    451103, 4500, 4512, 4912,
+    451103, 4500, 4512, 4912, 440101, 440151,
 ]
+# Likewise character sounds from a skill's TAE a port plays by id, baked as "c<id>": Loretta's Slash's
+# own two (its clip's sound events, which a port doesn't play as a whole).
+EFFECT_CHARACTER_SOUNDS = [103863100, 103861100]
 
 
 def write_tree(f, tree):
@@ -178,6 +181,12 @@ def main(write_media=True):
             unresolved.add((5, sid))
         else:
             clips.append(("s%d" % sid, [(0.0, index)]))
+    for sid in EFFECT_CHARACTER_SOUNDS:
+        index = resolve("Play_c%09d" % sid)
+        if index is None:
+            unresolved.add((1, sid))
+        else:
+            clips.append(("c%d" % sid, [(0.0, index)]))
 
     # The recordings, as Ogg Vorbis.
     media = sorted({m for t in trees for m in wwise.media_ids(t)})

@@ -188,7 +188,8 @@ backstep's attack. Milady's unique attack chain is included.
   Wild Strikes, Halberds: Charge Forth, ...); the radial wheel's Weapon
   Skill page (beside Weapons & Tools) or F1 → 5b - Weapon Skills picks
   another, or none, for the held weapon's type. The wheel's page shows each
-  skill's adrenaline cost and Elden Ring's own description. Bigger weapons
+  skill's Elden Ring icon, its adrenaline cost (then each follow-up's in
+  brackets) and Elden Ring's own description. Bigger weapons
   play Elden Ring's slower variant where it has one.
 - **FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
   costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,
@@ -444,6 +445,14 @@ below.
 
    (The skills' descriptions for the radial wheel, from the game's English
    item texts: `build/skill_text.txt`.)
+
+   ```bash
+   python tools/skill_icons.py
+   ```
+
+   (The skills' icons and the Ash of War symbol for the radial wheel, from
+   the game's menu textures: `build/skill_icons/`. Needs Pillow:
+   `pip install pillow`.)
 
 5. Build the plugin:
 

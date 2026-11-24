@@ -81,6 +81,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> GuardCounterSound;
         public static ConfigEntry<int> GuardCounterVolume;
         public static ConfigEntry<int> GuardBreakVolume;
+        public static ConfigEntry<int> SkillVolume;
 
         public static ConfigEntry<bool> CombatLog;
         public static ConfigEntry<bool> EventLog;
@@ -474,6 +475,9 @@ namespace Eldenheim
                 "Needs the sandbox's baked sounds (see README).");
             ParryVolume = Bind(c, SOUND, "ParryVolumePercent", 40,
                 new ConfigDescription("Its level, in percent of the game's own mix.", new AcceptableValueRange<int>(0, 100)));
+            SkillVolume = Bind(c, SOUND, "SkillVolumePercent", 60,
+                new ConfigDescription("The weapon skills' Elden Ring sounds, in percent of their own level (at 100 they stand out over Valheim's). " +
+                                      "Needs the sandbox's baked sounds (see README). 0 = off.", new AcceptableValueRange<int>(0, 100)));
 
             IframeDebug = Bind(c, DEBUG, "IframeDebug", false,
                 "Shows invincibility: a pale blue capsule round the player while hits pass through, and at the top of the screen the current " +
