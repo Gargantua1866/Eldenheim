@@ -421,7 +421,7 @@ namespace Eldenheim.Anim
                     _stanceDir = Mathf.Abs(along) >= Mathf.Abs(across) ? (along < 0f ? 1u : 0u) : (across < 0f ? 3u : 2u);
                     _stancePhase += p.StanceWalk.Length() / ErData.WALK_SPEED * Consts.ANIM_FPS * dt;
                 }
-                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase);
+                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase, keepPelvis: true);
             }
             if (p.SwapState is Swap swap)
             {
@@ -565,7 +565,12 @@ namespace Eldenheim.Anim
         private uint _stanceDir;
 
         /// <summary>The pelvis and legs from a clip (looped on the clock, or at a frame), rotations and positions.</summary>
-        private void LegsOverlay(string name, float time, float weight, float? frame = null)
+        /// <summary>
+        /// keepPelvis (a held stance's walk): the stance's own pelvis stays, and the walk's legs are turned about it
+        /// as far as the stance's hips are turned from the walk's. With the walk's pelvis under the stance's spine,
+        /// the waist twisted (Square Off, Unsheathe: their hips turn well aside) and worn armour bent with it.
+        /// </summary>
+        private void LegsOverlay(string name, float time, float weight, float? frame = null, bool keepPelvis = false)
         {
             if (weight <= 0f)
             {
@@ -590,6 +595,26 @@ namespace Eldenheim.Anim
                 _legs = list.ToArray();
             }
             _clips.Sample(clip, frame ?? time * Consts.ANIM_FPS, true, _layer);
+            int pelvis = _legs.Length > 0 && _clips.Bones[_legs[0]] == "Pelvis" ? _legs[0] : System.Array.IndexOf(_clips.Bones, "Pelvis");
+            if (keepPelvis && pelvis >= 0)
+            {
+                // The turn (about up only) from the walk's hips to the stance's.
+                Vector3 walkFwd = _layer.Rot[pelvis] * Vector3.forward, stanceFwd = Shown.Rot[pelvis] * Vector3.forward;
+                walkFwd.y = stanceFwd.y = 0f;
+                Quaternion turn = walkFwd.sqrMagnitude > 1e-6f && stanceFwd.sqrMagnitude > 1e-6f
+                    ? Quaternion.FromToRotation(walkFwd.normalized, stanceFwd.normalized) : Quaternion.identity;
+                Vector3 walkHips = _layer.Pos[pelvis], stanceHips = Shown.Pos[pelvis];
+                foreach (int b in _legs)
+                {
+                    if (b == pelvis)
+                    {
+                        continue;
+                    }
+                    Shown.Rot[b] = Quaternion.Slerp(Shown.Rot[b], turn * _layer.Rot[b], weight);
+                    Shown.Pos[b] = Vector3.Lerp(Shown.Pos[b], stanceHips + turn * (_layer.Pos[b] - walkHips), weight);
+                }
+                return;
+            }
             foreach (int b in _legs)
             {
                 Shown.Rot[b] = Quaternion.Slerp(Shown.Rot[b], _layer.Rot[b], weight);

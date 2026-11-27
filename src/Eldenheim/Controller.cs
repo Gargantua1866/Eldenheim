@@ -1809,12 +1809,15 @@ namespace Eldenheim
                 main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 main.loop = true;
                 main.simulationSpace = trailing ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
-                main.startLifetimeMultiplier *= trailing ? 0.5f : 0.4f;
-                main.startColor = new Color(0.86f, 0.88f, 0.92f, trailing ? 0.12f : 0.2f);
+                main.startLifetimeMultiplier *= 0.4f;
+                main.startColor = new Color(0.86f, 0.88f, 0.92f, trailing ? 0.2f : 0.2f);
                 if (trailing)
                 {
+                    // A wake like Storm Blade's: more motes the further the player goes, gone as fast as the ring's.
                     ParticleSystem.VelocityOverLifetimeModule orbit = ps.velocityOverLifetime;
                     orbit.enabled = false;
+                    ParticleSystem.EmissionModule emission = ps.emission;
+                    emission.rateOverDistanceMultiplier = 25f;
                 }
             }
         }

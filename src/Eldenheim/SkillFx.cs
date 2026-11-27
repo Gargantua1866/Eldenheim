@@ -145,7 +145,7 @@ namespace Eldenheim
                     if (skill == "Gravitas" && hits[i].Throw == 3 && System.Array.FindIndex(hits, o => o.Throw == 3) == i
                         && from < hits[i].From - 4f && f >= hits[i].From - 4f)
                     {
-                        GroundRing.Make(Tip(right) + Vector3.up * RingLift, 7f, Purple, 0f, 1.75f, true);
+                        GroundRing.Make(Tip(right) + Vector3.up * RingLift, 7f, Purple, 0f, 1.75f, true, motes: true);
                     }
                 }
                 Character who = _body.GetComponent<Character>();
@@ -238,7 +238,7 @@ namespace Eldenheim
                     int[] sound = { 440631, 440632, 440633 };
                     for (int w = 0; w < 3; w++)
                     {
-                        GroundRing.Make(tip, radius[w], Purple, delay[w], 0.9f, false);
+                        GroundRing.Make(tip, radius[w], Purple, delay[w], 0.9f, false, motes: true);
                         ErSounds.PlayEffect(who, sound[w], delay[w], 3f, tip);
                     }
                     break;
@@ -247,7 +247,7 @@ namespace Eldenheim
                     // the quick one smaller.
                     bool charged = p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak;
                     Vector3 palm = right != null && right.Valid ? right.B : _body.position + Vector3.up * 1.2f + _body.forward * 0.3f;
-                    Shockwave.Make(palm + _body.forward * (charged ? 1.5f : 1f), charged ? 2.4f : 1.3f, new Color(2.8f, 2f, 0.6f, 0.3f));
+                    Shockwave.Make(palm + _body.forward * (charged ? 1.5f : 1f), charged ? 2.4f : 1.3f, new Color(2.8f, 2f, 0.6f, 0.3f), _body.forward);
                     break;
             }
         }
@@ -764,11 +764,12 @@ namespace Eldenheim
             _phantomPos = _phantomOrigin + _phantomRot * Vector3.forward * _phantomAhead;
             _ribbon = new GameObject("EldenheimPhantomTrail").AddComponent<Ribbon>();
             // A wake of white motes off its body as it goes, as Vacuum Slice's.
-            Transform body = _hips != null && _copyOf.TryGetValue(_hips, out Transform hips) && hips != null ? hips : copy.transform;
-            ParticleSystem wake = Particles(body, "EldenheimPhantomWake", new Color(1.4f, 1.5f, 1.7f, 0.5f), 0.12f, 0.45f, 0.1f);
+            // From the whole body: a box from the feet to the head on the copy's (upright) root.
+            ParticleSystem wake = Particles(copy.transform, "EldenheimPhantomWake", new Color(1.4f, 1.5f, 1.7f, 0.5f), 0.12f, 0.45f, 0.1f);
             ParticleSystem.ShapeModule wakeShape = wake.shape;
-            wakeShape.shapeType = ParticleSystemShapeType.Sphere;
-            wakeShape.radius = 0.35f;
+            wakeShape.shapeType = ParticleSystemShapeType.Box;
+            wakeShape.position = new Vector3(0f, 0.9f, 0f);
+            wakeShape.scale = new Vector3(0.5f, 1.7f, 0.35f);
             ParticleSystem.EmissionModule wakeRate = wake.emission;
             wakeRate.rateOverDistance = 30f;
             wakeRate.rateOverTime = 20f;
@@ -843,6 +844,8 @@ namespace Eldenheim
         public float Life = 0.25f;
         /// <summary>Even: as bright at both edges (a shot's wake); else fading to nothing at A (a blade's, from the hand).</summary>
         public bool Even;
+        /// <summary>How opaque at its brightest.</summary>
+        public float Alpha = 0.55f;
         private readonly List<(Vector3 A, Vector3 B, float At)> _points = new List<(Vector3, Vector3, float)>();
         private Mesh _mesh;
         private Material _mat;
@@ -855,7 +858,7 @@ namespace Eldenheim
             _mesh.MarkDynamic();
             gameObject.AddComponent<MeshFilter>().sharedMesh = _mesh;
             MeshRenderer r = gameObject.AddComponent<MeshRenderer>();
-            r.sharedMaterial = _mat = SkillFx.Unlit(new Color(1.6f, 1.7f, 1.9f, 0.55f), false);
+            r.sharedMaterial = _mat = SkillFx.Unlit(new Color(1.6f, 1.7f, 1.9f, 1f), false);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
@@ -891,8 +894,8 @@ namespace Eldenheim
                 float a = 1f - (Time.time - _points[i].At) / Life;
                 v.Add(_points[i].A);
                 v.Add(_points[i].B);
-                col.Add(new Color(1f, 1f, 1f, Even ? a : 0f));
-                col.Add(new Color(1f, 1f, 1f, a));
+                col.Add(new Color(1f, 1f, 1f, Even ? a * Alpha : 0f));
+                col.Add(new Color(1f, 1f, 1f, a * Alpha));
                 if (i > 0)
                 {
                     int k = i * 2;
@@ -916,11 +919,19 @@ namespace Eldenheim
         private Light _light;
         private static Mesh _ring;
 
-        /// <summary>A ring at a point after a delay; inward: it closes in (a pull) once out.</summary>
-        public static void Make(Vector3 at, float radius, Color color, float delay, float life, bool inward)
+        /// <summary>
+        /// A ring at a point after a delay; inward: it closes in (a pull) once out. With motes: glowing motes off its
+        /// edge, drawn in to the middle (inward) or thrown up and out with the wave, and a dark pool under a pull.
+        /// facing: the ring's plane faces this way (default: flat on the ground).
+        /// </summary>
+        public static void Make(Vector3 at, float radius, Color color, float delay, float life, bool inward, bool motes = false, Vector3? facing = null)
         {
             var go = new GameObject("EldenheimGroundRing");
-            go.transform.position = at + Vector3.up * 0.06f;
+            go.transform.position = at + (facing.HasValue ? Vector3.zero : Vector3.up * 0.06f);
+            if (facing.HasValue)
+            {
+                go.transform.rotation = Quaternion.FromToRotation(Vector3.up, facing.Value);
+            }
             GroundRing r = go.AddComponent<GroundRing>();
             r._start = Time.time + delay;
             r._radius = radius;
@@ -935,9 +946,117 @@ namespace Eldenheim
             r._light.transform.SetParent(go.transform, false);
             r._light.transform.localPosition = Vector3.up * 0.5f;
             r._light.type = LightType.Point;
-            r._light.color = new Color(0.6f, 0.2f, 1f);
+            r._light.color = new Color(color.r, color.g, color.b) / Mathf.Max(color.r, color.g, color.b, 0.01f);
             r._light.range = radius * 1.4f;
             go.transform.localScale = Vector3.zero;
+            if (motes)
+            {
+                Motes(at, radius, color, delay, life, inward);
+            }
+        }
+
+        /// <summary>The ring's motes and, for a pull, its dark pool: on their own objects (the ring's is scaled), gone after it.</summary>
+        private static void Motes(Vector3 at, float radius, Color color, float delay, float life, bool inward)
+        {
+            var go = new GameObject("EldenheimGroundRingMotes");
+            go.transform.position = at + Vector3.up * 0.15f;
+            ParticleSystem ps = SkillFx.Particles(go.transform, "Motes", new Color(color.r * 1.3f, color.g * 1.3f, color.b * 1.3f, 1f),
+                                                  0.22f, inward ? life * 0.55f : 1.1f, 0f);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = ps.main;
+            main.loop = false;
+            main.duration = 1f;
+            main.startDelay = delay;
+            // A pull: from the edge in to the middle over its life; a wave: out with it, rising.
+            main.startSpeed = inward ? new ParticleSystem.MinMaxCurve(-radius / (life * 0.55f) * 0.7f, -radius / (life * 0.55f))
+                                     : new ParticleSystem.MinMaxCurve(1.5f, 3.5f);
+            main.gravityModifier = inward ? -0.03f : -0.15f;
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = radius;
+            shape.radiusThickness = inward ? 0.1f : 0.25f;
+            shape.rotation = new Vector3(90f, 0f, 0f);
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(radius * 28f)) });
+            ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+            ps.Play();
+            Destroy(go, delay + life + 2f);
+            if (inward)
+            {
+                // The pull's pool: a dark violet hollow under the ring, there as long as it is.
+                var pool = new GameObject("EldenheimGravityPool");
+                pool.transform.position = at + Vector3.up * 0.05f;
+                pool.transform.localScale = new Vector3(radius, 1f, radius);
+                pool.AddComponent<MeshFilter>().sharedMesh = DiscMesh();
+                MeshRenderer mr = pool.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = SkillFx.Unlit(new Color(0.12f, 0.02f, 0.22f, 0.5f), false);
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                pool.AddComponent<Fade>().Begin(delay, life, mr.sharedMaterial);
+            }
+        }
+
+        /// <summary>A mesh's material faded in quickly after a delay, held, faded out by its life's end, then gone.</summary>
+        private sealed class Fade : MonoBehaviour
+        {
+            private float _start, _life, _alpha;
+            private Material _mat;
+
+            public void Begin(float delay, float life, Material mat)
+            {
+                _start = Time.time + delay;
+                _life = life;
+                _mat = mat;
+                _alpha = mat.color.a;
+                Color c = mat.color;
+                mat.color = new Color(c.r, c.g, c.b, 0f);
+            }
+
+            private void Update()
+            {
+                float t = Time.time - _start;
+                if (t > _life)
+                {
+                    Destroy(gameObject);
+                    Destroy(_mat);
+                    return;
+                }
+                float a = t < 0f ? 0f : Mathf.Min(t / 0.15f, 1f) * Mathf.Clamp01((_life - t) / (_life * 0.4f));
+                Color c = _mat.color;
+                _mat.color = new Color(c.r, c.g, c.b, _alpha * a);
+            }
+        }
+
+        private static Mesh _disc;
+
+        /// <summary>A flat disc of radius 1, solid in the middle, thinning to its edge (vertex alpha).</summary>
+        private static Mesh DiscMesh()
+        {
+            if (_disc != null)
+            {
+                return _disc;
+            }
+            const int n = 48;
+            var v = new List<Vector3> { Vector3.zero };
+            var c = new List<Color> { Color.white };
+            var tri = new List<int>();
+            for (int i = 0; i <= n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n;
+                v.Add(new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)));
+                c.Add(new Color(1f, 1f, 1f, 0.25f));
+                if (i > 0)
+                {
+                    tri.AddRange(new[] { 0, i + 1, i });
+                }
+            }
+            _disc = new Mesh { name = "EldenheimDisc" };
+            _disc.SetVertices(v);
+            _disc.SetColors(c);
+            _disc.SetTriangles(tri, 0);
+            _disc.RecalculateBounds();
+            return _disc;
         }
 
         /// <summary>A flat band, inner radius 0.82 to 1, brightest at its edge, and a faint fill (vertex alpha).</summary>
@@ -1006,8 +1125,31 @@ namespace Eldenheim
         private Color _color;
         private Light _light;
 
-        public static void Make(Vector3 at, float radius, Color color)
+        /// <summary>The sphere, a bright ring racing out across the blast's way (facing) past the sphere's edge, and a spray of sparks.</summary>
+        public static void Make(Vector3 at, float radius, Color color, Vector3 facing)
         {
+            GroundRing.Make(at, radius * 1.4f, new Color(color.r, color.g, color.b, 0.9f), 0f, 0.35f, false, facing: facing);
+            var sparks = new GameObject("EldenheimShockwaveSparks");
+            sparks.transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing));
+            ParticleSystem ps = SkillFx.Particles(sparks.transform, "Sparks", new Color(3f, 2.2f, 0.8f, 1f), 0.09f, 0.45f, 0f);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = ps.main;
+            main.loop = false;
+            main.duration = 0.5f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(radius * 3f, radius * 6f);
+            main.gravityModifier = 0.4f;
+            ParticleSystem.ShapeModule shape = ps.shape;
+            // Mostly onward, the blast's way: a wide cone.
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 55f;
+            shape.radius = 0.15f;
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(radius * 25f)) });
+            ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.2f));
+            ps.Play();
+            Destroy(sparks, 1.5f);
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(go.GetComponent<Collider>());
             go.name = "EldenheimShockwave";
@@ -1168,6 +1310,8 @@ namespace Eldenheim
             s._ribbon = new GameObject("EldenheimVacuumSliceTrail").AddComponent<Ribbon>();
             s._ribbon.Even = true;
             s._ribbon.Life = 0.22f;
+            // Faint: the crescent itself stands out.
+            s._ribbon.Alpha = 0.15f;
             s._ribbonHalf = 0.95f;
             s._wake = SkillFx.Particles(roll, "Wake", new Color(1f, 1f, 1f, 0.8f), 0.05f, 0.3f, 0.1f);
             ParticleSystem.ShapeModule shape = s._wake.shape;
