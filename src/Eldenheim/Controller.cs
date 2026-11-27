@@ -1679,7 +1679,7 @@ namespace Eldenheim
                 {
                     // Spinning Slash's every hit; a blast round the player (Storm Stomp, the storms) as wide as it reaches.
                     bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f
-                                 && skill != "Gravitas" && skill != "Waves of Darkness";
+                                 && skill != "Gravitas" && skill != "Waves of Darkness" && Combat.SkillElement(skill) == Combat.Element.None;
                     if ((skill == "Spinning Slash" || blast) && p.Act.F >= hits[i].From - 4f && p.Act.F <= hits[i].To + (blast ? 8f : 0f))
                     {
                         hit = i;
@@ -2612,6 +2612,7 @@ namespace Eldenheim
             SkillWind(p);
             Fx.Bind(_retarget?.Bones, _retarget?.RightAttach, _retarget?.LeftAttach, _retarget?.Hips, PhantomPose);
             Fx.Target = LockTarget;
+            Fx.Coat = _combat.Coat;
             Fx.Update(p, _rightBlade, _leftBlade, true,
                       (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting, _vp.GetLookDir());
             SkillHud();
@@ -3331,6 +3332,12 @@ namespace Eldenheim
             // The buffs: Elden Ring's next attack 1.5x (Determination) or 1.8x (Royal Knight's Resolve);
             // without the FP, the animation alone.
             string skill = id.Skill >= 0 && id.Skill < ErData.Skills.Length && SimPlayer.ChainPart(id) == 1 ? ErData.Skills[id.Skill].Name : null;
+            // Flaming Strike's follow-up sets the weapon aflame.
+            if (id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Flaming Strike"
+                && SimPlayer.ChainPart(id) == 2 && SimPlayer.FullSkill(id))
+            {
+                _combat.CoatWith(Combat.Element.Fire, Sim.Grip == Grip.TwoHandLeft ? Left : Right);
+            }
             if ((skill == "Determination" || skill == "Royal Knight's Resolve") && SimPlayer.FullSkill(id))
             {
                 _combat.Boost(skill == "Determination" ? 1.5f : 1.8f, Sim.Grip == Grip.TwoHandLeft ? Left : Right);

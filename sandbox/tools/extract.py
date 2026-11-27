@@ -200,6 +200,12 @@ SKILL_ROWS = [
     ("Loretta's Slash", 1165, "chain"),
     ("Gravitas", 209, "chain"),
     ("Waves of Darkness", 508, "chain"),
+    # The elemental ones (Eldenheim turns part of the weapon's damage into their element).
+    ("Flaming Strike", 214, "chain"),
+    ("Lightning Slash", 217, "chain"),
+    ("Poisonous Mist", 228, "chain"),
+    ("Chilling Mist", 227, "chain"),
+    ("Bloody Slash", 204, "chain"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}

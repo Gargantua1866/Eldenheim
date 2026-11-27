@@ -122,6 +122,7 @@ namespace Eldenheim
             Live = false;
             _kicking = Kicking(p);
             Pending(vp, p, log);
+            Bleeding(vp);
             ErCapsules.Clear();
             Swinging hand = Hand(p, right);
             Swings(vp, p, hand == Swinging.Left ? left : right, hand == Swinging.Both ? left : null);
@@ -798,6 +799,7 @@ namespace Eldenheim
             data.SetAttacker(vp);
             data.m_damage.Modify(factor);
             vp.GetSEMan().ModifyAttack(skill, ref data);
+            Elemental(p, weapon, ref data, character);
             if (pull.HasValue && character != null)
             {
                 // Valheim pushes along the hit's direction (flat) at force / mass x 2.5, losing 100 m/s a second:
@@ -904,6 +906,11 @@ namespace Eldenheim
                 // Gravitas' widest ring (ER's three: 3.2, 5.2, 7 m), struck once; Waves of Darkness' first wave (Pending: 3, 4.25, 5.5).
                 case "Gravitas": radius = 7f; length = 0f; break;
                 case "Waves of Darkness": radius = 3f; length = 0f; break;
+                // Flaming Strike's burst of flame and Lightning Slash's bolt, in front; the mists' clouds, further on.
+                case "Flaming Strike": radius = 1.4f; length = 3f; break;
+                case "Lightning Slash": radius = 1.8f; length = 3f; break;
+                case "Poisonous Mist":
+                case "Chilling Mist": radius = MistRadius; length = 0f; break;
                 default: radius = length = 0f; return false;
             }
             return true;
@@ -939,6 +946,12 @@ namespace Eldenheim
             };
         }
 
+        /// <summary>The mists' cloud: this wide, its centre this far in front, striking this many times a second apart. ESTIMATED.</summary>
+        public const float MistRadius = 3f, MistAhead = 3.5f;
+        private const int MistPulses = 3;
+
+        public static Vector3 MistCentre(Transform body) => body.position + Vector3.up * 1f + body.forward * MistAhead;
+
         /// <summary>The pending boost (Determination 1.5, Royal Knight's Resolve 1.8), 0 for none: the weapon glows while it waits.</summary>
         public float Boosting => _boost > 1f && (_boostSerial >= 0 ? _boostSerial == _actSerial : Time.time <= _boostUntil) ? _boost : 0f;
 
@@ -958,6 +971,17 @@ namespace Eldenheim
             }
             Vector3 a = vp.transform.position + Vector3.up * 0.9f, b = a + vp.transform.forward * length;
             BulletScale(skill, out float damage, out float stagger);
+            if (skill == "Poisonous Mist" || skill == "Chilling Mist")
+            {
+                // A cloud in front of the weapon, lingering: it strikes again as it hangs there. The weapon is coated.
+                a = b = MistCentre(vp.transform);
+                var cloud = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = 0f, Radius = hit.Radius };
+                for (int pulse = 1; pulse < MistPulses; pulse++)
+                {
+                    _pending.Add((Time.time + pulse, a, MistRadius, cloud, Item(vp, blade), SkillElement(skill)));
+                }
+                CoatWith(SkillElement(skill), Item(vp, blade));
+            }
             var strike = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = hit.Stop, Radius = hit.Radius };
             Vector3? pull = null;
             if (skill == "Gravitas" || skill == "Waves of Darkness")
@@ -977,8 +1001,8 @@ namespace Eldenheim
                 else
                 {
                     // The two later waves, wider, at ER's timing (its bullets' lives: 0.7 s, then 1.2 s more).
-                    _pending.Add((Time.time + 0.7f, a, 4.25f, strike, Item(vp, blade)));
-                    _pending.Add((Time.time + 1.9f, a, 5.5f, strike, Item(vp, blade)));
+                    _pending.Add((Time.time + 0.7f, a, 4.25f, strike, Item(vp, blade), Element.None));
+                    _pending.Add((Time.time + 1.9f, a, 5.5f, strike, Item(vp, blade), Element.None));
                 }
             }
             _hitThisWindow.Clear();
@@ -993,8 +1017,8 @@ namespace Eldenheim
         }
 
         // Waves of Darkness' later waves, due at their times: (when, centre, radius, hit, item).
-        private readonly List<(float At, Vector3 At3, float Radius, ActiveHit Hit, ItemDrop.ItemData Item)> _pending =
-            new List<(float, Vector3, float, ActiveHit, ItemDrop.ItemData)>();
+        private readonly List<(float At, Vector3 At3, float Radius, ActiveHit Hit, ItemDrop.ItemData Item, Element Elem)> _pending =
+            new List<(float, Vector3, float, ActiveHit, ItemDrop.ItemData, Element)>();
 
         private void Pending(VPlayer vp, SimPlayer p, List<string> log)
         {
@@ -1008,9 +1032,18 @@ namespace Eldenheim
                 _pending.RemoveAt(i);
                 _hitThisWindow.Clear();
                 int n = Physics.OverlapSphereNonAlloc(w.At3, w.Radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
-                for (int c = 0; c < n; c++)
+                // (Its element as it was cast: the skill may be over by now.)
+                _pendingElement = w.Elem;
+                try
                 {
-                    Strike(vp, p, w.Item, w.Hit, _overlap[c], w.At3, w.Hit.Stop * Consts.HIT_STOP_SCALE, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit) });
+                    for (int c = 0; c < n; c++)
+                    {
+                        Strike(vp, p, w.Item, w.Hit, _overlap[c], w.At3, w.Hit.Stop * Consts.HIT_STOP_SCALE, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit) });
+                    }
+                }
+                finally
+                {
+                    _pendingElement = Element.None;
                 }
                 log.Add($"wave: radius {w.Radius:0.0} m, {_hitThisWindow.Count} struck");
             }
@@ -1150,6 +1183,117 @@ namespace Eldenheim
         private float _boost = 1f, _boostUntil;
         private int _boostSerial = -1;
 
+        // --- The elemental skills -----------------------------------------------------------------
+        //
+        // Flaming Strike, Lightning Slash, the mists and Bloody Slash, paid in full, trade part of the weapon's own
+        // damage for their element (Valheim's fire, lightning, poison, frost; bleeding, which Valheim lacks, is a
+        // short damage over time). Flaming Strike's follow-up and the mists leave the weapon coated in theirs for a
+        // while: its other blows add some of it. ESTIMATED shares and times throughout.
+
+        public enum Element { None, Fire, Lightning, Poison, Frost, Blood }
+
+        /// <summary>A skill's element, paid in full or not.</summary>
+        public static Element SkillElement(string skill)
+        {
+            switch (skill)
+            {
+                case "Flaming Strike": return Element.Fire;
+                case "Lightning Slash": return Element.Lightning;
+                case "Poisonous Mist": return Element.Poison;
+                case "Chilling Mist": return Element.Frost;
+                case "Bloody Slash": return Element.Blood;
+                default: return Element.None;
+            }
+        }
+
+        /// <summary>Of the weapon's physical damage, a skill keeps this much and adds this much as its element.</summary>
+        private const float ElementKeep = 0.6f, ElementAdd = 0.6f;
+        /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds.</summary>
+        private const float CoatAdd = 0.3f, CoatFor = 30f;
+        /// <summary>Bleeding: this share of the target's maximum health each second, for BleedFor seconds; another cut renews it.</summary>
+        private const float BleedShare = 0.01f, BleedFor = 5f;
+
+        private Element _coat, _pendingElement;
+        private float _coatUntil;
+        private ItemDrop.ItemData _coatItem;
+
+        /// <summary>The held weapon's coat, for its glow (None: none).</summary>
+        public Element Coat => _coat != Element.None && Time.time < _coatUntil ? _coat : Element.None;
+
+        /// <summary>Coats the weapon in an element (Flaming Strike's follow-up, the mists).</summary>
+        public void CoatWith(Element element, ItemDrop.ItemData item)
+        {
+            _coat = element;
+            _coatItem = item;
+            _coatUntil = Time.time + CoatFor;
+        }
+
+        private void Elemental(SimPlayer p, ItemDrop.ItemData weapon, ref HitData data, Character target)
+        {
+            float physical = data.m_damage.m_blunt + data.m_damage.m_slash + data.m_damage.m_pierce;
+            string name = SkillName(p);
+            Element element = _pendingElement != Element.None ? _pendingElement : SkillElement(name);
+            if (element != Element.None && (_pendingElement != Element.None || SimPlayer.FullSkill(p.Act.Id)))
+            {
+                data.m_damage.m_blunt *= ElementKeep;
+                data.m_damage.m_slash *= ElementKeep;
+                data.m_damage.m_pierce *= ElementKeep;
+                AddElement(ref data, element, physical * ElementAdd);
+                if (element == Element.Blood && target != null && !target.IsDead())
+                {
+                    _bleeding[target] = (Time.time + BleedFor, _bleeding.TryGetValue(target, out var b) ? b.Next : Time.time + 1f);
+                }
+            }
+            else if (Coat != Element.None && weapon == _coatItem && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
+            {
+                AddElement(ref data, _coat, physical * CoatAdd);
+            }
+        }
+
+        private static void AddElement(ref HitData data, Element element, float amount)
+        {
+            switch (element)
+            {
+                case Element.Fire: data.m_damage.m_fire += amount; break;
+                case Element.Lightning: data.m_damage.m_lightning += amount; break;
+                case Element.Poison: data.m_damage.m_poison += amount; break;
+                case Element.Frost: data.m_damage.m_frost += amount; break;
+            }
+        }
+
+        // Bleeding targets: (until, next tick).
+        private readonly Dictionary<Character, (float Until, float Next)> _bleeding = new Dictionary<Character, (float, float)>();
+        private readonly List<Character> _bled = new List<Character>();
+
+        /// <summary>Each tick: the bleeding targets lose their share, once a second.</summary>
+        private void Bleeding(VPlayer vp)
+        {
+            if (_bleeding.Count == 0)
+            {
+                return;
+            }
+            _bled.Clear();
+            _bled.AddRange(_bleeding.Keys);
+            foreach (Character c in _bled)
+            {
+                (float until, float next) = _bleeding[c];
+                if (c == null || c.IsDead() || Time.time > until)
+                {
+                    _bleeding.Remove(c);
+                    continue;
+                }
+                if (Time.time < next)
+                {
+                    continue;
+                }
+                _bleeding[c] = (until, next + 1f);
+                var bleed = new HitData { m_point = c.GetCenterPoint(), m_dir = Vector3.zero, m_hitType = HitData.HitType.PlayerHit, m_staggerMultiplier = 0f };
+                bleed.m_damage.m_damage = c.GetMaxHealth() * BleedShare;
+                bleed.SetAttacker(vp);
+                c.Damage(bleed);
+            }
+        }
+
         public void Boost(float mult, ItemDrop.ItemData item = null)
         {
             _boost = mult;
@@ -1168,6 +1312,11 @@ namespace Eldenheim
             {
                 _boost = 1f;
                 _boostItem = null;
+            }
+            if (_coat != Element.None && held != _coatItem)
+            {
+                _coat = Element.None;
+                _coatItem = null;
             }
         }
 
@@ -1691,7 +1840,7 @@ namespace Eldenheim
                         {
                             // A skill's part paid in full draws brighter, its tip sharp.
                             Trails(by, true, !air && SimPlayer.FullSkill(act),
-                                   !air && SimPlayer.FullSkill(act) && act.Skill >= 0 && ErData.Skills[act.Skill].Name == "Loretta's Slash" ? LorettaCyan : (Color?)null);
+                                   !air && SimPlayer.FullSkill(act) && act.Skill >= 0 ? SkillTint(ErData.Skills[act.Skill].Name) : (Color?)null);
                             _trailed.Add(by);
                         }
                         // Held a few frames past the window, as the vanilla clips do.
@@ -1771,6 +1920,31 @@ namespace Eldenheim
         /// <summary>The white swing trail of whatever that hand holds (VisEquipment only does the right item).</summary>
         /// <summary>Loretta's Slash's trail: glowing glintstone blue (HDR, well over 1, for the bloom).</summary>
         private static readonly Color LorettaCyan = new Color(0.3f, 1.1f, 3.2f, 1f);
+
+        /// <summary>A skill's own trail colour (HDR, for the bloom): Loretta's Slash's blue and the elements'; null: the weapon's.</summary>
+        private static Color? SkillTint(string skill)
+        {
+            if (skill == "Loretta's Slash")
+            {
+                return LorettaCyan;
+            }
+            Element e = SkillElement(skill);
+            return e == Element.None ? (Color?)null : ElementColour(e);
+        }
+
+        /// <summary>An element's glow (HDR).</summary>
+        public static Color ElementColour(Element e)
+        {
+            switch (e)
+            {
+                case Element.Fire: return new Color(3f, 1.1f, 0.25f, 1f);
+                case Element.Lightning: return new Color(3f, 2.6f, 0.8f, 1f);
+                case Element.Poison: return new Color(0.7f, 2.4f, 0.4f, 1f);
+                case Element.Frost: return new Color(1.5f, 2.3f, 3.2f, 1f);
+                case Element.Blood: return new Color(2.6f, 0.15f, 0.2f, 1f);
+                default: return Color.white;
+            }
+        }
 
         private static void Trails(Blade b, bool on, bool bright = false, Color? tint = null)
         {

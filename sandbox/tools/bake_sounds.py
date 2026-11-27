@@ -73,10 +73,15 @@ EFFECT_SOUNDS = [
     440001, 440011, 440070, 440071, 440150, 440180, 440181, 440182, 440183, 440400, 440402, 440470,
     440560, 440561, 440562, 440563, 440630, 440631, 440632, 440633, 440634, 449990, 451100, 451101,
     451103, 4500, 4512, 4912, 440101, 440151,
+    # The elemental skills', and the thrusts' flash.
+    440670, 440671, 440672, 440690, 440693, 440695, 440696, 440661, 440662, 440663, 440651, 440652, 440653,
+    440540, 440541, 6400,
 ]
 # Likewise character sounds from a skill's TAE a port plays by id, baked as "c<id>": Loretta's Slash's
 # own two (its clip's sound events, which a port doesn't play as a whole).
-EFFECT_CHARACTER_SOUNDS = [103863100, 103861100]
+EFFECT_CHARACTER_SOUNDS = [103863100, 103861100,
+                           # The thrusts' wind-ups, Flaming Strike's kindling, Lightning Slash's, the mists' and Bloody Slash's.
+                           102763000, 102963100, 102962000, 102363100, 102760900, 103763100, 102960200, 102360100]
 
 
 def write_tree(f, tree):

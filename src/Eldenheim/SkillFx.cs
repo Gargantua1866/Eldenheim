@@ -75,6 +75,23 @@ namespace Eldenheim
             ("Loretta's Slash", AttackKind.Skill1, 41f, 4500, 2f),
             // Its slash's own two (character sounds from its clip: negative ids, ErSounds.PlayEffect).
             ("Loretta's Slash", AttackKind.Skill1, 41f, -103863100, 3f), ("Loretta's Slash", AttackKind.Skill1, 46f, -103861100, 3f),
+            // The thrusts' wind-ups (character sounds from their clips) and Impaling Thrust's flash.
+            ("Repeating Thrust", AttackKind.Skill1, 0f, -102363100, 2f), ("Repeating Thrust", AttackKind.Skill1, 0f, -102760900, 2f),
+            ("Impaling Thrust", AttackKind.Skill1, 20f, -102763000, 2f), ("Impaling Thrust", AttackKind.Skill1, 29f, 6400, 1.5f),
+            ("Piercing Fang", AttackKind.Skill1, 30f, -102963100, 2f), ("Piercing Fang", AttackKind.Skill1, 38f, -102962000, 2f),
+            // The elemental skills (their effects' and bullets' sounds).
+            ("Flaming Strike", AttackKind.Skill1, 2f, 440670, 2f), ("Flaming Strike", AttackKind.Skill1, 3f, 440671, 2f),
+            ("Flaming Strike", AttackKind.Skill1, 16f, 440672, 2f),
+            ("Flaming Strike", AttackKind.Skill2, 15f, -103763100, 2.5f), ("Flaming Strike", AttackKind.Skill2, 18f, 440672, 2f),
+            ("Lightning Slash", AttackKind.Skill1, 23f, 440696, 2f), ("Lightning Slash", AttackKind.Skill1, 23f, 440690, 2f),
+            ("Lightning Slash", AttackKind.Skill1, 47f, 440695, 2f), ("Lightning Slash", AttackKind.Skill1, 47f, -102960200, 2f),
+            ("Lightning Slash", AttackKind.Skill1, 59f, 440693, 2.5f),
+            ("Poisonous Mist", AttackKind.Skill1, 15f, 440663, 2f), ("Poisonous Mist", AttackKind.Skill1, 49f, 440662, 2f),
+            ("Poisonous Mist", AttackKind.Skill1, 49f, -102360100, 2f), ("Poisonous Mist", AttackKind.Skill1, 52f, 440661, 3f),
+            ("Chilling Mist", AttackKind.Skill1, 15f, 440653, 2f), ("Chilling Mist", AttackKind.Skill1, 49f, 440652, 2f),
+            ("Chilling Mist", AttackKind.Skill1, 49f, -102360100, 2f), ("Chilling Mist", AttackKind.Skill1, 52f, 440651, 3f),
+            ("Bloody Slash", AttackKind.Skill1, 13f, 440540, 2f), ("Bloody Slash", AttackKind.Skill1, 25f, -102963100, 2f),
+            ("Bloody Slash", AttackKind.Skill1, 28f, 440541, 2f),
             ("Earthshaker", AttackKind.Skill1, 50f, 440150, 2.5f), ("Earthshaker", AttackKind.Skill1, 53f, 440101, 2.5f),
             ("Earthshaker", AttackKind.Skill1, 53f, 440151, 2f),
             // Stormcaller: the wind rising, each spin's whoosh and each tornado's (its bullets', 440181/2).
@@ -164,7 +181,8 @@ namespace Eldenheim
             }
             Smoke(bracing);
             float glow = GlowStrength(p, skill, full, fresh, boost);
-            Glow(Time.time < _purpleUntil ? 1f : glow, right, left, Time.time < _purpleUntil ? PurpleGlow : WhiteGlow);
+            bool purple = Time.time < _purpleUntil, coated = !purple && glow <= 0f && Coat != Combat.Element.None;
+            Glow(purple ? 1f : coated ? 0.5f : glow, right, left, purple ? PurpleGlow : coated ? Combat.ElementColour(Coat) : WhiteGlow);
             Phantom(p, skill, full, f, from, right, shoot);
         }
 
@@ -242,6 +260,17 @@ namespace Eldenheim
                         ErSounds.PlayEffect(who, sound[w], delay[w], 3f, tip);
                     }
                     break;
+                case "Poisonous Mist":
+                case "Chilling Mist":
+                    Cloud.Make(Combat.MistCentre(_body), Combat.MistRadius,
+                               skill == "Poisonous Mist" ? new Color(0.45f, 0.85f, 0.25f, 0.35f) : new Color(0.8f, 0.92f, 1f, 0.35f), 3f);
+                    break;
+                case "Flaming Strike":
+                    Burst(_body.position + Vector3.up * 1.1f + _body.forward * 0.8f, _body.forward, Combat.ElementColour(Combat.Element.Fire), 3f);
+                    break;
+                case "Lightning Slash":
+                    Bolt.Make(Combat.GroundAt(_body.position + _body.forward * 3f));
+                    break;
                 case "Palm Blast":
                     // A golden shockwave a metre past the right palm: the charged one as wide as its blast reaches,
                     // the quick one smaller.
@@ -250,6 +279,39 @@ namespace Eldenheim
                     Shockwave.Make(palm + _body.forward * (charged ? 1.5f : 1f), charged ? 2.4f : 1.3f, new Color(2.8f, 2f, 0.6f, 0.3f), _body.forward);
                     break;
             }
+        }
+
+        /// <summary>A spray of glowing motes off a point, onward (Flaming Strike's flame), with a flash.</summary>
+        private static void Burst(Vector3 at, Vector3 dir, Color color, float reach)
+        {
+            var go = new GameObject("EldenheimBurst");
+            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(dir));
+            ParticleSystem ps = Particles(go.transform, "Flame", color, 0.45f, 0.5f, 0f);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = ps.main;
+            main.loop = false;
+            main.duration = 0.3f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(reach * 1.5f, reach * 3f);
+            main.gravityModifier = -0.3f;
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 25f;
+            shape.radius = 0.3f;
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 70), new ParticleSystem.Burst(0.1f, 40) });
+            ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.6f));
+            ps.Play();
+            Light light = new GameObject("Light").AddComponent<Light>();
+            light.transform.SetParent(go.transform, false);
+            light.transform.localPosition = Vector3.forward * reach * 0.5f;
+            light.type = LightType.Point;
+            light.color = new Color(color.r, color.g, color.b) / Mathf.Max(color.r, color.g, color.b);
+            light.range = reach * 2f;
+            light.intensity = 2.5f;
+            Object.Destroy(light, 0.35f);
+            Object.Destroy(go, 1.5f);
         }
 
         /// <summary>The circles stand this far off the ground, clear of grass and bumps.</summary>
@@ -559,6 +621,9 @@ namespace Eldenheim
 
         /// <summary>The owner's locked-on target (the Controller's, each frame); null for none and for others' players.</summary>
         public Character Target;
+
+        /// <summary>The owner's weapon coat (the Controller's, each frame): its weapon glows in the element.</summary>
+        public Combat.Element Coat;
 
         private Vector3 _phantomOrigin, _phantomPos;
         private float _phantomAhead = PhantomAhead, _phantomTravel = 1f;
@@ -906,6 +971,86 @@ namespace Eldenheim
             _mesh.SetColors(col);
             _mesh.SetTriangles(tri, 0);
             _mesh.RecalculateBounds();
+        }
+    }
+
+    /// <summary>The mists' cloud: big soft billows of colour that hang where it was cast, then thin out.</summary>
+    public class Cloud : MonoBehaviour
+    {
+        public static void Make(Vector3 at, float radius, Color color, float life)
+        {
+            var go = new GameObject("EldenheimMistCloud");
+            go.transform.position = at;
+            ParticleSystem ps = SkillFx.Particles(go.transform, "Mist", color, radius * 0.9f, life * 0.6f, 0f);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = ps.main;
+            main.loop = false;
+            main.duration = life * 0.5f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.6f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = radius * 0.6f;
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 30) });
+            emission.rateOverTime = 25f;
+            ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.3f));
+            ps.Play();
+            Destroy(go, life + 1f);
+        }
+    }
+
+    /// <summary>Lightning Slash's bolt: a jagged bright line from the sky to a point, flickering out, with a flash.</summary>
+    public class Bolt : MonoBehaviour
+    {
+        private const float Life = 0.35f;
+        private float _start;
+        private LineRenderer _line;
+        private Light _light;
+
+        public static void Make(Vector3 ground)
+        {
+            var go = new GameObject("EldenheimBolt");
+            go.transform.position = ground;
+            Bolt b = go.AddComponent<Bolt>();
+            b._start = Time.time;
+            b._line = go.AddComponent<LineRenderer>();
+            b._line.useWorldSpace = true;
+            b._line.material = SkillFx.Unlit(new Color(3f, 2.8f, 1.2f, 1f), false);
+            b._line.widthMultiplier = 0.18f;
+            b._line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            const int n = 12;
+            b._line.positionCount = n;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)(n - 1);
+                Vector3 jag = i == 0 || i == n - 1 ? Vector3.zero : new Vector3(Random.Range(-0.5f, 0.5f), 0f, Random.Range(-0.5f, 0.5f));
+                b._line.SetPosition(i, ground + Vector3.up * (12f * (1f - t)) + jag);
+            }
+            b._light = new GameObject("Light").AddComponent<Light>();
+            b._light.transform.SetParent(go.transform, false);
+            b._light.transform.localPosition = Vector3.up * 2f;
+            b._light.type = LightType.Point;
+            b._light.color = new Color(1f, 0.95f, 0.6f);
+            b._light.range = 12f;
+            b._light.intensity = 4f;
+        }
+
+        private void Update()
+        {
+            float t = (Time.time - _start) / Life;
+            if (t >= 1f)
+            {
+                Destroy(_line.material);
+                Destroy(gameObject);
+                return;
+            }
+            // A flicker as it fades.
+            float flicker = (Mathf.Sin(Time.time * 90f) > -0.3f ? 1f : 0.3f) * (1f - t);
+            _line.widthMultiplier = 0.18f * flicker + 0.02f;
+            _light.intensity = 4f * flicker;
         }
     }
 
