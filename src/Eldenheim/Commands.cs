@@ -830,6 +830,15 @@ namespace Eldenheim
                         Plugin.Report($"comps: {mb.GetType().FullName} on {mb.name} enabled {mb.enabled}");
                     }
                     break;
+                case "prefabs":
+                    // prefabs TEXT: ZNetScene prefabs and ObjectDB items whose name holds TEXT (up to 60).
+                    Plugin.Report("prefabs: " + string.Join(", ", ZNetScene.instance.m_prefabs.Select(o => o.name)
+                        .Where(n => n.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(60)));
+                    break;
+                case "inspect":
+                    // inspect PREFAB: its attacks' effects and spawns (an item's, or a creature's items'), and its particle children.
+                    Inspect(a[1]);
+                    break;
                 case "find":
                     // find NAME: any objects in the scene named so: where, active, their renderers (enabled, bounds, material colour).
                     foreach (GameObject found in Resources.FindObjectsOfTypeAll<GameObject>().Where(o => o.scene.IsValid() && o.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(6))
@@ -1159,6 +1168,92 @@ namespace Eldenheim
             }
             float w = Mathf.Clamp(Mathf.Abs(twist.w / n), 0f, 1f);
             return 2f * Mathf.Acos(w) * Mathf.Rad2Deg;
+        }
+
+        private static string Effects(EffectList list) =>
+            list?.m_effectPrefabs == null ? "-" : string.Join("/", list.m_effectPrefabs.Where(e => e.m_prefab != null).Select(e => e.m_prefab.name));
+
+        private static void InspectAttack(string who, Attack at)
+        {
+            if (at == null)
+            {
+                return;
+            }
+            Plugin.Report($"inspect: {who} anim {at.m_attackAnimation} type {at.m_attackType} start {Effects(at.m_startEffect)} trigger {Effects(at.m_triggerEffect)} " +
+                          $"hit {Effects(at.m_hitEffect)} terrain {Effects(at.m_hitTerrainEffect)} trailStart {Effects(at.m_trailStartEffect)} " +
+                          $"projectile {at.m_attackProjectile?.name ?? "-"} spawnOnTrigger {at.m_spawnOnTrigger?.name ?? "-"} burst {at.m_projectileBursts} " +
+                          $"range {at.m_attackRange} height {at.m_attackHeight} vel {at.m_projectileVel} attachJoint {at.m_attackOriginJoint}");
+            if (at.m_attackProjectile != null)
+            {
+                InspectObject("  projectile " + at.m_attackProjectile.name, at.m_attackProjectile);
+            }
+            if (at.m_spawnOnTrigger != null)
+            {
+                InspectObject("  spawn " + at.m_spawnOnTrigger.name, at.m_spawnOnTrigger);
+            }
+        }
+
+        private static void InspectObject(string who, GameObject go)
+        {
+            foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
+            {
+                var ps = t.GetComponent<ParticleSystem>();
+                var light = t.GetComponent<Light>();
+                var audio = t.GetComponent<AudioSource>();
+                var zsfx = t.GetComponent<ZSFX>();
+                var line = t.GetComponent<LineRenderer>();
+                if (ps != null || light != null || audio != null || zsfx != null || line != null)
+                {
+                    string path = t.name;
+                    for (Transform up = t.parent; up != null && up != go.transform; up = up.parent)
+                    {
+                        path = up.name + "/" + path;
+                    }
+                    string shape = ps != null ? $" shape {ps.shape.shapeType} mesh {ps.shape.mesh?.name ?? ps.shape.meshRenderer?.name ?? ps.shape.skinnedMeshRenderer?.name ?? "-"} r {ps.shape.radius:0.00} scale {ps.shape.scale} space {ps.main.simulationSpace} rate {ps.emission.rateOverTimeMultiplier:0} dist {ps.emission.rateOverDistanceMultiplier:0} at {t.localPosition} lossy {t.lossyScale}" : "";
+                    Plugin.Report($"inspect: {who} child {path}{shape}{(ps != null ? $" ps(start {ps.main.startColor.color}, life {ps.main.startLifetime.constantMax:0.00}, size {ps.main.startSize.constantMax:0.00})" : "")}" +
+                                  $"{(light != null ? $" light {light.color}" : "")}{(zsfx != null ? $" zsfx {string.Join("/", zsfx.m_audioClips.Select(c => c?.name))}" : "")}{(line != null ? " line" : "")}");
+                }
+            }
+            foreach (var comp in go.GetComponentsInChildren<Component>(true).Where(c => c is Projectile || c is Aoe || c is TimedDestruction).Take(6))
+            {
+                if (comp is Projectile pr)
+                {
+                    Plugin.Report($"inspect: {who} Projectile hit {Effects(pr.m_hitEffects)} spawnOnHit {pr.m_spawnOnHit?.name ?? "-"} ttl {pr.m_ttl}");
+                }
+                else if (comp is Aoe aoe)
+                {
+                    Plugin.Report($"inspect: {who} Aoe radius {aoe.m_radius} ttl {aoe.m_ttl} hit {Effects(aoe.m_hitEffects)} damage {aoe.m_damage.m_poison}p {aoe.m_damage.m_lightning}l");
+                }
+            }
+        }
+
+        private static void Inspect(string name)
+        {
+            GameObject prefab = ZNetScene.instance.GetPrefab(name) ?? ObjectDB.instance.GetItemPrefab(name);
+            if (prefab == null)
+            {
+                Plugin.Report("inspect: no " + name);
+                return;
+            }
+            var drop = prefab.GetComponent<ItemDrop>();
+            if (drop != null)
+            {
+                InspectAttack(name + " primary", drop.m_itemData.m_shared.m_attack);
+                InspectAttack(name + " secondary", drop.m_itemData.m_shared.m_secondaryAttack);
+                InspectObject(name, prefab);
+            }
+            var humanoid = prefab.GetComponent<Humanoid>();
+            if (humanoid != null)
+            {
+                foreach (GameObject item in humanoid.m_defaultItems.Concat(humanoid.m_randomWeapon ?? new GameObject[0]).Where(i => i != null))
+                {
+                    InspectAttack(name + " item " + item.name, item.GetComponent<ItemDrop>()?.m_itemData.m_shared.m_attack);
+                }
+            }
+            if (drop == null && humanoid == null)
+            {
+                InspectObject(name, prefab);
+            }
         }
     }
 }

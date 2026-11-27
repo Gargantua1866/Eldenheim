@@ -909,7 +909,7 @@ namespace Eldenheim
                 case "Waves of Darkness": radius = 3f; length = 0f; break;
                 // Flaming Strike's burst of flame and Lightning Slash's bolt, in front; the mists' clouds, further on.
                 case "Flaming Strike": radius = 1.4f; length = 3f; break;
-                case "Lightning Slash": radius = 1.8f; length = 3f; break;
+                case "Lightning Slash": radius = 2f; length = 0f; break;
                 case "Poisonous Mist":
                 case "Chilling Mist": radius = MistRadius; length = 0f; break;
                 default: radius = length = 0f; return false;
@@ -990,6 +990,10 @@ namespace Eldenheim
         public const float MistRadius = 3f, MistAhead = 3.5f;
         private const int MistPulses = 3;
 
+        /// <summary>Lightning Slash's strike: on the ground under the blade's tip (or 1.5 m ahead).</summary>
+        public static Vector3 LightningAt(Transform body, Blade blade) =>
+            GroundAt(blade != null && blade.Valid ? blade.B : body.position + body.forward * 1.5f);
+
         public static Vector3 MistCentre(Transform body) => body.position + Vector3.up * 1f + body.forward * MistAhead;
 
         /// <summary>The pending boost (Determination 1.5, Royal Knight's Resolve 1.8), 0 for none: the weapon glows while it waits.</summary>
@@ -1011,6 +1015,12 @@ namespace Eldenheim
             }
             Vector3 a = vp.transform.position + Vector3.up * 0.9f, b = a + vp.transform.forward * length;
             BulletScale(skill, out float damage, out float stagger);
+            if (skill == "Lightning Slash")
+            {
+                // Where the blade's tip meets the ground; the weapon crackles with it after.
+                a = b = LightningAt(vp.transform, blade) + Vector3.up * 0.5f;
+                CoatWith(Element.Lightning, Item(vp, blade));
+            }
             if (skill == "Poisonous Mist" || skill == "Chilling Mist")
             {
                 // A cloud in front of the weapon, lingering: it strikes again as it hangs there. The weapon is coated.
@@ -1248,8 +1258,8 @@ namespace Eldenheim
 
         /// <summary>Of the weapon's physical damage, a skill keeps this much and adds this much as its element.</summary>
         private const float ElementKeep = 0.6f, ElementAdd = 0.6f;
-        /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds.</summary>
-        private const float CoatAdd = 0.3f, CoatFor = 30f;
+        /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds (Elden Ring's 40: eldenring.wiki.gg, Buffs).</summary>
+        private const float CoatAdd = 0.3f, CoatFor = 40f;
         /// <summary>Bleeding: this share of the target's maximum health each second, for BleedFor seconds; another cut renews it.</summary>
         private const float BleedShare = 0.01f, BleedFor = 5f;
 
@@ -1978,7 +1988,7 @@ namespace Eldenheim
             switch (e)
             {
                 case Element.Fire: return new Color(3f, 1.1f, 0.25f, 1f);
-                case Element.Lightning: return new Color(3f, 2.6f, 0.8f, 1f);
+                case Element.Lightning: return new Color(0.6f, 1.6f, 3.2f, 1f);
                 case Element.Poison: return new Color(0.7f, 2.4f, 0.4f, 1f);
                 case Element.Frost: return new Color(1.5f, 2.3f, 3.2f, 1f);
                 case Element.Blood: return new Color(2.6f, 0.15f, 0.2f, 1f);
