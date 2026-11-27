@@ -1923,6 +1923,10 @@ namespace Eldenheim
                 _skillLabel.color = Color.white;
                 _skillLabel.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
                 _skillLabel.enableWordWrapping = false;
+                // One size for every name: the power's label autosizes to fit, which moved and resized it per skill.
+                _skillLabel.enableAutoSizing = false;
+                _skillLabel.fontSize = hud.m_gpName.fontSize;
+                _skillLabel.overflowMode = TMPro.TextOverflowModes.Overflow;
                 var rt = (RectTransform)text.transform;
                 rt.pivot = new Vector2(0f, 0.5f);
                 rt.sizeDelta = new Vector2(400f, rt.sizeDelta.y);
@@ -1958,9 +1962,9 @@ namespace Eldenheim
             Vector3 at = _skillAt.Value;
             float size = _skillLabel.fontSize * _skillLabel.transform.lossyScale.y;
             var iconRect = (RectTransform)_skillIcon.transform;
-            iconRect.sizeDelta = new Vector2(_skillLabel.fontSize * 1.2f, _skillLabel.fontSize * 1.2f);
+            iconRect.sizeDelta = new Vector2(_skillLabel.fontSize * 1.6f, _skillLabel.fontSize * 1.6f);
             iconRect.position = at + Vector3.right * size * 0.4f;
-            _skillLabel.transform.position = at + Vector3.right * size * 1.8f;
+            _skillLabel.transform.position = at + Vector3.right * size * 2.2f;
         }
 
         /// <summary>SkillFx's phantom: the current act's clip at a frame, retargeted onto this player's bones.</summary>
@@ -2690,8 +2694,7 @@ namespace Eldenheim
                 inp.TwoHandLeft = false;
             }
             Sim.EmptyHandGuards = Settings.EmptyHandGuard.Value;
-            Sim.InstantJump = Settings.InstantJump.Value;
-            Sim.ValheimJump = Settings.ValheimJump.Value;
+            Sim.BetterJumping = Settings.BetterJumping.Value;
             Sim.InstantSprint = Settings.SeparateSprint.Value;
             // Paired weapons work as claws do: light attacks (their power-stance
             // set), guard on the guard button.

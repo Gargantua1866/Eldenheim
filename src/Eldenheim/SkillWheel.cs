@@ -148,6 +148,7 @@ namespace Eldenheim
                     rt.pivot = new Vector2(0.5f, 1f);
                     rt.anchoredPosition = new Vector2(0f, -2f);
                     rt.sizeDelta = new Vector2(0f, 40f);
+                    rt.localScale = Vector3.one / IconScale;
                 }
                 text.text = label;
             }
@@ -171,6 +172,8 @@ namespace Eldenheim
         private static readonly System.Func<Texture2D, byte[], bool, bool> LoadImage =
             AccessTools.MethodDelegate<System.Func<Texture2D, byte[], bool, bool>>(
                 AccessTools.Method(typeof(ImageConversion), "LoadImage", new[] { typeof(Texture2D), typeof(byte[]), typeof(bool) }));
+
+        private const float IconScale = 1.3f;
 
         private static readonly Dictionary<string, Sprite> Icons = new Dictionary<string, Sprite>();
 
@@ -299,26 +302,28 @@ namespace Eldenheim
                     ItemDrop.ItemData copy = held.Clone();
                     copy.m_equipped = c == choice;
                     copy.m_durability = copy.GetMaxDurability();
-                    string label = c == Settings.ClassDefaultSkill ? "Class default" : c;
+                    string label = c == Settings.ClassDefaultSkill ? "Class default" : c == Settings.NoSkill ? "No Skill" : c;
                     Labels[copy] = label;
                     ItemElement el = Object.Instantiate(RadialData.SO.ItemElement);
                     el.Init(copy);
-                    Sprite icon = Icon(skillName) ?? (c == Settings.NoSkill ? null : Icon("_ashofwar"));
+                    Sprite icon = Icon(skillName ?? "No Skill") ?? Icon("_ashofwar");
                     if (icon != null)
                     {
                         IconOf(el).sprite = icon;
+                        // A third larger than an item's (its name below, IconOf's child, kept its own size).
+                        IconOf(el).rectTransform.localScale = Vector3.one * IconScale;
                     }
-                    string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "none"}" : c;
+                    string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
                     SetName(el, $"<color=orange>{title}</color>");
                     SetDescription(el, skill >= 0
                         ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>\n\n{Text(skillName)}"
-                        : "No weapon skill: the Skill button does nothing with these weapons.");
+                        : Text("No Skill") is string none && none.Length > 0 ? none : "This armament has no skill.");
                     string pick = c;
                     el.Interact = () =>
                     {
                         // The weapon held now: one swapped to while the page was open gets the pick.
                         string now = Controller.Local?.SkillKey();
-                        if (now != null && pick != "Kick")
+                        if (now != null)
                         {
                             Settings.SetSkill(now, pick);
                             Plugin.Report($"skill wheel: {now} → {pick}");

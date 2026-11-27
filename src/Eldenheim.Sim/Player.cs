@@ -221,16 +221,13 @@ namespace Eldenheim.Sim
         /// <summary>For this many frames after take-off a jump turns at once to where the stick points.</summary>
         public float JumpTurnFrames;
         /// <summary>Eldenheim (Valheim's jump): a jump leaves the ground at once, from the clip's first rising frame.</summary>
-        public bool InstantJump;
         /// <summary>
-        /// Eldenheim (ValheimJump): a jump as Valheim's: off the ground at once with the speed it had (no jump clip's
-        /// own motion), steered in the air as usual, and a plain landing walks or runs straight on (no landing).
+        /// Eldenheim (BetterJumping): a jump leaves the ground at once (no crouch first), and a light landing with the
+        /// stick held runs straight on at the speed it came down with (sprinting on if sprint is held) instead of the landing.
         /// </summary>
-        public bool ValheimJump;
+        public bool BetterJumping;
         /// <summary>Sprint speed and jump height multipliers (the host's skills).</summary>
         public float SprintScale = 1f, JumpScale = 1f;
-        /// <summary>Jumps started so far (a host's cue for a jump's cost and sound, either kind of jump).</summary>
-        public int JumpCount;
         /// <summary>Eldenheim: how high (m) every jump takes the feet, as the host's own jump; sets JumpScale per jump. 0: JumpScale as given.</summary>
         public float JumpHeight;
         /// <summary>Walking, running and crouched speed multiplier (the host's gear).</summary>
@@ -1242,7 +1239,9 @@ namespace Eldenheim.Sim
                 MoveDir = wish;
                 Speed = a.Id == ActionId.LandSprint && !SprintHeld(inp) ? ErData.RUN_SPEED : a.Id.ExitSpeed();
             }
-            else if (a.F >= def.Total)
+            else if (a.F >= def.Total
+                     // A running landing let go of ends at its move-cancel frame (it ran on, sliding, to its end).
+                     || !hasWish && a.F >= def.CancelMove && (a.Id == ActionId.LandSprint || a.Id == ActionId.LandRun))
             {
                 State = StateKind.Ground;
                 Speed = 0f;
@@ -1522,18 +1521,6 @@ namespace Eldenheim.Sim
             {
                 Start(ActionId.LandHeavy);
             }
-            else if (ValheimJump && jumped && !thrown)
-            {
-                // On at the speed it came down with (Ground eases it to the stick's from there).
-                var flat = new Vec3(Air.Vel.X, 0f, Air.Vel.Z);
-                float speed = flat.Length();
-                if (speed > 0.1f)
-                {
-                    MoveDir = flat / speed;
-                }
-                Speed = speed;
-                State = StateKind.Ground;
-            }
             else if (!jumped && fall < MinLandingFall)
             {
                 // A step or a small drop: walk on.
@@ -1542,6 +1529,14 @@ namespace Eldenheim.Sim
             else if (!jumped && fall >= StopLandingFall)
             {
                 Start(ActionId.LandFall);
+            }
+            else if (BetterJumping && !thrown && inp.Wish(out Vec3 on))
+            {
+                // On without a landing, at the speed it came down with (Ground eases it to the stick's).
+                MoveDir = on;
+                Sprinting = SprintHeld(inp);
+                Speed = F.Min(new Vec3(Air.Vel.X, 0f, Air.Vel.Z).Length(), ErData.SPRINT_SPEED * SprintScale);
+                State = StateKind.Ground;
             }
             else if (inp.Wish(out Vec3 w))
             {
@@ -1677,24 +1672,12 @@ namespace Eldenheim.Sim
             _jumpBase = Pos.Y;
             _peak = Pos.Y;
             AirAttackState = null;
-            if (ValheimJump)
-            {
-                // Up at the speed that reaches the jump's height; along, the speed it was moving at.
-                float height = JumpHeight > 0f ? JumpHeight : JumpPeak(ActionId.Jump(kind).Def());
-                Vec3 along = State == StateKind.Ground ? MoveDir * Speed : Vec3.Zero;
-                Sprinting = Guarding = Crouching = false;
-                State = StateKind.Air;
-                Air = new Air { Vel = new Vec3(along.X, F.Sqrt(2f * Consts.GRAVITY * F.Max(height, 0.1f)), along.Z), Jumped = true, F = 0f };
-                JumpCount++;
-                return;
-            }
             if (JumpHeight > 0f)
             {
                 JumpScale = JumpHeight / F.Max(JumpPeak(ActionId.Jump(kind).Def()), 0.1f);
             }
-            JumpCount++;
             Start(ActionId.Jump(kind));
-            if (InstantJump && State == StateKind.Act)
+            if (BetterJumping && State == StateKind.Act)
             {
                 ActionDef def = Act.Id.Def();
                 float f = 0f;

@@ -23,8 +23,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> ValheimEmptyHanded;
         public static ConfigEntry<bool> GuardTowardCamera;
         public static ConfigEntry<int> FreeAimVertical;
-        public static ConfigEntry<bool> InstantJump;
-        public static ConfigEntry<bool> ValheimJump;
+        public static ConfigEntry<bool> BetterJumping;
         public static ConfigEntry<bool> LeftJoystickInventory;
         public static ConfigEntry<bool> DodgeInInventory;
         public static ConfigEntry<int> LockSwitchFlick;
@@ -282,12 +281,16 @@ namespace Eldenheim
             FreeAimVertical = Bind(c, CONTROLS, "FreeAimVertical", 10, Controls(
                 "Unlocked, attacks aim up or down the way the camera looks, as in Elden Ring, by up to this many degrees either way " +
                 "(the swing's reach and the upper body tilt about the hips). 0 = off.", new AcceptableValueRange<int>(0, 30)));
-            InstantJump = Bind(c, CONTROLS, "InstantJump", true, Controls(
-                "Off (Elden Ring): a jump crouches before it leaves the ground. On (Valheim-like): it leaves the ground at once."));
-            ValheimJump = Bind(c, CONTROLS, "ValheimJump", false, Controls(
-                "On: jumps and their landings as Valheim's: off the ground at once, carrying the speed you were moving at through " +
-                "the air, and landing without stopping (you run straight on). Off: Elden Ring's jump and landing. A long fall still " +
-                "lands heavily, and jump attacks are unchanged."));
+            // Was InstantJump (its jump part): a saved choice carries over.
+            if (_orphans != null && _orphans.TryGetValue(new ConfigDefinition(CONTROLS, "InstantJump"), out string instant))
+            {
+                _orphans.Remove(new ConfigDefinition(CONTROLS, "InstantJump"));
+                _orphans[new ConfigDefinition(CONTROLS, "BetterJumping")] = instant;
+            }
+            BetterJumping = Bind(c, CONTROLS, "BetterJumping", true, Controls(
+                "On (Valheim-like): a jump leaves the ground at once, and landing with a direction held you keep running (or " +
+                "sprinting) at your speed instead of stopping for the landing. Off (Elden Ring): a jump crouches first, and every " +
+                "landing plays out. Heavy landings (long falls) and jump attacks' landings are the same either way."));
             LockOnRange = Bind(c, CONTROLS, "LockOnRange", 30, Controls(
                 "How far away (metres) an enemy can be locked on to; a lock breaks at half as far again. Elden Ring's sandbox used 15.",
                 new AcceptableValueRange<int>(10, 60)));

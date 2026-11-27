@@ -35,7 +35,6 @@ namespace Eldenheim
         private readonly bool[] _lifted = new bool[2];
 
         private StateKind _lastState;
-        private int _jumps;
         private ActionId _lastAct;
         private float _lastF;
 
@@ -85,14 +84,6 @@ namespace Eldenheim
         public Started AfterTick(SimPlayer p)
         {
             Started what = Started.None;
-            // ValheimJump has no jump action: its jumps are counted.
-            if (p.JumpCount != _jumps && p.ValheimJump)
-            {
-                _vp.m_jumpEffects.Create(_vp.transform.position, _vp.transform.rotation, _vp.transform, 1f, -1, _vp.GetZDOID());
-                Last = "jump";
-                what = Started.Jump;
-            }
-            _jumps = p.JumpCount;
             bool acting = p.State == StateKind.Act;
             bool started = acting && (_lastState != StateKind.Act || !p.Act.Id.Equals(_lastAct) || p.Act.F < _lastF);
             if (started)

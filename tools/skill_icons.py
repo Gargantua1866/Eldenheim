@@ -102,7 +102,8 @@ def main():
     gems = param.rows("EquipParamGem")
     weapons = param.rows("EquipParamWeapon")
     icons = {}
-    for name, row, _layout in SKILL_ROWS:
+    # Elden Ring's "No Skill" (SwordArtsParam 10, Ash of War: No Skill) for the wheel's None.
+    for name, row, _layout in SKILL_ROWS + [("No Skill", 10, None)]:
         if name in UNIQUE:
             icons[name] = struct.unpack_from("<H", weapons[UNIQUE[name]], WEAPON_ICON)[0]
             continue
@@ -115,7 +116,13 @@ def main():
 
     common = tpf(menu("menu/hi/01_common.tpf.dcx").read_bytes())
     x, y, w, h = TAB
-    save(Image.open(io.BytesIO(common["SB_Tab"])).crop((x, y, x + w, y + h)), OUT / "_ashofwar.png")
+    tab = Image.open(io.BytesIO(common["SB_Tab"])).convert("RGBA").crop((x, y, x + w, y + h))
+    # Centred on what's drawn (the atlas cell has more room on one side), in a square.
+    tab = tab.crop(tab.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())
+    side = max(tab.size) + 8
+    square = Image.new("RGBA", (side, side))
+    square.paste(tab, ((side - tab.width) // 2, (side - tab.height) // 2))
+    save(square, OUT / "_ashofwar.png")
 
     bhd = menu("menu/hi/00_solo.tpfbhd")
     bdt = menu("menu/hi/00_solo.tpfbdt", truncate=True)
