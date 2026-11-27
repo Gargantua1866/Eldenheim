@@ -1934,19 +1934,26 @@ namespace Eldenheim
                         Destroy(old.gameObject);
                     }
                 }
-                GameObject text = Instantiate(hud.m_gpName.gameObject, hud.m_gpRoot.parent, false);
-                text.name = "EldenheimSkillName";
+                // A label of its own in the power name's font and look (a copy of that label kept whatever sizes it to fit
+                // its text: the name moved and changed size from skill to skill). One size, starting at its left edge.
+                var text = new GameObject("EldenheimSkillName", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+                text.transform.SetParent(hud.m_gpRoot.parent, false);
+                TMPro.TMP_Text power = hud.m_gpName;
                 _skillLabel = text.GetComponent<TMPro.TMP_Text>();
+                _skillLabel.font = power.font;
+                _skillLabel.fontSharedMaterial = power.fontSharedMaterial;
+                _skillLabel.fontStyle = power.fontStyle;
+                _skillLabel.fontSize = power.enableAutoSizing ? power.fontSizeMax : power.fontSize;
+                _skillLabel.enableAutoSizing = false;
                 _skillLabel.color = Color.white;
                 _skillLabel.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
                 _skillLabel.enableWordWrapping = false;
-                // One size for every name: the power's label autosizes to fit, which moved and resized it per skill.
-                _skillLabel.enableAutoSizing = false;
-                _skillLabel.fontSize = hud.m_gpName.fontSize;
                 _skillLabel.overflowMode = TMPro.TextOverflowModes.Overflow;
+                _skillLabel.raycastTarget = false;
                 var rt = (RectTransform)text.transform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0f, 0.5f);
-                rt.sizeDelta = new Vector2(400f, rt.sizeDelta.y);
+                rt.sizeDelta = new Vector2(400f, _skillLabel.fontSize * 1.5f);
                 var icon = new GameObject("EldenheimSkillIcon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
                 icon.transform.SetParent(hud.m_gpRoot.parent, false);
                 _skillIcon = icon.GetComponent<UnityEngine.UI.Image>();
@@ -3358,7 +3365,7 @@ namespace Eldenheim
         /// The skill a held item plays: the F1 choice for its Valheim weapon type (Weapon Skills), its
         /// Elden Ring class's own by default; -1 for none.
         /// </summary>
-        private int SkillFor(ItemDrop.ItemData item)
+        private int SkillFor(ItemDrop.ItemData item, bool fromOther = false)
         {
             if (ErData.Skills.Length == 0)
             {
@@ -3376,7 +3383,9 @@ namespace Eldenheim
             string choice = key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill;
             if (choice == Settings.NoSkill)
             {
-                return -1;
+                // As Elden Ring's No Skill: the armament in the other hand's skill, if it has one.
+                ItemDrop.ItemData other = item == Right ? Left : item == Left ? Right : null;
+                return !fromOther && other != null ? SkillFor(other, true) : -1;
             }
             if (choice != Settings.ClassDefaultSkill)
             {

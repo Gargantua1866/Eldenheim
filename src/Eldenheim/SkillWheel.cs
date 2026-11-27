@@ -28,6 +28,8 @@ namespace Eldenheim
             Patch(h, AccessTools.Method(typeof(ValheimRadialConfig), "AddItemGroup"), postfix: nameof(AfterItemGroup));
             Patch(h, AccessTools.Method(typeof(ItemElement), "SetAmount"), prefix: nameof(SetAmount));
             Patch(h, AccessTools.Method(typeof(ItemElement), "SetDurability"), prefix: nameof(SetDurability));
+            Patch(h, AccessTools.Method(typeof(ElementInfo), "Set",
+                new[] { typeof(RadialMenuElement), AccessTools.TypeByName("Valheim.UI.RadialMenuAnimationManager") }), postfix: nameof(CentreIcon));
         }
 
         private static void Patch(Harmony h, System.Reflection.MethodInfo method, string prefix = null, string postfix = null)
@@ -153,6 +155,19 @@ namespace Eldenheim
                 text.text = label;
             }
             return false;
+        }
+
+        private static readonly AccessTools.FieldRef<ElementInfo, UnityEngine.UI.Image> CentreIconOf =
+            AccessTools.FieldRefAccess<ElementInfo, UnityEngine.UI.Image>("m_icon");
+
+        /// <summary>The wheel's centre shows the hovered skill's icon twice an item's size.</summary>
+        private static void CentreIcon(ElementInfo __instance, RadialMenuElement element)
+        {
+            UnityEngine.UI.Image icon = CentreIconOf(__instance);
+            if (icon != null)
+            {
+                icon.rectTransform.localScale = Vector3.one * (element is ItemElement el && el.m_data != null && Labels.ContainsKey(el.m_data) ? 2f : 1f);
+            }
         }
 
         private static bool SetDurability(ItemElement __instance, ItemDrop.ItemData item)
@@ -317,7 +332,8 @@ namespace Eldenheim
                     SetName(el, $"<color=orange>{title}</color>");
                     SetDescription(el, skill >= 0
                         ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>\n\n{Text(skillName)}"
-                        : Text("No Skill") is string none && none.Length > 0 ? none : "This armament has no skill.");
+                        : Text("No Skill") is string none && none.Length > 0 ? none
+                        : "This armament has no skill.\nIf the armament in the other hand has a skill, that skill will be used instead.");
                     string pick = c;
                     el.Interact = () =>
                     {

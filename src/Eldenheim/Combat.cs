@@ -1372,17 +1372,15 @@ namespace Eldenheim
 
         /// <summary>A sledge's swing that slams: any heavy, or with SledgeAoeChargedOnly only fully charged heavies and guard counters (thrown sledges always slam).</summary>
         /// <summary>
-        /// The skills whose weapon blows slam as a sledge's heavy does (not their winds): the Lion's Claws and Storm
-        /// Assault's last blow. Earthshaker's and Ground Slam's go off with their quakes (QuakeAt).
+        /// The skills whose weapon blows slam as a sledge's heavy does (not their winds): the Lion's Claws' and Storm
+        /// Assault's last blows. Earthshaker's and Ground Slam's go off with their quakes (QuakeAt).
         /// </summary>
         private static bool SlamSkill(SimPlayer p)
         {
+            // Paid in full only, and each part's last weapon blow (Savage Lion's Claw: its leap's, then its follow-up's
+            // second, the skill's 1st and 3rd).
             string skill = SkillName(p);
-            if (skill == "Lion's Claw" || skill == "Savage Lion's Claw")
-            {
-                return true;
-            }
-            if (skill != "Storm Assault")
+            if (!(skill == "Lion's Claw" || skill == "Savage Lion's Claw" || skill == "Storm Assault") || !SimPlayer.FullSkill(p.Act.Id))
             {
                 return false;
             }

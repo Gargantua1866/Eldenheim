@@ -82,11 +82,11 @@ def main():
         lines.append(name + "\t" + body.strip().replace("\r", "").replace("\n", "\\n"))
     OUT.parent.mkdir(exist_ok=True)
     # The wheel's None: Elden Ring's "No Skill" (ArtsCaption 10 in the base game's table: the DLC's has a dummy there),
-    # its first line only (Eldenheim doesn't fall back to the other hand's skill, as its second says).
+    # as Eldenheim plays it too: the other hand's skill, if it has one.
     for _i, name, content in erfmt.bnd4(binder()):
         if Path(name.replace("\\", "/")).name == "ArtsCaption.fmg" and fmg(content).get(10):
             body = fmg(content)[10].split("\n\n", 1)[-1]
-            lines.append("No Skill\t" + body.split("\n")[0].strip())
+            lines.append("No Skill\t" + body.strip().replace("\r", "").replace("\n", "\\n"))
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {OUT}: {len(lines)} skills" + (f", none for {missing}" if missing else ""))
 
