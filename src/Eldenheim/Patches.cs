@@ -390,7 +390,14 @@ namespace Eldenheim
         }
 
         // The combat log's adrenaline column: what each AddAdrenaline changed for the local player.
-        private static void AdrenalineBefore(Player __instance, out float __state) => __state = __instance.GetAdrenaline();
+        private static bool AdrenalineBefore(Player __instance, float v, out float __state)
+        {
+            __state = __instance.GetAdrenaline();
+            // A skill spends adrenaline and earns none: not Valheim's reward for staggering with it either (+5 a stagger,
+            // from the enemy's Damage, or its owner's RPC a moment later).
+            return !(v > 0f && CombatLog.AdrenalineReason == null && (object)__instance == Player.m_localPlayer
+                     && Time.time - Combat.LastSkillBlow < 0.5f);
+        }
 
         private static void AdrenalineAfter(Player __instance, float __state)
         {

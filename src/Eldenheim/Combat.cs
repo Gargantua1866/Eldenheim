@@ -211,7 +211,15 @@ namespace Eldenheim
                 }
                 else if (hit != null)
                 {
-                    Window(vp, p, hit, i, hand, right, left, log);
+                    _windowStrike = true;
+                    try
+                    {
+                        Window(vp, p, hit, i, hand, right, left, log);
+                    }
+                    finally
+                    {
+                        _windowStrike = false;
+                    }
                 }
             }
             SpecialStart(vp, p, hand == Swinging.Left ? left : right, log);
@@ -550,7 +558,10 @@ namespace Eldenheim
             {
                 Vector3 a = Space.ToUnity(hit.SweepA[i]), b = Space.ToUnity(hit.SweepB[i]);
                 Vector3 mid = (a + b) * 0.5f;
-                int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+                // A kick: a ball round the leg's capsule, a little larger (KickReach): the thin shin missed what it seemed to touch.
+                int n = _kicking
+                    ? Physics.OverlapSphereNonAlloc(mid, ((b - a).magnitude * 0.5f + radius) * KickReach, _overlap, AttackMask, QueryTriggerInteraction.Ignore)
+                    : Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
                     landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], mid, stop, log);
@@ -671,10 +682,19 @@ namespace Eldenheim
         /// </summary>
         private const float KickStagger = 2.5f;
 
+        /// <summary>The kick's ball, this much wider than the one round its capsule. ESTIMATED.</summary>
+        private const float KickReach = 1.15f;
+
         public static string SkillName(SimPlayer p) =>
             p != null && p.State == StateKind.Act && p.Act.Id.Skill >= 0 && p.Act.Id.Skill < ErData.Skills.Length ? ErData.Skills[p.Act.Id.Skill].Name : null;
 
         private static bool Kicking(SimPlayer p) => SkillName(p) == "Kick";
+
+        /// <summary>When the local player's last skill blow landed (Patches keeps Valheim's stagger adrenaline from it).</summary>
+        public static float LastSkillBlow = -10f;
+
+        /// <summary>How far Gravitas draws every enemy it strikes, against the player's facing. ESTIMATED.</summary>
+        private const float GravitasPull = 3f;
 
         private bool Strike(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, Collider collider, Vector3 bladeMid, float stop, List<string> log,
                             Thrown thrown = null, bool slam = false, Vector3? pull = null)
@@ -713,7 +733,7 @@ namespace Eldenheim
             // measure (an Ancient tree: its bounds' centre is high in the crown): where the blade is.
             // Something solid was struck: a sledge's heavy slams here. Not by a throw or a skill (their strikes
             // don't clear it after: the next heavy slammed where a skill had struck, however far away).
-            if (thrown == null && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
+            if (thrown == null && _windowStrike && (!(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)) || SlamSkill(p)))
             {
                 _slamAt = _slamAt ?? point;
             }
@@ -782,11 +802,11 @@ namespace Eldenheim
             {
                 // Valheim pushes along the hit's direction (flat) at force / mass x 2.5, losing 100 m/s a second:
                 // that covers v^2 / 200, so the push that carries it most of the way in.
-                Vector3 to = pull.Value - character.transform.position;
+                // (pull: how far it draws them, and which way.)
+                Vector3 to = pull.Value;
                 to.y = 0f;
                 float mass = character.GetComponent<Rigidbody>()?.mass ?? 50f;
-                // Gravitas draws them most of the way (its pull, ESTIMATED: 0.7 of the way to a metre off).
-                float v = Mathf.Min(Mathf.Sqrt(200f * 0.7f * Mathf.Max(to.magnitude - 1f, 0f)), 30f);
+                float v = Mathf.Min(Mathf.Sqrt(200f * to.magnitude), 30f);
                 data.m_dir = to.normalized;
                 data.m_pushForce = v * mass / 2.5f;
             }
@@ -805,6 +825,10 @@ namespace Eldenheim
             CurrentSecondary(vp) = heavy;
             // Thrown up before the blow lands: one it kills falls as a ragdoll with the body's speed.
             Launch(p, character);
+            if (p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
+            {
+                LastSkillBlow = Time.time;
+            }
             try
             {
                 destructible.Damage(data);
@@ -947,8 +971,8 @@ namespace Eldenheim
                 a = b = GroundAt(blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f) + Vector3.up * 0.5f;
                 if (skill == "Gravitas")
                 {
-                    // Towards the player, just before them (the ring's centre could fall behind: they were drawn backwards).
-                    pull = vp.transform.position + vp.transform.forward;
+                    // Every enemy drawn the same way, back past the player the way they face from (towards the camera), GravitasPull far.
+                    pull = -vp.transform.forward * GravitasPull;
                 }
                 else
                 {
@@ -1011,7 +1035,9 @@ namespace Eldenheim
                 return;
             }
             _struck[index] = new HashSet<GameObject>();
-            Vector3 at = blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f;
+            // Ground Slam's under the player (it lands seat first); Earthshaker's where the head meets the ground.
+            Vector3 at = SkillName(p) == "Ground Slam" ? vp.transform.position
+                : blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f;
             at = GroundAt(at);
             SkillFx.Fx(at, vp.transform.rotation, "vfx_troll_groundslam", "vfx_sledge_iron_hit");
             SkillFx.Fx(at, "vfx_RockDestroyed_large", "vfx_RockDestroyed");
@@ -1024,6 +1050,12 @@ namespace Eldenheim
                 Strike(vp, p, Item(vp, blade), hit, _overlap[c], at, hit.Stop * Consts.HIT_STOP_SCALE, log);
             }
             _struck[index].UnionWith(_hitThisWindow);
+            // A sledge's own area attack goes off with it.
+            ItemDrop.ItemData weapon = Item(vp, blade);
+            if (Slams(weapon) && !Throws(p) && _slammed.Add(index))
+            {
+                Slam(vp, p, weapon, hit, at, hit.Stop * Consts.HIT_STOP_SCALE, log);
+            }
             AoeShown = (at, radius, Time.time);
             log.Add($"quake: {SkillName(p)} at {at:F1}, {_hitThisWindow.Count} struck");
         }
@@ -1156,6 +1188,8 @@ namespace Eldenheim
 
         // A window's first contact (anything solid, the ground too), and the windows that slammed this swing.
         private Vector3? _slamAt;
+        /// <summary>A hit window's own sweep is striking (not a bullet, a shot or a quake): what it meets is where a slam goes.</summary>
+        private bool _windowStrike;
         private readonly HashSet<int> _slammed = new HashSet<int>();
 
         /// <summary>The projectile ZDO's key naming the item a borrowed spear projectile shows.</summary>
@@ -1337,8 +1371,28 @@ namespace Eldenheim
             || (special.m_startEffect?.m_effectPrefabs?.Any(e => e?.m_prefab != null && e.m_prefab.name.IndexOf("aoe", System.StringComparison.OrdinalIgnoreCase) >= 0) ?? false);
 
         /// <summary>A sledge's swing that slams: any heavy, or with SledgeAoeChargedOnly only fully charged heavies and guard counters (thrown sledges always slam).</summary>
+        /// <summary>
+        /// The skills whose weapon blows slam as a sledge's heavy does (not their winds): the Lion's Claws and Storm
+        /// Assault's last blow. Earthshaker's and Ground Slam's go off with their quakes (QuakeAt).
+        /// </summary>
+        private static bool SlamSkill(SimPlayer p)
+        {
+            string skill = SkillName(p);
+            if (skill == "Lion's Claw" || skill == "Savage Lion's Claw")
+            {
+                return true;
+            }
+            if (skill != "Storm Assault")
+            {
+                return false;
+            }
+            Hit[] hits = p.Act.Id.Def().Hits;
+            int last = System.Array.FindLastIndex(hits, h => h.Throw == 0);
+            return last >= 0 && p.Act.F >= hits[last].From;
+        }
+
         private static bool Slamming(SimPlayer p) =>
-            Heavy(p) && (!Settings.SledgeAoeChargedOnly.Value || Charged(p) || p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Kind == AttackKind.GuardCounter);
+            SlamSkill(p) || Heavy(p) && (!Settings.SledgeAoeChargedOnly.Value || Charged(p) || p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Kind == AttackKind.GuardCounter);
 
         private static bool Charged(SimPlayer p) =>
             p.State == StateKind.Act && p.Act.Id.IsAttack && (p.Act.Id.Kind == AttackKind.Heavy1Charge || p.Act.Id.Kind == AttackKind.Heavy2Charge);
