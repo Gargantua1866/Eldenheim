@@ -71,8 +71,10 @@ namespace Eldenheim
                 asset.material = mat;
                 // Sized to the text: a line's height (the face's point size is the glyph's), sitting on the baseline.
                 float size = tex.height;
-                asset.faceInfo = new FaceInfo { pointSize = (int)size, scale = 1f, lineHeight = size, ascentLine = size * 0.85f, descentLine = -size * 0.15f };
-                var glyph = new TMP_SpriteGlyph(0, new GlyphMetrics(tex.width, tex.height, 0f, size * 0.8f, tex.width * 1.05f),
+                // (Checked in game: at a point size of the picture's height it drew half the text's height, under the line.
+                // A smaller point size draws it larger; its top well above the baseline lifts it onto the line.)
+                asset.faceInfo = new FaceInfo { pointSize = (int)(size * 0.6f), scale = 1f, lineHeight = size, ascentLine = size * 0.85f, descentLine = -size * 0.15f };
+                var glyph = new TMP_SpriteGlyph(0, new GlyphMetrics(tex.width, tex.height, 0f, size * 0.95f, tex.width * 1.05f),
                                                 new GlyphRect(0, 0, tex.width, tex.height), 1f, 0);
                 asset.spriteGlyphTable.Add(glyph);
                 var character = new TMP_SpriteCharacter(0xE000, asset, glyph) { name = SpriteName, scale = 1f };

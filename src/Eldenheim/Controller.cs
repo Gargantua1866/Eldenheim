@@ -1918,6 +1918,7 @@ namespace Eldenheim
         private static UnityEngine.UI.Image _skillIcon;
         private static string _skillShown;
         private static Vector3? _skillAt;
+        private static readonly Vector3[] HudCorners = new Vector3[4];
 
         /// <summary>
         /// The held weapon's skill, in white beside the Forsaken power's name (its font and size), a small
@@ -1985,9 +1986,8 @@ namespace Eldenheim
             // power chosen), where it last was shown.
             if (hud.m_gpRoot.gameObject.activeInHierarchy || !_skillAt.HasValue)
             {
-                var corners = new Vector3[4];
-                hud.m_gpRoot.GetWorldCorners(corners);
-                _skillAt = (corners[2] + corners[3]) * 0.5f;
+                hud.m_gpRoot.GetWorldCorners(HudCorners);
+                _skillAt = (HudCorners[2] + HudCorners[3]) * 0.5f;
             }
             Vector3 at = _skillAt.Value;
             float size = _skillLabel.fontSize * _skillLabel.transform.lossyScale.y;

@@ -134,13 +134,14 @@ backstep's attack. Milady's unique attack chain is included.
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
 - **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
-  weapon's skill. 33 so far:
+  weapon's skill. 38 so far:
   - one press, again for the next part: Spinning Slash, Double Slash,
     Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
     Claw, Savage Lion's Claw, Dryleaf Whirlwind, Palm Blast, Giant Hunt,
     Storm Blade (it goes on alternating sides), Storm Assault, Stormcaller,
     Vacuum Slice, Phantom Slash, Storm Stomp, Earthshaker, Kick, Loretta's
-    Slash, Gravitas, Waves of Darkness;
+    Slash, Gravitas, Waves of Darkness, Flaming Strike, Lightning Slash,
+    Poisonous Mist, Chilling Mist, Bloody Slash;
   - Ground Slam: a leap, slamming down where it lands;
   - held stances, then light or heavy attack for their two attacks: Square
     Off, Unsheathe, Overhead Stance, Wing Stance (you can walk while
@@ -172,7 +173,12 @@ backstep's attack. Milady's unique attack chain is included.
   glowing glintstone-blue trail; the leaps (Storm Assault, Wing Stance's heavy,
   Ground Slam, Loretta's Slash) carry your legs over low blows as a jump
   does; Spinning Strikes' held spin blocks arrows from any side (Valheim's
-  block, with that weapon); a Kick at a raised guard breaks it. Without FP,
+  block, with that weapon); a Kick at a raised guard breaks it; the
+  elemental skills turn part of the weapon's damage into their element
+  (Flaming Strike fire, its follow-up setting the weapon aflame for 30 s;
+  Lightning Slash lightning and a bolt; the mists a lingering cloud of
+  poison or frost ahead, coating the weapon; Bloody Slash a short bleed,
+  1% of the target's health a second for 5 s). Without FP,
   none of these: the swing alone. The held strikes (Wild Strikes, Spinning
   Strikes) stop when stamina runs out; the held stances (Square Off,
   Unsheathe, Overhead Stance, Wing Stance) let stamina come back slowly, as
@@ -189,7 +195,13 @@ backstep's attack. Milady's unique attack chain is included.
   Skill page (beside Weapons & Tools) or F1 → 5b - Weapon Skills picks
   another, or none, for the held weapon's type. The wheel's page shows each
   skill's Elden Ring icon, its adrenaline cost (then each follow-up's in
-  brackets) and Elden Ring's own description. Bigger weapons
+  brackets) and Elden Ring's own description, in Elden Ring's order. The
+  wheel's Eldenheim page picks the held weapon's moveset the same way.
+  With PerWeaponSkills / PerWeaponMovesets on (F1, or the first element of
+  each page), a pick is that one weapon's own instead of its type's: two
+  swords can play different classes and skills. A weapon's tooltip lists
+  the moveset and skill it plays. AdrenalineCostScale (F1, Combat) scales
+  every skill's cost. Bigger weapons
   play Elden Ring's slower variant where it has one.
 - **FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
   costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,

@@ -492,7 +492,8 @@ namespace Eldenheim
                 {
                     choices.Add(TypeDefault);
                 }
-                choices.AddRange(Settings.ErClasses);
+                // Bare hands: the fists and the hand-to-hand arts (a weapon's class with nothing in hand has no blade to swing).
+                choices.AddRange(item != null ? Settings.ErClasses : Settings.ErClasses.Where(c => c == "Fist" || c == "Dryleaf Arts" || c == "Dane's Footwork"));
                 foreach (string c in choices)
                 {
                     string label = c == TypeDefault ? "Type default" : c;

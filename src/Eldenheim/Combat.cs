@@ -123,6 +123,7 @@ namespace Eldenheim
             _kicking = Kicking(p);
             Pending(vp, p, log);
             Bleeding(vp);
+            FrameBulletsDue(vp, p, right, log);
             ErCapsules.Clear();
             Swinging hand = Hand(p, right);
             Swings(vp, p, hand == Swinging.Left ? left : right, hand == Swinging.Both ? left : null);
@@ -944,6 +945,45 @@ namespace Eldenheim
                 Plugin.Report($"shot: {collider.name} ({LayerMask.LayerToName(collider.gameObject.layer)}) {(struck ? "struck" : "not struck")} {string.Join("; ", log)}");
                 return struck;
             };
+        }
+
+        /// <summary>
+        /// The skills' blasts Elden Ring makes with magic bullets of their own (no motion value: the export has no hit
+        /// for them), at its frames: Lightning Slash's bolt, the mists' clouds. Struck here as a bullet would be, at the
+        /// part's own last blow's values; SkillFx draws them at the same frames.
+        /// </summary>
+        public static readonly (string Skill, AttackKind Part, float Frame)[] FrameBullets =
+        {
+            ("Lightning Slash", AttackKind.Skill1, 59f), ("Poisonous Mist", AttackKind.Skill1, 52f), ("Chilling Mist", AttackKind.Skill1, 52f),
+        };
+
+        private ActionId _bulletAct;
+        private float _bulletF = -1f;
+
+        private void FrameBulletsDue(VPlayer vp, SimPlayer p, Blade blade, List<string> log)
+        {
+            bool acting = p.State == StateKind.Act && p.Act.Id.IsAttack;
+            float from = acting && p.Act.Id.Equals(_bulletAct) && p.Act.F >= _bulletF ? _bulletF : -1f;
+            _bulletAct = acting ? p.Act.Id : default;
+            _bulletF = acting ? p.Act.F : -1f;
+            string skill = acting ? SkillName(p) : null;
+            if (skill == null)
+            {
+                return;
+            }
+            for (int i = 0; i < FrameBullets.Length; i++)
+            {
+                var b = FrameBullets[i];
+                if (b.Skill == skill && b.Part == p.Act.Id.Kind && from < b.Frame && p.Act.F >= b.Frame)
+                {
+                    Hit[] hits = p.Act.Id.Def().Hits;
+                    Hit last = hits.Length > 0 ? hits[hits.Length - 1] : null;
+                    var hit = new ActiveHit { Attack = p.Act.Id.Moveset.Info.Attack, Mv = last?.Mv ?? 1f, GuardDamage = last?.GuardDamage ?? 1f,
+                                              Stop = last?.Stop ?? 0.08f, Radius = last?.Radius ?? 0.1f };
+                    // (Its own index past the part's hits: struck once.)
+                    SkillBullet(vp, p, hit, 100 + i, blade, log);
+                }
+            }
         }
 
         /// <summary>The mists' cloud: this wide, its centre this far in front, striking this many times a second apart. ESTIMATED.</summary>

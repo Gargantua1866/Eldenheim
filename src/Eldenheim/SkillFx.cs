@@ -165,6 +165,14 @@ namespace Eldenheim
                         GroundRing.Make(Tip(right) + Vector3.up * RingLift, 7f, Purple, 0f, 1.75f, true, motes: true);
                     }
                 }
+                // The blasts the data has no hit for (Combat.FrameBullets), drawn at their frames.
+                foreach (var b in Combat.FrameBullets)
+                {
+                    if (b.Skill == skill && b.Part == p.Act.Id.Kind && from < b.Frame && f >= b.Frame)
+                    {
+                        Window(p, skill, new[] { new Hit { From = b.Frame, To = b.Frame + 2f, Throw = 3 } }, 0, null, right, aim);
+                    }
+                }
                 Character who = _body.GetComponent<Character>();
                 foreach (var s in ErSkillSounds)
                 {
@@ -263,7 +271,7 @@ namespace Eldenheim
                 case "Poisonous Mist":
                 case "Chilling Mist":
                     Cloud.Make(Combat.MistCentre(_body), Combat.MistRadius,
-                               skill == "Poisonous Mist" ? new Color(0.45f, 0.85f, 0.25f, 0.35f) : new Color(0.8f, 0.92f, 1f, 0.35f), 3f);
+                               skill == "Poisonous Mist" ? new Color(0.3f, 0.75f, 0.12f, 0.4f) : new Color(0.8f, 0.92f, 1f, 0.35f), 3f);
                     break;
                 case "Flaming Strike":
                     Burst(_body.position + Vector3.up * 1.1f + _body.forward * 0.8f, _body.forward, Combat.ElementColour(Combat.Element.Fire), 3f);
@@ -430,9 +438,12 @@ namespace Eldenheim
             return _soft;
         }
 
+        private static Shader _unlit;
+        private static Material _particles;
+
         public static Material Unlit(Color tint, bool soft)
         {
-            var m = new Material(Shader.Find("Sprites/Default")) { color = tint };
+            var m = new Material(_unlit ? _unlit : (_unlit = Shader.Find("Sprites/Default"))) { color = tint };
             if (soft)
             {
                 m.mainTexture = Soft();
@@ -464,7 +475,8 @@ namespace Eldenheim
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
                       new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
             fade.color = g;
-            ps.GetComponent<ParticleSystemRenderer>().material = Unlit(Color.white, true);
+            // One material for every system (their colour is the particles'): one each was never freed.
+            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = _particles ? _particles : (_particles = Unlit(Color.white, true));
             ps.Play();
             return ps;
         }

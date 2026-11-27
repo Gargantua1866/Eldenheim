@@ -952,6 +952,9 @@ namespace Eldenheim
                     {
                         case "ThrowSpears": Settings.ThrowSpears.Value = bool.Parse(a[2]); break;
                         case "SkillsFree": Settings.SkillsFree.Value = bool.Parse(a[2]); break;
+                        case "PerWeaponSkills": Settings.PerWeaponSkills.Value = bool.Parse(a[2]); break;
+                        case "PerWeaponMovesets": Settings.PerWeaponMovesets.Value = bool.Parse(a[2]); break;
+                        case "AdrenalineCostScale": Settings.AdrenalineCostScale.Value = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); break;
                         // setting Skill KEY NAME...: a weapon type's skill (Weapon Skills), e.g. setting Skill OneHandedSwords Storm Blade.
                         case "Skill": Settings.SetSkill(a[2], string.Join(" ", a.Skip(3))); break;
                         case "NegativeStamina": Settings.NegativeStamina.Value = bool.Parse(a[2]); break;
