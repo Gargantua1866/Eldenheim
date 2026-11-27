@@ -222,8 +222,15 @@ namespace Eldenheim.Sim
         public float JumpTurnFrames;
         /// <summary>Eldenheim (Valheim's jump): a jump leaves the ground at once, from the clip's first rising frame.</summary>
         public bool InstantJump;
+        /// <summary>
+        /// Eldenheim (ValheimJump): a jump as Valheim's: off the ground at once with the speed it had (no jump clip's
+        /// own motion), steered in the air as usual, and a plain landing walks or runs straight on (no landing).
+        /// </summary>
+        public bool ValheimJump;
         /// <summary>Sprint speed and jump height multipliers (the host's skills).</summary>
         public float SprintScale = 1f, JumpScale = 1f;
+        /// <summary>Jumps started so far (a host's cue for a jump's cost and sound, either kind of jump).</summary>
+        public int JumpCount;
         /// <summary>Eldenheim: how high (m) every jump takes the feet, as the host's own jump; sets JumpScale per jump. 0: JumpScale as given.</summary>
         public float JumpHeight;
         /// <summary>Walking, running and crouched speed multiplier (the host's gear).</summary>
@@ -1515,6 +1522,18 @@ namespace Eldenheim.Sim
             {
                 Start(ActionId.LandHeavy);
             }
+            else if (ValheimJump && jumped && !thrown)
+            {
+                // On at the speed it came down with (Ground eases it to the stick's from there).
+                var flat = new Vec3(Air.Vel.X, 0f, Air.Vel.Z);
+                float speed = flat.Length();
+                if (speed > 0.1f)
+                {
+                    MoveDir = flat / speed;
+                }
+                Speed = speed;
+                State = StateKind.Ground;
+            }
             else if (!jumped && fall < MinLandingFall)
             {
                 // A step or a small drop: walk on.
@@ -1658,10 +1677,22 @@ namespace Eldenheim.Sim
             _jumpBase = Pos.Y;
             _peak = Pos.Y;
             AirAttackState = null;
+            if (ValheimJump)
+            {
+                // Up at the speed that reaches the jump's height; along, the speed it was moving at.
+                float height = JumpHeight > 0f ? JumpHeight : JumpPeak(ActionId.Jump(kind).Def());
+                Vec3 along = State == StateKind.Ground ? MoveDir * Speed : Vec3.Zero;
+                Sprinting = Guarding = Crouching = false;
+                State = StateKind.Air;
+                Air = new Air { Vel = new Vec3(along.X, F.Sqrt(2f * Consts.GRAVITY * F.Max(height, 0.1f)), along.Z), Jumped = true, F = 0f };
+                JumpCount++;
+                return;
+            }
             if (JumpHeight > 0f)
             {
                 JumpScale = JumpHeight / F.Max(JumpPeak(ActionId.Jump(kind).Def()), 0.1f);
             }
+            JumpCount++;
             Start(ActionId.Jump(kind));
             if (InstantJump && State == StateKind.Act)
             {

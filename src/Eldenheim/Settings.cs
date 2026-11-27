@@ -24,6 +24,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> GuardTowardCamera;
         public static ConfigEntry<int> FreeAimVertical;
         public static ConfigEntry<bool> InstantJump;
+        public static ConfigEntry<bool> ValheimJump;
         public static ConfigEntry<bool> LeftJoystickInventory;
         public static ConfigEntry<bool> DodgeInInventory;
         public static ConfigEntry<int> LockSwitchFlick;
@@ -283,6 +284,10 @@ namespace Eldenheim
                 "(the swing's reach and the upper body tilt about the hips). 0 = off.", new AcceptableValueRange<int>(0, 30)));
             InstantJump = Bind(c, CONTROLS, "InstantJump", true, Controls(
                 "Off (Elden Ring): a jump crouches before it leaves the ground. On (Valheim-like): it leaves the ground at once."));
+            ValheimJump = Bind(c, CONTROLS, "ValheimJump", false, Controls(
+                "On: jumps and their landings as Valheim's: off the ground at once, carrying the speed you were moving at through " +
+                "the air, and landing without stopping (you run straight on). Off: Elden Ring's jump and landing. A long fall still " +
+                "lands heavily, and jump attacks are unchanged."));
             LockOnRange = Bind(c, CONTROLS, "LockOnRange", 30, Controls(
                 "How far away (metres) an enemy can be locked on to; a lock breaks at half as far again. Elden Ring's sandbox used 15.",
                 new AcceptableValueRange<int>(10, 60)));

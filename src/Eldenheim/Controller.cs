@@ -2691,6 +2691,7 @@ namespace Eldenheim
             }
             Sim.EmptyHandGuards = Settings.EmptyHandGuard.Value;
             Sim.InstantJump = Settings.InstantJump.Value;
+            Sim.ValheimJump = Settings.ValheimJump.Value;
             Sim.InstantSprint = Settings.SeparateSprint.Value;
             // Paired weapons work as claws do: light attacks (their power-stance
             // set), guard on the guard button.
