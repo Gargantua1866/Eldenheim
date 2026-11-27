@@ -47,6 +47,7 @@
     <Reference Include="Unity.TextMeshPro" HintPath="$(ManagedDir)\Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="$(ManagedDir)\UnityEngine.UI.dll" Private="false" />
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextCoreFontEngineModule" HintPath="$(ManagedDir)\UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
     <Reference Include="UnityEngine.UIModule" HintPath="$(ManagedDir)\UnityEngine.UIModule.dll" Private="false" />
   </ItemGroup>
 
@@ -81,7 +82,7 @@
 }</Manifest>
     </PropertyGroup>
     <WriteLinesToFile File="$(PluginDir)\manifest.json" Lines="$(Manifest)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-    <Copy SourceFiles="$(ProjectDir)icon.png;$(ProjectDir)..\..\README.md" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)icon.png;$(ProjectDir)eldenheim_wheel.png;$(ProjectDir)..\..\README.md" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
     <Message Importance="high" Text="Deployed $(TargetFileName) to $(PluginDir)" />
   </Target>
 

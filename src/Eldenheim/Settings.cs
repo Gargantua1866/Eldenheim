@@ -213,6 +213,73 @@ namespace Eldenheim
             { "InseparableSword", "Knight's Greatsword" }, { "Inseparable Sword", "Knight's Greatsword" }, { "Greatsword", "Colossal Sword" },
         };
 
+        public static ConfigEntry<bool> PerWeaponMovesets, PerWeaponSkills;
+        public static ConfigEntry<float> AdrenalineCostScale;
+
+        /// <summary>An item's own moveset and skill (PerWeaponMovesets, PerWeaponSkills): kept in its custom data, saved with it.</summary>
+        public const string ItemMoveset = "eldenheim.moveset", ItemSkill = "eldenheim.skill";
+
+        /// <summary>An item's own choice (ItemMoveset, ItemSkill), or null.</summary>
+        public static string ItemChoice(ItemDrop.ItemData item, string what) =>
+            item?.m_customData != null && item.m_customData.TryGetValue(what, out string v) && !string.IsNullOrEmpty(v) ? v : null;
+
+        /// <summary>Sets (null: clears) an item's own choice; the held weapons are mapped again.</summary>
+        public static void SetItemChoice(ItemDrop.ItemData item, string what, string value)
+        {
+            if (item == null)
+            {
+                return;
+            }
+            if (item.m_customData == null)
+            {
+                item.m_customData = new System.Collections.Generic.Dictionary<string, string>();
+            }
+            if (value == null)
+            {
+                item.m_customData.Remove(what);
+            }
+            else
+            {
+                item.m_customData[what] = value;
+            }
+            MovesetVersion++;
+        }
+
+        /// <summary>The menu name of the class chosen for a weapon type (as F1 lists it).</summary>
+        public static string MovesetChoice(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? e.Value : null;
+
+        /// <summary>Sets a weapon type's class (a menu name), as F1 does.</summary>
+        public static void SetMoveset(string key, string menuName)
+        {
+            if (Moveset.TryGetValue(key, out ConfigEntry<string> e) && ErClasses.Contains(menuName))
+            {
+                e.Value = menuName;
+            }
+        }
+
+        /// <summary>The sandbox class a menu name plays (most are the same).</summary>
+        /// <summary>The menu name of a sandbox class (most are the same).</summary>
+        public static string MenuName(string dataClass)
+        {
+            foreach (var e in Shown)
+            {
+                if (e.Value == dataClass)
+                {
+                    return e.Key;
+                }
+            }
+            return dataClass;
+        }
+
+        public static string DataClass(string menuName) => menuName != null && Shown.TryGetValue(menuName, out string data) ? data : menuName;
+
+        /// <summary>A class's line for the wheel: its Elden Ring weapon type.</summary>
+        public static string MovesetDescription(string menuName)
+        {
+            string[] group = ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menuName));
+            return group == null ? "" : $"Elden Ring's {menuName} moveset ({group[0]}).\n\nThe held weapon plays its attacks, guard and power stance.";
+        }
+
         /// <summary>The ER class chosen for a Valheim weapon type (a Movesets key).</summary>
         public static string ClassFor(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? (Shown.TryGetValue(e.Value, out string data) ? data : e.Value) : null;
 
@@ -381,6 +448,16 @@ namespace Eldenheim
                     "Great Katanas: Overhead Stance; Greatswords: Stamp; Axes: Wild Strikes; Halberds: Charge Forth; Clubs and maces: Kick), or none. Bare hands always Kick. Any skill plays on any weapon, in its variant for the weapon's size where " +
                     "Elden Ring has one.", new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));
             }
+            PerWeaponMovesets = Bind(c, MOVESETS, "PerWeaponMovesets", false,
+                new ConfigDescription("On: each weapon can have a moveset of its own, picked on the radial wheel's Eldenheim page with it held " +
+                                      "(kept with that item; two swords of one type can play different classes). A weapon without one plays its " +
+                                      "type's (the list above). Off: every weapon plays its type's.",
+                    null, new ConfigurationManagerAttributes { Order = 1000 }), weapons);
+            PerWeaponMovesets.SettingChanged += (_, __) => MovesetVersion++;
+            PerWeaponSkills = Bind(c, SKILLS, "PerWeaponSkills", false,
+                new ConfigDescription("On: each weapon can have a skill of its own, picked on the radial wheel's Weapon Skill page with it held " +
+                                      "(kept with that item). A weapon without one has its type's (the list below). Off: every weapon has its type's.",
+                    null, new ConfigurationManagerAttributes { Order = 1000 }));
             ThrowSpears = Bind(c, MOVESETS, "ThrowSpears", false,
                 "Off (Elden Ring's Smithscript Spear): the spear heavy throws a spear and the one in your hand stays. " +
                 "On (Valheim): the spear itself flies, leaves your inventory and lands where it hits, to be picked up.", weapons);
@@ -390,6 +467,16 @@ namespace Eldenheim
             ConfigDescription Combat(string text, AcceptableValueBase range = null) =>
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim swing (1 = the weapon's own damage on a first light attack)."), balance);
+            AdrenalineCostScale = Bind(c, COMBAT, "AdrenalineCostScale", 1f,
+                Combat("Multiplies what every weapon skill costs in adrenaline (1 = Elden Ring's FP; 0 = free).", new AcceptableValueRange<float>(0f, 2f)), balance);
+            AdrenalineCostScale.SettingChanged += (_, __) =>
+            {
+                float tenths = UnityEngine.Mathf.Round(AdrenalineCostScale.Value * 10f) / 10f;
+                if (tenths != AdrenalineCostScale.Value)
+                {
+                    AdrenalineCostScale.Value = tenths;
+                }
+            };
             GuardBlowPercent = Bind(c, COMBAT, "GuardBlowPercent", 85,
                 Combat("A blocked blow that alone fills at least this percent of Valheim's block meter, without filling it, throws the " +
                        "player back in Elden Ring's back roll. A full meter is a guard break instead, so 100 = never.",

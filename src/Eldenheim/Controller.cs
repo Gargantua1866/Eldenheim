@@ -331,7 +331,10 @@ namespace Eldenheim
         private static string ClassOf(ItemDrop.ItemData item, bool twoHanded, bool dual) =>
             // Valheim files torches under clubs; ER has its own torch moveset.
             item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch ? "Torch"
-            : MovesetKey(item, twoHanded, dual) is string key ? Settings.ClassFor(key) : null;
+            : MovesetKey(item, twoHanded, dual) is string key
+                ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ErClasses.Contains(own)
+                    ? Settings.DataClass(own) : Settings.ClassFor(key))
+                : null;
 
         /// <summary>The F1 Movesets (and Weapon Skills) entry for a Valheim weapon, or null (torches, tools...).</summary>
         private static string MovesetKey(ItemDrop.ItemData item, bool twoHanded, bool dual)
@@ -3368,7 +3371,7 @@ namespace Eldenheim
                 case AttackKind.SkillStance: cost = fp[1]; break;
                 default: cost = SimPlayer.ChainPart(id) > 1 && fp[3] >= 0f ? fp[3] : fp[1]; break;
             }
-            return Mathf.Max(cost, 0f);
+            return Mathf.Max(cost, 0f) * Settings.AdrenalineCostScale.Value;
         }
 
         /// <summary>
@@ -3390,7 +3393,9 @@ namespace Eldenheim
                 return bare ? ErData.SkillIndex("Kick") : -1;
             }
             string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
-            string choice = key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill;
+            // The item's own (PerWeaponSkills), else its type's.
+            string choice = (Settings.PerWeaponSkills.Value ? Settings.ItemChoice(item, Settings.ItemSkill) : null)
+                            ?? (key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill);
             if (choice == Settings.NoSkill)
             {
                 // As Elden Ring's No Skill: the armament in the other hand's skill, if it has one.
@@ -3403,6 +3408,13 @@ namespace Eldenheim
             }
             int weapon = MovesetClass(item) is string name ? Weapon(name) : -1;
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
+        }
+
+        /// <summary>The skill a weapon would play (its own, its type's, or its other hand's for No Skill), or null.</summary>
+        public string SkillNameFor(ItemDrop.ItemData item)
+        {
+            int skill = SkillFor(item);
+            return skill >= 0 && skill < ErData.Skills.Length ? ErData.Skills[skill].Name : null;
         }
 
         /// <summary>The held weapon (the main hand's, the left when it alone is held two-handed); null for bare hands.</summary>

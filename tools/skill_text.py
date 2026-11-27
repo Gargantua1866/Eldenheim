@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sandbox" / "tools"))
 import erfmt  # noqa: E402
+import param  # noqa: E402
 import paths  # noqa: E402
 import unpack_game_files as unpack  # noqa: E402
 from extract import SKILL_ROWS  # noqa: E402
@@ -22,6 +23,8 @@ from extract import SKILL_ROWS  # noqa: E402
 OUT = ROOT / "build" / "skill_text.txt"
 BINDER = "msg/engus/item_dlc02.msgbnd.dcx"
 # Where Eldenheim's skill does more than Elden Ring's text says (the Stamp plays both Stamps).
+# The row whose Ash of War gives a skill its place (the War Sickle's Loretta's Slash is row 1165, its Ash of War's 118).
+ORDER_ROW = {"Loretta's Slash": 118}
 REWORD = {"Stamp": [("that prevents recoil from most enemy attacks.", "that briefly reduces damage taken by 40%."),
                     ("Follow up with a strong attack for a sweeping strike.",
                      "Follow up with a normal attack for a sweeping strike, or a strong attack for an upward cut.")]}
@@ -68,8 +71,17 @@ def main():
             captions.update({k: v for k, v in fmg(content).items() if v and v.strip()})
         elif base.startswith("ArtsName"):
             names.update({v: k for k, v in fmg(content).items() if v})
+    # In Elden Ring's own order: its Ashes of War's (EquipParamGem's sortId, the i32 at 40, beside the skill's row
+    # at 24; the wheel lists them so). Loretta's Slash is its Ash of War's row 118; one without any goes last.
+    gems = param.rows("EquipParamGem")
+    sort = {}
+    for gid, g in sorted(gems.items()):
+        arts = struct.unpack_from("<i", g, 24)[0]
+        if gid >= 10000 and arts not in sort:
+            sort[arts] = struct.unpack_from("<i", g, 40)[0]
+    ordered = sorted(SKILL_ROWS, key=lambda r: sort.get(ORDER_ROW.get(r[0], r[1]), 1 << 30))
     lines, missing = [], []
-    for name, row, _layout in SKILL_ROWS:
+    for name, row, _layout in ordered:
         # A unique weapon's skill has its text under another id (Loretta's Slash: row 1165, text 118): by its name.
         text = captions.get(row) or captions.get(names.get(name, -1))
         if text is None:

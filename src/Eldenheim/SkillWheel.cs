@@ -55,6 +55,9 @@ namespace Eldenheim
             GroupElement group = Object.Instantiate(RadialData.SO.GroupElement);
             group.Init(Config(), __instance, radial);
             elements.Add(group);
+            GroupElement movesets = Object.Instantiate(RadialData.SO.GroupElement);
+            movesets.Init(MovesetConfig(), __instance, radial);
+            elements.Add(movesets);
         }
 
         private static SkillGroupConfig _config;
@@ -67,7 +70,7 @@ namespace Eldenheim
             {
                 radial.OnInteractionDelay = delay => PlayerController.SetTakeInputDelay(delay);
                 radial.ShouldAnimateIn = true;
-                radial.Open(Config());
+                radial.Open(OpenMovesets ? (IRadialConfig)MovesetConfig() : Config());
             }
         }
 
@@ -105,10 +108,29 @@ namespace Eldenheim
         {
             if (i >= 0 && i < Shown.Count && Shown[i] != null)
             {
+                bool closes = Shown[i].CloseOnInteract?.Invoke() ?? true;
                 Shown[i].Interact?.Invoke();
-                Hud.instance.m_radialMenu.QueuedClose();
+                if (closes)
+                {
+                    Hud.instance.m_radialMenu.QueuedClose();
+                }
             }
         }
+
+        private static MovesetGroupConfig _movesetConfig;
+
+        private static MovesetGroupConfig MovesetConfig()
+        {
+            if (_movesetConfig == null)
+            {
+                _movesetConfig = ScriptableObject.CreateInstance<MovesetGroupConfig>();
+                _movesetConfig.GroupName = MovesetTitle;
+            }
+            return _movesetConfig;
+        }
+
+        /// <summary>Test harness: which page Open shows (false: the skills').</summary>
+        public static bool OpenMovesets;
 
         private static SkillGroupConfig Config()
         {
@@ -221,6 +243,14 @@ namespace Eldenheim
         }
 
         private static Dictionary<string, string> _texts;
+        private static Dictionary<string, int> _order;
+
+        /// <summary>A skill's place in Elden Ring's own order (skill_text.txt's lines); those it lacks after.</summary>
+        private static int Order(string skill)
+        {
+            Text(skill);
+            return _order.TryGetValue(skill, out int i) ? i : 1000;
+        }
 
         /// <summary>Elden Ring's description of each skill (skill_text.txt beside the DLL), by name.</summary>
         private static string Text(string skill)
@@ -228,6 +258,7 @@ namespace Eldenheim
             if (_texts == null)
             {
                 _texts = new Dictionary<string, string>();
+                _order = new Dictionary<string, int>();
                 string path = Path.Combine(Plugin.Dir, "skill_text.txt");
                 if (File.Exists(path))
                 {
@@ -237,6 +268,7 @@ namespace Eldenheim
                         if (tab > 0)
                         {
                             _texts[line.Substring(0, tab)] = line.Substring(tab + 1).Replace("\\n", "\n");
+                            _order[line.Substring(0, tab)] = _order.Count;
                         }
                     }
                 }
@@ -257,13 +289,16 @@ namespace Eldenheim
         {
             var info = Eldenheim.Sim.ErData.Skills[skill];
             float[] fp = info.Fp;
-            string main = Mathf.Max(fp[1], 0f).ToString("0");
+            // As spent: times AdrenalineCostScale.
+            float k = Settings.AdrenalineCostScale.Value;
+            string F(float v) => (Mathf.Max(v, 0f) * k).ToString("0.#");
+            string main = F(fp[1]);
             if (info.Stance || info.Name == "Stamp")
             {
                 float light = fp[2] >= 0f ? fp[2] : fp[3];
-                return $"{main} ( {Mathf.Max(light, 0f):0} ) ( {Mathf.Max(fp[3], 0f):0} )";
+                return $"{main} ( {F(light)} ) ( {F(fp[3])} )";
             }
-            return fp[3] >= 0f && info.Name != "Palm Blast" ? $"{main} ( {fp[3]:0} )" : main;
+            return fp[3] >= 0f && info.Name != "Palm Blast" ? $"{main} ( {F(fp[3])} )" : main;
         }
 
         private static readonly System.Action<RadialMenuElement, string> SetName =
@@ -272,7 +307,69 @@ namespace Eldenheim
             AccessTools.MethodDelegate<System.Action<RadialMenuElement, string>>(AccessTools.PropertySetter(typeof(RadialMenuElement), "Description"));
 
         /// <summary>
-        /// The page: an ItemGroupConfig so Valheim's left info box shows (it does for item pages only), with its
+        /// One element of a page: an ItemElement on a copy of the held item (its icon, unless one is given), the
+        /// label under its picture, the info box's orange title and text, equipped when chosen.
+        /// </summary>
+        private static ItemElement Entry(ItemDrop.ItemData held, string label, string title, string description, Sprite icon, bool chosen,
+                                         System.Func<bool> interact, bool closes = true)
+        {
+            ItemDrop.ItemData copy = held.Clone();
+            copy.m_equipped = chosen;
+            copy.m_durability = copy.GetMaxDurability();
+            Labels[copy] = label;
+            ItemElement el = Object.Instantiate(RadialData.SO.ItemElement);
+            el.Init(copy);
+            if (icon != null)
+            {
+                IconOf(el).sprite = icon;
+                // A third larger than an item's (its name below, IconOf's child, kept its own size).
+                IconOf(el).rectTransform.localScale = Vector3.one * IconScale;
+            }
+            SetName(el, $"<color=orange>{title}</color>");
+            SetDescription(el, description);
+            el.Interact = interact;
+            el.SecondaryInteract = null;
+            el.TryOpenSubRadial = null;
+            el.HoverMenuInteract = null;
+            el.CloseOnInteract = () => closes;
+            Shown.Add(el);
+            return el;
+        }
+
+        /// <summary>A page's first element: its per-weapon switch (F1's), the page shown again as it flips.</summary>
+        private static ItemElement Toggle(ItemDrop.ItemData held, BepInEx.Configuration.ConfigEntry<bool> setting, string what, Sprite icon, RadialBase radial)
+        {
+            bool on = setting.Value;
+            string one = what.TrimEnd('s');
+            return Entry(held, $"Per weapon: {(on ? "On" : "Off")}", $"Per-weapon {what}: {(on ? "On" : "Off")}",
+                $"On: the {one} picked here is this weapon's own (this one item: two swords of a type can differ), kept with it. " +
+                $"\"Type default\" goes back to the type's.\nOff: a pick here sets the {one} of every weapon of this type (F1's list).\n\n" +
+                $"Pick to turn it {(on ? "off" : "on")}.",
+                icon, on, () =>
+                {
+                    setting.Value = !setting.Value;
+                    Settings.MovesetVersion++;
+                    radial.Refresh();
+                    return true;
+                }, closes: false);
+        }
+
+        /// <summary>Builds a page from its elements, starting on the chosen one (not the switch).</summary>
+        private static void Construct(RadialBase radial, List<RadialMenuElement> list)
+        {
+            int start = list.FindIndex(e => e is ItemElement ie && ie.m_data != null && ie.m_data.m_equipped
+                                            && !(Labels.TryGetValue(ie.m_data, out string l) && l.StartsWith("Per weapon")));
+            if (start >= 0 && radial.StartItemIndex == -1)
+            {
+                radial.StartItemIndex = start + 1;
+            }
+            radial.ConstructRadial(list);
+        }
+
+        private const string TypeDefault = "Type default";
+
+        /// <summary>
+        /// The skills page: an ItemGroupConfig so Valheim's left info box shows (it does for item pages only), with its
         /// own elements (IRadialConfig re-implemented: Valheim calls it through the interface).
         /// </summary>
         internal class SkillGroupConfig : ItemGroupConfig, IRadialConfig
@@ -287,7 +384,8 @@ namespace Eldenheim
                 Labels.Clear();
                 Shown.Clear();
                 Controller ctl = Controller.Local;
-                ItemDrop.ItemData held = ctl?.SkillItem ?? Player.m_localPlayer?.m_unarmedWeapon?.m_itemData;
+                ItemDrop.ItemData item = ctl?.SkillItem;
+                ItemDrop.ItemData held = item ?? Player.m_localPlayer?.m_unarmedWeapon?.m_itemData;
                 if (ctl == null || held == null || RadialData.SO?.ItemElement == null || Eldenheim.Sim.ErData.Skills.Length == 0)
                 {
                     radial.ConstructRadial(list);
@@ -295,74 +393,159 @@ namespace Eldenheim
                 }
                 string key = ctl.SkillKey();
                 int classSkill = ctl.ClassSkill();
-                string choice = key != null ? Settings.SkillChoice(key) : "Kick";
+                bool perWeapon = Settings.PerWeaponSkills.Value && item != null && key != null;
+                string own = perWeapon ? Settings.ItemChoice(item, Settings.ItemSkill) : null;
+                string typeChoice = key != null ? Settings.SkillChoice(key) : "Kick";
+                string choice = key == null ? "Kick" : own ?? (perWeapon ? TypeDefault : typeChoice);
                 var choices = new List<string>();
                 if (key != null)
                 {
+                    list.Add(Toggle(held, Settings.PerWeaponSkills, "skills", Icon("_ashofwar"), radial));
+                    if (perWeapon)
+                    {
+                        choices.Add(TypeDefault);
+                    }
                     choices.Add(Settings.ClassDefaultSkill);
                     choices.Add(Settings.NoSkill);
-                    choices.AddRange(Settings.SkillNames.Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0));
+                    // In Elden Ring's own order (its Ashes of War's, skill_text.txt's), any it lacks after.
+                    choices.AddRange(Settings.SkillNames.Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0).OrderBy(Order));
                 }
                 else
                 {
                     // Bare hands always kick.
                     choices.Add("Kick");
                 }
-                int start = -1;
                 foreach (string c in choices)
                 {
-                    string skillName = c == Settings.ClassDefaultSkill ? (classSkill >= 0 ? Eldenheim.Sim.ErData.Skills[classSkill].Name : null)
-                        : c == Settings.NoSkill ? null : c;
+                    string shownAs = c == TypeDefault ? typeChoice : c;
+                    string skillName = shownAs == Settings.ClassDefaultSkill ? (classSkill >= 0 ? Eldenheim.Sim.ErData.Skills[classSkill].Name : null)
+                        : shownAs == Settings.NoSkill ? null : shownAs;
                     int skill = skillName != null ? Eldenheim.Sim.ErData.SkillIndex(skillName) : -1;
-                    ItemDrop.ItemData copy = held.Clone();
-                    copy.m_equipped = c == choice;
-                    copy.m_durability = copy.GetMaxDurability();
-                    string label = c == Settings.ClassDefaultSkill ? "Class default" : c == Settings.NoSkill ? "No Skill" : c;
-                    Labels[copy] = label;
-                    ItemElement el = Object.Instantiate(RadialData.SO.ItemElement);
-                    el.Init(copy);
-                    Sprite icon = Icon(skillName ?? "No Skill") ?? Icon("_ashofwar");
-                    if (icon != null)
-                    {
-                        IconOf(el).sprite = icon;
-                        // A third larger than an item's (its name below, IconOf's child, kept its own size).
-                        IconOf(el).rectTransform.localScale = Vector3.one * IconScale;
-                    }
-                    string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
-                    SetName(el, $"<color=orange>{title}</color>");
-                    SetDescription(el, skill >= 0
+                    string label = c == TypeDefault ? "Type default" : c == Settings.ClassDefaultSkill ? "Class default" : c == Settings.NoSkill ? "No Skill" : c;
+                    string title = c == TypeDefault ? $"Type default: {skillName ?? "No Skill"}"
+                        : c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
+                    string description = skill >= 0
                         ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>\n\n{Text(skillName)}"
                         : Text("No Skill") is string none && none.Length > 0 ? none
-                        : "This armament has no skill.\nIf the armament in the other hand has a skill, that skill will be used instead.");
+                        : "This armament has no skill.\nIf the armament in the other hand has a skill, that skill will be used instead.";
                     string pick = c;
-                    el.Interact = () =>
+                    list.Add(Entry(held, label, title, description, Icon(skillName ?? "No Skill") ?? Icon("_ashofwar"), c == choice, () =>
                     {
                         // The weapon held now: one swapped to while the page was open gets the pick.
-                        string now = Controller.Local?.SkillKey();
-                        if (now != null)
+                        Controller now = Controller.Local;
+                        string nowKey = now?.SkillKey();
+                        ItemDrop.ItemData nowItem = now?.SkillItem;
+                        if (nowKey == null)
                         {
-                            Settings.SetSkill(now, pick);
-                            Plugin.Report($"skill wheel: {now} → {pick}");
+                            return true;
+                        }
+                        if (Settings.PerWeaponSkills.Value && nowItem != null)
+                        {
+                            Settings.SetItemChoice(nowItem, Settings.ItemSkill, pick == TypeDefault ? null : pick);
+                            Plugin.Report($"skill wheel: {nowItem.m_shared.m_name} -> {pick}");
+                        }
+                        else if (pick != TypeDefault)
+                        {
+                            Settings.SetSkill(nowKey, pick);
+                            Plugin.Report($"skill wheel: {nowKey} -> {pick}");
                         }
                         return true;
-                    };
-                    el.SecondaryInteract = null;
-                    el.TryOpenSubRadial = null;
-                    el.HoverMenuInteract = null;
-                    el.CloseOnInteract = () => true;
-                    if (copy.m_equipped)
-                    {
-                        start = list.Count;
-                    }
-                    list.Add(el);
-                    Shown.Add(el);
+                    }));
                 }
-                if (start >= 0 && radial.StartItemIndex == -1)
-                {
-                    radial.StartItemIndex = start + 1;
-                }
-                radial.ConstructRadial(list);
+                Construct(radial, list);
             }
+        }
+
+        /// <summary>
+        /// The Eldenheim page: every moveset (F1's Movesets list, in its order, without its headings) for the held
+        /// weapon; picked, the weapon plays it. Its picture is Eldenheim's own (eldenheim_wheel.png beside the DLL).
+        /// </summary>
+        internal class MovesetGroupConfig : ItemGroupConfig, IRadialConfig
+        {
+            string IRadialConfig.LocalizedName => MovesetTitle;
+
+            Sprite IRadialConfig.Sprite => PluginIcon("eldenheim_wheel.png");
+
+            void IRadialConfig.InitRadialConfig(RadialBase radial)
+            {
+                var list = new List<RadialMenuElement>();
+                Labels.Clear();
+                Shown.Clear();
+                Controller ctl = Controller.Local;
+                ItemDrop.ItemData item = ctl?.SkillItem;
+                ItemDrop.ItemData held = item ?? Player.m_localPlayer?.m_unarmedWeapon?.m_itemData;
+                string key = item != null ? ctl?.SkillKey() : "BareHands";
+                if (ctl == null || held == null || key == null || RadialData.SO?.ItemElement == null)
+                {
+                    radial.ConstructRadial(list);
+                    return;
+                }
+                bool perWeapon = Settings.PerWeaponMovesets.Value && item != null;
+                if (item != null)
+                {
+                    list.Add(Toggle(held, Settings.PerWeaponMovesets, "movesets", PluginIcon("eldenheim_wheel.png"), radial));
+                }
+                string typeChoice = Settings.MovesetChoice(key);
+                string choice = (perWeapon ? Settings.ItemChoice(item, Settings.ItemMoveset) : null) ?? (perWeapon ? TypeDefault : typeChoice);
+                var choices = new List<string>();
+                if (perWeapon)
+                {
+                    choices.Add(TypeDefault);
+                }
+                choices.AddRange(Settings.ErClasses);
+                foreach (string c in choices)
+                {
+                    string label = c == TypeDefault ? "Type default" : c;
+                    string title = c == TypeDefault ? $"Type default: {typeChoice}" : c;
+                    string pick = c;
+                    list.Add(Entry(held, label, title, Settings.MovesetDescription(c == TypeDefault ? typeChoice : c), null, c == choice, () =>
+                    {
+                        Controller now = Controller.Local;
+                        ItemDrop.ItemData nowItem = now?.SkillItem;
+                        string nowKey = nowItem != null ? now?.SkillKey() : "BareHands";
+                        if (nowKey == null)
+                        {
+                            return true;
+                        }
+                        if (Settings.PerWeaponMovesets.Value && nowItem != null)
+                        {
+                            Settings.SetItemChoice(nowItem, Settings.ItemMoveset, pick == TypeDefault ? null : pick);
+                            Plugin.Report($"moveset wheel: {nowItem.m_shared.m_name} -> {pick}");
+                        }
+                        else if (pick != TypeDefault)
+                        {
+                            Settings.SetMoveset(nowKey, pick);
+                            Plugin.Report($"moveset wheel: {nowKey} -> {pick}");
+                        }
+                        return true;
+                    }));
+                }
+                Construct(radial, list);
+            }
+        }
+
+        private const string MovesetTitle = "Eldenheim";
+
+        private static readonly Dictionary<string, Sprite> PluginIcons = new Dictionary<string, Sprite>();
+
+        /// <summary>A picture shipped beside the DLL, as a sprite (null without it).</summary>
+        private static Sprite PluginIcon(string file)
+        {
+            if (!PluginIcons.TryGetValue(file, out Sprite sprite))
+            {
+                string path = Path.Combine(Plugin.Dir, file);
+                if (File.Exists(path))
+                {
+                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    if (LoadImage(tex, File.ReadAllBytes(path), false))
+                    {
+                        tex.wrapMode = TextureWrapMode.Clamp;
+                        sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                    }
+                }
+                PluginIcons[file] = sprite;
+            }
+            return sprite;
         }
     }
 }

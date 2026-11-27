@@ -38,6 +38,7 @@ namespace Eldenheim
             Patches.Apply(harmony);
             Hands.Apply(harmony);
             SkillWheel.Apply(harmony);
+            WeaponTooltip.Apply(harmony);
             BalanceSync.Apply(harmony, Config);
             InputDrawer.PatchDropdowns(harmony);
             Report($"loaded {Info.Metadata.Version}");

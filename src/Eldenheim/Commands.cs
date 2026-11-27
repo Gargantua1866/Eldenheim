@@ -443,7 +443,25 @@ namespace Eldenheim
                     break;
                 case "skillwheel":
                     // skillwheel: open the radial wheel's Weapon Skill page.
+                    SkillWheel.OpenMovesets = false;
                     SkillWheel.Open();
+                    break;
+                case "movesetwheel":
+                    // movesetwheel: open the radial wheel's Eldenheim (movesets) page.
+                    SkillWheel.OpenMovesets = true;
+                    SkillWheel.Open();
+                    break;
+                case "weaponinfo":
+                    // weaponinfo [show]: the held weapon's tooltip text (and, with show, drawn on screen for a shot).
+                    {
+                        ItemDrop.ItemData held = Controller.Local?.SkillItem;
+                        string tip = held != null ? Localization.instance.Localize(WeaponTooltip.Text(held)) : "(bare hands)";
+                        Plugin.Report("weaponinfo: " + tip.Replace("\n", " | "));
+                        if (a.Length > 1 && a[1] == "show")
+                        {
+                            WeaponTooltip.Show(tip);
+                        }
+                    }
                     break;
                 case "wheelhover":
                     // wheelhover N: hover the open page's element N (its info box shows).

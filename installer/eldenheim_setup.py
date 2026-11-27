@@ -31,7 +31,7 @@ BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 PAYLOAD = BUNDLE / "payload" if getattr(sys, "frozen", False) else BUNDLE
 PLUGIN = BUNDLE / "payload" / "plugin" if getattr(sys, "frozen", False) else BUNDLE / "build" / "installer" / "plugin"
 WORK = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "EldenheimSetup" / "work"
-PLUGIN_FILES = ["Eldenheim.dll", "Eldenheim.Sim.dll", "manifest.json", "icon.png", "README.md"]
+PLUGIN_FILES = ["Eldenheim.dll", "Eldenheim.Sim.dll", "manifest.json", "icon.png", "eldenheim_wheel.png", "README.md"]
 DATA_FILES = ["eldenheim_data.bin", "eldenheim_anims_all.bin", "skill_text.txt"]
 
 
