@@ -153,12 +153,18 @@ namespace Eldenheim
                 {
                     if (s.Skill == skill && s.Part == p.Act.Id.Kind && from < s.Frame && f >= s.Frame)
                     {
+                        // The weapon glows violet as it goes into the ground, with that sound.
+                        if (s.Id == 440070 || s.Id == 440630)
+                        {
+                            _purpleUntil = Time.time + PurpleGlowFor;
+                        }
                         ErSounds.PlayEffect(who, s.Id, 0f, s.Keep);
                     }
                 }
             }
             Smoke(bracing);
-            Glow(GlowStrength(p, skill, full, fresh, boost), right, left);
+            float glow = GlowStrength(p, skill, full, fresh, boost);
+            Glow(Time.time < _purpleUntil ? 1f : glow, right, left, Time.time < _purpleUntil ? PurpleGlow : WhiteGlow);
             Phantom(p, skill, full, f, from, right, shoot);
         }
 
@@ -241,7 +247,7 @@ namespace Eldenheim
                     // the quick one smaller.
                     bool charged = p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak;
                     Vector3 palm = right != null && right.Valid ? right.B : _body.position + Vector3.up * 1.2f + _body.forward * 0.3f;
-                    Shockwave.Make(palm + _body.forward * 1f, charged ? 2.4f : 1.3f, new Color(2.8f, 2f, 0.6f, 0.3f));
+                    Shockwave.Make(palm + _body.forward * (charged ? 1.5f : 1f), charged ? 2.4f : 1.3f, new Color(2.8f, 2f, 0.6f, 0.3f));
                     break;
             }
         }
@@ -482,7 +488,13 @@ namespace Eldenheim
         /// Glitter along the blade and a light, both on the held item itself (in its space, so nothing trails
         /// behind as it swings), laid along the blade's line as the tracking last measured it.
         /// </summary>
-        private void Glow(float strength, Combat.Blade right, Combat.Blade left)
+        private static readonly Color WhiteGlow = new Color(1.6f, 1.65f, 1.8f, 0.9f), PurpleGlow = new Color(1.3f, 0.45f, 2.1f, 0.95f);
+        /// <summary>Gravitas' and Waves of Darkness' violet on the weapon, from their plunge's sound, this long (s). ESTIMATED.</summary>
+        private const float PurpleGlowFor = 1.2f;
+        private float _purpleUntil;
+        private Color _glowTint;
+
+        private void Glow(float strength, Combat.Blade right, Combat.Blade left, Color tint)
         {
             Combat.Blade b = right != null && right.Valid && right.Instance != null ? right : left != null && left.Valid && left.Instance != null ? left : null;
             if (_glowPs == null && strength <= 0f)
@@ -490,7 +502,7 @@ namespace Eldenheim
                 return;
             }
             bool on = strength > 0f && b != null;
-            if (_glowPs != null && (_glowOn != (on ? b.Instance : _glowOn) || _glowPs.transform.parent == null))
+            if (_glowPs != null && (_glowOn != (on ? b.Instance : _glowOn) || _glowPs.transform.parent == null || on && tint != _glowTint))
             {
                 Object.Destroy(_glowPs.gameObject);
                 _glowPs = null;
@@ -502,14 +514,15 @@ namespace Eldenheim
                     return;
                 }
                 _glowOn = b.Instance;
-                _glowPs = Particles(b.Instance.transform, "EldenheimBladeGlow", new Color(1.6f, 1.65f, 1.8f, 0.9f), 0.16f, 0.35f, 0.03f, world: false);
+                _glowTint = tint;
+                _glowPs = Particles(b.Instance.transform, "EldenheimBladeGlow", tint, 0.16f, 0.35f, 0.03f, world: false);
                 ParticleSystem.ShapeModule shape = _glowPs.shape;
                 shape.shapeType = ParticleSystemShapeType.SingleSidedEdge;
                 shape.radius = 0.5f;
                 _glowLight = new GameObject("EldenheimBladeLight").AddComponent<Light>();
                 _glowLight.transform.SetParent(_glowPs.transform, false);
                 _glowLight.type = LightType.Point;
-                _glowLight.color = new Color(0.9f, 0.95f, 1f);
+                _glowLight.color = new Color(tint.r, tint.g, tint.b) / Mathf.Max(tint.r, tint.g, tint.b);
                 _glowLight.range = 2.5f;
             }
             ParticleSystem.EmissionModule emission = _glowPs.emission;
@@ -583,7 +596,7 @@ namespace Eldenheim
             def.MotionAt(Mathf.Min(_phantomF, def.Total), out float side, out _, out float forward);
             _phantomPos = _phantomOrigin + _phantomRot * new Vector3(-side * _phantomTravel, 0f, forward * _phantomTravel + _phantomAhead);
             float alpha = Mathf.Clamp01((Time.time - _phantomAt) / 0.15f) * Mathf.Clamp01((def.Total - 8f - _phantomF) / 12f);
-            _phantomMat.color = new Color(1.05f, 1.1f, 1.2f, 0.26f * alpha);
+            _phantomMat.color = new Color(1.05f, 1.1f, 1.2f, 0.18f * alpha);
 
             // Its blows: the part's own windows, PhantomLead frames sooner, along the copy's weapon.
             Hit[] hits = def.Hits;
@@ -750,6 +763,15 @@ namespace Eldenheim
             }
             _phantomPos = _phantomOrigin + _phantomRot * Vector3.forward * _phantomAhead;
             _ribbon = new GameObject("EldenheimPhantomTrail").AddComponent<Ribbon>();
+            // A wake of white motes off its body as it goes, as Vacuum Slice's.
+            Transform body = _hips != null && _copyOf.TryGetValue(_hips, out Transform hips) && hips != null ? hips : copy.transform;
+            ParticleSystem wake = Particles(body, "EldenheimPhantomWake", new Color(1.4f, 1.5f, 1.7f, 0.5f), 0.12f, 0.45f, 0.1f);
+            ParticleSystem.ShapeModule wakeShape = wake.shape;
+            wakeShape.shapeType = ParticleSystemShapeType.Sphere;
+            wakeShape.radius = 0.35f;
+            ParticleSystem.EmissionModule wakeRate = wake.emission;
+            wakeRate.rateOverDistance = 30f;
+            wakeRate.rateOverTime = 20f;
             LateUpdate();
         }
 
@@ -817,7 +839,10 @@ namespace Eldenheim
     /// <summary>A swing's trail drawn by hand: a strip between a blade's base and tip at each frame, fading over 0.25 s.</summary>
     public class Ribbon : MonoBehaviour
     {
-        private const float Life = 0.25f;
+        /// <summary>How long a point lasts (s).</summary>
+        public float Life = 0.25f;
+        /// <summary>Even: as bright at both edges (a shot's wake); else fading to nothing at A (a blade's, from the hand).</summary>
+        public bool Even;
         private readonly List<(Vector3 A, Vector3 B, float At)> _points = new List<(Vector3, Vector3, float)>();
         private Mesh _mesh;
         private Material _mat;
@@ -866,7 +891,7 @@ namespace Eldenheim
                 float a = 1f - (Time.time - _points[i].At) / Life;
                 v.Add(_points[i].A);
                 v.Add(_points[i].B);
-                col.Add(new Color(1f, 1f, 1f, 0f));
+                col.Add(new Color(1f, 1f, 1f, Even ? a : 0f));
                 col.Add(new Color(1f, 1f, 1f, a));
                 if (i > 0)
                 {
@@ -1036,6 +1061,11 @@ namespace Eldenheim
         private static readonly int Targets = LayerMask.GetMask("character", "character_net", "character_ghost", "hitbox", "character_noenv", "piece");
         private ParticleSystem _wake;
         private float _age;
+        /// <summary>Goes on through what it strikes (Vacuum Slice); else ends at the first (Storm Blade).</summary>
+        private bool _pierce = true;
+        /// <summary>Vacuum Slice's wake: a swing trail as tall as the crescent, its half-height this.</summary>
+        private Ribbon _ribbon;
+        private float _ribbonHalf;
 
         private static Shot Make(string name, Vector3 at, Vector3 dir, float speed, float range, float radius, System.Func<Collider, Vector3, bool> strike)
         {
@@ -1063,6 +1093,7 @@ namespace Eldenheim
         public static void Wind(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike)
         {
             Shot s = Make("EldenheimStormBladeShot", at, dir, 16f, 14f, 0.8f, strike);
+            s._pierce = false;
             if (!_windLooked && ZNetScene.instance != null)
             {
                 _windLooked = true;
@@ -1134,6 +1165,10 @@ namespace Eldenheim
             MeshRenderer r = blade.AddComponent<MeshRenderer>();
             r.sharedMaterial = SkillFx.Unlit(new Color(2.6f, 2.7f, 2.9f, 1f), false);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            s._ribbon = new GameObject("EldenheimVacuumSliceTrail").AddComponent<Ribbon>();
+            s._ribbon.Even = true;
+            s._ribbon.Life = 0.22f;
+            s._ribbonHalf = 0.95f;
             s._wake = SkillFx.Particles(roll, "Wake", new Color(1f, 1f, 1f, 0.8f), 0.05f, 0.3f, 0.1f);
             ParticleSystem.ShapeModule shape = s._wake.shape;
             shape.shapeType = ParticleSystemShapeType.SingleSidedEdge;
@@ -1217,6 +1252,11 @@ namespace Eldenheim
                     {
                         _struck.Add(go);
                         _strike(Overlap[i], to);
+                        if (!_pierce)
+                        {
+                            _range = 0f;
+                            break;
+                        }
                     }
                 }
             }
@@ -1225,9 +1265,16 @@ namespace Eldenheim
             RaycastHit wall = default;
             bool blocked = _age > 0.1f && Physics.Linecast(from, to, out wall, Solid, QueryTriggerInteraction.Ignore);
             transform.position = blocked ? wall.point : to;
+            _ribbon?.Add(transform.position - Vector3.up * _ribbonHalf, transform.position + Vector3.up * _ribbonHalf);
             if (_range <= 0f || blocked)
             {
+                // Long enough for what's in the air to fade out by itself (the wind's motes live over a second).
                 _gone = 1f;
+                foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>())
+                {
+                    _gone = Mathf.Max(_gone, ps.main.startLifetime.constantMax * ps.main.startLifetimeMultiplier + 0.2f);
+                }
+                _ribbon?.DieAfter(_ribbon.Life);
                 foreach (Renderer r in GetComponentsInChildren<Renderer>())
                 {
                     if (!(r is ParticleSystemRenderer))

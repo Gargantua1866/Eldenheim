@@ -299,7 +299,7 @@ namespace Eldenheim.Anim
         }
 
         /// <summary>The blend for a part carried on mid-way (seconds). ESTIMATED.</summary>
-        private const float CarryBlend = 0.25f;
+        private const float CarryBlend = 0.3f;
 
         private static float Frac(float x) => x - Mathf.Floor(x);
 

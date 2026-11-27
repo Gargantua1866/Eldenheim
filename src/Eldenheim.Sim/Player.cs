@@ -226,6 +226,8 @@ namespace Eldenheim.Sim
         /// stick held runs straight on at the speed it came down with (sprinting on if sprint is held) instead of the landing.
         /// </summary>
         public bool BetterJumping;
+        /// <summary>Eldenheim: a running or sprinting landing let go of stops at its move-cancel frame (it slid on to its end).</summary>
+        public bool ShortRunLandings;
         /// <summary>Sprint speed and jump height multipliers (the host's skills).</summary>
         public float SprintScale = 1f, JumpScale = 1f;
         /// <summary>Eldenheim: how high (m) every jump takes the feet, as the host's own jump; sets JumpScale per jump. 0: JumpScale as given.</summary>
@@ -1001,7 +1003,7 @@ namespace Eldenheim.Sim
         }
 
         /// <summary>The frame by which a tap skill (Palm Blast) still held charges instead (ER: held past its press). ESTIMATED.</summary>
-        public const float HoldFrame = 8f;
+        public const float HoldFrame = 4f;
 
         private bool DoAct(Act a, Input inp, ILevel level, Vec3? target)
         {
@@ -1250,7 +1252,7 @@ namespace Eldenheim.Sim
             }
             else if (a.F >= def.Total
                      // A running landing let go of ends at its move-cancel frame (it ran on, sliding, to its end).
-                     || !hasWish && a.F >= def.CancelMove && (a.Id == ActionId.LandSprint || a.Id == ActionId.LandRun))
+                     || ShortRunLandings && !hasWish && a.F >= def.CancelMove && (a.Id == ActionId.LandSprint || a.Id == ActionId.LandRun))
             {
                 State = StateKind.Ground;
                 Speed = 0f;

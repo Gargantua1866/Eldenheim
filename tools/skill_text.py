@@ -22,7 +22,8 @@ from extract import SKILL_ROWS  # noqa: E402
 OUT = ROOT / "build" / "skill_text.txt"
 BINDER = "msg/engus/item_dlc02.msgbnd.dcx"
 # Where Eldenheim's skill does more than Elden Ring's text says (the Stamp plays both Stamps).
-REWORD = {"Stamp": [("Follow up with a strong attack for a sweeping strike.",
+REWORD = {"Stamp": [("that prevents recoil from most enemy attacks.", "that briefly reduces damage taken by 40%."),
+                    ("Follow up with a strong attack for a sweeping strike.",
                      "Follow up with a normal attack for a sweeping strike, or a strong attack for an upward cut.")]}
 
 

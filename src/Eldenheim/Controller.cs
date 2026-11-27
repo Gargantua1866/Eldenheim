@@ -1787,18 +1787,35 @@ namespace Eldenheim
                 Destroy(child.gameObject);
             }
             _wind.transform.localPosition = new Vector3(0f, 0.15f, 0f);
-            _windPs = _wind.GetComponents<ParticleSystem>();
+            // The ring turns about the player (its own space: in world space its motes orbited the points they rose
+            // at, and the ring went askew as the player moved and turned); a fainter copy beside it leaves its motes
+            // where they rose, not turning, a trail that runs into the ring left behind (LeaveWind).
+            GameObject trail = Instantiate(_wind, _wind.transform, false);
+            trail.name = "EldenheimSkillWindTrail";
+            foreach (Transform child in trail.transform)
+            {
+                // (The prefab's own children, still there: Destroy above takes effect at the frame's end.)
+                Destroy(child.gameObject);
+            }
+            trail.transform.localPosition = Vector3.zero;
+            trail.transform.localRotation = Quaternion.identity;
+            trail.transform.localScale = Vector3.one;
+            _windPs = _wind.GetComponents<ParticleSystem>().Concat(trail.GetComponents<ParticleSystem>()).ToArray();
             foreach (ParticleSystem ps in _windPs)
             {
+                bool trailing = ps.gameObject == trail;
                 ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 ParticleSystem.MainModule main = ps.main;
                 main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 main.loop = true;
-                // Left where they rose as the player moves on, a little longer: a trail that runs into the copy left
-                // behind (LeaveWind) instead of a ring sliding off it.
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.startLifetimeMultiplier *= 0.6f;
-                main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.2f);
+                main.simulationSpace = trailing ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
+                main.startLifetimeMultiplier *= trailing ? 0.5f : 0.4f;
+                main.startColor = new Color(0.86f, 0.88f, 0.92f, trailing ? 0.12f : 0.2f);
+                if (trailing)
+                {
+                    ParticleSystem.VelocityOverLifetimeModule orbit = ps.velocityOverLifetime;
+                    orbit.enabled = false;
+                }
             }
         }
 
@@ -2695,6 +2712,7 @@ namespace Eldenheim
             }
             Sim.EmptyHandGuards = Settings.EmptyHandGuard.Value;
             Sim.BetterJumping = Settings.BetterJumping.Value;
+            Sim.ShortRunLandings = true;
             Sim.InstantSprint = Settings.SeparateSprint.Value;
             // Paired weapons work as claws do: light attacks (their power-stance
             // set), guard on the guard button.

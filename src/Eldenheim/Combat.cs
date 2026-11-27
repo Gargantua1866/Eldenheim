@@ -1822,6 +1822,12 @@ namespace Eldenheim
             {
                 if (on)
                 {
+                    // Its own colours, or the skill's (Loretta's Slash: blue, as the rest of the trail).
+                    if (!OwnColours.TryGetValue(tip, out Color[] tipOwn))
+                    {
+                        OwnColours[tip] = tipOwn = TrailColours(tip);
+                    }
+                    TrailColours(tip) = tint.HasValue ? Tinted(tipOwn, tint.Value) : tipOwn;
                     ((System.Collections.IList)TrailPoints.GetValue(tip)).Clear();
                     ((System.Collections.IList)TrailSmoothed.GetValue(tip)).Clear();
                 }
