@@ -45,6 +45,7 @@ namespace Eldenheim
             Try(h, typeof(Attack), "AddHitPoint", prefix: nameof(AttackHitPoint));
             Try(h, typeof(MeleeWeaponTrail), nameof(MeleeWeaponTrail.CustomFixedUpdate), prefix: nameof(TrailStep));
             Try(h, typeof(Player), nameof(Player.GetMaxAdrenaline), postfix: nameof(MaxAdrenaline));
+            Try(h, typeof(Hud), "UpdateAdrenaline", postfix: nameof(AdrenalineFlash));
             Try(h, typeof(Player), nameof(Player.AddAdrenaline), prefix: nameof(AdrenalineBefore), postfix: nameof(AdrenalineAfter));
             Try(h, typeof(Character), "UpdateGroundContact", prefix: nameof(GroundContact));
             Try(h, typeof(Character), nameof(Character.CustomFixedUpdate), postfix: nameof(LaunchStep));
@@ -387,6 +388,55 @@ namespace Eldenheim
             {
                 __result = 50f;
             }
+        }
+
+        private static float _shortAt = -10f;
+        private const float ShortFlash = 0.7f;
+        private static readonly System.Collections.Generic.Dictionary<UnityEngine.UI.Image, Color> BarColours = new System.Collections.Generic.Dictionary<UnityEngine.UI.Image, Color>();
+
+        /// <summary>A skill played without enough adrenaline: the bar shows (even empty) and flashes red.</summary>
+        public static void AdrenalineShort() => _shortAt = Time.time;
+
+        private static void AdrenalineFlash(Hud __instance)
+        {
+            float t = Time.time - _shortAt;
+            bool on = t < ShortFlash;
+            if (!on && BarColours.Count == 0 || __instance.m_adrenalineBarRoot == null)
+            {
+                return;
+            }
+            if (on)
+            {
+                __instance.m_adrenalineAnimator.SetBool("Visible", true);
+                // (Empty, Valheim leaves the bar as it last drew it: its number and fill from before.)
+                Player me = Player.m_localPlayer;
+                if (me != null && me.GetAdrenaline() <= 0f)
+                {
+                    __instance.m_adrenalineText.text = "0";
+                    __instance.m_adrenalineBarFast.SetValue(0f);
+                    __instance.m_adrenalineBarSlow.SetValue(0f);
+                }
+                foreach (var image in __instance.m_adrenalineBarRoot.GetComponentsInChildren<UnityEngine.UI.Image>())
+                {
+                    if (!BarColours.ContainsKey(image))
+                    {
+                        BarColours[image] = image.color;
+                    }
+                    // Two pulses to red and back.
+                    float k = Mathf.Abs(Mathf.Sin(t / ShortFlash * Mathf.PI * 2f));
+                    Color was = BarColours[image];
+                    image.color = Color.Lerp(was, new Color(1f, 0.1f, 0.05f, Mathf.Max(was.a, 0.8f)), k);
+                }
+                return;
+            }
+            foreach (var kv in BarColours)
+            {
+                if (kv.Key != null)
+                {
+                    kv.Key.color = kv.Value;
+                }
+            }
+            BarColours.Clear();
         }
 
         // The combat log's adrenaline column: what each AddAdrenaline changed for the local player.

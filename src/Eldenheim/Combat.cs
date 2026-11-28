@@ -706,6 +706,8 @@ namespace Eldenheim
 
         /// <summary>How far Gravitas draws every enemy it strikes, against the player's facing. ESTIMATED.</summary>
         private const float GravitasPull = 3f;
+        /// <summary>Of GravitasPull, how far it draws an enemy already behind the player. ESTIMATED.</summary>
+        private const float GravitasBehind = 0.35f;
 
         private bool Strike(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, Collider collider, Vector3 bladeMid, float stop, List<string> log,
                             Thrown thrown = null, bool slam = false, Vector3? pull = null)
@@ -817,6 +819,12 @@ namespace Eldenheim
                 // (pull: how far it draws them, and which way.)
                 Vector3 to = pull.Value;
                 to.y = 0f;
+                // Behind the player nothing stops them (those in front are drawn into the player and stop there): drawn less.
+                Vector3 off = character.transform.position - vp.transform.position;
+                if (Vector3.Dot(off, to) > 0f)
+                {
+                    to *= GravitasBehind;
+                }
                 float mass = character.GetComponent<Rigidbody>()?.mass ?? 50f;
                 float v = Mathf.Min(Mathf.Sqrt(200f * to.magnitude), 30f);
                 data.m_dir = to.normalized;
@@ -972,8 +980,8 @@ namespace Eldenheim
         /// </summary>
         public static readonly (string Skill, AttackKind Part, float Frame, float Earliest)[] FrameBullets =
         {
-            // Lightning Slash's strikes as the blade meets the ground (from frame 47, its downswing's sound), at 59 at the latest.
-            ("Lightning Slash", AttackKind.Skill1, 59f, 47f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
+            // Lightning Slash's strikes on its strike's sound (59, a moment after the blade meets the ground).
+            ("Lightning Slash", AttackKind.Skill1, 59f, 59f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
         };
 
         /// <summary>Whether a frame bullet is due this tick: its frame passed, or from its earliest the blade's tip down at the ground.</summary>
@@ -1013,12 +1021,15 @@ namespace Eldenheim
         /// <summary>The mists' cloud: this wide, its centre this far in front, lasting this long, poisoning or chilling this many times a second apart. ESTIMATED.</summary>
         public const float MistRadius = 3f, MistAhead = 3f, MistLast = 3.5f;
         public const int MistPulses = 4;
+        /// <summary>Poisonous Mist's: half the width, nearer, lingering 6 s; what it poisons stays poisoned 10 s. Chilled: slowed for this long after each pulse.</summary>
+        public const float PoisonRadius = 1.5f, PoisonAhead = 2.25f, PoisonLast = 6f, PoisonFor = 10f, ChillFor = 3f;
+        public const int PoisonPulses = 6;
         /// <summary>Each of a poison cloud's pulses adds this share of the weapon's damage (times the skill's motion value) as poison.</summary>
         private const float PoisonShare = 0.25f;
 
         // The mists' clouds: (next pulse, centre, element, poison per pulse, pulses left).
-        private readonly List<(float Next, Vector3 At, Element Elem, float Poison, int Left)> _clouds =
-            new List<(float, Vector3, Element, float, int)>();
+        private readonly List<(float Next, Vector3 At, Element Elem, float Poison, int Left, float Radius)> _clouds =
+            new List<(float, Vector3, Element, float, int, float)>();
         private readonly Collider[] _cloudOverlap = new Collider[64];
         private readonly HashSet<Character> _inCloud = new HashSet<Character>();
 
@@ -1033,7 +1044,7 @@ namespace Eldenheim
                     continue;
                 }
                 _inCloud.Clear();
-                int n = Physics.OverlapSphereNonAlloc(c.At, MistRadius, _cloudOverlap, AttackMask, QueryTriggerInteraction.Ignore);
+                int n = Physics.OverlapSphereNonAlloc(c.At, c.Radius, _cloudOverlap, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int k = 0; k < n; k++)
                 {
                     Character ch = _cloudOverlap[k].GetComponentInParent<Character>();
@@ -1047,12 +1058,14 @@ namespace Eldenheim
                     if (c.Elem == Element.Poison)
                     {
                         hit.m_damage.m_poison = c.Poison;
+                        ch.Damage(hit);
+                        Linger(ch, SEMan.s_statusEffectPoison, PoisonFor);
                     }
                     else
                     {
-                        hit.m_statusEffectHash = SEMan.s_statusEffectFrost;
+                        // (Not HitData's m_statusEffectHash: Valheim's frost then has no time of its own, 0, and never slows.)
+                        Linger(ch, SEMan.s_statusEffectFrost, ChillFor);
                     }
-                    ch.Damage(hit);
                 }
                 if (_inCloud.Count > 0)
                 {
@@ -1071,11 +1084,44 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>
+        /// A creature's poison (as its poison hit left it) or frost (added: slowest at first, easing back) to last this long from
+        /// now. Only where its owner is this client (as it is for the host's and a lone player's world).
+        /// shortcut: on another's creature the frost isn't applied and the poison keeps Valheim's own time; route an RPC if it matters.
+        /// </summary>
+        private static void Linger(Character ch, int hash, float seconds)
+        {
+            ZNetView nview = ch.GetComponent<ZNetView>();
+            SEMan seman = ch.GetSEMan();
+            if (nview == null || !nview.IsOwner() || seman == null)
+            {
+                return;
+            }
+            if (hash == SEMan.s_statusEffectFrost && ch.GetDamageModifiers().m_frost == HitData.DamageModifier.Immune)
+            {
+                return;
+            }
+            StatusEffect se = seman.GetStatusEffect(hash) ?? (hash == SEMan.s_statusEffectFrost ? seman.AddStatusEffect(hash) : null);
+            if (se == null)
+            {
+                return;
+            }
+            se.m_ttl = seconds;
+            se.ResetTime();
+            if (se is SE_Poison)
+            {
+                // Its damage left spread over the new time's ticks (each a second).
+                var t = Traverse.Create(se);
+                float left = t.Field("m_damageLeft").GetValue<float>();
+                t.Field("m_damagePerHit").SetValue(left / Mathf.Max(1f, Mathf.Floor(seconds)));
+            }
+        }
+
         /// <summary>Lightning Slash's strike: on the ground under the blade's tip (or 1.5 m ahead).</summary>
         public static Vector3 LightningAt(Transform body, Blade blade) =>
             GroundAt(blade != null && blade.Valid ? blade.B : body.position + body.forward * 1.5f);
 
-        public static Vector3 MistCentre(Transform body) => body.position + Vector3.up * 1f + body.forward * MistAhead;
+        public static Vector3 MistCentre(Transform body, bool poison = false) => body.position + Vector3.up * 1f + body.forward * (poison ? PoisonAhead : MistAhead);
 
         /// <summary>The pending boost (Determination 1.5, Royal Knight's Resolve 1.8), 0 for none: the weapon glows while it waits.</summary>
         public float Boosting => _boost > 1f && (_boostSerial >= 0 ? _boostSerial == _actSerial : Time.time <= _boostUntil) ? _boost : 0f;
@@ -1108,7 +1154,9 @@ namespace Eldenheim
                 // slowed by Valheim's frost) each second. The weapon is coated.
                 ItemDrop.ItemData item = Item(vp, blade);
                 float weapon = item != null ? item.GetDamage().GetTotalDamage() : 20f;
-                _clouds.Add((Time.time, MistCentre(vp.transform), SkillElement(skill), weapon * hit.Mv * PoisonShare, MistPulses));
+                bool poison = skill == "Poisonous Mist";
+                _clouds.Add((Time.time, MistCentre(vp.transform, poison), SkillElement(skill), weapon * hit.Mv * PoisonShare,
+                             poison ? PoisonPulses : MistPulses, poison ? PoisonRadius : MistRadius));
                 CoatWith(SkillElement(skill), item);
                 log.Add($"bullet: {skill} cloud at {MistCentre(vp.transform):F1}");
                 return;
@@ -1126,7 +1174,8 @@ namespace Eldenheim
                 a = b = GroundAt(blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f) + Vector3.up * 0.5f;
                 if (skill == "Gravitas")
                 {
-                    // Every enemy drawn the same way, back past the player the way they face from (towards the camera), GravitasPull far.
+                    // Every enemy drawn the same way, back past the player the way they face from (towards the camera), GravitasPull far
+                    // (Strike: less for those already behind, as those in front stop at the player).
                     pull = -vp.transform.forward * GravitasPull;
                 }
                 else

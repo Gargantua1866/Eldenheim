@@ -67,10 +67,10 @@ namespace Eldenheim
                     fallbackOf.fallbackSpriteAssets = new List<TMP_SpriteAsset>();
                 }
                 fallbackOf.fallbackSpriteAssets.Add(Asset(SpriteName, icon.texture));
-                Sprite eh = SkillWheel.PluginIcon("eldenheim_wheel.png");
+                Texture2D eh = Logo();
                 if (eh != null)
                 {
-                    fallbackOf.fallbackSpriteAssets.Add(Asset(LogoName, eh.texture));
+                    fallbackOf.fallbackSpriteAssets.Add(Asset(LogoName, eh));
                     _logo = true;
                 }
                 _ok = true;
@@ -81,6 +81,42 @@ namespace Eldenheim
                 Plugin.Report("tooltip: symbol failed: " + e.Message);
             }
             return _ok;
+        }
+
+        /// <summary>
+        /// The EH logo for the text: its picture's letters (about half its height) cropped to fill 60% of it, so they
+        /// draw a little larger at the same line height, mipmapped so they don't alias at text size.
+        /// </summary>
+        private static Texture2D Logo()
+        {
+            Sprite eh = SkillWheel.PluginIcon("eldenheim_wheel.png");
+            if (eh == null)
+            {
+                return null;
+            }
+            Texture2D src = eh.texture;
+            Color32[] px = src.GetPixels32();
+            int w = src.width, h = src.height, x0 = w, x1 = -1, y0 = h, y1 = -1;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    if (px[y * w + x].a > 8)
+                    {
+                        x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y);
+                    }
+                }
+            }
+            if (x1 < 0)
+            {
+                return src;
+            }
+            int ch = Mathf.Min(h, Mathf.CeilToInt((y1 - y0 + 1) / 0.6f)), cy = Mathf.Clamp((y0 + y1 + 1 - ch) / 2, 0, h - ch);
+            int cw = Mathf.Min(w, x1 - x0 + 1 + 4), cx = Mathf.Clamp(x0 - 2, 0, w - cw);
+            var tex = new Texture2D(cw, ch, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
+            tex.SetPixels(src.GetPixels(cx, cy, cw, ch));
+            tex.Apply(true);
+            return tex;
         }
 
         /// <summary>

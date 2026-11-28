@@ -773,7 +773,8 @@ namespace Eldenheim
                         if (ch != vp && to.magnitude < (a.Length > 1 ? F(a[1]) : 15f))
                         {
                             Vector3 look = GameCamera.instance != null ? GameCamera.instance.transform.forward : vp.transform.forward;
-                            Plugin.Report($"near: {ch.name} {to.magnitude:0.0} m at {ch.transform.position:F1} height {ch.GetHeight():0.0}, dot {Vector3.Dot(to.normalized, look):0.00}, enemy {BaseAI.IsEnemy(vp, ch)}, dead {ch.IsDead()}, layer {LayerMask.LayerToName(ch.gameObject.layer)}");
+                            Plugin.Report($"near: {ch.name} {to.magnitude:0.0} m at {ch.transform.position:F1} height {ch.GetHeight():0.0}, dot {Vector3.Dot(to.normalized, look):0.00}, enemy {BaseAI.IsEnemy(vp, ch)}, dead {ch.IsDead()}, layer {LayerMask.LayerToName(ch.gameObject.layer)}" +
+                                          $", hp {ch.GetHealth():0.0}, speed {ch.GetVelocity().magnitude:0.00}, effects {string.Join(" ", ch.GetSEMan().GetStatusEffects().Select(se => $"{se.name}:{se.GetRemaningTime():0.0}/{se.m_ttl:0.0}"))}");
                         }
                     }
                     Plugin.Report($"near: guard held? sim guarding {c.Sim?.Guarding} up {c.Sim?.GuardUp()} t {c.Sim?.GuardT} forced {(Bindings.Forced.TryGetValue("Guard", out bool g) && g)}");

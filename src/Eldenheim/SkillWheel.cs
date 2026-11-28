@@ -58,6 +58,16 @@ namespace Eldenheim
             GroupElement movesets = Object.Instantiate(RadialData.SO.GroupElement);
             movesets.Init(MovesetConfig(), __instance, radial);
             elements.Add(movesets);
+            // The winged sword a little smaller; the EH a little lower (its letters sat high in the ring).
+            if (IconOf(group) is UnityEngine.UI.Image sword)
+            {
+                sword.rectTransform.localScale *= 0.9f;
+            }
+            if (IconOf(movesets) is UnityEngine.UI.Image eh)
+            {
+                float h = eh.rectTransform.rect.height;
+                eh.rectTransform.anchoredPosition += new Vector2(0f, -0.07f * (h > 1f ? h : 64f));
+            }
         }
 
         private static SkillGroupConfig _config;

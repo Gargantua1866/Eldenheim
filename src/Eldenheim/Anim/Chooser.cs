@@ -427,8 +427,7 @@ namespace Eldenheim.Anim
                     _stanceDir = Mathf.Abs(along) >= Mathf.Abs(across) ? (along < 0f ? 1u : 0u) : (across < 0f ? 3u : 2u);
                     _stancePhase += p.StanceWalk.Length() / ErData.WALK_SPEED * Consts.ANIM_FPS * dt;
                 }
-                // (Walking forward, the legs keep mostly to the way the body walks: turned with the stance's hips they stepped off at its angle.)
-                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase, keepPelvis: true, follow: _stanceDir == 0u ? ForwardFollow : 1f);
+                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase, keepPelvis: true);
             }
             if (p.SwapState is Swap swap)
             {
@@ -578,10 +577,7 @@ namespace Eldenheim.Anim
         /// as far as the stance's hips are turned from the walk's. With the walk's pelvis under the stance's spine,
         /// the waist twisted (Square Off, Unsheathe: their hips turn well aside) and worn armour bent with it.
         /// </summary>
-        /// <summary>A held stance's forward walk turns its legs this much of the way with the stance's hips.</summary>
-        private const float ForwardFollow = 0.2f;
-
-        private void LegsOverlay(string name, float time, float weight, float? frame = null, bool keepPelvis = false, float follow = 1f)
+        private void LegsOverlay(string name, float time, float weight, float? frame = null, bool keepPelvis = false)
         {
             if (weight <= 0f)
             {
@@ -614,7 +610,6 @@ namespace Eldenheim.Anim
                 walkFwd.y = stanceFwd.y = 0f;
                 Quaternion turn = walkFwd.sqrMagnitude > 1e-6f && stanceFwd.sqrMagnitude > 1e-6f
                     ? Quaternion.FromToRotation(walkFwd.normalized, stanceFwd.normalized) : Quaternion.identity;
-                turn = Quaternion.Slerp(Quaternion.identity, turn, follow);
                 Vector3 walkHips = _layer.Pos[pelvis], stanceHips = Shown.Pos[pelvis];
                 foreach (int b in _legs)
                 {

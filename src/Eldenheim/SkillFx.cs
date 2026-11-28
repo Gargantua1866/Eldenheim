@@ -107,8 +107,9 @@ namespace Eldenheim
             ("Storm Assault", AttackKind.Skill1, 20f, 440181, 1f), ("Storm Assault", AttackKind.Skill1, 53f, 440182, 2.2f),
             ("Storm Assault", AttackKind.Skill1, 53f, 440183, 2.4f),
             // Palm Blast: the quick one's push and blast; held, the charge rising to its blast.
-            ("Palm Blast", AttackKind.Skill1, 0f, 451100, 0.9f), ("Palm Blast", AttackKind.Skill1, 16f, 451103, 2.5f),
-            ("Palm Blast", AttackKind.SkillHeavy, 9f, 451100, 2.1f), ("Palm Blast", AttackKind.SkillHeavy, 69f, 451101, 2.5f),
+            // (A quarter smaller than they were: 0.9, 2.5, 2.1, 2.5.)
+            ("Palm Blast", AttackKind.Skill1, 0f, 451100, 0.68f), ("Palm Blast", AttackKind.Skill1, 16f, 451103, 1.9f),
+            ("Palm Blast", AttackKind.SkillHeavy, 9f, 451100, 1.6f), ("Palm Blast", AttackKind.SkillHeavy, 69f, 451101, 1.9f),
         };
 
         /// <summary>
@@ -163,6 +164,7 @@ namespace Eldenheim
                         && from < hits[i].From - 8f && f >= hits[i].From - 8f)
                     {
                         GroundRing.Make(Tip(right) + Vector3.up * RingLift, 7f, Purple, 0f, 1.75f, true, motes: true);
+                        Plugin.Trace($"skill fx: gravitas ring at frame {f:0.0} (bullet {hits[i].From})");
                     }
                 }
                 // The blasts the data has no hit for (Combat.FrameBullets), drawn at their frames.
@@ -193,6 +195,7 @@ namespace Eldenheim
                         && from < s.Frame - PurpleLead && f >= s.Frame - PurpleLead)
                     {
                         _purpleUntil = Time.time + PurpleGlowFor + PurpleLead / 30f;
+                        Plugin.Trace($"skill fx: violet at frame {f:0.0} (sound {s.Id} at {s.Frame})");
                     }
                     if (s.Skill == skill && s.Part == p.Act.Id.Kind && from < s.Frame && f >= s.Frame)
                     {
@@ -232,6 +235,44 @@ namespace Eldenheim
                 flaming = f >= at - FlameBefore && f <= at + FlameAfter;
             }
             FlameHand(flaming);
+            // Vacuum Slice: white motes gathering along the blade from its charge's sound until the crescent flies.
+            float charge = -1f;
+            if (full && skill == "Vacuum Slice" && p.Act.Id.Kind == AttackKind.Skill1)
+            {
+                Hit[] hits = p.Act.Id.Def().Hits;
+                float fire = hits.Length > 0 ? hits[0].From : 45f;
+                charge = f >= VacuumChargeFrom && f < fire ? Mathf.InverseLerp(VacuumChargeFrom, fire, f) : -1f;
+            }
+            VacuumCharge(charge, right);
+        }
+
+        /// <summary>Vacuum Slice's charge sound's frame (440561).</summary>
+        private const float VacuumChargeFrom = 16f;
+        private ParticleSystem _vacuum;
+
+        /// <summary>The crescent's wake's motes (Shot.Crescent's), more and larger as the charge builds (0 to 1; below 0: none).</summary>
+        private void VacuumCharge(float k, Combat.Blade b)
+        {
+            if (k < 0f || b == null || !b.Valid)
+            {
+                return;
+            }
+            if (_vacuum == null)
+            {
+                _vacuum = Particles(null, "EldenheimVacuumCharge", new Color(1f, 1f, 1f, 0.8f), 0.05f, 0.3f, 0.1f);
+                ParticleSystem.MainModule main = _vacuum.main;
+                main.maxParticles = 1500;
+            }
+            var emit = new ParticleSystem.EmitParams();
+            int n = Mathf.RoundToInt(Mathf.Lerp(3f, 22f, k));
+            for (int i = 0; i < n; i++)
+            {
+                emit.position = Vector3.Lerp(b.A, b.B, Random.value) + Random.insideUnitSphere * 0.04f;
+                emit.velocity = Random.insideUnitSphere * 0.35f;
+                emit.startSize = Random.Range(0.03f, 0.05f) * (1f + k);
+                emit.startLifetime = Random.Range(0.2f, 0.35f);
+                _vacuum.Emit(emit, 1);
+            }
         }
 
         /// <summary>Flaming Strike's fire leaves the left hand this many frames before its blast's frame and stops this many after.</summary>
@@ -267,14 +308,15 @@ namespace Eldenheim
                 _flame = copy.GetComponent<ParticleSystem>();
                 ParticleSystem.MainModule main = _flame.main;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(5f, 9f);
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.6f);
+                // Out about half a metre, fanning (it was thrown 2-5 m): left in the air as the hand sweeps, an arc of fire.
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.55f);
                 main.startSizeMultiplier *= 2f;
                 main.maxParticles = 2000;
                 main.gravityModifier = -0.15f;
                 ParticleSystem.ShapeModule shape = _flame.shape;
                 shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 18f;
+                shape.angle = 30f;
                 shape.radius = 0.08f;
                 shape.scale = Vector3.one;
                 ParticleSystem.EmissionModule e = _flame.emission;
@@ -285,10 +327,10 @@ namespace Eldenheim
                 size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 2.2f));
                 _flameLight = new GameObject("Light").AddComponent<Light>();
                 _flameLight.transform.SetParent(copy.transform, false);
-                _flameLight.transform.localPosition = Vector3.forward * 1.5f;
+                _flameLight.transform.localPosition = Vector3.forward * 0.5f;
                 _flameLight.type = LightType.Point;
                 _flameLight.color = new Color(1f, 0.55f, 0.15f);
-                _flameLight.range = 6f;
+                _flameLight.range = 4f;
                 _flameLight.intensity = 0f;
             }
             if (_leftAttach != null)
@@ -309,12 +351,54 @@ namespace Eldenheim
         /// <summary>Lightning Slash's raised blade is struck at this frame (its first sound's).</summary>
         private const float RaiseBolt = 25f;
 
+        /// <summary>The Frost Blob's burst's lingering fog ("ooz (1)") without its splash, thicker.</summary>
+        private static void FrostFog(Vector3 at)
+        {
+            GameObject fog = Spray.Stripped("vfx_blob_frost_attack");
+            if (fog == null)
+            {
+                return;
+            }
+            fog.name = "EldenheimFrostFog";
+            fog.transform.position = at;
+            foreach (ParticleSystem ps in fog.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ParticleSystem.EmissionModule e = ps.emission;
+                if (ps.name != "ooz (1)")
+                {
+                    e.enabled = false;
+                    continue;
+                }
+                var bursts = new ParticleSystem.Burst[e.burstCount];
+                e.GetBursts(bursts);
+                for (int k = 0; k < bursts.Length; k++)
+                {
+                    bursts[k].count = new ParticleSystem.MinMaxCurve(bursts[k].count.constantMax * 1.8f);
+                }
+                e.SetBursts(bursts);
+                ParticleSystem.MainModule m = ps.main;
+                m.maxParticles = Mathf.Max(m.maxParticles, 1) * 3;
+                Color c = m.startColor.color;
+                m.startColor = new Color(c.r, c.g, c.b, Mathf.Min(1f, c.a * 1.3f));
+            }
+            fog.SetActive(true);
+            Object.Destroy(fog, 6f);
+        }
+
         /// <summary>
         /// Himminafl's bolts (its burst's "lightning": a cone of upright bolts, 2.6 m round its origin) as one, straight
         /// up out of its origin: its own spread them round, two bolts off to the sides of the blade.
         /// </summary>
         private static void OneBolt(GameObject burst)
         {
+            // Its light a flash (Himminafl's stays lit a long while after the bolt).
+            LightFade.On(burst, 0.3f);
+            // Its smoke ring (poff_ring) sits 1.2 m up in the prefab: on the ground here.
+            Transform ring = burst != null ? burst.transform.Find("poff_ring") : null;
+            if (ring != null)
+            {
+                ring.localPosition = new Vector3(0f, 0.1f, 0f);
+            }
             Transform arcs = burst != null ? burst.transform.Find("lightning") : null;
             if (arcs == null || !(arcs.GetComponent<ParticleSystem>() is ParticleSystem ps))
             {
@@ -323,6 +407,9 @@ namespace Eldenheim
             ParticleSystem.ShapeModule shape = ps.shape;
             shape.radius = 0.05f;
             shape.angle = 0f;
+            // A strike, not 1.2 s of bolt (the raised blade's was still there when the ground's came).
+            ParticleSystem.MainModule main = ps.main;
+            main.startLifetime = 0.35f;
             ParticleSystem.EmissionModule e = ps.emission;
             var bursts = new ParticleSystem.Burst[e.burstCount];
             e.GetBursts(bursts);
@@ -333,7 +420,6 @@ namespace Eldenheim
                 bursts[0].time = 0f;
                 e.SetBursts(new[] { bursts[0] });
             }
-            ParticleSystem.MainModule main = ps.main;
             main.startDelay = 0f;
         }
 
@@ -414,13 +500,13 @@ namespace Eldenheim
             {
                 _bloodSlash[hand] = new GameObject("EldenheimBloodSlash").AddComponent<Ribbon>();
                 _bloodSlash[hand].Life = 0.22f;
-                _bloodSlash[hand].Alpha = 0.7f;
-                _bloodSlash[hand].Tint(new Color(0.85f, 0f, 0.03f, 1f));
+                _bloodSlash[hand].Alpha = 0.85f;
+                _bloodSlash[hand].Tint(new Color(0.42f, 0f, 0.02f, 1f));
             }
             _bloodSlash[hand].Add(start, end);
             if (_blood == null)
             {
-                _blood = Particles(null, "EldenheimBlood", new Color(0.85f, 0.03f, 0.03f, 1f), 0.12f, 0.9f, 0f);
+                _blood = Particles(null, "EldenheimBlood", new Color(0.38f, 0.01f, 0.01f, 1f), 0.12f, 0.9f, 0f);
                 ParticleSystem.MainModule main = _blood.main;
                 main.gravityModifier = 1.6f;
                 main.maxParticles = 1500;
@@ -521,13 +607,17 @@ namespace Eldenheim
                     {
                         // The Greydwarf Shaman's poison cloud, thrown out of the weapon and billowing where it stops, as the Shaman's
                         // does where it lands; twice as thick. Its sound.
-                        Spray.Make("shaman_attack_aoe", from, cloud, 0.25f, Combat.MistLast - 1.5f, 2.5f);
+                        // Half as wide as the Shaman's, lingering its 6 s.
+                        cloud = Combat.MistCentre(_body, true);
+                        Spray.Make("shaman_attack_aoe", from, cloud, 0.2f, Combat.PoisonLast - 1.5f, 2.5f, 0.5f);
                         Fx(from, "sfx_greydwarf_shaman_attack");
                     }
                     else
                     {
-                        // The Frost Blob's burst, again each second the cloud lasts.
-                        Repeat.Make("vfx_blob_frost_attack", Combat.GroundAt(cloud), 1f, Combat.MistPulses);
+                        // The Frost Blob's burst once, then its cold fog (alone, thicker) again each second the cloud lasts.
+                        Vector3 ground = Combat.GroundAt(cloud);
+                        Fx(ground, "vfx_blob_frost_attack");
+                        Repeat.Make(FrostFog, ground, 1f, Combat.MistPulses);
                     }
                     break;
                 }
@@ -545,7 +635,7 @@ namespace Eldenheim
                     // the quick one smaller.
                     bool charged = p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak;
                     Vector3 palm = right != null && right.Valid ? right.B : _body.position + Vector3.up * 1.2f + _body.forward * 0.3f;
-                    Shockwave.Make(palm + _body.forward * (charged ? 1.5f : 1f), charged ? 2.4f : 1.3f, new Color(2.8f, 2f, 0.6f, 0.3f), _body.forward);
+                    Shockwave.Make(palm + _body.forward * (charged ? 1.2f : 0.8f), charged ? 1.8f : 1f, new Color(2.8f, 2f, 0.6f, 0.3f), _body.forward);
                     break;
             }
         }
@@ -591,6 +681,31 @@ namespace Eldenheim
                     string[] parts = coat == Combat.Element.Fire ? new[] { "attach/Burny vfx", "attach/Point Light" }
                         : coat == Combat.Element.Lightning ? new[] { "attach/equiped/Lighting", "attach/equiped/Lighting (1)", "attach/equiped/Sparcs", "attach/Point light" }
                         : new string[0];
+                    if (coat == Combat.Element.Poison && Spray.Stripped("shaman_attack_aoe") is GameObject mist)
+                    {
+                        // The Shaman's poison cloud's own puffs, small, rising off the blade (its light kept, dim).
+                        mist.name = "Poison vfx";
+                        mist.transform.SetParent(_fx.transform, false);
+                        foreach (ParticleSystem ps in mist.GetComponentsInChildren<ParticleSystem>(true))
+                        {
+                            ParticleSystem.MainModule m = ps.main;
+                            m.simulationSpace = ParticleSystemSimulationSpace.World;
+                            m.startSizeMultiplier *= ps.name == "flames_world" ? 0.2f : 0.6f;
+                            m.startSpeedMultiplier *= 0.15f;
+                            ParticleSystem.EmissionModule e = ps.emission;
+                            e.rateOverTimeMultiplier *= ps.name == "flames_world" ? 0.5f : 1f;
+                            ParticleSystem.ShapeModule shape = ps.shape;
+                            shape.shapeType = ParticleSystemShapeType.Box;
+                            shape.scale = new Vector3(0.04f, 0.04f, 1f);
+                            shape.rotation = Vector3.zero;
+                        }
+                        foreach (Light light in mist.GetComponentsInChildren<Light>(true))
+                        {
+                            light.intensity *= 0.4f;
+                            light.range = Mathf.Min(light.range, 2f);
+                        }
+                        mist.SetActive(true);
+                    }
                     foreach (string path in parts)
                     {
                         Transform part = source != null ? source.transform.Find(path) : null;
@@ -625,12 +740,13 @@ namespace Eldenheim
                     {
                         case "Burny vfx":
                         case "Sparcs":
+                        case "Poison vfx":
                             t.localPosition = Vector3.zero;
                             t.localRotation = Quaternion.identity;
                             SetShapeLength(t.GetComponent<ParticleSystem>(), length);
                             foreach (ParticleSystem inner in t.GetComponentsInChildren<ParticleSystem>(true))
                             {
-                                if (inner.transform != t && inner.name == "fx_Torch_Basic")
+                                if (inner.transform != t && (inner.name == "fx_Torch_Basic" || t.name == "Poison vfx"))
                                 {
                                     SetShapeLength(inner, length);
                                 }
@@ -1370,12 +1486,52 @@ namespace Eldenheim
             {
                 Object.Destroy(_blood.gameObject);
             }
+            if (_vacuum != null)
+            {
+                Object.Destroy(_vacuum.gameObject);
+            }
             _coatRight.Clear();
             _coatLeft.Clear();
         }
     }
 
     /// <summary>A sound fading out over its last 0.3 s, gone at its end.</summary>
+    /// <summary>An effect's lights dimmed to nothing over a moment (applied after the effect's own flicker sets them).</summary>
+    public class LightFade : MonoBehaviour
+    {
+        private Light[] _lights;
+        private float _start, _for;
+
+        public static void On(GameObject go, float seconds)
+        {
+            if (go == null)
+            {
+                return;
+            }
+            LightFade f = go.AddComponent<LightFade>();
+            f._lights = go.GetComponentsInChildren<Light>(true);
+            f._start = Time.time;
+            f._for = seconds;
+        }
+
+        private void LateUpdate()
+        {
+            float k = 1f - (Time.time - _start) / _for;
+            foreach (Light l in _lights)
+            {
+                if (l != null)
+                {
+                    l.intensity *= Mathf.Clamp01(k);
+                    l.enabled = k > 0f;
+                }
+            }
+            if (k <= 0f)
+            {
+                enabled = false;
+            }
+        }
+    }
+
     public class FadeOut : MonoBehaviour
     {
         private AudioSource _source;
@@ -1489,14 +1645,17 @@ namespace Eldenheim
         private Vector3 _from, _to;
         private bool _reported;
 
-        /// <summary>From at to "to" in "flies" seconds, then held there, emitting for "emits" seconds, "density" times as thick.</summary>
-        public static void Make(string prefabName, Vector3 at, Vector3 to, float flies, float emits, float density)
+        /// <summary>
+        /// A copy of an effect prefab with only its particles and lights, all of them on (the Shaman's big cloud,
+        /// "flames_world", waits inactive for the projectile's code to start it), inactive itself until set active.
+        /// </summary>
+        public static GameObject Stripped(string prefabName)
         {
             GameObject prefab = ZNetScene.instance?.GetPrefab(prefabName);
             if (prefab == null)
             {
                 Plugin.Report("skill fx: no " + prefabName);
-                return;
+                return null;
             }
             var holder = new GameObject("EldenheimSprayHolder");
             holder.SetActive(false);
@@ -1509,13 +1668,24 @@ namespace Eldenheim
                 }
                 DestroyImmediate(c);
             }
-            // Its big cloud ("flames_world") waits inactive in the prefab for the projectile's code to start it: on, as all its particles.
             foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
             {
                 ps.gameObject.SetActive(true);
             }
+            copy.SetActive(false);
             copy.transform.SetParent(null, false);
             Destroy(holder);
+            return copy;
+        }
+
+        /// <summary>From at to "to" in "flies" seconds, then held there, emitting for "emits" seconds, "density" times as thick, "scale" as wide.</summary>
+        public static void Make(string prefabName, Vector3 at, Vector3 to, float flies, float emits, float density, float scale = 1f)
+        {
+            GameObject copy = Stripped(prefabName);
+            if (copy == null)
+            {
+                return;
+            }
             copy.name = "EldenheimSpray";
             Vector3 dir = to - at;
             copy.transform.SetPositionAndRotation(at, Quaternion.LookRotation(dir.sqrMagnitude > 1e-4f ? dir : Vector3.forward));
@@ -1529,8 +1699,8 @@ namespace Eldenheim
                 // its puffs come from all through a cloud's width, and larger.
                 ParticleSystem.ShapeModule shape = ps.shape;
                 shape.shapeType = ParticleSystemShapeType.Sphere;
-                shape.radius = Spread;
-                m.startSizeMultiplier *= 1.5f;
+                shape.radius = Spread * scale;
+                m.startSizeMultiplier *= 1.5f * scale;
             }
             Spray s = copy.AddComponent<Spray>();
             s._start = Time.time;
@@ -1566,19 +1736,19 @@ namespace Eldenheim
         }
     }
 
-    /// <summary>An effect prefab played at a place, then again every so often (the Chilling Mist's frost bursts).</summary>
+    /// <summary>Something played at a place, then again every so often (the Chilling Mist's fog).</summary>
     public class Repeat : MonoBehaviour
     {
-        private string _prefab;
+        private System.Action<Vector3> _play;
         private float _every, _next;
         private int _left;
 
-        public static void Make(string prefab, Vector3 at, float every, int times)
+        public static void Make(System.Action<Vector3> play, Vector3 at, float every, int times)
         {
             var go = new GameObject("EldenheimRepeat");
             go.transform.position = at;
             Repeat r = go.AddComponent<Repeat>();
-            r._prefab = prefab;
+            r._play = play;
             r._every = every;
             r._left = times;
             r._next = Time.time;
@@ -1596,7 +1766,7 @@ namespace Eldenheim
                 return;
             }
             _next += _every;
-            SkillFx.Fx(transform.position, _prefab);
+            _play(transform.position);
         }
     }
 

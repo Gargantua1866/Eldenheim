@@ -1501,7 +1501,8 @@ namespace Eldenheim
                 _sheathMirrored = Mirrored(_sheathedBack.transform, out _sheathBone, out _sheathLocal);
             }
             // The owner's equip effect is networked: a remote copy would play it twice.
-            if (gripChanged && sound != null && !Remote)
+            // (Not for the off-hand skill's grip: only the look of the main weapon on the back.)
+            if (gripChanged && sound != null && !Remote && Time.time > _quietSheathUntil)
             {
                 TriggerEquipEffect?.Invoke(_vp, new object[] { sound });
             }
@@ -2764,6 +2765,7 @@ namespace Eldenheim
                 Sim.Grip = Grip.TwoHandLeft;
                 Sim.Skill = SkillFor(Left);
                 _skillFromLeft = true;
+                _quietSheathUntil = Time.time + 0.3f;
             }
             Sim.Step(inp, _level, target, InCombat());
             if (_skillFromLeft && !(Sim.State == StateKind.Act && SimPlayer.IsSkill(Sim.Act.Id)) && Sim.Buffer != Req.Skill)
@@ -2772,6 +2774,7 @@ namespace Eldenheim
                 if (Sim.Grip == Grip.TwoHandLeft && !Sim.SwapState.HasValue)
                 {
                     Sim.Grip = Grip.OneHand;
+                    _quietSheathUntil = Time.time + 0.3f;
                 }
             }
             if (!wasAir && Sim.AirAttackState is AirAttack back && back.Resumed)
@@ -3351,6 +3354,11 @@ namespace Eldenheim
                 }
                 Log.Add($"skill: {id} ({(Settings.SkillsFree.Value ? "free" : fp + " adrenaline")})");
             }
+            else if (SimPlayer.IsSkill(id) && !Settings.SkillsFree.Value && SkillFp(id) > 0f)
+            {
+                // Played without its FP (the animation alone): the bar flashes red, as stamina's does.
+                Patches.AdrenalineShort();
+            }
             // The buffs: Elden Ring's next attack 1.5x (Determination) or 1.8x (Royal Knight's Resolve);
             // without the FP, the animation alone.
             string skill = id.Skill >= 0 && id.Skill < ErData.Skills.Length && SimPlayer.ChainPart(id) == 1 ? ErData.Skills[id.Skill].Name : null;
@@ -3423,8 +3431,10 @@ namespace Eldenheim
             if (choice == Settings.NoSkill)
             {
                 // As Elden Ring's No Skill: the armament in the other hand's skill, if it has one.
+                // Only held one-handed: a weapon held in both hands has no other armament, whatever the off hand holds.
                 ItemDrop.ItemData other = item == Right ? Left : item == Left ? Right : null;
-                return !fromOther && other != null ? SkillFor(other, true) : -1;
+                bool oneHand = Sim == null || Sim.Grip == Grip.OneHand;
+                return !fromOther && oneHand && other != null ? SkillFor(other, true) : -1;
             }
             if (choice != Settings.ClassDefaultSkill)
             {
@@ -3435,6 +3445,7 @@ namespace Eldenheim
         }
 
         private bool _skillFromLeft;
+        private float _quietSheathUntil;
 
         /// <summary>A one-handed main weapon without a skill of its own, beside an off-hand weapon (not a shield) with one.</summary>
         private bool OffHandSkill() =>

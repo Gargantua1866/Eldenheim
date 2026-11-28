@@ -179,13 +179,14 @@ backstep's attack. Milady's unique attack chain is included.
   split the same way, glowing with the Forge of Potential's glow in the
   element's colour (Flaming Strike: fire from the left hand, its follow-up on
   heavy attack setting the weapon aflame; Lightning Slash: a bolt onto the
-  raised blade and one where it meets the ground; Poisonous Mist: the
-  Greydwarf Shaman's poison cloud, poisoning whoever is in it; Chilling Mist:
-  the Frost Blob's frost, slowing whoever is in it; the mists do no damage
-  themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
+  raised blade and one where it meets the ground; Poisonous Mist: a cloud
+  of the Greydwarf Shaman's poison lingering 6 s, poisoning whoever is in it
+  for 10 s, its puffs rising off the coated weapon; Chilling Mist: the Frost
+  Blob's splash and its cold fog, slowing whoever is in it; the mists do no
+  damage themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
   of your health (never the last of it), and a bleed of 5% of the target's
   health a second for 5 s). Without FP,
-  none of these: the swing alone. The held strikes (Wild Strikes, Spinning
+  none of these: the swing alone, and the adrenaline bar flashes red. The held strikes (Wild Strikes, Spinning
   Strikes) stop when stamina runs out; the held stances (Square Off,
   Unsheathe, Overhead Stance, Wing Stance) let stamina come back slowly, as
   a raised guard does.
@@ -205,7 +206,8 @@ backstep's attack. Milady's unique attack chain is included.
   brackets) and Elden Ring's own description, in Elden Ring's order. The
   wheel's Eldenheim page picks the held weapon's moveset the same way.
   A main-hand weapon with No Skill plays the off-hand weapon's skill, with
-  the off-hand weapon (held in both hands for it), as Elden Ring does.
+  the off-hand weapon (held in both hands for it), as Elden Ring does; held
+  in both hands itself, it has none.
   With PerWeaponSkills / PerWeaponMovesets on (F1, or the first element of
   each page), a pick is that one weapon's own instead of its type's: two
   swords can play different classes and skills. A weapon's tooltip lists
