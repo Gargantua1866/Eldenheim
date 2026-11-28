@@ -174,17 +174,24 @@ backstep's attack. Milady's unique attack chain is included.
   Ground Slam, Loretta's Slash) carry your legs over low blows as a jump
   does; Spinning Strikes' held spin blocks arrows from any side (Valheim's
   block, with that weapon); a Kick at a raised guard breaks it; the
-  elemental skills turn part of the weapon's damage into their element
-  (Flaming Strike fire, its follow-up setting the weapon aflame for 30 s;
-  Lightning Slash lightning and a bolt; the mists a lingering cloud of
-  poison or frost ahead, coating the weapon; Bloody Slash a short bleed,
-  1% of the target's health a second for 5 s). Without FP,
+  elemental skills hit for 70% of the weapon's damage plus 40% as their
+  element, and leave the weapon coated for 40 s (Elden Ring's), its blows
+  split the same way, glowing with the Forge of Potential's glow in the
+  element's colour (Flaming Strike: fire from the left hand, its follow-up on
+  heavy attack setting the weapon aflame; Lightning Slash: a bolt onto the
+  raised blade and one where it meets the ground; Poisonous Mist: the
+  Greydwarf Shaman's poison cloud, poisoning whoever is in it; Chilling Mist:
+  the Frost Blob's frost, slowing whoever is in it; the mists do no damage
+  themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
+  of your health (never the last of it), and a bleed of 5% of the target's
+  health a second for 5 s). Without FP,
   none of these: the swing alone. The held strikes (Wild Strikes, Spinning
   Strikes) stop when stamina runs out; the held stances (Square Off,
   Unsheathe, Overhead Stance, Wing Stance) let stamina come back slowly, as
   a raised guard does.
-  Bare hands always Kick (whatever their moveset), with no choice in F1:
-  Valheim's own kick's damage, with enough stagger to stagger a Greyling in
+  Bare hands Kick by default, Palm Blast with Dryleaf Arts and Dryleaf
+  Whirlwind with Dane's Footwork (F1 → BareHands or the wheel picks any of
+  the three). The Kick does Valheim's own kick's damage, with enough stagger to stagger a Greyling in
   one and a Greydwarf in two. Two-handing bare hands kicks too, with an
   off-hand item kept through a sheathe.
   The HUD shows the held weapon's skill beside the Forsaken power, and the
@@ -197,6 +204,8 @@ backstep's attack. Milady's unique attack chain is included.
   skill's Elden Ring icon, its adrenaline cost (then each follow-up's in
   brackets) and Elden Ring's own description, in Elden Ring's order. The
   wheel's Eldenheim page picks the held weapon's moveset the same way.
+  A main-hand weapon with No Skill plays the off-hand weapon's skill, with
+  the off-hand weapon (held in both hands for it), as Elden Ring does.
   With PerWeaponSkills / PerWeaponMovesets on (F1, or the first element of
   each page), a pick is that one weapon's own instead of its type's: two
   swords can play different classes and skills. A weapon's tooltip lists
@@ -290,8 +299,9 @@ Valheim's two-handers also work in either hand, with a shield, torch or
 weapon in the other. They are held one-handed then, and two-handed when
 alone. Sheathing (R) and unsheathing keep each weapon in its hand.
 
-- **Power stance:** with two weapons of the same class, one in each hand,
-  the guard button plays the power-stance moveset. They cross on
+- **Power stance:** with two weapons of the same Elden Ring weapon type
+  (two straight swords, say a Longsword and a Warhawk's Talon), one in each
+  hand, the guard button plays the power-stance moveset (the right one's). They cross on
   the back while sheathed. As in Elden Ring, a Main-gauche in the left hand also
   power-stances with a Rapier in the right (the Rapier's power stance).
 - **Paired weapons:** Valheim weapons that are already a pair (knuckles/claws,

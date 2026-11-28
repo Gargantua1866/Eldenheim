@@ -342,8 +342,7 @@ namespace Eldenheim
             bool on = setting.Value;
             string one = what.TrimEnd('s');
             return Entry(held, $"Per weapon: {(on ? "On" : "Off")}", $"Per-weapon {what}: {(on ? "On" : "Off")}",
-                $"On: the {one} picked here is this weapon's own (this one item: two swords of a type can differ), kept with it. " +
-                $"\"Type default\" goes back to the type's.\nOff: a pick here sets the {one} of every weapon of this type (F1's list).\n\n" +
+                $"On: a {one} picked here is for this one weapon only.\nOff: it is for every weapon of its class.\n\n" +
                 $"Pick to turn it {(on ? "off" : "on")}.",
                 icon, on, () =>
                 {
@@ -391,20 +390,22 @@ namespace Eldenheim
                     radial.ConstructRadial(list);
                     return;
                 }
-                string key = ctl.SkillKey();
+                bool bare = item == null;
+                string key = bare ? "BareHands" : ctl.SkillKey();
                 int classSkill = ctl.ClassSkill();
-                bool perWeapon = Settings.PerWeaponSkills.Value && item != null && key != null;
+                bool perWeapon = Settings.PerWeaponSkills.Value && !bare && key != null;
                 string own = perWeapon ? Settings.ItemChoice(item, Settings.ItemSkill) : null;
                 string typeChoice = key != null ? Settings.SkillChoice(key) : "Kick";
-                string choice = key == null ? "Kick" : own ?? (perWeapon ? TypeDefault : typeChoice);
+                string choice = key == null ? "Kick" : own ?? typeChoice;
                 var choices = new List<string>();
-                if (key != null)
+                if (bare)
+                {
+                    // Bare hands: Kick and the hand-to-hand arts' skills.
+                    choices.AddRange(Settings.BareSkills);
+                }
+                else if (key != null)
                 {
                     list.Add(Toggle(held, Settings.PerWeaponSkills, "skills", Icon("_ashofwar"), radial));
-                    if (perWeapon)
-                    {
-                        choices.Add(TypeDefault);
-                    }
                     choices.Add(Settings.ClassDefaultSkill);
                     choices.Add(Settings.NoSkill);
                     // In Elden Ring's own order (its Ashes of War's, skill_text.txt's), any it lacks after.
@@ -412,18 +413,17 @@ namespace Eldenheim
                 }
                 else
                 {
-                    // Bare hands always kick.
+                    // (No weapon page: kicks.)
                     choices.Add("Kick");
                 }
                 foreach (string c in choices)
                 {
-                    string shownAs = c == TypeDefault ? typeChoice : c;
+                    string shownAs = c;
                     string skillName = shownAs == Settings.ClassDefaultSkill ? (classSkill >= 0 ? Eldenheim.Sim.ErData.Skills[classSkill].Name : null)
                         : shownAs == Settings.NoSkill ? null : shownAs;
                     int skill = skillName != null ? Eldenheim.Sim.ErData.SkillIndex(skillName) : -1;
-                    string label = c == TypeDefault ? "Type default" : c == Settings.ClassDefaultSkill ? "Class default" : c == Settings.NoSkill ? "No Skill" : c;
-                    string title = c == TypeDefault ? $"Type default: {skillName ?? "No Skill"}"
-                        : c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
+                    string label = c == Settings.ClassDefaultSkill ? "Class default" : c == Settings.NoSkill ? "No Skill" : c;
+                    string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
                     string description = skill >= 0
                         ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>\n\n{Text(skillName)}"
                         : Text("No Skill") is string none && none.Length > 0 ? none
@@ -433,18 +433,18 @@ namespace Eldenheim
                     {
                         // The weapon held now: one swapped to while the page was open gets the pick.
                         Controller now = Controller.Local;
-                        string nowKey = now?.SkillKey();
                         ItemDrop.ItemData nowItem = now?.SkillItem;
+                        string nowKey = now == null ? null : nowItem == null ? "BareHands" : now.SkillKey();
                         if (nowKey == null)
                         {
                             return true;
                         }
                         if (Settings.PerWeaponSkills.Value && nowItem != null)
                         {
-                            Settings.SetItemChoice(nowItem, Settings.ItemSkill, pick == TypeDefault ? null : pick);
+                            Settings.SetItemChoice(nowItem, Settings.ItemSkill, pick);
                             Plugin.Report($"skill wheel: {nowItem.m_shared.m_name} -> {pick}");
                         }
-                        else if (pick != TypeDefault)
+                        else
                         {
                             Settings.SetSkill(nowKey, pick);
                             Plugin.Report($"skill wheel: {nowKey} -> {pick}");
@@ -496,8 +496,8 @@ namespace Eldenheim
                 choices.AddRange(item != null ? Settings.ErClasses : Settings.ErClasses.Where(c => c == "Fist" || c == "Dryleaf Arts" || c == "Dane's Footwork"));
                 foreach (string c in choices)
                 {
-                    string label = c == TypeDefault ? "Type default" : c;
-                    string title = c == TypeDefault ? $"Type default: {typeChoice}" : c;
+                    string label = c == TypeDefault ? "Class Default" : c;
+                    string title = c == TypeDefault ? $"Class Default: {typeChoice}" : c;
                     string pick = c;
                     list.Add(Entry(held, label, title, Settings.MovesetDescription(c == TypeDefault ? typeChoice : c), null, c == choice, () =>
                     {
@@ -530,7 +530,7 @@ namespace Eldenheim
         private static readonly Dictionary<string, Sprite> PluginIcons = new Dictionary<string, Sprite>();
 
         /// <summary>A picture shipped beside the DLL, as a sprite (null without it).</summary>
-        private static Sprite PluginIcon(string file)
+        internal static Sprite PluginIcon(string file)
         {
             if (!PluginIcons.TryGetValue(file, out Sprite sprite))
             {

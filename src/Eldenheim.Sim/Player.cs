@@ -195,6 +195,13 @@ namespace Eldenheim.Sim
         /// playing the right weapon's power stance; -1 for none.
         /// </summary>
         public int PairsLeft = -1, PairsRight = -1;
+        /// <summary>Eldenheim: two classes of one Elden Ring weapon type power-stance (as Elden Ring's do), and PairsLeft with any of PairsRight's type.</summary>
+        public bool PairByType;
+        /// <summary>
+        /// Eldenheim: a chain skill (by index) whose follow-up is the heavy button's, open as soon as the first part's
+        /// last blow is done (Flaming Strike's); -1 for none.
+        /// </summary>
+        public int HeavyFollowUp = -1;
         /// <summary>Rolls and backsteps are invincible from their start for this many frames instead of ER's own windows (0: ER's).</summary>
         public float DodgeIframes;
         /// <summary>
@@ -339,7 +346,19 @@ namespace Eldenheim.Sim
             }
         }
 
-        public bool Paired() => Grip == Grip.OneHand && (Left == Weapon || Left == PairsLeft && Weapon == PairsRight) && Moveset().Has(AttackKind.PairedLight1);
+        public bool Paired() => Grip == Grip.OneHand && (Left == Weapon || Left == PairsLeft && Weapon == PairsRight || PairByType && SameType())
+                                && Moveset().Has(AttackKind.PairedLight1);
+
+        private bool SameType()
+        {
+            WeaponInfo[] w = ErData.Weapons;
+            if (w == null || Weapon < 0 || Left < 0 || Weapon >= w.Length || Left >= w.Length || Left == ErData.SHIELD || Left == ErData.FIST)
+            {
+                return false;
+            }
+            int type = w[Weapon].Category;
+            return w[Left].Category == type || Left == PairsLeft && PairsRight >= 0 && PairsRight < w.Length && w[PairsRight].Category == type;
+        }
 
         public LeftButton LeftButtonDoes() =>
             Grip == Grip.OneHand && Left != ErData.SHIELD && !GuardsWithRight() ? LeftButton.Attack : LeftButton.Guard;
@@ -1195,7 +1214,7 @@ namespace Eldenheim.Sim
                 {
                     // A skill part with light and heavy follow-ups (the Stamp) takes both from its heavy window.
                     case Req.Light: opens = ChainPart(a.Id) == 1 && HasSkill(AttackKind.SkillLight) ? def.CancelHeavy : def.CancelLight; break;
-                    case Req.Heavy: opens = def.CancelHeavy; break;
+                    case Req.Heavy: opens = HeavyFollows(a.Id) ? FollowUpOpens(def) : def.CancelHeavy; break;
                     case Req.Left: opens = def.CancelLeft; break;
                     case Req.Dodge: opens = def.CancelDodge; break;
                     case Req.Skill: opens = def.CancelSkill; break;
@@ -1870,7 +1889,7 @@ namespace Eldenheim.Sim
                 return null;
             }
             int part = from.Skill == Skill ? ChainPart(from) : 0;
-            if (part == 1 && HasSkill(AttackKind.Skill2))
+            if (part == 1 && HasSkill(AttackKind.Skill2) && !HeavyFollows(from))
             {
                 return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
             }
@@ -1886,8 +1905,25 @@ namespace Eldenheim.Sim
             return SkillStart();
         }
 
+        private bool HeavyFollows(ActionId from) =>
+            HeavyFollowUp >= 0 && from.Skill == Skill && Skill == HeavyFollowUp && ChainPart(from) == 1 && HasSkill(AttackKind.Skill2);
+
+        private static float FollowUpOpens(ActionDef def)
+        {
+            float last = -1f;
+            foreach (Hit h in def.Hits)
+            {
+                last = F.Max(last, h.To);
+            }
+            return last >= 0f ? F.Min(last, def.CancelSkill) : def.CancelSkill;
+        }
+
         private ActionId? NextHeavy(ActionId from, float f)
         {
+            if (HeavyFollows(from))
+            {
+                return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
+            }
             if ((InStance(from) || ChainPart(from) == 1) && SkillAct(AttackKind.SkillHeavy, AttackKind.SkillHeavyWeak) is ActionId stanceHeavy)
             {
                 return stanceHeavy;

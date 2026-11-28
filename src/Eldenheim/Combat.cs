@@ -122,6 +122,7 @@ namespace Eldenheim
             Live = false;
             _kicking = Kicking(p);
             Pending(vp, p, log);
+            Clouds(vp);
             Bleeding(vp);
             FrameBulletsDue(vp, p, right, log);
             ErCapsules.Clear();
@@ -581,10 +582,12 @@ namespace Eldenheim
                     continue;
                 }
                 float r = Mathf.Max(hit.Radius, 0.05f, b.Radius);
+                float beyond = Beyond(p);
                 for (int i = 0; i < SimPlayer.SWEEP_STEPS; i++)
                 {
                     float t = b.PrevValid ? (float)i / (SimPlayer.SWEEP_STEPS - 1) : 1f;
                     Vector3 a = Vector3.Lerp(b.PrevA, b.A, t), e = Vector3.Lerp(b.PrevB, b.B, t);
+                    e += (e - a).normalized * beyond;
                     int n = Physics.OverlapCapsuleNonAlloc(a, e, r, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                     for (int c = 0; c < n; c++)
                     {
@@ -613,6 +616,12 @@ namespace Eldenheim
             }
             return landed;
         }
+
+        /// <summary>Bloody Slash, paid in full, cuts this far past the blade's tip (its blood blade, SkillFx's).</summary>
+        public const float BloodReach = 1.5f;
+
+        private static float Beyond(SimPlayer p) =>
+            SkillName(p) == "Bloody Slash" && SimPlayer.FullSkill(p.Act.Id) ? BloodReach : 0f;
 
         /// <summary>A hit window swept this tick, its radius and the sim's own capsules (ER's blade), for the HitboxDebug view.</summary>
         public bool Live;
@@ -928,6 +937,9 @@ namespace Eldenheim
             stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
         }
 
+        /// <summary>Vacuum Slice's damage after each enemy it passes through, of what it was.</summary>
+        private const float VacuumThrough = 0.7f;
+
         /// <summary>
         /// A strike for a skill's shot (SkillFx): at the hit's values as they are when it flies, through
         /// Strike as a throw's (its motion and stagger fixed then), the shot's own target once.
@@ -937,11 +949,17 @@ namespace Eldenheim
             var hit = new ActiveHit { Attack = p.Act.Id.Moveset.Info.Attack, Mv = h.Mv, GuardDamage = h.GuardDamage * stagger, Stop = h.Stop, Radius = h.Radius };
             var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit) };
             var log = new List<string>();
+            // Vacuum Slice loses some of its bite in each body it cuts through.
+            float through = SkillName(p) == "Vacuum Slice" ? VacuumThrough : 1f;
             return (collider, at) =>
             {
                 _hitThisWindow.Clear();
                 log.Clear();
                 bool struck = item != null && Strike(vp, p, item, hit, collider, at, hit.Stop * Consts.HIT_STOP_SCALE, log, thrown);
+                if (struck)
+                {
+                    thrown.Motion *= through;
+                }
                 Plugin.Report($"shot: {collider.name} ({LayerMask.LayerToName(collider.gameObject.layer)}) {(struck ? "struck" : "not struck")} {string.Join("; ", log)}");
                 return struck;
             };
@@ -952,10 +970,16 @@ namespace Eldenheim
         /// for them), at its frames: Lightning Slash's bolt, the mists' clouds. Struck here as a bullet would be, at the
         /// part's own last blow's values; SkillFx draws them at the same frames.
         /// </summary>
-        public static readonly (string Skill, AttackKind Part, float Frame)[] FrameBullets =
+        public static readonly (string Skill, AttackKind Part, float Frame, float Earliest)[] FrameBullets =
         {
-            ("Lightning Slash", AttackKind.Skill1, 59f), ("Poisonous Mist", AttackKind.Skill1, 52f), ("Chilling Mist", AttackKind.Skill1, 52f),
+            // Lightning Slash's strikes as the blade meets the ground (from frame 47, its downswing's sound), at 59 at the latest.
+            ("Lightning Slash", AttackKind.Skill1, 59f, 47f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
         };
+
+        /// <summary>Whether a frame bullet is due this tick: its frame passed, or from its earliest the blade's tip down at the ground.</summary>
+        public static bool BulletDue((string Skill, AttackKind Part, float Frame, float Earliest) b, float from, float f, Blade blade) =>
+            from < b.Frame && f >= b.Frame
+            || b.Earliest < b.Frame && f >= b.Earliest && f < b.Frame && blade != null && blade.Valid && blade.B.y - GroundAt(blade.B).y < 0.35f;
 
         private ActionId _bulletAct;
         private float _bulletF = -1f;
@@ -974,7 +998,7 @@ namespace Eldenheim
             for (int i = 0; i < FrameBullets.Length; i++)
             {
                 var b = FrameBullets[i];
-                if (b.Skill == skill && b.Part == p.Act.Id.Kind && from < b.Frame && p.Act.F >= b.Frame)
+                if (b.Skill == skill && b.Part == p.Act.Id.Kind && BulletDue(b, from, p.Act.F, blade))
                 {
                     Hit[] hits = p.Act.Id.Def().Hits;
                     Hit last = hits.Length > 0 ? hits[hits.Length - 1] : null;
@@ -986,9 +1010,66 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>The mists' cloud: this wide, its centre this far in front, striking this many times a second apart. ESTIMATED.</summary>
-        public const float MistRadius = 3f, MistAhead = 3.5f;
-        private const int MistPulses = 3;
+        /// <summary>The mists' cloud: this wide, its centre this far in front, lasting this long, poisoning or chilling this many times a second apart. ESTIMATED.</summary>
+        public const float MistRadius = 3f, MistAhead = 3f, MistLast = 3.5f;
+        public const int MistPulses = 4;
+        /// <summary>Each of a poison cloud's pulses adds this share of the weapon's damage (times the skill's motion value) as poison.</summary>
+        private const float PoisonShare = 0.25f;
+
+        // The mists' clouds: (next pulse, centre, element, poison per pulse, pulses left).
+        private readonly List<(float Next, Vector3 At, Element Elem, float Poison, int Left)> _clouds =
+            new List<(float, Vector3, Element, float, int)>();
+        private readonly Collider[] _cloudOverlap = new Collider[64];
+        private readonly HashSet<Character> _inCloud = new HashSet<Character>();
+
+        /// <summary>Each tick: the clouds due poison (Valheim's poison, no blow) or chill (its Frost status alone) the enemies in them.</summary>
+        private void Clouds(VPlayer vp)
+        {
+            for (int i = _clouds.Count - 1; i >= 0; i--)
+            {
+                var c = _clouds[i];
+                if (Time.time < c.Next)
+                {
+                    continue;
+                }
+                _inCloud.Clear();
+                int n = Physics.OverlapSphereNonAlloc(c.At, MistRadius, _cloudOverlap, AttackMask, QueryTriggerInteraction.Ignore);
+                for (int k = 0; k < n; k++)
+                {
+                    Character ch = _cloudOverlap[k].GetComponentInParent<Character>();
+                    if (ch == null || ch == vp || ch.IsDead() || !BaseAI.IsEnemy(vp, ch) || !_inCloud.Add(ch))
+                    {
+                        continue;
+                    }
+                    var hit = new HitData { m_point = ch.GetCenterPoint(), m_dir = (ch.transform.position - c.At).normalized, m_hitType = HitData.HitType.PlayerHit,
+                                            m_blockable = false, m_dodgeable = false, m_pushForce = 0f, m_staggerMultiplier = 0f };
+                    hit.SetAttacker(vp);
+                    if (c.Elem == Element.Poison)
+                    {
+                        hit.m_damage.m_poison = c.Poison;
+                    }
+                    else
+                    {
+                        hit.m_statusEffectHash = SEMan.s_statusEffectFrost;
+                    }
+                    ch.Damage(hit);
+                }
+                if (_inCloud.Count > 0)
+                {
+                    Plugin.Trace($"cloud: {c.Elem} on {_inCloud.Count}");
+                }
+                c.Next += 1f;
+                c.Left--;
+                if (c.Left <= 0)
+                {
+                    _clouds.RemoveAt(i);
+                }
+                else
+                {
+                    _clouds[i] = c;
+                }
+            }
+        }
 
         /// <summary>Lightning Slash's strike: on the ground under the blade's tip (or 1.5 m ahead).</summary>
         public static Vector3 LightningAt(Transform body, Blade blade) =>
@@ -1023,14 +1104,14 @@ namespace Eldenheim
             }
             if (skill == "Poisonous Mist" || skill == "Chilling Mist")
             {
-                // A cloud in front of the weapon, lingering: it strikes again as it hangs there. The weapon is coated.
-                a = b = MistCentre(vp.transform);
-                var cloud = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = 0f, Radius = hit.Radius };
-                for (int pulse = 1; pulse < MistPulses; pulse++)
-                {
-                    _pending.Add((Time.time + pulse, a, MistRadius, cloud, Item(vp, blade), SkillElement(skill)));
-                }
-                CoatWith(SkillElement(skill), Item(vp, blade));
+                // A cloud in front of the weapon, sitting there a while: no blow, but whoever is in it is poisoned (or chilled,
+                // slowed by Valheim's frost) each second. The weapon is coated.
+                ItemDrop.ItemData item = Item(vp, blade);
+                float weapon = item != null ? item.GetDamage().GetTotalDamage() : 20f;
+                _clouds.Add((Time.time, MistCentre(vp.transform), SkillElement(skill), weapon * hit.Mv * PoisonShare, MistPulses));
+                CoatWith(SkillElement(skill), item);
+                log.Add($"bullet: {skill} cloud at {MistCentre(vp.transform):F1}");
+                return;
             }
             var strike = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = hit.Stop, Radius = hit.Radius };
             Vector3? pull = null;
@@ -1257,11 +1338,13 @@ namespace Eldenheim
         }
 
         /// <summary>Of the weapon's physical damage, a skill keeps this much and adds this much as its element.</summary>
-        private const float ElementKeep = 0.6f, ElementAdd = 0.6f;
+        private const float ElementKeep = 0.7f, ElementAdd = 0.4f;
+        /// <summary>Bloody Slash's own: more of its blow as blood.</summary>
+        private const float BloodKeep = 0.6f, BloodAdd = 0.6f;
         /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds (Elden Ring's 40: eldenring.wiki.gg, Buffs).</summary>
-        private const float CoatAdd = 0.3f, CoatFor = 40f;
+        private const float CoatFor = 40f;
         /// <summary>Bleeding: this share of the target's maximum health each second, for BleedFor seconds; another cut renews it.</summary>
-        private const float BleedShare = 0.01f, BleedFor = 5f;
+        private const float BleedShare = 0.05f, BleedFor = 5f;
 
         private Element _coat, _pendingElement;
         private float _coatUntil;
@@ -1269,6 +1352,9 @@ namespace Eldenheim
 
         /// <summary>The held weapon's coat, for its glow (None: none).</summary>
         public Element Coat => _coat != Element.None && Time.time < _coatUntil ? _coat : Element.None;
+
+        /// <summary>The coated weapon.</summary>
+        public ItemDrop.ItemData CoatItem => _coatItem;
 
         /// <summary>Coats the weapon in an element (Flaming Strike's follow-up, the mists).</summary>
         public void CoatWith(Element element, ItemDrop.ItemData item)
@@ -1285,10 +1371,8 @@ namespace Eldenheim
             Element element = _pendingElement != Element.None ? _pendingElement : SkillElement(name);
             if (element != Element.None && (_pendingElement != Element.None || SimPlayer.FullSkill(p.Act.Id)))
             {
-                data.m_damage.m_blunt *= ElementKeep;
-                data.m_damage.m_slash *= ElementKeep;
-                data.m_damage.m_pierce *= ElementKeep;
-                AddElement(ref data, element, physical * ElementAdd);
+                bool blood = element == Element.Blood;
+                Split(ref data, element, physical, blood ? BloodKeep : ElementKeep, blood ? BloodAdd : ElementAdd);
                 if (element == Element.Blood && target != null && !target.IsDead())
                 {
                     _bleeding[target] = (Time.time + BleedFor, _bleeding.TryGetValue(target, out var b) ? b.Next : Time.time + 1f);
@@ -1296,8 +1380,17 @@ namespace Eldenheim
             }
             else if (Coat != Element.None && weapon == _coatItem && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
             {
-                AddElement(ref data, _coat, physical * CoatAdd);
+                // A coated weapon's blows as the skill's own: 70% physical, 40% its element (about 10% more in all).
+                Split(ref data, _coat, physical, ElementKeep, ElementAdd);
             }
+        }
+
+        private static void Split(ref HitData data, Element element, float physical, float keep, float add)
+        {
+            data.m_damage.m_blunt *= keep;
+            data.m_damage.m_slash *= keep;
+            data.m_damage.m_pierce *= keep;
+            AddElement(ref data, element, physical * add);
         }
 
         private static void AddElement(ref HitData data, Element element, float amount)

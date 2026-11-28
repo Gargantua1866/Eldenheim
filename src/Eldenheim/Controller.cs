@@ -1992,9 +1992,9 @@ namespace Eldenheim
             Vector3 at = _skillAt.Value;
             float size = _skillLabel.fontSize * _skillLabel.transform.lossyScale.y;
             var iconRect = (RectTransform)_skillIcon.transform;
-            iconRect.sizeDelta = new Vector2(_skillLabel.fontSize * 1.6f, _skillLabel.fontSize * 1.6f);
+            iconRect.sizeDelta = new Vector2(_skillLabel.fontSize * 1.92f, _skillLabel.fontSize * 1.92f);
             iconRect.position = at + Vector3.right * size * 0.4f;
-            _skillLabel.transform.position = at + Vector3.right * size * 2.2f;
+            _skillLabel.transform.position = at + Vector3.right * size * 2.52f;
         }
 
         /// <summary>SkillFx's phantom: the current act's clip at a frame, retargeted onto this player's bones.</summary>
@@ -2616,6 +2616,7 @@ namespace Eldenheim
             Fx.Bind(_retarget?.Bones, _retarget?.RightAttach, _retarget?.LeftAttach, _retarget?.Hips, PhantomPose);
             Fx.Target = LockTarget;
             Fx.Coat = _combat.Coat;
+            Fx.CoatItem = _combat.CoatItem;
             Fx.Update(p, _rightBlade, _leftBlade, true,
                       (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting, _vp.GetLookDir());
             SkillHud();
@@ -2734,6 +2735,8 @@ namespace Eldenheim
             // As Elden Ring: a Main-gauche in the left hand power-stances with a thrusting sword.
             Sim.PairsLeft = Weapon("Main-gauche");
             Sim.PairsRight = Weapon("Rapier");
+            Sim.PairByType = true;
+            Sim.HeavyFollowUp = ErData.SkillIndex("Flaming Strike");
             Sim.HeavyDebounce = 1f;
             Sim.DodgeIframes = Settings.ValheimIframes.Value ? ValheimDodgeIframes * Consts.ANIM_FPS : 0f;
             Sim.DodgeRecovery = Settings.ValheimIframes.Value ? ValheimDodgeGap : 0f;
@@ -2754,7 +2757,23 @@ namespace Eldenheim
             _wasAirF = Sim.AirAttackState?.F ?? -1f;
             _level.NoSlide = Sim.Sprinting;
             Vec3 before = Sim.Pos;
+            if (inp.Skill.Pressed && OffHandSkill())
+            {
+                // As Elden Ring: a main hand with No Skill plays the off-hand's, with the off-hand's armament (held in both
+                // hands for it, no swap, until the skill is done).
+                Sim.Grip = Grip.TwoHandLeft;
+                Sim.Skill = SkillFor(Left);
+                _skillFromLeft = true;
+            }
             Sim.Step(inp, _level, target, InCombat());
+            if (_skillFromLeft && !(Sim.State == StateKind.Act && SimPlayer.IsSkill(Sim.Act.Id)) && Sim.Buffer != Req.Skill)
+            {
+                _skillFromLeft = false;
+                if (Sim.Grip == Grip.TwoHandLeft && !Sim.SwapState.HasValue)
+                {
+                    Sim.Grip = Grip.OneHand;
+                }
+            }
             if (!wasAir && Sim.AirAttackState is AirAttack back && back.Resumed)
             {
                 Log.Add($"jump attack: off an edge at frame {back.F:0}, back in the air");
@@ -3335,6 +3354,11 @@ namespace Eldenheim
             // The buffs: Elden Ring's next attack 1.5x (Determination) or 1.8x (Royal Knight's Resolve);
             // without the FP, the animation alone.
             string skill = id.Skill >= 0 && id.Skill < ErData.Skills.Length && SimPlayer.ChainPart(id) == 1 ? ErData.Skills[id.Skill].Name : null;
+            // Bloody Slash spends 5% of the player's health too (never the last of it).
+            if (skill == "Bloody Slash" && SimPlayer.FullSkill(id))
+            {
+                _vp.SetHealth(Mathf.Max(1f, _vp.GetHealth() - _vp.GetMaxHealth() * 0.05f));
+            }
             // Flaming Strike's follow-up sets the weapon aflame.
             if (id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Flaming Strike"
                 && SimPlayer.ChainPart(id) == 2 && SimPlayer.FullSkill(id))
@@ -3390,7 +3414,7 @@ namespace Eldenheim
                 // (Or the bare left held two-handed, the right's weapon sheathed.)
                 bool bare = Right == null && Left == null
                     || Sim != null && (Sim.Grip == Grip.TwoHandRight && Right == null || Sim.Grip == Grip.TwoHandLeft && Left == null);
-                return bare ? ErData.SkillIndex("Kick") : -1;
+                return bare ? BareSkill(false) : -1;
             }
             string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
             // The item's own (PerWeaponSkills), else its type's.
@@ -3410,10 +3434,17 @@ namespace Eldenheim
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
 
-        /// <summary>The skill a weapon would play (its own, its type's, or its other hand's for No Skill), or null.</summary>
+        private bool _skillFromLeft;
+
+        /// <summary>A one-handed main weapon without a skill of its own, beside an off-hand weapon (not a shield) with one.</summary>
+        private bool OffHandSkill() =>
+            Sim.Grip == Grip.OneHand && !_skillFromLeft && Right != null && Left != null && Left != Right && !Hands.IsPair(Right)
+            && Left.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Shield && SkillFor(Right, true) < 0 && SkillFor(Left, true) >= 0;
+
+        /// <summary>The skill a weapon has itself (its own or its class's; No Skill shows as none), or null.</summary>
         public string SkillNameFor(ItemDrop.ItemData item)
         {
-            int skill = SkillFor(item);
+            int skill = SkillFor(item, true);
             return skill >= 0 && skill < ErData.Skills.Length ? ErData.Skills[skill].Name : null;
         }
 
@@ -3427,10 +3458,26 @@ namespace Eldenheim
             return item == null ? null : MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
         }
 
+        /// <summary>Bare hands' skill: their F1 choice, or their class's (Kick when the choice has no animation).</summary>
+        private static int BareSkill(bool classDefault)
+        {
+            string choice = classDefault ? Settings.ClassDefaultSkill : Settings.SkillChoice("BareHands");
+            if (choice == Settings.ClassDefaultSkill || !Settings.BareSkills.Contains(choice))
+            {
+                choice = Settings.BareClassSkill(Settings.ClassFor("BareHands") ?? "Fist");
+            }
+            int skill = ErData.SkillIndex(choice);
+            return skill >= 0 ? skill : ErData.SkillIndex("Kick");
+        }
+
         /// <summary>The skill the held weapon's class has in Elden Ring (Class default); -1 for none.</summary>
         public int ClassSkill()
         {
             ItemDrop.ItemData item = SkillItem;
+            if (item == null)
+            {
+                return BareSkill(true);
+            }
             int weapon = item != null && MovesetClass(item) is string name ? Weapon(name) : -1;
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
@@ -4204,6 +4251,8 @@ namespace Eldenheim
             hips.y += _bodyY - bodyY;
             float flatSpeed = new Vector2(_tickTo.x - _tickFrom.x, _tickTo.z - _tickFrom.z).magnitude / Consts.DT;
             _retarget.LiftReach = Mathf.Lerp(0.5f, 0.15f, Mathf.InverseLerp(0.5f, 3f, flatSpeed));
+            string skillNow = p.State == StateKind.Act ? Combat.SkillName(p) : null;
+            _retarget.HoppingFeet = skillNow == "Wild Strikes" || skillNow == "Spinning Strikes";
             _retarget.PlaceFeet(_local, ref hips, charPoint =>
             {
                 Vector3 world = transform.TransformPoint(charPoint);
@@ -4224,7 +4273,8 @@ namespace Eldenheim
             // Not while a swap plays: the hands trade the weapon around the
             // body, and a hand pinned to the handle drags its arm through the torso.
             // Bare fists (and the hand-to-hand arts) have no handle to grip.
-            bool gripping = !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon)
+            // (Not in Spinning Strikes: the clip's own free left arm, not one dragged round to the handle as the spear whirls.)
+            bool gripping = !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon) && skillNow != "Spinning Strikes"
                             && (p.Grip != Grip.OneHand || Chooser.GuardsTwoHanded(p));
             // Through a jump (take-off, the air, falls and the landing; not jump
             // attacks, which have their own grip) a two-handed weapon stays in

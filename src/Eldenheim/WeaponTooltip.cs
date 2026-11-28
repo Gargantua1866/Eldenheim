@@ -13,7 +13,7 @@ namespace Eldenheim
     /// </summary>
     internal static class WeaponTooltip
     {
-        private const string SpriteName = "eldenheim_aow";
+        private const string SpriteName = "eldenheim_aow", LogoName = "eldenheim_logo";
 
         public static void Apply(Harmony h)
         {
@@ -37,13 +37,15 @@ namespace Eldenheim
             }
             string moveset = Settings.MenuName(Controller.MovesetClass(item));
             string skill = Controller.Local.SkillNameFor(item);
-            string symbol = Symbol() ? $"<sprite name=\"{SpriteName}\"> " : "";
-            __result += $"\nMoveset: <color=orange>{moveset}</color>\n{symbol}Skill: <color=orange>{skill ?? "No Skill"}</color>";
+            bool sprites = Symbol();
+            string symbol = sprites ? $"<sprite name=\"{SpriteName}\"> " : "";
+            string logo = sprites && _logo ? $"<sprite name=\"{LogoName}\"> " : "";
+            __result += $"\n{logo}Moveset: <color=orange>{moveset}</color>\n{symbol}Skill: <color=orange>{skill ?? "No Skill"}</color>";
         }
 
-        private static bool _made, _ok;
+        private static bool _made, _ok, _logo;
 
-        /// <summary>Makes the symbol's sprite asset once; false if TextMeshPro has no default sprite asset to hang it on.</summary>
+        /// <summary>Makes the symbols' sprite assets once; false if TextMeshPro has no default sprite asset to hang them on.</summary>
         private static bool Symbol()
         {
             if (_made)
@@ -60,40 +62,49 @@ namespace Eldenheim
                     Plugin.Report($"tooltip: no symbol ({(icon == null ? "no icon" : "no default sprite asset")})");
                     return false;
                 }
-                Texture2D tex = icon.texture;
-                var asset = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
-                asset.name = "EldenheimSprites";
-                Traverse.Create(asset).Field("m_Version").SetValue("1.1.0");
-                asset.spriteSheet = tex;
-                Shader shader = Shader.Find("TextMeshPro/Sprite") ?? Shader.Find("UI/Default");
-                var mat = new Material(shader);
-                mat.SetTexture(ShaderUtilities.ID_MainTex, tex);
-                asset.material = mat;
-                // Sized to the text: a line's height (the face's point size is the glyph's), sitting on the baseline.
-                float size = tex.height;
-                // (Checked in game: at a point size of the picture's height it drew half the text's height, under the line.
-                // A smaller point size draws it larger; its top well above the baseline lifts it onto the line.)
-                asset.faceInfo = new FaceInfo { pointSize = (int)(size * 0.6f), scale = 1f, lineHeight = size, ascentLine = size * 0.85f, descentLine = -size * 0.15f };
-                var glyph = new TMP_SpriteGlyph(0, new GlyphMetrics(tex.width, tex.height, 0f, size * 0.95f, tex.width * 1.05f),
-                                                new GlyphRect(0, 0, tex.width, tex.height), 1f, 0);
-                asset.spriteGlyphTable.Add(glyph);
-                var character = new TMP_SpriteCharacter(0xE000, asset, glyph) { name = SpriteName, scale = 1f };
-                asset.spriteCharacterTable.Add(character);
-                asset.UpdateLookupTables();
                 if (fallbackOf.fallbackSpriteAssets == null)
                 {
                     fallbackOf.fallbackSpriteAssets = new List<TMP_SpriteAsset>();
                 }
-                fallbackOf.fallbackSpriteAssets.Add(asset);
-                MaterialReferenceManager.AddSpriteAsset(asset);
+                fallbackOf.fallbackSpriteAssets.Add(Asset(SpriteName, icon.texture));
+                Sprite eh = SkillWheel.PluginIcon("eldenheim_wheel.png");
+                if (eh != null)
+                {
+                    fallbackOf.fallbackSpriteAssets.Add(Asset(LogoName, eh.texture));
+                    _logo = true;
+                }
                 _ok = true;
-                Plugin.Report($"tooltip: symbol sprite on {fallbackOf.name} ({shader?.name})");
+                Plugin.Report($"tooltip: symbols on {fallbackOf.name} (logo {_logo})");
             }
             catch (System.Exception e)
             {
                 Plugin.Report("tooltip: symbol failed: " + e.Message);
             }
             return _ok;
+        }
+
+        /// <summary>
+        /// One picture as an inline sprite, drawn about the text's cap height on its baseline: small enough that the line
+        /// it sits on keeps the list's spacing (TextMeshPro draws a sprite at its height times font size / point size).
+        /// </summary>
+        private static TMP_SpriteAsset Asset(string name, Texture2D tex)
+        {
+            var asset = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
+            asset.name = "Eldenheim_" + name;
+            Traverse.Create(asset).Field("m_Version").SetValue("1.1.0");
+            asset.spriteSheet = tex;
+            var mat = new Material(Shader.Find("TextMeshPro/Sprite") ?? Shader.Find("UI/Default"));
+            mat.SetTexture(ShaderUtilities.ID_MainTex, tex);
+            asset.material = mat;
+            // Drawn at 0.95 of the font size, its line metrics inside the font's own (so the line grows no taller).
+            float h = tex.height, w = tex.width * h / Mathf.Max(1f, tex.height);
+            asset.faceInfo = new FaceInfo { pointSize = (int)(h * 1.05f), scale = 1f, lineHeight = h, ascentLine = h * 0.8f, descentLine = -h * 0.15f };
+            var glyph = new TMP_SpriteGlyph(0, new GlyphMetrics(w, h, 0f, h * 0.85f, w * 1.05f), new GlyphRect(0, 0, tex.width, tex.height), 1f, 0);
+            asset.spriteGlyphTable.Add(glyph);
+            asset.spriteCharacterTable.Add(new TMP_SpriteCharacter(0xE000, asset, glyph) { name = name, scale = 1f });
+            asset.UpdateLookupTables();
+            MaterialReferenceManager.AddSpriteAsset(asset);
+            return asset;
         }
 
         /// <summary>Test harness: text drawn mid-screen in the HUD's font for 10 s (its sprites as the tooltip would draw them).</summary>

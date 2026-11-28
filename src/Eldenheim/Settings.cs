@@ -53,6 +53,13 @@ namespace Eldenheim
         /// <summary>The Weapon Skills choices beside the skills themselves.</summary>
         public const string ClassDefaultSkill = "Class default", NoSkill = "None";
 
+        /// <summary>Bare hands' skill choices.</summary>
+        public static readonly string[] BareSkills = { ClassDefaultSkill, "Kick", "Palm Blast", "Dryleaf Whirlwind" };
+
+        /// <summary>A bare-hands class's own skill: the hand-to-hand arts' Elden Ring skills, the fists' Kick.</summary>
+        public static string BareClassSkill(string dataClass) =>
+            dataClass == "Dryleaf Arts" ? "Palm Blast" : dataClass == "Dane's Footwork" ? "Dryleaf Whirlwind" : "Kick";
+
         /// <summary>The weapon skills, as tools/extract.py's SKILL_ROWS names them (the data file's order is its own).</summary>
         public static readonly string[] SkillNames =
         {
@@ -439,15 +446,18 @@ namespace Eldenheim
             }
             int skillOrder = Movesets.Length;
             var skillChoices = new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames).ToArray();
-            // Bare hands always kick: no choice for them.
+            // Bare hands: their own short list (below).
             foreach (string[] m in Movesets.Where(m => m[0] != "BareHands"))
             {
                 Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
                     "The weapon skill (Skill button) for these weapons. Class default: the one its Elden Ring class has in Elden Ring " +
                     "(Curved Swords: Spinning Slash; Straight Swords: Square Off; Thrusting Swords: Impaling Thrust; Katanas: Unsheathe; " +
-                    "Great Katanas: Overhead Stance; Greatswords: Stamp; Axes: Wild Strikes; Halberds: Charge Forth; Clubs and maces: Kick), or none. Bare hands always Kick. Any skill plays on any weapon, in its variant for the weapon's size where " +
+                    "Great Katanas: Overhead Stance; Greatswords: Stamp; Axes: Wild Strikes; Halberds: Charge Forth; Clubs and maces: Kick), or none. Any skill plays on any weapon, in its variant for the weapon's size where " +
                     "Elden Ring has one.", new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));
             }
+            Skills["BareHands"] = Bind(c, SKILLS, "BareHands", ClassDefaultSkill, new ConfigDescription(
+                "The skill with nothing in the hands. Class default: Kick with Fist, Palm Blast with Dryleaf Arts, Dryleaf Whirlwind " +
+                "with Dane's Footwork.", new AcceptableValueList<string>(BareSkills), new ConfigurationManagerAttributes { Order = skillOrder-- }));
             PerWeaponMovesets = Bind(c, MOVESETS, "PerWeaponMovesets", false,
                 new ConfigDescription("On: each weapon can have a moveset of its own, picked on the radial wheel's Eldenheim page with it held " +
                                       "(kept with that item; two swords of one type can play different classes). A weapon without one plays its " +

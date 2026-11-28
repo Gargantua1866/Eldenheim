@@ -556,6 +556,12 @@ namespace Eldenheim.Anim
         /// ground's height (character space) under a character-space point, or
         /// null. Only rotations change, so the legs keep their length.
         /// </summary>
+        /// <summary>
+        /// Hopping feet (the spinning skills' held loops, a foot off the ground most of the time): the hips go down only to
+        /// the higher foot's ground, not the lower's (the raised foot's ground, far under it, kept sinking the body).
+        /// </summary>
+        public bool HoppingFeet;
+
         public void PlaceFeet(Quaternion[] local, ref Vector3 hips, System.Func<Vector3, float?> ground, bool planted, float dt)
         {
             if (_legs == null)
@@ -598,7 +604,7 @@ namespace Eldenheim.Anim
             // The hips drop to the lower foot's ground, smoothed over about a step: on a
             // slope the lower foot swaps every step (behind, then ahead) and the whole body
             // bobbed with it, up to 0.3 m sprinting up a 56° slope.
-            float lowest = Mathf.Min(Mathf.Min(_footLift[0], _footLift[1]), 0f);
+            float lowest = Mathf.Min(HoppingFeet ? Mathf.Max(_footLift[0], _footLift[1]) : Mathf.Min(_footLift[0], _footLift[1]), 0f);
             if (dt > 0f)
             {
                 // Down quickly (no foot left short of the ground), back up slowly: the hips ride

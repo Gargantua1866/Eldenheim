@@ -377,6 +377,12 @@ namespace Eldenheim.Anim
             bool jumping = twoHanded && !p.AirAttackState.HasValue && (p.State == StateKind.Air || p.State == StateKind.Act && Controller.IsJumpAct(p.Act.Id.Tag));
             _jumpHold = Mathf.Clamp01(_jumpHold + (jumping ? step : -step));
             Overlay(ClipName(stance, IDLE), null, time, _leftArm, _rightArm, _jumpHold);
+            // Spinning Strikes: ER's left hand holds a twinblade's far end through the spin, stiff out in front with
+            // anything else in hand; halfway to the idle's left arm, loose.
+            bool loose = p.State == StateKind.Act && p.Act.Id.Skill >= 0 && p.Act.Id.Skill < ErData.Skills.Length
+                         && ErData.Skills[p.Act.Id.Skill].Name == "Spinning Strikes";
+            _looseLeft = Mathf.Clamp01(_looseLeft + (loose ? step : -step));
+            Overlay(ClipName(stance, IDLE), null, time, _leftArm, null, _looseLeft * LooseLeft);
             string guardClip;
             // Bare fists, two-handed too, have no handle: they guard as the empty left hand does.
             bool fists = Controller.Handless(p.Weapon);
@@ -421,7 +427,8 @@ namespace Eldenheim.Anim
                     _stanceDir = Mathf.Abs(along) >= Mathf.Abs(across) ? (along < 0f ? 1u : 0u) : (across < 0f ? 3u : 2u);
                     _stancePhase += p.StanceWalk.Length() / ErData.WALK_SPEED * Consts.ANIM_FPS * dt;
                 }
-                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase, keepPelvis: true);
+                // (Walking forward, the legs keep mostly to the way the body walks: turned with the stance's hips they stepped off at its angle.)
+                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase, keepPelvis: true, follow: _stanceDir == 0u ? ForwardFollow : 1f);
             }
             if (p.SwapState is Swap swap)
             {
@@ -561,7 +568,8 @@ namespace Eldenheim.Anim
         private int[] _legs;
         private Quaternion _seat = Quaternion.identity;
 
-        private float _stanceLegs, _stancePhase;
+        private float _stanceLegs, _stancePhase, _looseLeft;
+        private const float LooseLeft = 0.55f;
         private uint _stanceDir;
 
         /// <summary>The pelvis and legs from a clip (looped on the clock, or at a frame), rotations and positions.</summary>
@@ -570,7 +578,10 @@ namespace Eldenheim.Anim
         /// as far as the stance's hips are turned from the walk's. With the walk's pelvis under the stance's spine,
         /// the waist twisted (Square Off, Unsheathe: their hips turn well aside) and worn armour bent with it.
         /// </summary>
-        private void LegsOverlay(string name, float time, float weight, float? frame = null, bool keepPelvis = false)
+        /// <summary>A held stance's forward walk turns its legs this much of the way with the stance's hips.</summary>
+        private const float ForwardFollow = 0.2f;
+
+        private void LegsOverlay(string name, float time, float weight, float? frame = null, bool keepPelvis = false, float follow = 1f)
         {
             if (weight <= 0f)
             {
@@ -603,6 +614,7 @@ namespace Eldenheim.Anim
                 walkFwd.y = stanceFwd.y = 0f;
                 Quaternion turn = walkFwd.sqrMagnitude > 1e-6f && stanceFwd.sqrMagnitude > 1e-6f
                     ? Quaternion.FromToRotation(walkFwd.normalized, stanceFwd.normalized) : Quaternion.identity;
+                turn = Quaternion.Slerp(Quaternion.identity, turn, follow);
                 Vector3 walkHips = _layer.Pos[pelvis], stanceHips = Shown.Pos[pelvis];
                 foreach (int b in _legs)
                 {
