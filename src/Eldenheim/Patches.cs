@@ -445,8 +445,9 @@ namespace Eldenheim
             __state = __instance.GetAdrenaline();
             // A skill spends adrenaline and earns none: not Valheim's reward for staggering with it either (+5 a stagger,
             // from the enemy's Damage, or its owner's RPC a moment later).
+            // Nor a magic weapon's (Valheim's staff projectiles earn their m_adrenaline as they hit).
             return !(v > 0f && CombatLog.AdrenalineReason == null && (object)__instance == Player.m_localPlayer
-                     && Time.time - Combat.LastSkillBlow < 0.5f);
+                     && (Time.time - Combat.LastSkillBlow < 0.5f || Settings.Enabled.Value && Combat.UsesEitr(__instance.GetCurrentWeapon())));
         }
 
         private static void AdrenalineAfter(Player __instance, float __state)

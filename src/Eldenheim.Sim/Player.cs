@@ -769,7 +769,8 @@ namespace Eldenheim.Sim
                 }
                 if (inp.Light.Pressed && attacksHeard)
                 {
-                    Buffer = PairedOnLight && Paired() ? Req.Left : Req.Light;
+                    // (Paired: the light button's power-stance attacks, except a skill's light follow-up: Wild Strikes', a stance's.)
+                    Buffer = PairedOnLight && Paired() && !SkillTakesLight() ? Req.Left : Req.Light;
                 }
                 if (inp.Skill.Pressed && !inAir && Skill >= 0)
                 {
@@ -1740,6 +1741,11 @@ namespace Eldenheim.Sim
             float rise = n >= 2 ? (def.Motion[n - 1][1] - def.Motion[n - 2][1]) * Consts.ANIM_FPS : 0f;
             return rise > 0f ? F.Max(most, def.UpAt(def.Total) + rise * rise / (2f * Consts.GRAVITY)) : most;
         }
+
+        /// <summary>In a skill whose light follow-up a light press plays (a stance's, Wild Strikes' first part's).</summary>
+        private bool SkillTakesLight() =>
+            State == StateKind.Act && IsSkill(Act.Id) && (InStance(Act.Id) || ChainPart(Act.Id) == 1)
+            && (HasSkill(AttackKind.SkillLight) || HasSkill(AttackKind.SkillLightWeak));
 
         private ActionId? NextLight(ActionId from, float f)
         {

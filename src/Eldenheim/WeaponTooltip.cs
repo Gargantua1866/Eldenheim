@@ -40,7 +40,9 @@ namespace Eldenheim
             bool sprites = Symbol();
             string symbol = sprites ? $"<sprite name=\"{SpriteName}\"> " : "";
             string logo = sprites && _logo ? $"<sprite name=\"{LogoName}\"> " : "";
-            __result += $"\n{logo}Moveset: <color=orange>{moveset}</color>\n{symbol}Skill: <color=orange>{skill ?? "No Skill"}</color>";
+            int index = skill != null ? Eldenheim.Sim.ErData.SkillIndex(skill) : -1;
+            string cost = index >= 0 ? $" (Adrenaline: <color=orange>{SkillWheel.Cost(index)}</color>)" : "";
+            __result += $"\n{logo}Moveset: <color=orange>{moveset}</color>\n{symbol}Skill: <color=orange>{skill ?? "No Skill"}</color>{cost}";
         }
 
         private static bool _made, _ok, _logo;

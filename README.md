@@ -179,9 +179,9 @@ backstep's attack. Milady's unique attack chain is included.
   split the same way, glowing with the Forge of Potential's glow in the
   element's colour (Flaming Strike: fire from the left hand, its follow-up on
   heavy attack setting the weapon aflame; Lightning Slash: a bolt onto the
-  raised blade and one where it meets the ground; Poisonous Mist: a cloud
-  of the Greydwarf Shaman's poison lingering 6 s, poisoning whoever is in it
-  for 10 s, its puffs rising off the coated weapon; Chilling Mist: the Frost
+  raised blade and one where it meets the ground; Poisonous Mist: a poison
+  Blob's splash and its fog lingering 6 s, poisoning whoever is in it for
+  10 s; Chilling Mist: the Frost
   Blob's splash and its cold fog, slowing whoever is in it; the mists do no
   damage themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
   of your health (never the last of it), and a bleed of 5% of the target's
@@ -211,7 +211,7 @@ backstep's attack. Milady's unique attack chain is included.
   With PerWeaponSkills / PerWeaponMovesets on (F1, or the first element of
   each page), a pick is that one weapon's own instead of its type's: two
   swords can play different classes and skills. A weapon's tooltip lists
-  the moveset and skill it plays. AdrenalineCostScale (F1, Combat) scales
+  the moveset and skill it plays, and the skill's adrenaline cost. AdrenalineCostScale (F1, Combat) scales
   every skill's cost. Bigger weapons
   play Elden Ring's slower variant where it has one.
 - **FP is adrenaline:** each attack of a skill spends what Elden Ring's FP

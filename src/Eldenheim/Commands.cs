@@ -246,7 +246,7 @@ namespace Eldenheim
                     break;
                 case "status":
                     Plugin.Report($"status: pos {vp.transform.position:F2} yaw {vp.transform.eulerAngles.y:0} health {vp.GetHealth():0}/{vp.GetMaxHealth():0} " +
-                                  $"stamina {vp.GetStamina():0}/{vp.GetMaxStamina():0} | {c.Status()}");
+                                  $"stamina {vp.GetStamina():0}/{vp.GetMaxStamina():0} | {c.SkillDebug()} | {c.Status()}");
                     break;
                 case "effects":
                     Plugin.Report("effects: " + Combat.DescribeEffects(c.Right ?? (vp.m_unarmedWeapon != null ? vp.m_unarmedWeapon.m_itemData : null)));

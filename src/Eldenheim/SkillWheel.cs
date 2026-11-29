@@ -295,7 +295,7 @@ namespace Eldenheim
         /// its own brackets (a stance's or the Stamp's light, then heavy; a chain's next part), even when it costs
         /// the same.
         /// </summary>
-        private static string Cost(int skill)
+        internal static string Cost(int skill)
         {
             var info = Eldenheim.Sim.ErData.Skills[skill];
             float[] fp = info.Fp;

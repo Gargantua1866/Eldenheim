@@ -3445,6 +3445,9 @@ namespace Eldenheim
         }
 
         private bool _skillFromLeft;
+
+        /// <summary>Test harness: the skills each hand resolves to.</summary>
+        public string SkillDebug() => $"sim skill {Sim?.Skill} grip {Sim?.Grip}, right {SkillFor(Right)} (own {SkillFor(Right, true)}), left {SkillFor(Left, true)}";
         private float _quietSheathUntil;
 
         /// <summary>A one-handed main weapon without a skill of its own, beside an off-hand weapon (not a shield) with one.</summary>

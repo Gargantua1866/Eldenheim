@@ -85,7 +85,6 @@ namespace Eldenheim
             ("Flaming Strike", AttackKind.Skill2, 15f, -103763100, 2.5f), ("Flaming Strike", AttackKind.Skill2, 18f, 440672, 2f),
             ("Lightning Slash", AttackKind.Skill1, 23f, 440696, 2f), ("Lightning Slash", AttackKind.Skill1, 23f, 440690, 2f),
             ("Lightning Slash", AttackKind.Skill1, 47f, 440695, 2f), ("Lightning Slash", AttackKind.Skill1, 47f, -102960200, 2f),
-            ("Lightning Slash", AttackKind.Skill1, 59f, 440693, 2.5f),
             ("Poisonous Mist", AttackKind.Skill1, 15f, 440663, 2f), ("Poisonous Mist", AttackKind.Skill1, 49f, 440662, 2f),
             ("Poisonous Mist", AttackKind.Skill1, 49f, -102360100, 2f), ("Poisonous Mist", AttackKind.Skill1, 52f, 440661, 3f),
             ("Chilling Mist", AttackKind.Skill1, 15f, 440653, 2f), ("Chilling Mist", AttackKind.Skill1, 49f, 440652, 2f),
@@ -207,13 +206,37 @@ namespace Eldenheim
             float glow = GlowStrength(p, skill, full, fresh, boost);
             // Fire and lightning wear Dyrnwyn's flames and Himminafl's sparks (CoatFx); the others glow in their colour.
             // The coat is the coated item's: on whichever blade holds it (both hands' for a pair).
-            bool worn = _coatRight.Show(right != null && (right.Item == CoatItem || CoatItem == null) ? Coat : Combat.Element.None, right);
-            _coatLeft.Show(left != null && left.Item != null && left.Item == CoatItem && left.Instance != right?.Instance ? Coat : Combat.Element.None, left);
+            // (A pair's halves are one instance, or a skinned mesh on the body with none: their coats hang off the hands.)
+            bool rightHand = right != null && right.Item != null && right.Instance == null;
+            bool worn = _coatRight.Show(right != null && (right.Item == CoatItem || CoatItem == null) ? Coat : Combat.Element.None, right, rightHand ? _rightAttach : null);
+            // (A pair's left blade may carry no item: the pair's, the right's.)
+            ItemDrop.ItemData leftItem = left?.Item ?? (right != null && Hands.IsPair(right.Item) ? right.Item : null);
+            bool leftHand = left != null && leftItem != null && (left.Instance == null || left.Instance == right?.Instance);
+            _coatLeft.Show(left != null && leftItem != null && leftItem == CoatItem ? Coat : Combat.Element.None, left, leftHand ? _leftAttach : null);
             bool purple = Time.time < _purpleUntil, coated = !purple && glow <= 0f && Coat != Combat.Element.None && !worn;
             // (A coat's glow faint: at the buffs' strength the poison's green bloomed into a cloud round the blade.)
             Color coatTint = Combat.ElementColour(Coat);
-            Glow(purple ? 1f : coated ? 0.15f : glow, right, left,
-                 purple ? PurpleGlow : coated ? new Color(coatTint.r * 0.5f, coatTint.g * 0.5f, coatTint.b * 0.5f, 0.45f) : WhiteGlow);
+            // Vacuum Slice: Royal Knight's Resolve's white glow rising up the blade from its charge's sound, from the hands to the
+            // tip as it comes down to loose the crescent; gone as it flies.
+            float charge = -1f;
+            if (full && skill == "Vacuum Slice" && p.Act.Id.Kind == AttackKind.Skill1 && right != null && right.Valid)
+            {
+                Hit[] hits = p.Act.Id.Def().Hits;
+                float fire = hits.Length > 0 ? hits[0].From : 45f;
+                charge = f >= VacuumChargeFrom && f < fire ? Mathf.InverseLerp(VacuumChargeFrom, fire, f) : -1f;
+            }
+            if (charge >= 0f)
+            {
+                _rising.Item = right.Item;
+                _rising.Instance = right.Instance;
+                _rising.Move(right.A, Vector3.Lerp(right.A, right.B, Mathf.Max(charge, 0.08f)));
+                Glow(1f, _rising, null, WhiteGlow);
+            }
+            else
+            {
+                Glow(purple ? 1f : coated ? 0.15f : glow, right, left,
+                     purple ? PurpleGlow : coated ? new Color(coatTint.r * 0.5f, coatTint.g * 0.5f, coatTint.b * 0.5f, 0.45f) : WhiteGlow);
+            }
             Phantom(p, skill, full, f, from, right, shoot);
             bool cutting = false;
             if (full && skill == "Bloody Slash")
@@ -225,7 +248,7 @@ namespace Eldenheim
             }
             // (Both hands' blades for a pair: knuckles, paired axes.)
             BloodBlade(0, cutting, right);
-            BloodBlade(1, cutting && left != null && left.Valid && left.Item != null && left.Item == right?.Item && left.Instance != right.Instance, left);
+            BloodBlade(1, cutting && left != null && left.Valid && (left.Item != null && left.Item == right?.Item || right != null && Hands.IsPair(right.Item)), left);
             bool flaming = false;
             if (full && skill == "Flaming Strike" && p.Act.Id.Kind == AttackKind.Skill1)
             {
@@ -235,45 +258,12 @@ namespace Eldenheim
                 flaming = f >= at - FlameBefore && f <= at + FlameAfter;
             }
             FlameHand(flaming);
-            // Vacuum Slice: white motes gathering along the blade from its charge's sound until the crescent flies.
-            float charge = -1f;
-            if (full && skill == "Vacuum Slice" && p.Act.Id.Kind == AttackKind.Skill1)
-            {
-                Hit[] hits = p.Act.Id.Def().Hits;
-                float fire = hits.Length > 0 ? hits[0].From : 45f;
-                charge = f >= VacuumChargeFrom && f < fire ? Mathf.InverseLerp(VacuumChargeFrom, fire, f) : -1f;
-            }
-            VacuumCharge(charge, right);
         }
 
         /// <summary>Vacuum Slice's charge sound's frame (440561).</summary>
         private const float VacuumChargeFrom = 16f;
-        private ParticleSystem _vacuum;
-
-        /// <summary>The crescent's wake's motes (Shot.Crescent's), more and larger as the charge builds (0 to 1; below 0: none).</summary>
-        private void VacuumCharge(float k, Combat.Blade b)
-        {
-            if (k < 0f || b == null || !b.Valid)
-            {
-                return;
-            }
-            if (_vacuum == null)
-            {
-                _vacuum = Particles(null, "EldenheimVacuumCharge", new Color(1f, 1f, 1f, 0.8f), 0.05f, 0.3f, 0.1f);
-                ParticleSystem.MainModule main = _vacuum.main;
-                main.maxParticles = 1500;
-            }
-            var emit = new ParticleSystem.EmitParams();
-            int n = Mathf.RoundToInt(Mathf.Lerp(3f, 22f, k));
-            for (int i = 0; i < n; i++)
-            {
-                emit.position = Vector3.Lerp(b.A, b.B, Random.value) + Random.insideUnitSphere * 0.04f;
-                emit.velocity = Random.insideUnitSphere * 0.35f;
-                emit.startSize = Random.Range(0.03f, 0.05f) * (1f + k);
-                emit.startLifetime = Random.Range(0.2f, 0.35f);
-                _vacuum.Emit(emit, 1);
-            }
-        }
+        /// <summary>Vacuum Slice's blade as far up as its charge has risen.</summary>
+        private readonly Combat.Blade _rising = new Combat.Blade();
 
         /// <summary>Flaming Strike's fire leaves the left hand this many frames before its blast's frame and stops this many after.</summary>
         private const float FlameBefore = 8f, FlameAfter = 12f;
@@ -308,9 +298,16 @@ namespace Eldenheim
                 _flame = copy.GetComponent<ParticleSystem>();
                 ParticleSystem.MainModule main = _flame.main;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                // Out about half a metre, fanning (it was thrown 2-5 m): left in the air as the hand sweeps, an arc of fire.
-                main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.55f);
+                // Out about 2 m (its strike's reach), fanning: left in the air as the hand sweeps, an arc of fire. (The torch's
+                // own drag held it to a few centimetres whatever its speed: off.)
+                main.startSpeed = new ParticleSystem.MinMaxCurve(3.2f, 4.4f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.55f);
+                ParticleSystem.LimitVelocityOverLifetimeModule drag = _flame.limitVelocityOverLifetime;
+                drag.enabled = false;
+                ParticleSystem.VelocityOverLifetimeModule drift = _flame.velocityOverLifetime;
+                drift.enabled = false;
+                ParticleSystem.InheritVelocityModule inherit = _flame.inheritVelocity;
+                inherit.enabled = false;
                 main.startSizeMultiplier *= 2f;
                 main.maxParticles = 2000;
                 main.gravityModifier = -0.15f;
@@ -327,7 +324,7 @@ namespace Eldenheim
                 size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 2.2f));
                 _flameLight = new GameObject("Light").AddComponent<Light>();
                 _flameLight.transform.SetParent(copy.transform, false);
-                _flameLight.transform.localPosition = Vector3.forward * 0.5f;
+                _flameLight.transform.localPosition = Vector3.forward * 1f;
                 _flameLight.type = LightType.Point;
                 _flameLight.color = new Color(1f, 0.55f, 0.15f);
                 _flameLight.range = 4f;
@@ -351,15 +348,48 @@ namespace Eldenheim
         /// <summary>Lightning Slash's raised blade is struck at this frame (its first sound's).</summary>
         private const float RaiseBolt = 25f;
 
-        /// <summary>The Frost Blob's burst's lingering fog ("ooz (1)") without its splash, thicker.</summary>
-        private static void FrostFog(Vector3 at)
+        /// <summary>
+        /// A copy of an effect prefab with only its particles and lights, all of them on (the Shaman's big cloud,
+        /// "flames_world", waits inactive for the projectile's code to start it), inactive itself until set active.
+        /// </summary>
+        public static GameObject Stripped(string prefabName)
         {
-            GameObject fog = Spray.Stripped("vfx_blob_frost_attack");
+            GameObject prefab = ZNetScene.instance?.GetPrefab(prefabName);
+            if (prefab == null)
+            {
+                Plugin.Report("skill fx: no " + prefabName);
+                return null;
+            }
+            var holder = new GameObject("EldenheimStrippedHolder");
+            holder.SetActive(false);
+            GameObject copy = Object.Instantiate(prefab, holder.transform, false);
+            foreach (Component c in copy.GetComponentsInChildren<Component>(true))
+            {
+                if (c is Transform || c is ParticleSystem || c is ParticleSystemRenderer || c is Light)
+                {
+                    continue;
+                }
+                Object.DestroyImmediate(c);
+            }
+            foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ps.gameObject.SetActive(true);
+            }
+            copy.SetActive(false);
+            copy.transform.SetParent(null, false);
+            Object.Destroy(holder);
+            return copy;
+        }
+
+        /// <summary>A Blob's burst's lingering fog ("ooz (1)") without its splash, thicker, spread 30% less.</summary>
+        private static void Fog(string prefab, Vector3 at)
+        {
+            GameObject fog = Stripped(prefab);
             if (fog == null)
             {
                 return;
             }
-            fog.name = "EldenheimFrostFog";
+            fog.name = "EldenheimFog";
             fog.transform.position = at;
             foreach (ParticleSystem ps in fog.GetComponentsInChildren<ParticleSystem>(true))
             {
@@ -376,6 +406,8 @@ namespace Eldenheim
                     bursts[k].count = new ParticleSystem.MinMaxCurve(bursts[k].count.constantMax * 1.8f);
                 }
                 e.SetBursts(bursts);
+                ParticleSystem.ShapeModule shape = ps.shape;
+                shape.radius *= 0.7f;
                 ParticleSystem.MainModule m = ps.main;
                 m.maxParticles = Mathf.Max(m.maxParticles, 1) * 3;
                 Color c = m.startColor.color;
@@ -389,10 +421,8 @@ namespace Eldenheim
         /// Himminafl's bolts (its burst's "lightning": a cone of upright bolts, 2.6 m round its origin) as one, straight
         /// up out of its origin: its own spread them round, two bolts off to the sides of the blade.
         /// </summary>
-        private static void OneBolt(GameObject burst)
+        private static void OneBolt(GameObject burst, bool keepDelay = false)
         {
-            // Its light a flash (Himminafl's stays lit a long while after the bolt).
-            LightFade.On(burst, 0.3f);
             // Its smoke ring (poff_ring) sits 1.2 m up in the prefab: on the ground here.
             Transform ring = burst != null ? burst.transform.Find("poff_ring") : null;
             if (ring != null)
@@ -402,6 +432,7 @@ namespace Eldenheim
             Transform arcs = burst != null ? burst.transform.Find("lightning") : null;
             if (arcs == null || !(arcs.GetComponent<ParticleSystem>() is ParticleSystem ps))
             {
+                LightFlash.On(burst, 0f);
                 return;
             }
             ParticleSystem.ShapeModule shape = ps.shape;
@@ -413,14 +444,21 @@ namespace Eldenheim
             ParticleSystem.EmissionModule e = ps.emission;
             var bursts = new ParticleSystem.Burst[e.burstCount];
             e.GetBursts(bursts);
+            // Kept (the ground's): the bolt half a second on, with the burst's own smoke and crackle, timed to it. Else at once.
+            float delay = main.startDelay.constant + (bursts.Length > 0 ? bursts[0].time : 0f);
+            if (keepDelay)
+            {
+                Plugin.Trace($"skill fx: bolt after {delay:0.00} s");
+            }
             if (bursts.Length > 0)
             {
-                // At once (its own start waits half a second: it struck after the blade).
                 bursts[0].count = 1;
                 bursts[0].time = 0f;
                 e.SetBursts(new[] { bursts[0] });
             }
-            main.startDelay = 0f;
+            main.startDelay = keepDelay ? Combat.BoltDelay : 0f;
+            // Its light two quick flashes with the bolt (Himminafl's stays lit a long while after it).
+            LightFlash.On(burst, keepDelay ? Combat.BoltDelay : 0f);
         }
 
         /// <summary>
@@ -500,8 +538,9 @@ namespace Eldenheim
             {
                 _bloodSlash[hand] = new GameObject("EldenheimBloodSlash").AddComponent<Ribbon>();
                 _bloodSlash[hand].Life = 0.22f;
-                _bloodSlash[hand].Alpha = 0.85f;
-                _bloodSlash[hand].Tint(new Color(0.42f, 0f, 0.02f, 1f));
+                // As dark as the blood (see-through, the scene behind lightened it): opaque, and a shade darker.
+                _bloodSlash[hand].Alpha = 1f;
+                _bloodSlash[hand].Tint(new Color(0.3f, 0f, 0.01f, 1f));
             }
             _bloodSlash[hand].Add(start, end);
             if (_blood == null)
@@ -532,6 +571,10 @@ namespace Eldenheim
             switch (skill)
             {
                 // The leaps (Lion's Claws, Giant Hunt): Valheim's heavy whooshes as they go.
+                // (Savage Lion's Claw's follow-up another wolf's: the same roar twice in a row repeated.)
+                case "Savage Lion's Claw" when SimPlayer.ChainPart(id) == 2:
+                    Sound(at, 2f, "sfx_wolf_attack", "sfx_fenring_claw_attack", "sfx_fenring_jump_start");
+                    break;
                 case "Lion's Claw":
                 case "Savage Lion's Claw":
                     Sound(at, 2f, "sfx_fenring_jump_start", "sfx_battleaxe_swing_wosh");
@@ -598,27 +641,17 @@ namespace Eldenheim
                 case "Poisonous Mist":
                 case "Chilling Mist":
                 {
-                    // The cloud sits where it was made, in front of the weapon (Combat.Clouds poisons or chills whoever is in it).
-                    // (From the grip at chest height: the tip is raised high at this frame, so the spray started over the head.)
-                    Vector3 grip = right != null && right.Valid ? right.A : _body.position + _body.forward * 0.5f;
-                    Vector3 from = new Vector3(grip.x, _body.position.y + 1.3f, grip.z) + _body.forward * 0.4f;
-                    Vector3 cloud = Combat.MistCentre(_body);
-                    if (skill == "Poisonous Mist")
+                    // The cloud sits where it was made, in front of the weapon (Combat.Clouds poisons or chills whoever is in it):
+                    // a Blob's burst once (the poison Blob's, the Frost Blob's), then its fog (alone, thicker) each second it lasts.
+                    Vector3 ground = Combat.GroundAt(Combat.MistCentre(_body));
+                    bool poison = skill == "Poisonous Mist";
+                    string blob = poison ? "vfx_blob_attack" : "vfx_blob_frost_attack";
+                    Fx(ground, blob);
+                    if (poison)
                     {
-                        // The Greydwarf Shaman's poison cloud, thrown out of the weapon and billowing where it stops, as the Shaman's
-                        // does where it lands; twice as thick. Its sound.
-                        // Half as wide as the Shaman's, lingering its 6 s.
-                        cloud = Combat.MistCentre(_body, true);
-                        Spray.Make("shaman_attack_aoe", from, cloud, 0.2f, Combat.PoisonLast - 1.5f, 2.5f, 0.5f);
-                        Fx(from, "sfx_greydwarf_shaman_attack");
+                        Fx(ground, "sfx_blob_attack");
                     }
-                    else
-                    {
-                        // The Frost Blob's burst once, then its cold fog (alone, thicker) again each second the cloud lasts.
-                        Vector3 ground = Combat.GroundAt(cloud);
-                        Fx(ground, "vfx_blob_frost_attack");
-                        Repeat.Make(FrostFog, ground, 1f, Combat.MistPulses);
-                    }
+                    Repeat.Make(at => Fog(blob, at), ground, 1f, poison ? Combat.PoisonPulses : Combat.MistPulses);
                     break;
                 }
                 case "Lightning Slash":
@@ -627,15 +660,15 @@ namespace Eldenheim
                     // bolt, straight up from the tip (its own spread them over 2.6 m: two bolts, off to the sides).
                     GameObject burst = Fx(Combat.LightningAt(_body, right), "fx_himminafl_aoe");
                     Plugin.Trace($"skill fx: lightning strike at {Combat.LightningAt(_body, right):F1} (frame {p.Act.F:0.0}, {(burst != null ? "made" : "none")})");
-                    OneBolt(burst);
+                    OneBolt(burst, true);
                     break;
                 }
                 case "Palm Blast":
                     // A golden shockwave a metre past the right palm: the charged one as wide as its blast reaches,
                     // the quick one smaller.
-                    bool charged = p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak;
-                    Vector3 palm = right != null && right.Valid ? right.B : _body.position + Vector3.up * 1.2f + _body.forward * 0.3f;
-                    Shockwave.Make(palm + _body.forward * (charged ? 1.2f : 0.8f), charged ? 1.8f : 1f, new Color(2.8f, 2f, 0.6f, 0.3f), _body.forward);
+                    // (Combat strikes the same sphere.)
+                    Combat.PalmBlast(_body, right, p.Act.Id.Kind, out Vector3 centre, out float size);
+                    Shockwave.Make(centre, size, new Color(2.8f, 2f, 0.6f, 0.3f), _body.forward);
                     break;
             }
         }
@@ -656,11 +689,15 @@ namespace Eldenheim
             private GameObject _fx, _glow, _on;
             private Combat.Element _shown;
 
-            /// <summary>Shows (or ends) the coat on the blade's weapon; true while one is worn.</summary>
-            public bool Show(Combat.Element coat, Combat.Blade b)
+            /// <summary>
+            /// Shows (or ends) the coat on the blade's weapon (or, anchor given, on that: a pair's left hand, its half not an
+            /// instance of its own); true while one is worn.
+            /// </summary>
+            public bool Show(Combat.Element coat, Combat.Blade b, Transform anchor = null)
             {
-                bool wanted = coat != Combat.Element.None && b != null && b.Valid && b.Instance != null;
-                if ((_fx != null || _glow != null) && (!wanted || coat != _shown || _on != b.Instance))
+                bool wanted = coat != Combat.Element.None && b != null && b.Valid && (anchor != null || b.Instance != null);
+                Transform item = wanted ? anchor ?? b.Instance.transform : null;
+                if ((_fx != null || _glow != null) && (!wanted || coat != _shown || _on != item.gameObject))
                 {
                     Clear();
                 }
@@ -668,44 +705,21 @@ namespace Eldenheim
                 {
                     return false;
                 }
-                Transform item = b.Instance.transform;
                 if (_fx == null)
                 {
                     _shown = coat;
-                    _on = b.Instance;
+                    _on = item.gameObject;
                     _fx = new GameObject("EldenheimCoat");
                     _fx.transform.SetParent(item, false);
-                    _glow = Glow(item, Combat.ElementColour(coat));
+                    Plugin.Trace($"skill fx: {coat} coat on {item.name}");
+                    // (On a hand, or a skinned pair with no mesh of its own to glow over: along the blade.)
+                    _glow = Glow(item, Combat.ElementColour(coat), anchor != null ? _fx.transform : null)
+                            ?? Glow(item, Combat.ElementColour(coat), _fx.transform);
                     GameObject source = coat == Combat.Element.Fire || coat == Combat.Element.Lightning
                         ? ObjectDB.instance?.GetItemPrefab(coat == Combat.Element.Fire ? "SwordDyrnwyn" : "AtgeirHimminAfl") : null;
                     string[] parts = coat == Combat.Element.Fire ? new[] { "attach/Burny vfx", "attach/Point Light" }
                         : coat == Combat.Element.Lightning ? new[] { "attach/equiped/Lighting", "attach/equiped/Lighting (1)", "attach/equiped/Sparcs", "attach/Point light" }
                         : new string[0];
-                    if (coat == Combat.Element.Poison && Spray.Stripped("shaman_attack_aoe") is GameObject mist)
-                    {
-                        // The Shaman's poison cloud's own puffs, small, rising off the blade (its light kept, dim).
-                        mist.name = "Poison vfx";
-                        mist.transform.SetParent(_fx.transform, false);
-                        foreach (ParticleSystem ps in mist.GetComponentsInChildren<ParticleSystem>(true))
-                        {
-                            ParticleSystem.MainModule m = ps.main;
-                            m.simulationSpace = ParticleSystemSimulationSpace.World;
-                            m.startSizeMultiplier *= ps.name == "flames_world" ? 0.2f : 0.6f;
-                            m.startSpeedMultiplier *= 0.15f;
-                            ParticleSystem.EmissionModule e = ps.emission;
-                            e.rateOverTimeMultiplier *= ps.name == "flames_world" ? 0.5f : 1f;
-                            ParticleSystem.ShapeModule shape = ps.shape;
-                            shape.shapeType = ParticleSystemShapeType.Box;
-                            shape.scale = new Vector3(0.04f, 0.04f, 1f);
-                            shape.rotation = Vector3.zero;
-                        }
-                        foreach (Light light in mist.GetComponentsInChildren<Light>(true))
-                        {
-                            light.intensity *= 0.4f;
-                            light.range = Mathf.Min(light.range, 2f);
-                        }
-                        mist.SetActive(true);
-                    }
                     foreach (string path in parts)
                     {
                         Transform part = source != null ? source.transform.Find(path) : null;
@@ -740,13 +754,13 @@ namespace Eldenheim
                     {
                         case "Burny vfx":
                         case "Sparcs":
-                        case "Poison vfx":
+                        case "Glow vfx":
                             t.localPosition = Vector3.zero;
                             t.localRotation = Quaternion.identity;
                             SetShapeLength(t.GetComponent<ParticleSystem>(), length);
                             foreach (ParticleSystem inner in t.GetComponentsInChildren<ParticleSystem>(true))
                             {
-                                if (inner.transform != t && (inner.name == "fx_Torch_Basic" || t.name == "Poison vfx"))
+                                if (inner.transform != t && (inner.name == "fx_Torch_Basic" || t.name == "Glow vfx"))
                                 {
                                     SetShapeLength(inner, length);
                                 }
@@ -783,18 +797,18 @@ namespace Eldenheim
             /// The Forge of Potential's glow (an upgraded Frostner's "attach/UpgraderGlow"), on the weapon's largest mesh,
             /// its motes and light in this colour, three times as thick.
             /// </summary>
-            private static GameObject Glow(Transform item, Color colour)
+            private static GameObject Glow(Transform item, Color colour, Transform along = null)
             {
                 Transform source = ObjectDB.instance?.GetItemPrefab("SwordGold_FrostFire")?.transform.Find("attach/UpgraderGlow");
-                MeshRenderer mesh = item.GetComponentsInChildren<MeshRenderer>()
+                MeshRenderer mesh = along != null ? null : item.GetComponentsInChildren<MeshRenderer>()
                     .Where(r => r.GetComponent<MeshFilter>()?.sharedMesh != null)
                     .OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
-                if (source == null || mesh == null)
+                if (source == null || mesh == null && along == null)
                 {
                     return null;
                 }
-                GameObject glow = Object.Instantiate(source.gameObject, mesh.transform, false);
-                glow.name = "EldenheimCoatGlow";
+                GameObject glow = Object.Instantiate(source.gameObject, along != null ? along : mesh.transform, false);
+                glow.name = along != null ? "Glow vfx" : "EldenheimCoatGlow";
                 glow.transform.localPosition = Vector3.zero;
                 glow.transform.localRotation = Quaternion.identity;
                 glow.transform.localScale = Vector3.one;
@@ -804,8 +818,18 @@ namespace Eldenheim
                 {
                     ps.transform.localPosition = Vector3.zero;
                     ParticleSystem.ShapeModule shape = ps.shape;
-                    shape.shapeType = ParticleSystemShapeType.MeshRenderer;
-                    shape.meshRenderer = mesh;
+                    if (mesh != null)
+                    {
+                        shape.shapeType = ParticleSystemShapeType.MeshRenderer;
+                        shape.meshRenderer = mesh;
+                    }
+                    else
+                    {
+                        // Along the blade (Show stretches it to the blade's length).
+                        shape.shapeType = ParticleSystemShapeType.Box;
+                        shape.scale = new Vector3(0.05f, 0.05f, 1f);
+                        shape.rotation = Vector3.zero;
+                    }
                     ParticleSystem.MainModule m = ps.main;
                     // (At the forge's own faintness, 0.3, it barely showed in daylight.)
                     m.startColor = new Color(tint.r, tint.g, tint.b, Mathf.Max(m.startColor.color.a * 2f, 0.6f));
@@ -817,7 +841,7 @@ namespace Eldenheim
                 {
                     light.color = tint;
                 }
-                Plugin.Trace($"skill fx: coat glow on {mesh.name} ({mesh.GetComponent<MeshFilter>().sharedMesh.name}), {glow.GetComponentsInChildren<ParticleSystem>(true).Length} particle systems, active {glow.activeInHierarchy}");
+                Plugin.Trace($"skill fx: coat glow on {(mesh != null ? mesh.name : "the left hand")}, {glow.GetComponentsInChildren<ParticleSystem>(true).Length} particle systems, active {glow.activeInHierarchy}");
                 return glow;
             }
         }
@@ -1486,46 +1510,49 @@ namespace Eldenheim
             {
                 Object.Destroy(_blood.gameObject);
             }
-            if (_vacuum != null)
-            {
-                Object.Destroy(_vacuum.gameObject);
-            }
             _coatRight.Clear();
             _coatLeft.Clear();
         }
     }
 
     /// <summary>A sound fading out over its last 0.3 s, gone at its end.</summary>
-    /// <summary>An effect's lights dimmed to nothing over a moment (applied after the effect's own flicker sets them).</summary>
-    public class LightFade : MonoBehaviour
+    /// <summary>
+    /// An effect's lights as a lightning flash, after a delay: lit, nearly out, lit again at once, then fading (set after
+    /// the effect's own flicker sets them; dark before and after).
+    /// </summary>
+    public class LightFlash : MonoBehaviour
     {
         private Light[] _lights;
-        private float _start, _for;
+        private float[] _was;
+        private float _at;
 
-        public static void On(GameObject go, float seconds)
+        public static void On(GameObject go, float delay)
         {
             if (go == null)
             {
                 return;
             }
-            LightFade f = go.AddComponent<LightFade>();
+            LightFlash f = go.AddComponent<LightFlash>();
             f._lights = go.GetComponentsInChildren<Light>(true);
-            f._start = Time.time;
-            f._for = seconds;
+            f._was = f._lights.Select(l => l.intensity).ToArray();
+            f._at = Time.time + delay;
+            f.LateUpdate();
         }
+
+        public static float Level(float t) => t < 0f ? 0f : t < 0.07f ? 1f : t < 0.12f ? 0.1f : t < 0.4f ? 1.2f * (1f - (t - 0.12f) / 0.28f) : 0f;
 
         private void LateUpdate()
         {
-            float k = 1f - (Time.time - _start) / _for;
-            foreach (Light l in _lights)
+            float t = Time.time - _at, k = Level(t);
+            for (int i = 0; i < _lights.Length; i++)
             {
-                if (l != null)
+                if (_lights[i] != null)
                 {
-                    l.intensity *= Mathf.Clamp01(k);
-                    l.enabled = k > 0f;
+                    _lights[i].intensity = _was[i] * k;
+                    _lights[i].enabled = k > 0f;
                 }
             }
-            if (k <= 0f)
+            if (t > 0.4f)
             {
                 enabled = false;
             }
@@ -1630,109 +1657,6 @@ namespace Eldenheim
             _mesh.SetColors(col);
             _mesh.SetTriangles(tri, 0);
             _mesh.RecalculateBounds();
-        }
-    }
-
-    /// <summary>
-    /// A creature's spray copied for its look alone (the Greydwarf Shaman's poison): its prefab made under an inactive
-    /// holder and stripped of everything but particles and lights (no projectile, area or networking wakes), then flown
-    /// forward at its own 10 m/s for a moment and left to fade.
-    /// </summary>
-    public class Spray : MonoBehaviour
-    {
-        private const float Spread = 1.3f;
-        private float _start, _flies, _emits;
-        private Vector3 _from, _to;
-        private bool _reported;
-
-        /// <summary>
-        /// A copy of an effect prefab with only its particles and lights, all of them on (the Shaman's big cloud,
-        /// "flames_world", waits inactive for the projectile's code to start it), inactive itself until set active.
-        /// </summary>
-        public static GameObject Stripped(string prefabName)
-        {
-            GameObject prefab = ZNetScene.instance?.GetPrefab(prefabName);
-            if (prefab == null)
-            {
-                Plugin.Report("skill fx: no " + prefabName);
-                return null;
-            }
-            var holder = new GameObject("EldenheimSprayHolder");
-            holder.SetActive(false);
-            GameObject copy = Instantiate(prefab, holder.transform, false);
-            foreach (Component c in copy.GetComponentsInChildren<Component>(true))
-            {
-                if (c is Transform || c is ParticleSystem || c is ParticleSystemRenderer || c is Light)
-                {
-                    continue;
-                }
-                DestroyImmediate(c);
-            }
-            foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
-            {
-                ps.gameObject.SetActive(true);
-            }
-            copy.SetActive(false);
-            copy.transform.SetParent(null, false);
-            Destroy(holder);
-            return copy;
-        }
-
-        /// <summary>From at to "to" in "flies" seconds, then held there, emitting for "emits" seconds, "density" times as thick, "scale" as wide.</summary>
-        public static void Make(string prefabName, Vector3 at, Vector3 to, float flies, float emits, float density, float scale = 1f)
-        {
-            GameObject copy = Stripped(prefabName);
-            if (copy == null)
-            {
-                return;
-            }
-            copy.name = "EldenheimSpray";
-            Vector3 dir = to - at;
-            copy.transform.SetPositionAndRotation(at, Quaternion.LookRotation(dir.sqrMagnitude > 1e-4f ? dir : Vector3.forward));
-            foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
-            {
-                ParticleSystem.EmissionModule e = ps.emission;
-                e.rateOverTimeMultiplier *= density;
-                ParticleSystem.MainModule m = ps.main;
-                m.maxParticles = Mathf.CeilToInt(m.maxParticles * density);
-                // Held still it would make one ball the size of a puff (the Shaman's spreads into a cloud as it flies its 7 m):
-                // its puffs come from all through a cloud's width, and larger.
-                ParticleSystem.ShapeModule shape = ps.shape;
-                shape.shapeType = ParticleSystemShapeType.Sphere;
-                shape.radius = Spread * scale;
-                m.startSizeMultiplier *= 1.5f * scale;
-            }
-            Spray s = copy.AddComponent<Spray>();
-            s._start = Time.time;
-            s._from = at;
-            s._to = to;
-            s._flies = Mathf.Max(0.01f, flies);
-            s._emits = emits;
-            copy.SetActive(true);
-            Plugin.Trace($"spray: {prefabName} at {at:F1}, {copy.GetComponentsInChildren<ParticleSystem>().Length} particle systems");
-        }
-
-        private void Update()
-        {
-            float t = Time.time - _start;
-            if (!_reported && t > 0.5f)
-            {
-                _reported = true;
-                Plugin.Trace($"spray: at {transform.position:F1}, {GetComponentsInChildren<ParticleSystem>().Sum(ps => ps.particleCount)} particles, playing {GetComponentsInChildren<ParticleSystem>().Count(ps => ps.isPlaying)}");
-            }
-            // Then drifting on, slowly.
-            transform.position = Vector3.Lerp(_from, _to, t / _flies) + (_to - _from).normalized * Mathf.Max(0f, t - _flies) * 0.5f;
-            if (t > _emits + 3.5f)
-            {
-                Destroy(gameObject);
-            }
-            else if (t > _emits)
-            {
-                foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>())
-                {
-                    ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-                }
-            }
         }
     }
 

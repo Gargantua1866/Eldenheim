@@ -706,8 +706,6 @@ namespace Eldenheim
 
         /// <summary>How far Gravitas draws every enemy it strikes, against the player's facing. ESTIMATED.</summary>
         private const float GravitasPull = 3f;
-        /// <summary>Of GravitasPull, how far it draws an enemy already behind the player. ESTIMATED.</summary>
-        private const float GravitasBehind = 0.35f;
 
         private bool Strike(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, Collider collider, Vector3 bladeMid, float stop, List<string> log,
                             Thrown thrown = null, bool slam = false, Vector3? pull = null)
@@ -819,12 +817,6 @@ namespace Eldenheim
                 // (pull: how far it draws them, and which way.)
                 Vector3 to = pull.Value;
                 to.y = 0f;
-                // Behind the player nothing stops them (those in front are drawn into the player and stop there): drawn less.
-                Vector3 off = character.transform.position - vp.transform.position;
-                if (Vector3.Dot(off, to) > 0f)
-                {
-                    to *= GravitasBehind;
-                }
                 float mass = character.GetComponent<Rigidbody>()?.mass ?? 50f;
                 float v = Mathf.Min(Mathf.Sqrt(200f * to.magnitude), 30f);
                 data.m_dir = to.normalized;
@@ -888,9 +880,13 @@ namespace Eldenheim
         private float _adrenalineMult, _share = 1f;
         private const float FistAdrenaline = 2f;
 
+        /// <summary>A magic weapon (a staff: its attacks spend eitr): its hits earn no adrenaline.</summary>
+        public static bool UsesEitr(ItemDrop.ItemData item) =>
+            item != null && ((item.m_shared.m_attack?.m_attackEitr ?? 0f) > 0f || (item.m_shared.m_secondaryAttack?.m_attackEitr ?? 0f) > 0f);
+
         private void Adrenaline(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon)
         {
-            if (weapon == null || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
+            if (weapon == null || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id) || UsesEitr(weapon))
             {
                 return;
             }
@@ -925,7 +921,8 @@ namespace Eldenheim
                 case "Gravitas": radius = 7f; length = 0f; break;
                 case "Waves of Darkness": radius = 3f; length = 0f; break;
                 // Flaming Strike's burst of flame and Lightning Slash's bolt, in front; the mists' clouds, further on.
-                case "Flaming Strike": radius = 1.4f; length = 3f; break;
+                // (Flaming Strike: 2 m out, its fire's reach.)
+                case "Flaming Strike": radius = 0.7f; length = 1.3f; break;
                 case "Lightning Slash": radius = 2f; length = 0f; break;
                 case "Poisonous Mist":
                 case "Chilling Mist": radius = MistRadius; length = 0f; break;
@@ -980,8 +977,9 @@ namespace Eldenheim
         /// </summary>
         public static readonly (string Skill, AttackKind Part, float Frame, float Earliest)[] FrameBullets =
         {
-            // Lightning Slash's strikes on its strike's sound (59, a moment after the blade meets the ground).
-            ("Lightning Slash", AttackKind.Skill1, 59f, 59f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
+            // Lightning Slash's burst where the blade meets the ground (from frame 47, at 59 at the latest); its bolt strikes
+            // BoltDelay after.
+            ("Lightning Slash", AttackKind.Skill1, 59f, 47f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
         };
 
         /// <summary>Whether a frame bullet is due this tick: its frame passed, or from its earliest the blade's tip down at the ground.</summary>
@@ -1021,8 +1019,8 @@ namespace Eldenheim
         /// <summary>The mists' cloud: this wide, its centre this far in front, lasting this long, poisoning or chilling this many times a second apart. ESTIMATED.</summary>
         public const float MistRadius = 3f, MistAhead = 3f, MistLast = 3.5f;
         public const int MistPulses = 4;
-        /// <summary>Poisonous Mist's: half the width, nearer, lingering 6 s; what it poisons stays poisoned 10 s. Chilled: slowed for this long after each pulse.</summary>
-        public const float PoisonRadius = 1.5f, PoisonAhead = 2.25f, PoisonLast = 6f, PoisonFor = 10f, ChillFor = 3f;
+        /// <summary>Poisonous Mist's lingers 6 s; what it poisons stays poisoned 10 s. Chilled: slowed for this long after each pulse.</summary>
+        public const float PoisonFor = 10f, ChillFor = 3f;
         public const int PoisonPulses = 6;
         /// <summary>Each of a poison cloud's pulses adds this share of the weapon's damage (times the skill's motion value) as poison.</summary>
         private const float PoisonShare = 0.25f;
@@ -1117,11 +1115,23 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>Palm Blast's blast: a sphere ahead of the palm, the charged one's larger and further.</summary>
+        public static void PalmBlast(Transform body, Blade palm, AttackKind kind, out Vector3 centre, out float radius)
+        {
+            bool charged = kind == AttackKind.SkillHeavy || kind == AttackKind.SkillHeavyWeak;
+            Vector3 at = palm != null && palm.Valid ? palm.B : body.position + Vector3.up * 1.2f + body.forward * 0.3f;
+            centre = at + body.forward * (charged ? 1.2f : 0.8f);
+            radius = charged ? 1.8f : 1f;
+        }
+
+        /// <summary>Lightning Slash's ground bolt comes this long after the blade meets the ground (Himminafl's burst's own wait).</summary>
+        public const float BoltDelay = 0.5f;
+
         /// <summary>Lightning Slash's strike: on the ground under the blade's tip (or 1.5 m ahead).</summary>
         public static Vector3 LightningAt(Transform body, Blade blade) =>
             GroundAt(blade != null && blade.Valid ? blade.B : body.position + body.forward * 1.5f);
 
-        public static Vector3 MistCentre(Transform body, bool poison = false) => body.position + Vector3.up * 1f + body.forward * (poison ? PoisonAhead : MistAhead);
+        public static Vector3 MistCentre(Transform body) => body.position + Vector3.up * 1f + body.forward * MistAhead;
 
         /// <summary>The pending boost (Determination 1.5, Royal Knight's Resolve 1.8), 0 for none: the weapon glows while it waits.</summary>
         public float Boosting => _boost > 1f && (_boostSerial >= 0 ? _boostSerial == _actSerial : Time.time <= _boostUntil) ? _boost : 0f;
@@ -1142,6 +1152,12 @@ namespace Eldenheim
             }
             Vector3 a = vp.transform.position + Vector3.up * 0.9f, b = a + vp.transform.forward * length;
             BulletScale(skill, out float damage, out float stagger);
+            if (skill == "Palm Blast")
+            {
+                // The blast's sphere as drawn (SkillFx's shockwave), not a line ahead.
+                PalmBlast(vp.transform, blade, p.Act.Id.Kind, out a, out radius);
+                b = a;
+            }
             if (skill == "Lightning Slash")
             {
                 // Where the blade's tip meets the ground; the weapon crackles with it after.
@@ -1155,13 +1171,20 @@ namespace Eldenheim
                 ItemDrop.ItemData item = Item(vp, blade);
                 float weapon = item != null ? item.GetDamage().GetTotalDamage() : 20f;
                 bool poison = skill == "Poisonous Mist";
-                _clouds.Add((Time.time, MistCentre(vp.transform, poison), SkillElement(skill), weapon * hit.Mv * PoisonShare,
-                             poison ? PoisonPulses : MistPulses, poison ? PoisonRadius : MistRadius));
+                _clouds.Add((Time.time, MistCentre(vp.transform), SkillElement(skill), weapon * hit.Mv * PoisonShare,
+                             poison ? PoisonPulses : MistPulses, MistRadius));
                 CoatWith(SkillElement(skill), item);
                 log.Add($"bullet: {skill} cloud at {MistCentre(vp.transform):F1}");
                 return;
             }
             var strike = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = hit.Stop, Radius = hit.Radius };
+            if (skill == "Lightning Slash")
+            {
+                // Struck as its bolt comes down (SkillFx: BoltDelay after the burst), as lightning.
+                _pending.Add((Time.time + BoltDelay, a, radius, strike, Item(vp, blade), Element.Lightning));
+                log.Add($"bullet: {skill} bolt due in {BoltDelay} s");
+                return;
+            }
             Vector3? pull = null;
             if (skill == "Gravitas" || skill == "Waves of Darkness")
             {
@@ -1174,8 +1197,7 @@ namespace Eldenheim
                 a = b = GroundAt(blade != null && blade.Valid ? blade.B : vp.transform.position + vp.transform.forward * 1.5f) + Vector3.up * 0.5f;
                 if (skill == "Gravitas")
                 {
-                    // Every enemy drawn the same way, back past the player the way they face from (towards the camera), GravitasPull far
-                    // (Strike: less for those already behind, as those in front stop at the player).
+                    // Every enemy drawn the same way, back past the player the way they face from (towards the camera), GravitasPull far.
                     pull = -vp.transform.forward * GravitasPull;
                 }
                 else
