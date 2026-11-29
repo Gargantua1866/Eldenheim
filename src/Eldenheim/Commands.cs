@@ -952,9 +952,36 @@ namespace Eldenheim
                     Plugin.Report("shaft: " + c.ShaftSections());
                     break;
                 case "adrenaline":
-                    // adrenaline N: set the bar (for skills paid in full or not).
-                    vp.AddAdrenaline(F(a[1]) - vp.GetAdrenaline());
+                    // adrenaline [N]: set the bar (for skills paid in full or not); without N, report it.
+                    if (a.Length > 1)
+                    {
+                        vp.AddAdrenaline(F(a[1]) - vp.GetAdrenaline());
+                    }
                     Plugin.Report($"adrenaline: {vp.GetAdrenaline():0.0}/{vp.GetMaxAdrenaline():0}");
+                    break;
+                case "log":
+                    // log TEXT: a marker in the results.
+                    Plugin.Report(string.Join(" ", a.Skip(1)));
+                    break;
+                case "dodgehit":
+                    // dodgehit: an enemy swing meeting the roll now, as Attack.DoMeleeAttack sends it (if the roll is invincible).
+                    Plugin.Report($"dodgehit: invincible {vp.IsDodgeInvincible()}");
+                    if (vp.IsDodgeInvincible())
+                    {
+                        vp.HitWhileDodging();
+                    }
+                    break;
+                case "power":
+                    // power: use the Forsaken power, as its key does.
+                    Plugin.Report($"power: {vp.GetGuardianPowerName()} used {Traverse.Create(vp).Method("ActivateGuardianPower").GetValue<bool>()}");
+                    break;
+                case "vattack":
+                    // vattack [secondary]: Valheim's own attack with the held item (bows, staffs: not Eldenheim's).
+                    Plugin.Report($"vattack: {vp.StartAttack(null, a.Length > 1 && a[1] == "secondary")} ({vp.GetCurrentWeapon()?.m_shared.m_name})");
+                    break;
+                case "eitr":
+                    // eitr N: add eitr (staffs).
+                    vp.AddEitr(F(a[1]));
                     break;
                 case "setting":
                     // setting KEY VALUE: any F1 setting, by its key (e.g. setting ThrowSpears true).

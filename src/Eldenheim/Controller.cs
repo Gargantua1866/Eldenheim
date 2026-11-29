@@ -3412,6 +3412,21 @@ namespace Eldenheim
         /// </summary>
         private int SkillFor(ItemDrop.ItemData item, bool fromOther = false)
         {
+            int own = OwnSkill(item);
+            if (own >= 0 || fromOther || item != null && item != Right && item != Left)
+            {
+                return own;
+            }
+            // As Elden Ring: a hand with no skill (No Skill, a class without one, an empty hand) plays the armament in the
+            // other hand's, if it has one. Only held one-handed: a weapon held in both hands has no other armament.
+            ItemDrop.ItemData other = item == Right ? Left : Right;
+            bool oneHand = Sim == null || Sim.Grip == Grip.OneHand;
+            return oneHand && other != null && other != item ? OwnSkill(other) : -1;
+        }
+
+        /// <summary>A held item's own skill (bare hands': the bare skill when both are empty); -1 for none.</summary>
+        private int OwnSkill(ItemDrop.ItemData item)
+        {
             if (ErData.Skills.Length == 0)
             {
                 return -1;
@@ -3430,11 +3445,7 @@ namespace Eldenheim
                             ?? (key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill);
             if (choice == Settings.NoSkill)
             {
-                // As Elden Ring's No Skill: the armament in the other hand's skill, if it has one.
-                // Only held one-handed: a weapon held in both hands has no other armament, whatever the off hand holds.
-                ItemDrop.ItemData other = item == Right ? Left : item == Left ? Right : null;
-                bool oneHand = Sim == null || Sim.Grip == Grip.OneHand;
-                return !fromOther && oneHand && other != null ? SkillFor(other, true) : -1;
+                return -1;
             }
             if (choice != Settings.ClassDefaultSkill)
             {
@@ -3450,9 +3461,9 @@ namespace Eldenheim
         public string SkillDebug() => $"sim skill {Sim?.Skill} grip {Sim?.Grip}, right {SkillFor(Right)} (own {SkillFor(Right, true)}), left {SkillFor(Left, true)}";
         private float _quietSheathUntil;
 
-        /// <summary>A one-handed main weapon without a skill of its own, beside an off-hand weapon (not a shield) with one.</summary>
+        /// <summary>A one-handed main weapon (or an empty main hand) without a skill of its own, beside an off-hand weapon (not a shield) with one.</summary>
         private bool OffHandSkill() =>
-            Sim.Grip == Grip.OneHand && !_skillFromLeft && Right != null && Left != null && Left != Right && !Hands.IsPair(Right)
+            Sim.Grip == Grip.OneHand && !_skillFromLeft && Left != null && Left != Right && (Right == null || !Hands.IsPair(Right))
             && Left.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Shield && SkillFor(Right, true) < 0 && SkillFor(Left, true) >= 0;
 
         /// <summary>The skill a weapon has itself (its own or its class's; No Skill shows as none), or null.</summary>

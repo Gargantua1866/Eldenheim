@@ -205,9 +205,9 @@ backstep's attack. Milady's unique attack chain is included.
   skill's Elden Ring icon, its adrenaline cost (then each follow-up's in
   brackets) and Elden Ring's own description, in Elden Ring's order. The
   wheel's Eldenheim page picks the held weapon's moveset the same way.
-  A main-hand weapon with No Skill plays the off-hand weapon's skill, with
-  the off-hand weapon (held in both hands for it), as Elden Ring does; held
-  in both hands itself, it has none.
+  A main hand with no skill (No Skill, a class without one, or empty) plays
+  the off-hand weapon's skill, with the off-hand weapon (held in both hands
+  for it), as Elden Ring does; held in both hands itself, it has none.
   With PerWeaponSkills / PerWeaponMovesets on (F1, or the first element of
   each page), a pick is that one weapon's own instead of its type's: two
   swords can play different classes and skills. A weapon's tooltip lists

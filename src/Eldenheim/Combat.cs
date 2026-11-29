@@ -880,13 +880,9 @@ namespace Eldenheim
         private float _adrenalineMult, _share = 1f;
         private const float FistAdrenaline = 2f;
 
-        /// <summary>A magic weapon (a staff: its attacks spend eitr): its hits earn no adrenaline.</summary>
-        public static bool UsesEitr(ItemDrop.ItemData item) =>
-            item != null && ((item.m_shared.m_attack?.m_attackEitr ?? 0f) > 0f || (item.m_shared.m_secondaryAttack?.m_attackEitr ?? 0f) > 0f);
-
         private void Adrenaline(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon)
         {
-            if (weapon == null || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id) || UsesEitr(weapon))
+            if (weapon == null || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
             {
                 return;
             }
