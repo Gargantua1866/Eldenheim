@@ -850,6 +850,11 @@ namespace Eldenheim
                 CurrentAttack(vp) = wasAttack;
                 CurrentSecondary(vp) = wasSecondary;
             }
+            // Frost on a blow slows for its damage over the target's health x 10 s: a fraction of a second for a coat's share.
+            if (data.m_damage.m_frost > 0f && character != null)
+            {
+                Linger(character, SEMan.s_statusEffectFrost, FrostHitFor);
+            }
             // A kick at a raised guard breaks it at once (ER fills its guard meter).
             if (_kicking && character is Humanoid guard && guard.IsBlocking())
             {
@@ -917,8 +922,8 @@ namespace Eldenheim
                 case "Gravitas": radius = 7f; length = 0f; break;
                 case "Waves of Darkness": radius = 3f; length = 0f; break;
                 // Flaming Strike's burst of flame and Lightning Slash's bolt, in front; the mists' clouds, further on.
-                // (Flaming Strike: 2 m out, its fire's reach.)
-                case "Flaming Strike": radius = 0.7f; length = 1.3f; break;
+                // (Flaming Strike: 4 m out, its fire's reach.)
+                case "Flaming Strike": radius = 0.8f; length = 3.2f; break;
                 case "Lightning Slash": radius = 2f; length = 0f; break;
                 case "Poisonous Mist":
                 case "Chilling Mist": radius = MistRadius; length = 0f; break;
@@ -1017,6 +1022,8 @@ namespace Eldenheim
         public const int MistPulses = 4;
         /// <summary>Poisonous Mist's lingers 6 s; what it poisons stays poisoned 10 s. Chilled: slowed for this long after each pulse.</summary>
         public const float PoisonFor = 10f, ChillFor = 3f;
+        /// <summary>A frost-coated blow slows at least this long.</summary>
+        private const float FrostHitFor = 1f;
         public const int PoisonPulses = 6;
         /// <summary>Each of a poison cloud's pulses adds this share of the weapon's damage (times the skill's motion value) as poison.</summary>
         private const float PoisonShare = 0.25f;
@@ -1096,7 +1103,8 @@ namespace Eldenheim
                 return;
             }
             StatusEffect se = seman.GetStatusEffect(hash) ?? (hash == SEMan.s_statusEffectFrost ? seman.AddStatusEffect(hash) : null);
-            if (se == null)
+            // (Only ever longer: never cuts short what is already there.)
+            if (se == null || se.m_ttl > 0f && se.GetRemaningTime() >= seconds)
             {
                 return;
             }
@@ -1404,12 +1412,12 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Of the weapon's physical damage, a skill keeps this much and adds this much as its element.</summary>
-        private const float ElementKeep = 0.7f, ElementAdd = 0.4f;
+        /// <summary>Of the weapon's physical damage, a skill (and its coat) keeps this much and adds this much as its element.</summary>
+        public const float ElementKeep = 1f, ElementAdd = 0.1f;
         /// <summary>Bloody Slash's own: more of its blow as blood.</summary>
         private const float BloodKeep = 0.6f, BloodAdd = 0.6f;
         /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds (Elden Ring's 40: eldenring.wiki.gg, Buffs).</summary>
-        private const float CoatFor = 40f;
+        public const float CoatFor = 40f;
         /// <summary>Bleeding: this share of the target's maximum health each second, for BleedFor seconds; another cut renews it.</summary>
         private const float BleedShare = 0.05f, BleedFor = 5f;
 
@@ -1447,7 +1455,7 @@ namespace Eldenheim
             }
             else if (Coat != Element.None && weapon == _coatItem && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
             {
-                // A coated weapon's blows as the skill's own: 70% physical, 40% its element (about 10% more in all).
+                // A coated weapon's blows as the skill's own: all their physical damage, and 10% more as its element.
                 Split(ref data, _coat, physical, ElementKeep, ElementAdd);
             }
         }

@@ -41,7 +41,8 @@ namespace Eldenheim
             string symbol = sprites ? $"<sprite name=\"{SpriteName}\"> " : "";
             string logo = sprites && _logo ? $"<sprite name=\"{LogoName}\"> " : "";
             int index = skill != null ? Eldenheim.Sim.ErData.SkillIndex(skill) : -1;
-            string cost = index >= 0 ? $" (Adrenaline: <color=orange>{SkillWheel.Cost(index)}</color>)" : "";
+            // The adrenaline cost after the name, each follow-up's in brackets: "Wild Strikes 2 (10) (15)".
+            string cost = index >= 0 ? " " + SkillWheel.Cost(index).Replace("( ", "(").Replace(" )", ")") : "";
             __result += $"\n{logo}Moveset: <color=orange>{moveset}</color>\n{symbol}Skill: <color=orange>{skill ?? "No Skill"}</color>{cost}";
         }
 

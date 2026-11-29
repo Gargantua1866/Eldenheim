@@ -378,7 +378,7 @@ namespace Eldenheim
                 Controls("Locked on, flick the mouse this far (pixels, within about a fifth of a second) left or right to switch to the next " +
                          "target that way; the right stick switches when pushed over. Higher: a bigger flick.",
                     new AcceptableValueRange<int>(10, 400)), behaviour);
-            AutoLockOn = Bind(c, CONTROLS, "ToggleAutoLock-On", true, Controls(
+            AutoLockOn = Bind(c, CONTROLS, "ToggleAutoLock-On", false, Controls(
                 "Set auto lock-on to new target when former target dies: the lock moves to the enemy nearest the crosshair, as Elden Ring's " +
                 "Auto Lock-On. Off: the lock ends with the target."));
             AutoTarget = Bind(c, CONTROLS, "UnlockedAimAssist", false, Controls(

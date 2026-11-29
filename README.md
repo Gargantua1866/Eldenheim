@@ -174,9 +174,9 @@ backstep's attack. Milady's unique attack chain is included.
   Ground Slam, Loretta's Slash) carry your legs over low blows as a jump
   does; Spinning Strikes' held spin blocks arrows from any side (Valheim's
   block, with that weapon); a Kick at a raised guard breaks it; the
-  elemental skills hit for 70% of the weapon's damage plus 40% as their
+  elemental skills hit for all of the weapon's damage plus 10% more as their
   element, and leave the weapon coated for 40 s (Elden Ring's), its blows
-  split the same way, glowing with the Forge of Potential's glow in the
+  doing the same (frost slowing for at least a second), glowing with the Forge of Potential's glow in the
   element's colour (Flaming Strike: fire from the left hand, its follow-up on
   heavy attack setting the weapon aflame; Lightning Slash: a bolt onto the
   raised blade and one where it meets the ground; Poisonous Mist: a poison

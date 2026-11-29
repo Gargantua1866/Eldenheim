@@ -85,6 +85,7 @@ namespace Eldenheim
             ("Flaming Strike", AttackKind.Skill2, 15f, -103763100, 2.5f), ("Flaming Strike", AttackKind.Skill2, 18f, 440672, 2f),
             ("Lightning Slash", AttackKind.Skill1, 23f, 440696, 2f), ("Lightning Slash", AttackKind.Skill1, 23f, 440690, 2f),
             ("Lightning Slash", AttackKind.Skill1, 47f, 440695, 2f), ("Lightning Slash", AttackKind.Skill1, 47f, -102960200, 2f),
+            ("Lightning Slash", AttackKind.Skill1, 59f, 440693, 2.5f),
             ("Poisonous Mist", AttackKind.Skill1, 15f, 440663, 2f), ("Poisonous Mist", AttackKind.Skill1, 49f, 440662, 2f),
             ("Poisonous Mist", AttackKind.Skill1, 49f, -102360100, 2f), ("Poisonous Mist", AttackKind.Skill1, 52f, 440661, 3f),
             ("Chilling Mist", AttackKind.Skill1, 15f, 440653, 2f), ("Chilling Mist", AttackKind.Skill1, 49f, 440652, 2f),
@@ -298,9 +299,9 @@ namespace Eldenheim
                 _flame = copy.GetComponent<ParticleSystem>();
                 ParticleSystem.MainModule main = _flame.main;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                // Out about 2 m (its strike's reach), fanning: left in the air as the hand sweeps, an arc of fire. (The torch's
+                // Out about 4 m (its strike's reach), fanning: left in the air as the hand sweeps, an arc of fire. (The torch's
                 // own drag held it to a few centimetres whatever its speed: off.)
-                main.startSpeed = new ParticleSystem.MinMaxCurve(3.2f, 4.4f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(6.8f, 8.8f);
                 main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.55f);
                 ParticleSystem.LimitVelocityOverLifetimeModule drag = _flame.limitVelocityOverLifetime;
                 drag.enabled = false;
@@ -324,7 +325,7 @@ namespace Eldenheim
                 size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 2.2f));
                 _flameLight = new GameObject("Light").AddComponent<Light>();
                 _flameLight.transform.SetParent(copy.transform, false);
-                _flameLight.transform.localPosition = Vector3.forward * 1f;
+                _flameLight.transform.localPosition = Vector3.forward * 2f;
                 _flameLight.type = LightType.Point;
                 _flameLight.color = new Color(1f, 0.55f, 0.15f);
                 _flameLight.range = 4f;
@@ -659,6 +660,8 @@ namespace Eldenheim
                     // Himminafl's burst of lightning where the blade's tip meets the ground (its sound with it), its arcs one
                     // bolt, straight up from the tip (its own spread them over 2.6 m: two bolts, off to the sides).
                     GameObject burst = Fx(Combat.LightningAt(_body, right), "fx_himminafl_aoe");
+                    // Its own crackle sounds as it is made, half a second before its bolt (Elden Ring's thunder at 59 is the strike's).
+                    burst?.transform.Find("sfx_shockwave (1)")?.gameObject.SetActive(false);
                     Plugin.Trace($"skill fx: lightning strike at {Combat.LightningAt(_body, right):F1} (frame {p.Act.F:0.0}, {(burst != null ? "made" : "none")})");
                     OneBolt(burst, true);
                     break;
@@ -713,8 +716,10 @@ namespace Eldenheim
                     _fx.transform.SetParent(item, false);
                     Plugin.Trace($"skill fx: {coat} coat on {item.name}");
                     // (On a hand, or a skinned pair with no mesh of its own to glow over: along the blade.)
-                    _glow = Glow(item, Combat.ElementColour(coat), anchor != null ? _fx.transform : null)
-                            ?? Glow(item, Combat.ElementColour(coat), _fx.transform);
+                    // (Lightning's blue at half: it bathed the player.)
+                    float glowAt = coat == Combat.Element.Lightning ? 0.5f : 1f;
+                    _glow = Glow(item, Combat.ElementColour(coat), anchor != null ? _fx.transform : null, glowAt)
+                            ?? Glow(item, Combat.ElementColour(coat), _fx.transform, glowAt);
                     GameObject source = coat == Combat.Element.Fire || coat == Combat.Element.Lightning
                         ? ObjectDB.instance?.GetItemPrefab(coat == Combat.Element.Fire ? "SwordDyrnwyn" : "AtgeirHimminAfl") : null;
                     string[] parts = coat == Combat.Element.Fire ? new[] { "attach/Burny vfx", "attach/Point Light" }
@@ -735,6 +740,10 @@ namespace Eldenheim
                                     e.rateOverTimeMultiplier *= 4f;
                                     ParticleSystem.MainModule m = ps.main;
                                     m.maxParticles *= 4;
+                                }
+                                foreach (Light light in copy.GetComponentsInChildren<Light>(true))
+                                {
+                                    light.intensity *= 0.5f;
                                 }
                             }
                         }
@@ -797,7 +806,7 @@ namespace Eldenheim
             /// The Forge of Potential's glow (an upgraded Frostner's "attach/UpgraderGlow"), on the weapon's largest mesh,
             /// its motes and light in this colour, three times as thick.
             /// </summary>
-            private static GameObject Glow(Transform item, Color colour, Transform along = null)
+            private static GameObject Glow(Transform item, Color colour, Transform along = null, float strength = 1f)
             {
                 Transform source = ObjectDB.instance?.GetItemPrefab("SwordGold_FrostFire")?.transform.Find("attach/UpgraderGlow");
                 MeshRenderer mesh = along != null ? null : item.GetComponentsInChildren<MeshRenderer>()
@@ -835,11 +844,12 @@ namespace Eldenheim
                     m.startColor = new Color(tint.r, tint.g, tint.b, Mathf.Max(m.startColor.color.a * 2f, 0.6f));
                     m.maxParticles *= 3;
                     ParticleSystem.EmissionModule e = ps.emission;
-                    e.rateOverTimeMultiplier *= 3f;
+                    e.rateOverTimeMultiplier *= 3f * strength;
                 }
                 foreach (Light light in glow.GetComponentsInChildren<Light>(true))
                 {
                     light.color = tint;
+                    light.intensity *= strength;
                 }
                 Plugin.Trace($"skill fx: coat glow on {(mesh != null ? mesh.name : "the left hand")}, {glow.GetComponentsInChildren<ParticleSystem>(true).Length} particle systems, active {glow.activeInHierarchy}");
                 return glow;

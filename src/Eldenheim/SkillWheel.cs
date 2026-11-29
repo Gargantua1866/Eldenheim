@@ -110,6 +110,7 @@ namespace Eldenheim
             if (i >= 0 && i < Shown.Count && Shown[i] != null)
             {
                 SetSelected(Hud.instance.m_radialMenu, Shown[i]);
+                Plugin.Report($"wheel: {Shown[i].Name} | {Shown[i].Description?.Replace('\n', '/')}");
             }
         }
 
@@ -311,6 +312,21 @@ namespace Eldenheim
             return fp[3] >= 0f && info.Name != "Palm Blast" ? $"{main} ( {F(fp[3])} )" : main;
         }
 
+        /// <summary>An elemental skill's buff, as Eldenheim plays it (Combat: ElementAdd, CoatFor); "" for others.</summary>
+        private static string Buff(string skill)
+        {
+            string element;
+            switch (Combat.SkillElement(skill))
+            {
+                case Combat.Element.Fire: element = "fire"; break;
+                case Combat.Element.Lightning: element = "lightning"; break;
+                case Combat.Element.Poison: element = "poison"; break;
+                case Combat.Element.Frost: element = "frost"; break;
+                default: return "";
+            }
+            return $"\n\n<color=orange>Buff:</color> for {Combat.CoatFor:0} seconds, the armament deals {Combat.ElementAdd * 100f:0}% of its damage as additional {element} damage.";
+        }
+
         private static readonly System.Action<RadialMenuElement, string> SetName =
             AccessTools.MethodDelegate<System.Action<RadialMenuElement, string>>(AccessTools.PropertySetter(typeof(RadialMenuElement), "Name"));
         private static readonly System.Action<RadialMenuElement, string> SetDescription =
@@ -435,7 +451,7 @@ namespace Eldenheim
                     string label = c == Settings.ClassDefaultSkill ? "Class default" : c == Settings.NoSkill ? "No Skill" : c;
                     string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
                     string description = skill >= 0
-                        ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>\n\n{Text(skillName)}"
+                        ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>\n\n{Text(skillName)}{Buff(skillName)}"
                         : Text("No Skill") is string none && none.Length > 0 ? none
                         : "This armament has no skill.\nIf the armament in the other hand has a skill, that skill will be used instead.";
                     string pick = c;

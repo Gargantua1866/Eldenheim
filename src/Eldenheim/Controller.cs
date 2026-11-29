@@ -115,14 +115,7 @@ namespace Eldenheim
         private void OnDestroy()
         {
             _fx?.Destroy();
-            if (Local == this && _skillLabel != null)
-            {
-                _skillLabel.gameObject.SetActive(false);
-            }
-            if (Local == this && _skillIcon != null)
-            {
-                _skillIcon.gameObject.SetActive(false);
-            }
+            HideSkillHud();
             All.Remove(this);
             if (Local == this)
             {
@@ -319,8 +312,9 @@ namespace Eldenheim
         private static bool IsTwoHanded(ItemDrop.ItemData item) => item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon;
 
         /// <summary>Whether Eldenheim plays this Valheim weapon.</summary>
+        // (Weapons only: armour and food carry Valheim's default skill type, Swords.)
         public static bool Playable(ItemDrop.ItemData item) =>
-            item != null && ClassOf(item, IsTwoHanded(item), Hands.IsPair(item)) is string name && (ErData.Weapons == null || Weapon(name) >= 0);
+            item != null && item.IsWeapon() && ClassOf(item, IsTwoHanded(item), Hands.IsPair(item)) is string name && (ErData.Weapons == null || Weapon(name) >= 0);
 
         /// <summary>
         /// The ER class a Valheim weapon plays as, or null: the F1 menu's
@@ -558,9 +552,23 @@ namespace Eldenheim
             ErSounds.PreloadEffects(_vp);
         }
 
+        /// <summary>The HUD's skill name and symbol hidden (Eldenheim off, or the player gone).</summary>
+        private void HideSkillHud()
+        {
+            if (Local == this && _skillLabel != null)
+            {
+                _skillLabel.gameObject.SetActive(false);
+            }
+            if (Local == this && _skillIcon != null)
+            {
+                _skillIcon.gameObject.SetActive(false);
+            }
+        }
+
         private void Exit()
         {
             Active = false;
+            HideSkillHud();
             _body.useGravity = true;
             // Valheim's own motion (swimming, say) carries on at the speed the body had, not its own stale one.
             Vector3 moving = _body.linearVelocity;
@@ -878,7 +886,9 @@ namespace Eldenheim
                     }
                 }
             }
-            range = new Vector2(far * 0.3f, far);
+            // From a third of the way out (a haft's grip, a head's), but a sword's blade from just past the guard.
+            bool sword = item != null && item.m_shared.m_skillType == Skills.SkillType.Swords;
+            range = new Vector2(far * (sword ? SwordGuard : 0.3f), far);
             // At most a big sledge head's (vanilla's widest is the pickaxe, 0.73 m): a blade
             // sticking out sideways (a scythe's 1.3 m) would make one giant sphere.
             radius = colliderRadius > 0f ? colliderRadius : Mathf.Min(HeadRadius(attach, axis, far), MaxBladeRadius);
@@ -2044,6 +2054,9 @@ namespace Eldenheim
             b.Move(from, k.position + dir * FIST_REACH);
             b.Radius = 0f;
         }
+
+        /// <summary>A sword's blade starts this far along it from the hand (the guard sits just past the grip). ESTIMATED.</summary>
+        private const float SwordGuard = 0.1f;
 
         private void Track(Combat.Blade b, Transform attach, Vector3 axis, Vector2 range, Vector3 offset = default)
         {
@@ -3271,6 +3284,35 @@ namespace Eldenheim
             return item ?? Unarmed;
         }
 
+        /// <summary>Hits this close (frames) are one swing's (a twinblade's two ends), paid once.</summary>
+        private const float SameSwing = 6f;
+
+        /// <summary>
+        /// A hit's ER stamina. Elden Ring puts a combo's cost on one of its swings, and a few attacks' (Milady's third light,
+        /// its rolling attack) on none the data reads: charged per hit, those swings were free. A swing without one costs its
+        /// attack's (the other grip's, else the moveset's first light's). Not for a pair's blows (both blades at once share
+        /// one cost), skills, jump landings or bullets.
+        /// </summary>
+        private static float HitStamina(ActionId id, int i)
+        {
+            Hit[] hits = id.Def().Hits;
+            if (hits[i].Stamina > 0f || hits[i].Throw == 3 || SimPlayer.IsSkill(id) || SimPlayer.IsJumpLanding(id.Kind)
+                || id.Kind.ToString().StartsWith("Paired") || i > 0 && hits[i].From - hits[i - 1].From < SameSwing)
+            {
+                return hits[i].Stamina;
+            }
+            float most = hits.Max(h => h.Stamina);
+            if (most <= 0f && new Moveset(id.Moveset.Weapon, !id.Moveset.TwoHand).Attack(id.Kind) is ActionDef other && other.Hits.Length > 0)
+            {
+                most = other.Hits.Max(h => h.Stamina);
+            }
+            if (most <= 0f && id.Moveset.Attack(AttackKind.Light1) is ActionDef light && light.Hits.Length > 0)
+            {
+                most = light.Hits[0].Stamina;
+            }
+            return most;
+        }
+
         /// <summary>A hit's (or air attack's) ER stamina, in this item's Valheim stamina.</summary>
         private float AttackCost(Moveset m, ItemDrop.ItemData item, float erStamina)
         {
@@ -3327,7 +3369,7 @@ namespace Eldenheim
                 if ((paid & (1u << i)) == 0 && hits[i].From > fromF && hits[i].From <= Sim.Act.F)
                 {
                     ItemDrop.ItemData item = AttackItem(id, i);
-                    UseAttack($"{id} hit {i + 1} ({item?.m_shared.m_name})", AttackCost(id.Moveset, item, hits[i].Stamina));
+                    UseAttack($"{id} hit {i + 1} ({item?.m_shared.m_name})", AttackCost(id.Moveset, item, HitStamina(id, i)));
                 }
             }
         }
@@ -3517,7 +3559,7 @@ namespace Eldenheim
             {
                 return true;
             }
-            float cost = AttackCost(id.Moveset, AttackItem(id, -1), hits[0].Stamina);
+            float cost = AttackCost(id.Moveset, AttackItem(id, -1), HitStamina(id, 0));
             if (_vp.HaveStamina(cost + 0.1f))
             {
                 return true;

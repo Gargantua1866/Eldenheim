@@ -416,6 +416,10 @@ namespace Eldenheim
                 case "padcam":
                     AsGamepad = bool.Parse(a[1]);
                     break;
+                case "wheelclose":
+                    // wheelclose: close the radial wheel.
+                    Hud.instance.m_radialMenu.QueuedClose();
+                    break;
                 case "radial":
                     // radial: open Valheim's radial menu (its top level), as its button does.
                     Hud.instance.m_radialMenu.Open(Hud.instance.m_config);
@@ -666,7 +670,8 @@ namespace Eldenheim
                 case "mv":
                 {
                     // mv WEAPON: motion values per attack, for checking charged and counter bonuses.
-                    int wi = System.Array.FindIndex(Sim.ErData.Weapons, w => w.Name == string.Join(" ", a.Skip(1)));
+                    string wn = string.Join(" ", a.Skip(1));
+                    int wi = System.Array.FindIndex(Sim.ErData.Weapons, w => w.Name == wn || w.Name == Settings.DataClass(wn));
                     foreach (bool two in new[] { false, true })
                     {
                         var m = new Sim.Moveset(wi, two);
@@ -676,7 +681,7 @@ namespace Eldenheim
                             Sim.ActionDef d = m.Attack(k);
                             if (d != null && d.Hits.Length > 0)
                             {
-                                parts.Add($"{k} {string.Join("+", d.Hits.Select(h => h.Mv.ToString("0.00")))}");
+                                parts.Add($"{k} {string.Join("+", d.Hits.Select(h => $"{h.Mv:0.00}/{h.Stamina:0.#}{(h.Throw == 3 ? "b" : "")}@{h.From:0}"))}");
                             }
                         }
                         Plugin.Report($"mv {(two ? "2H" : "1H")}: {string.Join(", ", parts)}");
