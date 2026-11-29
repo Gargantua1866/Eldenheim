@@ -316,6 +316,10 @@ namespace Eldenheim
         private static string Buff(string skill)
         {
             string element;
+            if (Combat.CoatSeconds(skill) <= 0f)
+            {
+                return "";
+            }
             switch (Combat.SkillElement(skill))
             {
                 case Combat.Element.Fire: element = "fire"; break;
@@ -324,7 +328,7 @@ namespace Eldenheim
                 case Combat.Element.Frost: element = "frost"; break;
                 default: return "";
             }
-            return $"\n\n<color=orange>Buff:</color> for {Combat.CoatFor:0} seconds, the armament deals {Combat.ElementAdd * 100f:0}% of its damage as additional {element} damage.";
+            return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the armament deals {Combat.ElementAdd * 100f:0}% of its damage as additional {element} damage.";
         }
 
         private static readonly System.Action<RadialMenuElement, string> SetName =

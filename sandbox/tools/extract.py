@@ -206,6 +206,22 @@ SKILL_ROWS = [
     ("Poisonous Mist", 228, "chain"),
     ("Chilling Mist", 227, "chain"),
     ("Bloody Slash", 204, "chain"),
+    # Round 19. Raptor of the Mists: a crouch (40000) whose escape (40010) a blow landing on it plays (Eldenheim).
+    ("Raptor of the Mists", 802, "chain"),
+    ("Piercing Throw", 4020, "chain"),
+    ("Scattershot Throw", 4030, "chain"),
+    ("Flame of the Redmanes", 505, "chain"),
+    # Held, it spins on (40000); let go in its first charge window (TAE 66 100285), it slams at once (40001).
+    ("Black Flame Tornado", 221, "charge"),
+    ("Ice Spear", 202, "chain"),
+    ("Hoarfrost Stomp", 501, "chain"),
+    ("Thunderbolt", 216, "chain"),
+    # The step forward (40080; ER's other three directions, 40081-40083, unused) and its heavy follow-up (40010).
+    ("Raging Beast", 4060, "beast"),
+    ("Savage Claws", 4070, "chain"),
+    ("Flame Skewer", 4140, "chain"),
+    # Held through its charge window (TAE 66 100285), the charged thrust (40000); let go there, the quick one (40001).
+    ("Flame Spear", 4170, "charge"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}
@@ -225,6 +241,7 @@ LAYOUTS = {
     "tap": [("Skill1", 1), ("Skill1Weak", 6), ("SkillHeavy", 0), ("SkillHeavyWeak", 5)],
     "stamp": [("Skill1", 0), ("Skill1Weak", 5), ("SkillLight", 10), ("SkillLightWeak", 15)],
     "leap": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 4), ("SkillReleaseWeak", 9)],
+    "beast": [("Skill1", 80), ("Skill1Weak", 85), ("Skill2", 10), ("Skill2Weak", 15)],
 }
 CHARGE_SP = {"charge": 100285}
 # Each chain skill has a variant per family of weapon (chosen in the game's
@@ -233,8 +250,8 @@ CHARGE_SP = {"charge": 100285}
 # 18), +300 a polearm's grip, +2400 twinblades; others the base. ESTIMATED by
 # category from the grips; a family the skill lacks plays the base.
 SKILL_FAMILY = {36: 300, 37: 300, 38: 300, 50: 300, 25: 200, 26: 200, 31: 200, 32: 200, 35: 200, 39: 200, 40: 200, 61: 200, 24: 2400}
-# No skills: torches, claws, fists, whips, the shield, throwing blades, beast claws.
-NO_SKILLS = {21, 22, 42, 43, 48, 53, 62}
+# No skills: torches, claws, fists, whips, the shield. (Throwing blades and beast claws have their own: Piercing Throw, Savage Claws.)
+NO_SKILLS = {21, 22, 42, 43, 48}
 # Rows every class has, those included (Kick: bare hands' skill, whatever moveset they play).
 KICKS = {503}
 
@@ -246,7 +263,7 @@ def skill_file(src, row):
 def skill_parts(src, row, layout, category):
     """(kind, file, anim id) of a skill's parts for a weapon category."""
     file = skill_file(src, row)
-    off = SKILL_FAMILY.get(category, 0) if layout in ("chain", "stamp") else 0
+    off = SKILL_FAMILY.get(category, 0) if layout in ("chain", "stamp", "charge") else 0
     if src.anim(file, 40000 + off) is None:
         off = 0
     parts = [(kind, file, 40000 + off + d) for kind, d in LAYOUTS[layout]]
@@ -907,7 +924,7 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
     hits = hit_events(anim)
     turns = sorted((frames(e.start), frames(e.end), round(e.f32(0), 1)) for e in anim.events if e.type == 224)
     charging = sorted(
-        (frames(e.start), frames(e.end)) for e in anim.events if e.type == 67 and e.s32(0) == charge_sp
+        (frames(e.start), frames(e.end)) for e in anim.events if e.s32(0) == charge_sp and (e.type == 67 or e.type == 66 and charge_sp == 100285)
     )
 
     stamina = 0.0

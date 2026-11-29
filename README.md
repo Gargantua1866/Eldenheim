@@ -134,14 +134,23 @@ backstep's attack. Milady's unique attack chain is included.
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
 - **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
-  weapon's skill. 38 so far:
+  weapon's skill. 50 so far:
   - one press, again for the next part: Spinning Slash, Double Slash,
     Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
     Claw, Savage Lion's Claw, Dryleaf Whirlwind, Palm Blast, Giant Hunt,
     Storm Blade (it goes on alternating sides), Storm Assault, Stormcaller,
     Vacuum Slice, Phantom Slash, Storm Stomp, Earthshaker, Kick, Loretta's
     Slash, Gravitas, Waves of Darkness, Flaming Strike, Lightning Slash,
-    Poisonous Mist, Chilling Mist, Bloody Slash;
+    Poisonous Mist, Chilling Mist, Bloody Slash, Piercing Throw, Scattershot
+    Throw, Flame of the Redmanes, Ice Spear, Hoarfrost Stomp, Thunderbolt,
+    Savage Claws;
+  - heavy attack for the follow-up: Flaming Strike, Flame Skewer, Raging Beast
+    (its step forward only: Elden Ring's other three directions aren't in);
+  - Raptor of the Mists: a crouch; a blow landing on it is escaped (no damage),
+    in a burst of feathers, up into the air (light or heavy: a jump attack);
+    its 6 FP are spent only then;
+  - Black Flame Tornado and Flame Spear: hold to charge on, let go early for
+    the quick one;
   - Ground Slam: a leap, slamming down where it lands;
   - held stances, then light or heavy attack for their two attacks: Square
     Off, Unsheathe, Overhead Stance, Wing Stance (you can walk while
@@ -185,7 +194,21 @@ backstep's attack. Milady's unique attack chain is included.
   Blob's splash and its cold fog, slowing whoever is in it; the mists do no
   damage themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
   of your health (never the last of it), and a bleed of 5% of the target's
-  health a second for 5 s). Without FP,
+  health a second for 5 s). Round 19's: Piercing Throw throws a copy of the
+  weapon through every enemy in its path (24 m), Scattershot Throw a fan of
+  eight (a target meets four at most); Flame of the Redmanes a wide burst of
+  fire 6.5 m ahead; Black Flame Tornado a tornado of black smoke and fire as
+  wide as the weapon is long, round you while held and where the weapon goes
+  in after (2.5 s, burning several times); Ice Spear Moder's ice thrown as a
+  spear, slowing for 5 s; Hoarfrost Stomp Moder's ice crystals breaking out of
+  the ground in a fan ahead (slowing 5 s); Thunderbolt Himminafl's bolt onto
+  the lock-on target (7 m ahead without one), the same two flashes as
+  Lightning Slash; Flame Skewer's follow-up fire from the left hand; Flame
+  Spear a spear of flame (14 m charged, 8 m quick). The Redmanes, Black Flame
+  Tornado, Hoarfrost Stomp and Thunderbolt are all element (all the weapon's
+  damage as fire, frost or lightning), as are Ice Spear's spear and the two
+  Flame skills' flames; their other blows are physical plus 10%. Flame Skewer
+  coats the weapon in fire for 15 s, Flame Spear for 40 s. Without FP,
   none of these: the swing alone, and the adrenaline bar flashes red. The held strikes (Wild Strikes, Spinning
   Strikes) stop when stamina runs out; the held stances (Square Off,
   Unsheathe, Overhead Stance, Wing Stance) let stamina come back slowly, as

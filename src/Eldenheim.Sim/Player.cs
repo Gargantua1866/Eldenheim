@@ -198,10 +198,10 @@ namespace Eldenheim.Sim
         /// <summary>Eldenheim: two classes of one Elden Ring weapon type power-stance (as Elden Ring's do), and PairsLeft with any of PairsRight's type.</summary>
         public bool PairByType;
         /// <summary>
-        /// Eldenheim: a chain skill (by index) whose follow-up is the heavy button's, open as soon as the first part's
-        /// last blow is done (Flaming Strike's); -1 for none.
+        /// Eldenheim: the chain skills (by index) whose follow-up is the heavy button's, open as soon as the first part's
+        /// last blow is done (Flaming Strike's, Flame Skewer's, Raging Beast's).
         /// </summary>
-        public int HeavyFollowUp = -1;
+        public readonly System.Collections.Generic.HashSet<int> HeavyFollowUps = new System.Collections.Generic.HashSet<int>();
         /// <summary>Rolls and backsteps are invincible from their start for this many frames instead of ER's own windows (0: ER's).</summary>
         public float DodgeIframes;
         /// <summary>
@@ -1895,7 +1895,8 @@ namespace Eldenheim.Sim
                 return null;
             }
             int part = from.Skill == Skill ? ChainPart(from) : 0;
-            if (part == 1 && HasSkill(AttackKind.Skill2) && !HeavyFollows(from))
+            // Raptor of the Mists' escape comes from a blow landing on its crouch (Escape), not the button: pressed again, it crouches again.
+            if (part == 1 && HasSkill(AttackKind.Skill2) && !HeavyFollows(from) && ErData.Skills[Skill].Name != "Raptor of the Mists")
             {
                 return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
             }
@@ -1911,8 +1912,28 @@ namespace Eldenheim.Sim
             return SkillStart();
         }
 
+        /// <summary>Eldenheim: plays the skill's follow-up (its weaker copy without the FP) at once: Raptor of the Mists' escape.</summary>
+        public bool Escape()
+        {
+            if (!(SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak) is ActionId escape))
+            {
+                return false;
+            }
+            Start(escape);
+            return State == StateKind.Act && Act.Id == escape;
+        }
+
+        /// <summary>Eldenheim: in the air this much higher, falling from rest as after a jump (its attacks to hand).</summary>
+        public void TakeToAir(float height)
+        {
+            Pos.Y += height;
+            _peak = Pos.Y;
+            State = StateKind.Air;
+            Air = new Air { Vel = Vec3.Zero, Jumped = true, F = 0f };
+        }
+
         private bool HeavyFollows(ActionId from) =>
-            HeavyFollowUp >= 0 && from.Skill == Skill && Skill == HeavyFollowUp && ChainPart(from) == 1 && HasSkill(AttackKind.Skill2);
+            from.Skill == Skill && HeavyFollowUps.Contains(Skill) && ChainPart(from) == 1 && HasSkill(AttackKind.Skill2);
 
         private static float FollowUpOpens(ActionDef def)
         {

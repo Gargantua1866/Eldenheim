@@ -76,12 +76,19 @@ EFFECT_SOUNDS = [
     # The elemental skills', and the thrusts' flash.
     440670, 440671, 440672, 440690, 440693, 440695, 440696, 440661, 440662, 440663, 440651, 440652, 440653,
     440540, 440541, 6400,
+    # Round 19's skills' (their TAE's and FFX's: Raptor of the Mists' wings, the throws', the Redmanes' flames, Black Flame
+    # Tornado's, Ice Spear's, Hoarfrost Stomp's stomp, Thunderbolt's, Raging Beast's step, Flame Skewer's, Flame Spear's).
+    440700, 440705, 451400, 451130, 451135, 440170, 440172, 440680, 440681, 440682, 440683, 440530, 440532, 440533,
+    450040, 450041, 440310, 451040, 451041, 451042, 451043, 451044, 451045, 441144, 441149, 524030, 524035,
 ]
 # Likewise character sounds from a skill's TAE a port plays by id, baked as "c<id>": Loretta's Slash's
 # own two (its clip's sound events, which a port doesn't play as a whole).
 EFFECT_CHARACTER_SOUNDS = [103863100, 103861100,
                            # The thrusts' wind-ups, Flaming Strike's kindling, Lightning Slash's, the mists' and Bloody Slash's.
-                           102763000, 102963100, 102962000, 102363100, 102760900, 103763100, 102960200, 102360100]
+                           102763000, 102963100, 102962000, 102363100, 102760900, 103763100, 102960200, 102360100,
+                           # Round 19's: wings, throws, the tornado's whirl, Thunderbolt's, the beast claws' swipes, the thrusts'.
+                           102563100, 102061000, 102061100, 103760900, 103660101, 106261302, 106261102, 106260302, 106261100,
+                           103962000, 102762000, 6800]
 
 
 def write_tree(f, tree):

@@ -122,6 +122,7 @@ namespace Eldenheim
             Live = false;
             _kicking = Kicking(p);
             Pending(vp, p, log);
+            Tornadoes(vp, p, log);
             Clouds(vp);
             Bleeding(vp);
             FrameBulletsDue(vp, p, right, log);
@@ -853,7 +854,8 @@ namespace Eldenheim
             // Frost on a blow slows for its damage over the target's health x 10 s: a fraction of a second for a coat's share.
             if (data.m_damage.m_frost > 0f && character != null)
             {
-                Linger(character, SEMan.s_statusEffectFrost, FrostHitFor);
+                string by = _asSkill ?? SkillName(p);
+                Linger(character, SEMan.s_statusEffectFrost, by == "Ice Spear" || by == "Hoarfrost Stomp" ? FrostSkillFor : FrostHitFor);
             }
             // A kick at a raised guard breaks it at once (ER fills its guard meter).
             if (_kicking && character is Humanoid guard && guard.IsBlocking())
@@ -927,6 +929,13 @@ namespace Eldenheim
                 case "Lightning Slash": radius = 2f; length = 0f; break;
                 case "Poisonous Mist":
                 case "Chilling Mist": radius = MistRadius; length = 0f; break;
+                // Round 19: the Redmanes' wide burst of flame, Hoarfrost Stomp's fan of ice, Flame Skewer's flames out of the
+                // left hand, Thunderbolt's bolt (onto the lock-on target), Black Flame Tornado's tornadoes (Tornadoes).
+                case "Flame of the Redmanes": radius = 2.2f; length = 4.5f; break;
+                case "Hoarfrost Stomp": radius = 1.8f; length = 6f; break;
+                case "Flame Skewer": radius = 1f; length = 3f; break;
+                case "Thunderbolt": radius = 1.5f; length = 0f; break;
+                case "Black Flame Tornado": radius = 2f; length = 0f; break;
                 default: radius = length = 0f; return false;
             }
             return true;
@@ -938,7 +947,8 @@ namespace Eldenheim
         /// </summary>
         private static void BulletScale(string skill, out float damage, out float stagger)
         {
-            damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" ? 0.6f : 1f;
+            // (Hoarfrost Stomp's bullet reads 0.4: Elden Ring's flat magic, which hits hard. Black Flame Tornado's: each burn a share.)
+            damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" ? 0.6f : skill == "Hoarfrost Stomp" ? 2.5f : 1f;
             // Valheim's stagger is the damage times this: Storm Stomp's, at so little damage, needs a great deal.
             stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
         }
@@ -956,12 +966,25 @@ namespace Eldenheim
             var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit) };
             var log = new List<string>();
             // Vacuum Slice loses some of its bite in each body it cuts through.
-            float through = SkillName(p) == "Vacuum Slice" ? VacuumThrough : 1f;
+            string skill = SkillName(p);
+            float through = skill == "Vacuum Slice" ? VacuumThrough : 1f;
             return (collider, at) =>
             {
                 _hitThisWindow.Clear();
                 log.Clear();
-                bool struck = item != null && Strike(vp, p, item, hit, collider, at, hit.Stop * Consts.HIT_STOP_SCALE, log, thrown);
+                bool struck;
+                // (As the skill's bullet: the act may be over by the time it lands.)
+                _asSkill = skill;
+                _asBullet = true;
+                try
+                {
+                    struck = item != null && Strike(vp, p, item, hit, collider, at, hit.Stop * Consts.HIT_STOP_SCALE, log, thrown);
+                }
+                finally
+                {
+                    _asSkill = null;
+                    _asBullet = false;
+                }
                 if (struck)
                 {
                     thrown.Motion *= through;
@@ -1024,6 +1047,8 @@ namespace Eldenheim
         public const float PoisonFor = 10f, ChillFor = 3f;
         /// <summary>A frost-coated blow slows at least this long.</summary>
         private const float FrostHitFor = 1f;
+        /// <summary>Ice Spear's and Hoarfrost Stomp's blows slow this long.</summary>
+        private const float FrostSkillFor = 5f;
         public const int PoisonPulses = 6;
         /// <summary>Each of a poison cloud's pulses adds this share of the weapon's damage (times the skill's motion value) as poison.</summary>
         private const float PoisonShare = 0.25f;
@@ -1168,6 +1193,31 @@ namespace Eldenheim
                 a = b = LightningAt(vp.transform, blade) + Vector3.up * 0.5f;
                 CoatWith(Element.Lightning, Item(vp, blade));
             }
+            if (skill == "Thunderbolt")
+            {
+                // Onto the lock-on target (else ahead), as its bolt comes down (SkillFx's burst, BoltDelay before).
+                a = b = ThunderboltAt(vp.transform) + Vector3.up * 0.5f;
+            }
+            if (skill == "Flame Skewer" && System.Array.FindIndex(p.Act.Id.Def().Hits, h => h.Throw == 3) != index)
+            {
+                // Its five bullets one spray of flame.
+                return;
+            }
+            if (skill == "Black Flame Tornado")
+            {
+                // Held, the first round the player as it spins; the slam's where the weapon goes into the ground. As wide
+                // as the weapon is long, burning whatever is in it a few times a second.
+                Hit[] all = p.Act.Id.Def().Hits;
+                bool spinning = Spinning(p, index);
+                ItemDrop.ItemData item = Item(vp, blade);
+                float wide = TornadoRadius(item);
+                Vector3 at = spinning ? vp.transform.position : TornadoAt(vp.transform, blade);
+                float last = spinning ? (all[index].To - all[index].From) / 30f : TornadoLast;
+                _tornadoes.Add((Time.time, Time.time + last, at, wide, spinning,
+                                new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * TornadoShare, GuardDamage = hit.GuardDamage * TornadoShare, Stop = hit.Stop, Radius = hit.Radius }, item));
+                log.Add($"bullet: {skill} tornado {(spinning ? "round the player" : "at " + at.ToString("F1"))}, {wide:0.0} m, {last:0.0} s");
+                return;
+            }
             if (skill == "Poisonous Mist" || skill == "Chilling Mist")
             {
                 // A cloud in front of the weapon, sitting there a while: no blow, but whoever is in it is poisoned (or chilled,
@@ -1214,9 +1264,17 @@ namespace Eldenheim
             _hitThisWindow.Clear();
             float stop = hit.Stop * Consts.HIT_STOP_SCALE;
             int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
-            for (int c = 0; c < n; c++)
+            _asBullet = true;
+            try
             {
-                Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log, pull: pull);
+                for (int c = 0; c < n; c++)
+                {
+                    Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log, pull: pull);
+                }
+            }
+            finally
+            {
+                _asBullet = false;
             }
             _struck[index].UnionWith(_hitThisWindow);
             log.Add($"bullet: {skill} radius {radius:0.0} m, {_hitThisWindow.Count} struck");
@@ -1254,6 +1312,75 @@ namespace Eldenheim
                 log.Add($"wave: radius {w.Radius:0.0} m, {_hitThisWindow.Count} struck");
             }
         }
+
+        /// <summary>Black Flame Tornado's slam's tornado lasts this long; tornadoes burn this often. ESTIMATED.</summary>
+        public const float TornadoLast = 2.5f, TornadoEvery = 0.4f;
+        /// <summary>Each burn of a tornado: this share of its bullet's motion value (the slam's six burns about 3x the weapon in all). ESTIMATED.</summary>
+        private const float TornadoShare = 0.3f;
+
+        /// <summary>Black Flame Tornado's tornadoes: (next burn, until, centre, radius, round the player, hit, item).</summary>
+        private readonly List<(float Next, float Until, Vector3 At, float Radius, bool Follows, ActiveHit Hit, ItemDrop.ItemData Item)> _tornadoes =
+            new List<(float, float, Vector3, float, bool, ActiveHit, ItemDrop.ItemData)>();
+
+        /// <summary>A tornado as far round as the weapon is long (its spin's reach), at least 1.2 m.</summary>
+        public static float TornadoRadius(ItemDrop.ItemData item) => Mathf.Max(1.2f, item != null ? ThrownReach(item) / ThrownReachShare : 1.5f);
+
+        /// <summary>Black Flame Tornado's held part's first bullet: the tornado round the player as it spins (the slam's is the other).</summary>
+        public static bool Spinning(SimPlayer p, int index)
+        {
+            Hit[] all = p.Act.Id.Def().Hits;
+            return p.Act.Id.Kind == AttackKind.Skill1 && System.Array.FindIndex(all, h => h.Throw == 3) == index && all.Count(h => h.Throw == 3) > 1;
+        }
+
+        /// <summary>The slam's tornado: where the weapon goes into the ground (else 2 m ahead).</summary>
+        public static Vector3 TornadoAt(Transform body, Blade blade) =>
+            GroundAt(blade != null && blade.Valid ? blade.B : body.position + body.forward * 2f);
+
+        private void Tornadoes(VPlayer vp, SimPlayer p, List<string> log)
+        {
+            for (int i = _tornadoes.Count - 1; i >= 0; i--)
+            {
+                var t = _tornadoes[i];
+                if (Time.time < t.Next)
+                {
+                    continue;
+                }
+                Vector3 at = (t.Follows ? vp.transform.position : t.At) + Vector3.up;
+                _hitThisWindow.Clear();
+                int n = Physics.OverlapCapsuleNonAlloc(at, at + Vector3.up * 2f, t.Radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+                _asSkill = "Black Flame Tornado";
+                _asBullet = true;
+                try
+                {
+                    for (int c = 0; c < n; c++)
+                    {
+                        Strike(vp, p, t.Item, t.Hit, _overlap[c], at, 0f, log, new Thrown { Motion = MotionScale(p, t.Hit), Guard = GuardScale(p, t.Hit) });
+                    }
+                }
+                finally
+                {
+                    _asSkill = null;
+                    _asBullet = false;
+                }
+                if (_hitThisWindow.Count > 0)
+                {
+                    log.Add($"tornado: {_hitThisWindow.Count} burnt");
+                }
+                t.Next += TornadoEvery;
+                if (t.Next >= t.Until)
+                {
+                    _tornadoes.RemoveAt(i);
+                }
+                else
+                {
+                    _tornadoes[i] = t;
+                }
+            }
+        }
+
+        /// <summary>Thunderbolt's strike: on the ground under the lock-on target, else this far ahead.</summary>
+        public static Vector3 ThunderboltAt(Transform body) => GroundAt(AimAt ?? body.position + body.forward * ThunderboltAhead + Vector3.up);
+        public const float ThunderboltAhead = 7f;
 
         /// <summary>The ground under a point (or the point).</summary>
         public static Vector3 GroundAt(Vector3 at)
@@ -1408,9 +1535,56 @@ namespace Eldenheim
                 case "Poisonous Mist": return Element.Poison;
                 case "Chilling Mist": return Element.Frost;
                 case "Bloody Slash": return Element.Blood;
+                case "Flame of the Redmanes":
+                case "Black Flame Tornado":
+                case "Flame Skewer":
+                case "Flame Spear": return Element.Fire;
+                // (Elden Ring's magic and frost: Valheim's frost.)
+                case "Ice Spear":
+                case "Hoarfrost Stomp": return Element.Frost;
+                case "Thunderbolt": return Element.Lightning;
                 default: return Element.None;
             }
         }
+
+        /// <summary>
+        /// Round 19's skills of their element alone (Elden Ring's: the Redmanes' and Black Flame Tornado's fire, Hoarfrost
+        /// Stomp's magic, Thunderbolt's lightning), or only their bullets (Ice Spear's spear, Flame Skewer's and Flame Spear's
+        /// flames): all the weapon's physical damage becomes the element. Their other blows: physical, 10% more as the element.
+        /// </summary>
+        public static bool AllElement(string skill, bool bullet)
+        {
+            switch (skill)
+            {
+                case "Flame of the Redmanes":
+                case "Black Flame Tornado":
+                case "Hoarfrost Stomp":
+                case "Thunderbolt": return true;
+                case "Ice Spear":
+                case "Flame Skewer":
+                case "Flame Spear": return bullet;
+                default: return false;
+            }
+        }
+
+        /// <summary>How long a skill leaves the weapon coated in its element (0: it doesn't). Flame Skewer's Elden Ring's 15 s.</summary>
+        public static float CoatSeconds(string skill)
+        {
+            switch (skill)
+            {
+                case "Flaming Strike":
+                case "Lightning Slash":
+                case "Poisonous Mist":
+                case "Chilling Mist":
+                case "Flame Spear": return CoatFor;
+                case "Flame Skewer": return 15f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>A strike for a skill after its act (a shot, a tornado): that skill's, and as its bullet.</summary>
+        private string _asSkill;
+        private bool _asBullet;
 
         /// <summary>Of the weapon's physical damage, a skill (and its coat) keeps this much and adds this much as its element.</summary>
         public const float ElementKeep = 1f, ElementAdd = 0.1f;
@@ -1431,23 +1605,23 @@ namespace Eldenheim
         /// <summary>The coated weapon.</summary>
         public ItemDrop.ItemData CoatItem => _coatItem;
 
-        /// <summary>Coats the weapon in an element (Flaming Strike's follow-up, the mists).</summary>
-        public void CoatWith(Element element, ItemDrop.ItemData item)
+        /// <summary>Coats the weapon in an element (Flaming Strike's follow-up, the mists), CoatFor seconds unless said.</summary>
+        public void CoatWith(Element element, ItemDrop.ItemData item, float seconds = CoatFor)
         {
             _coat = element;
             _coatItem = item;
-            _coatUntil = Time.time + CoatFor;
+            _coatUntil = Time.time + seconds;
         }
 
         private void Elemental(SimPlayer p, ItemDrop.ItemData weapon, ref HitData data, Character target)
         {
             float physical = data.m_damage.m_blunt + data.m_damage.m_slash + data.m_damage.m_pierce;
-            string name = SkillName(p);
+            string name = _asSkill ?? SkillName(p);
             Element element = _pendingElement != Element.None ? _pendingElement : SkillElement(name);
-            if (element != Element.None && (_pendingElement != Element.None || SimPlayer.FullSkill(p.Act.Id)))
+            if (element != Element.None && (_pendingElement != Element.None || _asSkill != null || SimPlayer.FullSkill(p.Act.Id)))
             {
-                bool blood = element == Element.Blood;
-                Split(ref data, element, physical, blood ? BloodKeep : ElementKeep, blood ? BloodAdd : ElementAdd);
+                bool blood = element == Element.Blood, all = AllElement(name, _asBullet);
+                Split(ref data, element, physical, blood ? BloodKeep : all ? 0f : ElementKeep, blood ? BloodAdd : all ? 1f : ElementAdd);
                 if (element == Element.Blood && target != null && !target.IsDead())
                 {
                     _bleeding[target] = (Time.time + BleedFor, _bleeding.TryGetValue(target, out var b) ? b.Next : Time.time + 1f);
@@ -1618,8 +1792,7 @@ namespace Eldenheim
             }
             string item = nview.GetZDO().GetString(ThrownModel);
             GameObject prefab = item.Length > 0 && ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(item) : null;
-            GameObject attach = prefab != null ? ItemStand.GetAttachPrefab(prefab) : null;
-            if (attach == null)
+            if (prefab == null || ItemStand.GetAttachPrefab(prefab) == null)
             {
                 return;
             }
@@ -1630,34 +1803,15 @@ namespace Eldenheim
             // Under a pivot at the flight line, which spins it (see above).
             Transform pivot = new GameObject(ModelName).transform;
             pivot.SetParent(projectile.transform, false);
-            GameObject model = Object.Instantiate(ItemStand.GetAttachGameObject(attach), pivot, false);
-            model.transform.localPosition = Vector3.zero;
-            model.transform.localRotation = Quaternion.identity;
-            foreach (Collider c in model.GetComponentsInChildren<Collider>())
-            {
-                Object.Destroy(c);
-            }
-            MeshFilter longest = model.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null)
-                .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
-            if (longest == null)
+            GameObject model = TipForward(prefab, pivot, out MeshFilter longest, out Vector3 a, out Vector3 z);
+            if (model == null || longest == null)
             {
                 return;
-            }
-            if (prefab.transform.Find("attach_skin") != null)
-            {
-                // A pair's stand model holds both weapons (Warfare's paired daggers): one flies.
-                foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
-                {
-                    r.enabled = r.gameObject == longest.gameObject;
-                }
             }
             Bounds b = longest.sharedMesh.bounds;
             Vector3 e = b.size;
             Vector3 axis = e.x >= e.y && e.x >= e.z ? new Vector3(e.x, 0f, 0f) : e.y >= e.z ? new Vector3(0f, e.y, 0f) : new Vector3(0f, 0f, e.z);
-            Vector3 a = model.transform.InverseTransformPoint(longest.transform.TransformPoint(b.center + axis * 0.5f));
-            Vector3 z = model.transform.InverseTransformPoint(longest.transform.TransformPoint(b.center - axis * 0.5f));
             Vector3 tip = a.sqrMagnitude >= z.sqrMagnitude ? a - z : z - a;
-            model.transform.localRotation = Quaternion.FromToRotation(tip, Vector3.forward);
             if (nview.GetZDO().GetInt(ThrownSpin) == 1)
             {
                 // An axe tumbles in its blade's plane, edge leading: the head's second-longest
@@ -1682,6 +1836,50 @@ namespace Eldenheim
                 // A spinning item turns about its middle, not its grip.
                 model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
             }
+        }
+
+        /// <summary>
+        /// An item's model (its "attach", as an item stand shows it) under a pivot, its tip along the pivot's forward (a pair's
+        /// stand model: one of its weapons); null without one. a and z: its longest mesh's ends, in the model's space.
+        /// </summary>
+        public static GameObject TipForward(GameObject prefab, Transform pivot, out MeshFilter longest, out Vector3 a, out Vector3 z)
+        {
+            longest = null;
+            a = z = Vector3.zero;
+            GameObject attach = prefab != null ? ItemStand.GetAttachPrefab(prefab) : null;
+            if (attach == null)
+            {
+                return null;
+            }
+            GameObject model = Object.Instantiate(ItemStand.GetAttachGameObject(attach), pivot, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            foreach (Collider c in model.GetComponentsInChildren<Collider>())
+            {
+                Object.Destroy(c);
+            }
+            longest = model.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null)
+                .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
+            if (longest == null)
+            {
+                return model;
+            }
+            if (prefab.transform.Find("attach_skin") != null)
+            {
+                // A pair's stand model holds both weapons (Warfare's paired daggers): one flies.
+                foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+                {
+                    r.enabled = r.gameObject == longest.gameObject;
+                }
+            }
+            Bounds b = longest.sharedMesh.bounds;
+            Vector3 e = b.size;
+            Vector3 axis = e.x >= e.y && e.x >= e.z ? new Vector3(e.x, 0f, 0f) : e.y >= e.z ? new Vector3(0f, e.y, 0f) : new Vector3(0f, 0f, e.z);
+            a = model.transform.InverseTransformPoint(longest.transform.TransformPoint(b.center + axis * 0.5f));
+            z = model.transform.InverseTransformPoint(longest.transform.TransformPoint(b.center - axis * 0.5f));
+            Vector3 tip = a.sqrMagnitude >= z.sqrMagnitude ? a - z : z - a;
+            model.transform.localRotation = Quaternion.FromToRotation(tip, Vector3.forward);
+            return model;
         }
 
         /// <summary>The Abyssal Harpoon: its throw harpoons (SE_Harpooned).</summary>

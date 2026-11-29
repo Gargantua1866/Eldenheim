@@ -69,6 +69,8 @@ namespace Eldenheim
             "Stormcaller", "Vacuum Slice", "Phantom Slash", "Wing Stance", "Storm Stomp", "Determination", "Royal Knight's Resolve",
             "Earthshaker", "Kick", "Ground Slam", "Loretta's Slash", "Gravitas", "Waves of Darkness",
             "Flaming Strike", "Lightning Slash", "Poisonous Mist", "Chilling Mist", "Bloody Slash",
+            "Raptor of the Mists", "Piercing Throw", "Scattershot Throw", "Flame of the Redmanes", "Black Flame Tornado", "Ice Spear",
+            "Hoarfrost Stomp", "Thunderbolt", "Raging Beast", "Savage Claws", "Flame Skewer", "Flame Spear",
         };
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =

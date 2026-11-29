@@ -2750,7 +2750,13 @@ namespace Eldenheim
             Sim.PairsLeft = Weapon("Main-gauche");
             Sim.PairsRight = Weapon("Rapier");
             Sim.PairByType = true;
-            Sim.HeavyFollowUp = ErData.SkillIndex("Flaming Strike");
+            if (Sim.HeavyFollowUps.Count == 0)
+            {
+                foreach (string heavy in new[] { "Flaming Strike", "Flame Skewer", "Raging Beast" })
+                {
+                    Sim.HeavyFollowUps.Add(ErData.SkillIndex(heavy));
+                }
+            }
             Sim.HeavyDebounce = 1f;
             Sim.DodgeIframes = Settings.ValheimIframes.Value ? ValheimDodgeIframes * Consts.ANIM_FPS : 0f;
             Sim.DodgeRecovery = Settings.ValheimIframes.Value ? ValheimDodgeGap : 0f;
@@ -2795,6 +2801,7 @@ namespace Eldenheim
                 Log.Add($"jump attack: off an edge at frame {back.F:0}, back in the air");
             }
             Ice(before);
+            RaptorAir();
             Combat.AimAt = LockTarget != null ? LockTarget.GetCenterPoint() : (Vector3?)null;
             _combat.AfterTick(_vp, Sim, _rightBlade, _leftBlade, Log);
             FlushSwingLog();
@@ -3415,6 +3422,12 @@ namespace Eldenheim
             {
                 _combat.CoatWith(Combat.Element.Fire, Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             }
+            // Flame Skewer and Flame Spear enwreathe the weapon in flame as they begin (Elden Ring's 15 s, 40 s).
+            string started = id.Skill >= 0 && id.Skill < ErData.Skills.Length ? ErData.Skills[id.Skill].Name : null;
+            if ((started == "Flame Skewer" && SimPlayer.ChainPart(id) == 1 || started == "Flame Spear") && SimPlayer.FullSkill(id))
+            {
+                _combat.CoatWith(Combat.Element.Fire, Sim.Grip == Grip.TwoHandLeft ? Left : Right, Combat.CoatSeconds(started));
+            }
             if ((skill == "Determination" || skill == "Royal Knight's Resolve") && SimPlayer.FullSkill(id))
             {
                 _combat.Boost(skill == "Determination" ? 1.5f : 1.8f, Sim.Grip == Grip.TwoHandLeft ? Left : Right);
@@ -3444,6 +3457,11 @@ namespace Eldenheim
                 case AttackKind.SkillHeavy: case AttackKind.SkillHeavyWeak: cost = ErData.Skills[id.Skill].Name == "Palm Blast" ? 0f : fp[3]; break;
                 case AttackKind.SkillStance: cost = fp[1]; break;
                 default: cost = SimPlayer.ChainPart(id) > 1 && fp[3] >= 0f ? fp[3] : fp[1]; break;
+            }
+            // Raptor of the Mists: its crouch is free, its escape pays (Elden Ring's 6 "upon activation").
+            if (ErData.Skills[id.Skill].Name == "Raptor of the Mists" && SimPlayer.ChainPart(id) == 1)
+            {
+                cost = 0f;
             }
             return Mathf.Max(cost, 0f) * Settings.AdrenalineCostScale.Value;
         }
@@ -4157,6 +4175,12 @@ namespace Eldenheim
                 Log.Add("Incoming ranged: blocked by Spinning Strikes");
                 return true;
             }
+            // Raptor of the Mists: a blow landing on its crouch is escaped (no hit), up into the air on wings.
+            if (RaptorCrouching() && Sim.Escape())
+            {
+                Log.Add($"Incoming on Raptor of the Mists' crouch: escaped ({Sim.Act.Id})");
+                return false;
+            }
             HitResult result = Sim.ReceiveHit(new Incoming { Damage = 0f, Stamina = 0f, From = _hitFrom, Low = low, Level = HurtLevel.Small }, _level);
             Log.Add($"Incoming {hit.GetTotalDamage():0} at {(hips != null ? hit.m_point.y - hips.position.y : 0f):+0.00;-0.00} m from the hips → {result}");
             switch (result)
@@ -4173,6 +4197,47 @@ namespace Eldenheim
                     return true;
                 default:
                     return true;
+            }
+        }
+
+        /// <summary>Raptor of the Mists' crouch escapes a blow from this frame to this one. ESTIMATED (Elden Ring's is the crouch's start).</summary>
+        private const float RaptorFrom = 3f, RaptorTo = 33f;
+        /// <summary>Its escape is drawn this much higher again than its own lift (about 2.5 m at the top), where it is left in the air.</summary>
+        private const float RaptorMore = 1f;
+        private bool _raptorUp;
+
+        private bool RaptorCrouching() =>
+            Sim.State == StateKind.Act && SimPlayer.ChainPart(Sim.Act.Id) == 1 && ErData.Skills[Sim.Act.Id.Skill].Name == "Raptor of the Mists"
+            && Sim.Act.F >= RaptorFrom && Sim.Act.F < RaptorTo;
+
+        /// <summary>
+        /// Raptor of the Mists' escape (paid in full), at the top of its lift: left in the air there, falling as after a jump,
+        /// its light or heavy a jump attack (Elden Ring's: "as if a normal jump was performed").
+        /// </summary>
+        private void RaptorAir()
+        {
+            bool escaping = Sim.State == StateKind.Act && Sim.Act.Id.Kind == AttackKind.Skill2 && SimPlayer.IsSkill(Sim.Act.Id)
+                            && ErData.Skills[Sim.Act.Id.Skill].Name == "Raptor of the Mists";
+            if (!escaping)
+            {
+                _raptorUp = false;
+                return;
+            }
+            ActionDef def = Sim.Act.Id.Def();
+            float top = 0f, at = 0f;
+            for (float f = 0f; f <= def.Total; f += 1f)
+            {
+                if (def.UpAt(f) > top)
+                {
+                    top = def.UpAt(f);
+                    at = f;
+                }
+            }
+            if (!_raptorUp && Sim.Act.F >= at)
+            {
+                _raptorUp = true;
+                Sim.TakeToAir(top * (1f + RaptorMore));
+                Log.Add($"Raptor of the Mists: in the air {top * (1f + RaptorMore):0.0} m up at frame {Sim.Act.F:0}");
             }
         }
 
@@ -4404,7 +4469,8 @@ namespace Eldenheim
             }
             string skill = ErData.Skills[p.Act.Id.Skill].Name;
             float more = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy
-                         || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1 ? 1.1f : 0f;
+                         || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1 ? 1.1f
+                         : skill == "Raptor of the Mists" && p.Act.Id.Kind == AttackKind.Skill2 ? RaptorMore : 0f;
             if (more <= 0f)
             {
                 return 0f;

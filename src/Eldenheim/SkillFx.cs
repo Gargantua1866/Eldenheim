@@ -110,6 +110,33 @@ namespace Eldenheim
             // (A quarter smaller than they were: 0.9, 2.5, 2.1, 2.5.)
             ("Palm Blast", AttackKind.Skill1, 0f, 451100, 0.68f), ("Palm Blast", AttackKind.Skill1, 16f, 451103, 1.9f),
             ("Palm Blast", AttackKind.SkillHeavy, 9f, 451100, 1.6f), ("Palm Blast", AttackKind.SkillHeavy, 69f, 451101, 1.9f),
+            // Round 19's skills (their clips' and effects' own; character sounds negative).
+            ("Raptor of the Mists", AttackKind.Skill1, 6f, 440705, 1.5f), ("Raptor of the Mists", AttackKind.Skill2, 6f, 440700, 2f), ("Raptor of the Mists", AttackKind.Skill2, 6f, -102563100, 2f),
+            ("Piercing Throw", AttackKind.Skill1, 7f, 451400, 2f), ("Piercing Throw", AttackKind.Skill1, 32f, -102061000, 1.5f), ("Scattershot Throw", AttackKind.Skill1, 8f, 451135, 2f),
+            ("Scattershot Throw", AttackKind.Skill1, 10f, 451130, 2f), ("Scattershot Throw", AttackKind.Skill1, 23f, -102061100, 1.5f), ("Scattershot Throw", AttackKind.Skill2, 0f, 451135, 2f),
+            ("Scattershot Throw", AttackKind.Skill2, 0f, 451130, 2f), ("Scattershot Throw", AttackKind.Skill2, 24f, -102061100, 1.5f), ("Flame of the Redmanes", AttackKind.Skill1, 10f, 440170, 2f),
+            ("Flame of the Redmanes", AttackKind.Skill1, 26f, 440172, 2.5f), ("Black Flame Tornado", AttackKind.Skill1, 39f, 440683, 2.2f), ("Black Flame Tornado", AttackKind.Skill1, 39f, 440680, 2.2f),
+            ("Black Flame Tornado", AttackKind.Skill1, 126f, 440681, 2f), ("Black Flame Tornado", AttackKind.Skill1, 130f, 440682, 3f), ("Black Flame Tornado", AttackKind.SkillRelease, 0f, 440683, 1.5f),
+            ("Black Flame Tornado", AttackKind.SkillRelease, 24f, 440680, 1.5f), ("Black Flame Tornado", AttackKind.SkillRelease, 29f, 440681, 2f), ("Black Flame Tornado", AttackKind.SkillRelease, 33f, 440682, 3f),
+            ("Black Flame Tornado", AttackKind.Skill1, 10f, -103760900, 0.6f), ("Black Flame Tornado", AttackKind.Skill1, 22f, -103760900, 0.6f), ("Black Flame Tornado", AttackKind.Skill1, 34f, -103760900, 0.6f),
+            ("Black Flame Tornado", AttackKind.Skill1, 46f, -103760900, 0.6f), ("Black Flame Tornado", AttackKind.Skill1, 58f, -103760900, 0.6f), ("Black Flame Tornado", AttackKind.Skill1, 70f, -103760900, 0.6f),
+            ("Black Flame Tornado", AttackKind.Skill1, 82f, -103760900, 0.6f), ("Black Flame Tornado", AttackKind.Skill1, 94f, -103760900, 0.6f), ("Black Flame Tornado", AttackKind.Skill1, 106f, -103760900, 0.6f),
+            ("Ice Spear", AttackKind.Skill1, 6f, -103760900, 0.6f), ("Ice Spear", AttackKind.Skill1, 12f, -103760900, 0.6f), ("Ice Spear", AttackKind.Skill1, 18f, -103760900, 0.6f),
+            ("Ice Spear", AttackKind.Skill1, 10f, 440530, 2f), ("Ice Spear", AttackKind.Skill1, 27f, 440533, 2f), ("Ice Spear", AttackKind.Skill1, 32f, 440532, 2f),
+            ("Hoarfrost Stomp", AttackKind.Skill1, 15f, 440150, 2.5f), ("Hoarfrost Stomp", AttackKind.Skill1, 21f, -6800, 2f), ("Thunderbolt", AttackKind.Skill1, 12f, 450040, 2f),
+            ("Thunderbolt", AttackKind.Skill1, 26f, 450041, 2.5f), ("Thunderbolt", AttackKind.Skill1, 29f, -103660101, 2f), ("Thunderbolt", AttackKind.Skill2, 0f, 450040, 2f),
+            ("Thunderbolt", AttackKind.Skill2, 11f, 450041, 2.5f), ("Thunderbolt", AttackKind.Skill2, 14f, -103660101, 2f), ("Raging Beast", AttackKind.Skill1, 4f, 440310, 1.5f),
+            ("Raging Beast", AttackKind.Skill1, 13f, -106261302, 1.5f), ("Raging Beast", AttackKind.Skill1, 26f, -106261102, 1.5f), ("Raging Beast", AttackKind.Skill2, 4f, 440310, 1.5f),
+            ("Raging Beast", AttackKind.Skill2, 22f, -106260302, 1.5f), ("Raging Beast", AttackKind.Skill2, 35f, -106261102, 1.5f), ("Savage Claws", AttackKind.Skill1, 18f, -106261100, 1f),
+            ("Savage Claws", AttackKind.Skill1, 24f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 33f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 41f, -106261100, 1f),
+            ("Savage Claws", AttackKind.Skill1, 51f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 70f, -106261100, 1f), ("Flame Skewer", AttackKind.Skill1, 4f, 451041, 2f),
+            ("Flame Skewer", AttackKind.Skill1, 5f, 451045, 2f), ("Flame Skewer", AttackKind.Skill1, 25f, 451041, 2f), ("Flame Skewer", AttackKind.Skill1, 25f, -103962000, 1.5f),
+            ("Flame Skewer", AttackKind.Skill1, 30f, 451044, 2f), ("Flame Skewer", AttackKind.Skill2, 1f, 451040, 2f), ("Flame Skewer", AttackKind.Skill2, 1f, 451043, 2f),
+            ("Flame Skewer", AttackKind.Skill2, 14f, 451041, 2f), ("Flame Skewer", AttackKind.Skill2, 19f, 451042, 2f), ("Flame Spear", AttackKind.Skill1, 6f, 441149, 2f),
+            ("Flame Spear", AttackKind.Skill1, 6f, 524030, 2f), ("Flame Spear", AttackKind.Skill1, 7f, 441144, 2f), ("Flame Spear", AttackKind.Skill1, 34f, 524035, 2f),
+            ("Flame Spear", AttackKind.Skill1, 44f, -102763000, 2f), ("Flame Spear", AttackKind.Skill1, 51f, 440672, 2f), ("Flame Spear", AttackKind.Skill1, 52f, -102762000, 2f),
+            ("Flame Spear", AttackKind.SkillRelease, 0f, 441149, 2f), ("Flame Spear", AttackKind.SkillRelease, 1f, -102763000, 2f), ("Flame Spear", AttackKind.SkillRelease, 8f, 440672, 2f),
+            ("Flame Spear", AttackKind.SkillRelease, 9f, -102762000, 2f),
         };
 
         /// <summary>
@@ -179,6 +206,23 @@ namespace Eldenheim
                     {
                         _bulletsShown |= 1 << k;
                         Window(p, skill, new[] { new Hit { From = b.Frame, To = b.Frame + 2f, Throw = 3 } }, 0, null, right, aim);
+                    }
+                }
+                // Thunderbolt: Himminafl's burst onto the lock-on target (else ahead), its bolt coming down at the bullet's frame
+                // (BoltDelay after), where Combat strikes.
+                if (skill == "Thunderbolt")
+                {
+                    foreach (Hit h in p.Act.Id.Def().Hits)
+                    {
+                        float lead = h.From - Combat.BoltDelay * 30f;
+                        if (h.Throw == 3 && from < lead && f >= lead)
+                        {
+                            Vector3 at = Combat.GroundAt(Target != null && !Target.IsDead() ? Target.GetCenterPoint()
+                                                         : _body.position + _body.forward * Combat.ThunderboltAhead + Vector3.up);
+                            GameObject burst = Fx(at, "fx_himminafl_aoe");
+                            burst?.transform.Find("sfx_shockwave (1)")?.gameObject.SetActive(false);
+                            OneBolt(burst, true);
+                        }
                     }
                 }
                 // Lightning Slash: as the blade is raised (its first sound), a bolt out of the sky onto its tip.
@@ -258,6 +302,12 @@ namespace Eldenheim
                 float at = blast >= 0 ? hits[blast].From : 18f;
                 flaming = f >= at - FlameBefore && f <= at + FlameAfter;
             }
+            // Flame Skewer's follow-up spreads flame from the left hand in front, through its bullets' frames.
+            if (full && skill == "Flame Skewer" && p.Act.Id.Kind == AttackKind.Skill2)
+            {
+                Hit[] hits = p.Act.Id.Def().Hits.Where(h => h.Throw == 3).ToArray();
+                flaming = hits.Length > 0 && f >= hits[0].From - 4f && f <= hits[hits.Length - 1].To + 10f;
+            }
             FlameHand(flaming);
         }
 
@@ -283,48 +333,14 @@ namespace Eldenheim
                 {
                     return;
                 }
-                Transform torch = ObjectDB.instance?.GetItemPrefab("SwordDyrnwyn")?.transform.Find("attach/Burny vfx/fx_Torch_Basic");
-                if (torch == null)
+                _flame = TorchFire("EldenheimFlameHand");
+                if (_flame == null)
                 {
-                    Plugin.Report("skill fx: no Dyrnwyn torch fire");
                     _leftAttach = null;
                     return;
                 }
-                GameObject copy = Object.Instantiate(torch.gameObject);
-                copy.name = "EldenheimFlameHand";
-                foreach (Transform t in copy.GetComponentsInChildren<Transform>(true))
-                {
-                    t.gameObject.SetActive(true);
-                }
-                _flame = copy.GetComponent<ParticleSystem>();
-                ParticleSystem.MainModule main = _flame.main;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                // Out about 4 m (its strike's reach), fanning: left in the air as the hand sweeps, an arc of fire. (The torch's
-                // own drag held it to a few centimetres whatever its speed: off.)
-                main.startSpeed = new ParticleSystem.MinMaxCurve(6.8f, 8.8f);
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.55f);
-                ParticleSystem.LimitVelocityOverLifetimeModule drag = _flame.limitVelocityOverLifetime;
-                drag.enabled = false;
-                ParticleSystem.VelocityOverLifetimeModule drift = _flame.velocityOverLifetime;
-                drift.enabled = false;
-                ParticleSystem.InheritVelocityModule inherit = _flame.inheritVelocity;
-                inherit.enabled = false;
-                main.startSizeMultiplier *= 2f;
-                main.maxParticles = 2000;
-                main.gravityModifier = -0.15f;
-                ParticleSystem.ShapeModule shape = _flame.shape;
-                shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 30f;
-                shape.radius = 0.08f;
-                shape.scale = Vector3.one;
-                ParticleSystem.EmissionModule e = _flame.emission;
-                e.rateOverTime = 260f;
-                e.rateOverDistance = 0f;
-                ParticleSystem.SizeOverLifetimeModule size = _flame.sizeOverLifetime;
-                size.enabled = true;
-                size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 2.2f));
                 _flameLight = new GameObject("Light").AddComponent<Light>();
-                _flameLight.transform.SetParent(copy.transform, false);
+                _flameLight.transform.SetParent(_flame.transform, false);
                 _flameLight.transform.localPosition = Vector3.forward * 2f;
                 _flameLight.type = LightType.Point;
                 _flameLight.color = new Color(1f, 0.55f, 0.15f);
@@ -343,6 +359,108 @@ namespace Eldenheim
                 _flame.Play(true);
             }
             _flameLight.intensity = Mathf.MoveTowards(_flameLight.intensity, on ? 3f : 0f, Time.deltaTime * 12f);
+        }
+
+        /// <summary>
+        /// Dyrnwyn's torch fire, thrown on: out about 4 m (Flaming Strike's strike's reach), fanning in a cone, left in the
+        /// air where it was made (the torch's own drag, which held it to a few centimetres whatever its speed, off). Not
+        /// playing; null without Dyrnwyn. Flaming Strike's, Flame Skewer's, the Redmanes', Flame Spear's.
+        /// </summary>
+        public static ParticleSystem TorchFire(string name)
+        {
+            Transform torch = ObjectDB.instance?.GetItemPrefab("SwordDyrnwyn")?.transform.Find("attach/Burny vfx/fx_Torch_Basic");
+            if (torch == null)
+            {
+                Plugin.Report("skill fx: no Dyrnwyn torch fire");
+                return null;
+            }
+            GameObject copy = Object.Instantiate(torch.gameObject);
+            copy.name = name;
+            foreach (Transform t in copy.GetComponentsInChildren<Transform>(true))
+            {
+                t.gameObject.SetActive(true);
+            }
+            ParticleSystem fire = copy.GetComponent<ParticleSystem>();
+            ParticleSystem.MainModule main = fire.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(6.8f, 8.8f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.55f);
+            ParticleSystem.LimitVelocityOverLifetimeModule drag = fire.limitVelocityOverLifetime;
+            drag.enabled = false;
+            ParticleSystem.VelocityOverLifetimeModule drift = fire.velocityOverLifetime;
+            drift.enabled = false;
+            ParticleSystem.InheritVelocityModule inherit = fire.inheritVelocity;
+            inherit.enabled = false;
+            main.startSizeMultiplier *= 2f;
+            main.maxParticles = 2000;
+            main.gravityModifier = -0.15f;
+            ParticleSystem.ShapeModule shape = fire.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 30f;
+            shape.radius = 0.08f;
+            shape.scale = Vector3.one;
+            ParticleSystem.EmissionModule e = fire.emission;
+            e.rateOverTime = 260f;
+            e.rateOverDistance = 0f;
+            ParticleSystem.SizeOverLifetimeModule size = fire.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 2.2f));
+            return fire;
+        }
+
+        /// <summary>
+        /// Flame of the Redmanes: Flaming Strike's fire, far more of it, bigger and faster, out of the chest in a wide arc
+        /// ahead (some 6.5 m, as far as Combat strikes), for a moment, with its light.
+        /// </summary>
+        private void RedmaneFlames()
+        {
+            ParticleSystem fire = TorchFire("EldenheimRedmanes");
+            if (fire == null)
+            {
+                return;
+            }
+            ParticleSystem.MainModule main = fire.main;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(9f, 13f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.6f);
+            main.startSizeMultiplier *= 2.5f;
+            main.maxParticles = 4000;
+            ParticleSystem.ShapeModule shape = fire.shape;
+            shape.angle = 38f;
+            shape.radius = 0.3f;
+            ParticleSystem.EmissionModule e = fire.emission;
+            e.rateOverTime = 1400f;
+            fire.transform.SetPositionAndRotation(_body.position + Vector3.up * 1.1f + _body.forward * 0.5f,
+                                                   Quaternion.LookRotation(_body.forward - Vector3.up * 0.05f));
+            Light light = new GameObject("Light").AddComponent<Light>();
+            light.transform.SetParent(fire.transform, false);
+            light.transform.localPosition = Vector3.forward * 3f;
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.55f, 0.15f);
+            light.range = 9f;
+            light.intensity = 4f;
+            fire.Play(true);
+            Flare.Make(fire, light, 0.35f, 2f);
+        }
+
+        /// <summary>
+        /// Hoarfrost Stomp: Moder's ice (IceBlocker, the crystals its ice leaves where it lands), a third of its size, breaking
+        /// out of the ground in a fan ahead, row after row (Combat strikes a 1.8 m wide lane 6 m long), each row's middle with
+        /// its burst of frost.
+        /// </summary>
+        private void IceFan()
+        {
+            Vector3 ahead = Vector3.ProjectOnPlane(_body.forward, Vector3.up).normalized, side = Vector3.Cross(Vector3.up, ahead);
+            for (int row = 0; row < 5; row++)
+            {
+                float out1 = 1.2f + row * 1.25f, half = 0.3f + row * 0.35f;
+                int count = 1 + row;
+                for (int k = 0; k < count; k++)
+                {
+                    float x = count == 1 ? 0f : Mathf.Lerp(-half, half, k / (count - 1f)) + Random.Range(-0.15f, 0.15f);
+                    Vector3 at = Combat.GroundAt(_body.position + ahead * (out1 + Random.Range(-0.2f, 0.2f)) + side * x + Vector3.up);
+                    IceCrystal.Make(at, row * 0.07f, Random.Range(0.28f, 0.4f), k == count / 2);
+                }
+            }
         }
 
         private int _bulletsShown;
@@ -481,7 +599,12 @@ namespace Eldenheim
         /// A prefab copied for its look and sound alone: made under an inactive holder, everything but particles, lights and
         /// sounds stripped (no blasts, projectiles or networking wake), only the named children kept (all, for none).
         /// </summary>
-        public static GameObject Visual(string prefabName, Vector3 at, params string[] keep)
+        public static GameObject Visual(string prefabName, Vector3 at, params string[] keep) => Copy(prefabName, at, false, keep);
+
+        /// <summary>As Visual, its meshes kept too (Moder's ice crystals).</summary>
+        public static GameObject Solid(string prefabName, Vector3 at) => Copy(prefabName, at, true);
+
+        private static GameObject Copy(string prefabName, Vector3 at, bool meshes, params string[] keep)
         {
             GameObject prefab = ZNetScene.instance?.GetPrefab(prefabName);
             if (prefab == null)
@@ -494,7 +617,8 @@ namespace Eldenheim
             GameObject copy = Object.Instantiate(prefab, holder.transform, false);
             foreach (Component c in copy.GetComponentsInChildren<Component>(true))
             {
-                if (c is Transform || c is ParticleSystem || c is ParticleSystemRenderer || c is Light || c is AudioSource || c is ZSFX)
+                if (c is Transform || c is ParticleSystem || c is ParticleSystemRenderer || c is Light || c is AudioSource || c is ZSFX
+                    || meshes && (c is MeshFilter || c is MeshRenderer))
                 {
                     continue;
                 }
@@ -590,6 +714,18 @@ namespace Eldenheim
                 case "Phantom Slash":
                     StartPhantom(id);
                     break;
+                // Raptor of the Mists' escape: a burst of feathers where the blow met it (a crow's end, three of them, larger).
+                case "Raptor of the Mists" when SimPlayer.ChainPart(id) == 2:
+                    for (int k = 0; k < 3; k++)
+                    {
+                        GameObject feathers = Fx(_body.position + Vector3.up * (0.5f + 0.5f * k), "vfx_crow_death");
+                        if (feathers != null)
+                        {
+                            feathers.transform.localScale = Vector3.one * 2.5f;
+                        }
+                    }
+                    Sound(at, 2f, "sfx_crow_death");
+                    break;
             }
         }
 
@@ -664,6 +800,57 @@ namespace Eldenheim
                     burst?.transform.Find("sfx_shockwave (1)")?.gameObject.SetActive(false);
                     Plugin.Trace($"skill fx: lightning strike at {Combat.LightningAt(_body, right):F1} (frame {p.Act.F:0.0}, {(burst != null ? "made" : "none")})");
                     OneBolt(burst, true);
+                    break;
+                }
+                case "Piercing Throw":
+                    // A copy of the weapon thrown hard, point first, through whatever it meets, twice a throw's reach.
+                    if (right?.Item?.m_dropPrefab != null)
+                    {
+                        Vector3 from = _body.position + Vector3.up * 1.4f + _body.forward * 0.4f;
+                        Shot.Thrown(from, AimFrom(from, aim), right.Item.m_dropPrefab, 30f, 24f, true, new[] { 0f }, shoot?.Invoke(h, 1f));
+                    }
+                    break;
+                case "Scattershot Throw":
+                    // Copies of the weapon from both hands at once, a fan of them (eight, two to a shot: a target meets at most four).
+                    if (right?.Item?.m_dropPrefab != null && System.Array.FindIndex(hits, o => o.Throw == 3) == i)
+                    {
+                        Vector3 from = _body.position + Vector3.up * 1.4f + _body.forward * 0.4f;
+                        Vector3 ahead = AimFrom(from, aim);
+                        foreach (float yaw in new[] { -9f, -3f, 3f, 9f })
+                        {
+                            Shot.Thrown(from, Quaternion.AngleAxis(yaw, Vector3.up) * ahead, right.Item.m_dropPrefab, 28f, 16f, false,
+                                        new[] { -0.12f, 0.12f }, shoot?.Invoke(h, 1f));
+                        }
+                    }
+                    break;
+                case "Ice Spear":
+                {
+                    // Moder's ice, thrown as a spear (its own look: long, frosted), bursting where it strikes.
+                    Vector3 from = _body.position + Vector3.up * 1.3f + _body.forward * 0.8f;
+                    Shot.Ice(from, AimFrom(from, aim), shoot?.Invoke(h, 1f));
+                    Sound(from, 2f, "sfx_dragon_coldball_launch");
+                    break;
+                }
+                case "Flame Spear":
+                {
+                    // A spear of flame straight ahead: charged (held), further.
+                    Vector3 from = _body.position + Vector3.up * 1.2f + _body.forward * 1f;
+                    Shot.FireSpear(from, AimFrom(from, aim), p.Act.Id.Kind == AttackKind.Skill1 ? 14f : 8f, shoot?.Invoke(h, 1f));
+                    break;
+                }
+                case "Flame of the Redmanes":
+                    RedmaneFlames();
+                    break;
+                case "Hoarfrost Stomp":
+                    IceFan();
+                    break;
+                case "Black Flame Tornado":
+                {
+                    // Held, round the player as it spins; the slam's where the weapon goes in, longer. As wide as the weapon is long.
+                    bool spinning = Combat.Spinning(p, i);
+                    float wide = Combat.TornadoRadius(right?.Item);
+                    Tornado.Make(spinning ? _body.position : Combat.TornadoAt(_body, right), spinning ? _body : null, wide,
+                                 spinning ? (h.To - h.From) / 30f : Combat.TornadoLast);
                     break;
                 }
                 case "Palm Blast":
@@ -915,6 +1102,10 @@ namespace Eldenheim
 
         /// <summary>Gravitas' and Waves of Darkness' glow: violet, over 1 for the bloom.</summary>
         private static readonly Color Purple = new Color(0.8f, 0.3f, 1.25f, 0.85f);
+
+        /// <summary>From a point at the lock-on target's middle if there is one, else the way Aimed says.</summary>
+        private Vector3 AimFrom(Vector3 from, Vector3? aim) =>
+            Target != null && !Target.IsDead() ? (Target.GetCenterPoint() - from).normalized : Aimed(aim);
 
         /// <summary>The body's forward, pitched as the owner looks (±45°); level for others.</summary>
         private Vector3 Aimed(Vector3? aim)
@@ -2019,6 +2210,75 @@ namespace Eldenheim
             return s;
         }
 
+        /// <summary>Where it ends (struck, met a wall, or flew its range): Ice Spear's burst.</summary>
+        private System.Action<Vector3> _onEnd;
+
+        /// <summary>
+        /// Piercing and Scattershot Throw: copies of the held weapon (its stand model, as a thrown Smithscript weapon shows its
+        /// own) flying point first, side by side this far apart; through what they meet, or not.
+        /// </summary>
+        public static void Thrown(Vector3 at, Vector3 dir, GameObject itemPrefab, float speed, float range, bool pierce, float[] across,
+                                  System.Func<Collider, Vector3, bool> strike)
+        {
+            Shot s = Make("EldenheimThrownShot", at, dir, speed, range, 0.35f, strike);
+            s._pierce = pierce;
+            foreach (float x in across)
+            {
+                var pivot = new GameObject("Copy").transform;
+                pivot.SetParent(s.transform, false);
+                pivot.localPosition = Vector3.right * x;
+                Combat.TipForward(itemPrefab, pivot, out _, out _, out _);
+            }
+        }
+
+        /// <summary>Ice Spear: Moder's ice shot (its long frosted look and light), bursting as Moder's does where it ends. ESTIMATED: 25 m/s, 12 m.</summary>
+        public static void Ice(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike)
+        {
+            Shot s = Make("EldenheimIceSpearShot", at, dir, 25f, 12f, 0.4f, strike);
+            s._pierce = false;
+            GameObject look = SkillFx.Visual("dragon_ice_projectile", at);
+            if (look != null)
+            {
+                look.transform.SetParent(s.transform, false);
+                look.transform.localPosition = Vector3.zero;
+                look.transform.localRotation = Quaternion.identity;
+            }
+            s._onEnd = end =>
+            {
+                SkillFx.Fx(end, "vfx_dragon_ice_hit");
+                SkillFx.Sound(end, 2f, "sfx_dragon_coldball_explode");
+            };
+        }
+
+        /// <summary>Flame Spear: a spear of flame (Dyrnwyn's fire streaming back off it) flying straight, through what it meets. ESTIMATED: 28 m/s.</summary>
+        public static void FireSpear(Vector3 at, Vector3 dir, float range, System.Func<Collider, Vector3, bool> strike)
+        {
+            Shot s = Make("EldenheimFlameSpearShot", at, dir, 28f, range, 0.5f, strike);
+            ParticleSystem fire = SkillFx.TorchFire("Flame");
+            if (fire != null)
+            {
+                fire.transform.SetParent(s.transform, false);
+                fire.transform.localPosition = Vector3.zero;
+                fire.transform.localRotation = Quaternion.LookRotation(Vector3.back);
+                ParticleSystem.MainModule main = fire.main;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.5f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.3f);
+                ParticleSystem.ShapeModule shape = fire.shape;
+                shape.angle = 6f;
+                shape.radius = 0.12f;
+                ParticleSystem.EmissionModule e = fire.emission;
+                e.rateOverTime = 0f;
+                e.rateOverDistance = 45f;
+                fire.Play(true);
+            }
+            Light glow = new GameObject("Light").AddComponent<Light>();
+            glow.transform.SetParent(s.transform, false);
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.55f, 0.15f);
+            glow.range = 5f;
+            glow.intensity = 2.5f;
+        }
+
         private static GameObject _windPrefab;
         private static bool _windLooked;
 
@@ -2215,6 +2475,7 @@ namespace Eldenheim
             _ribbon?.Add(transform.position - Vector3.up * _ribbonHalf, transform.position + Vector3.up * _ribbonHalf);
             if (_range <= 0f || blocked)
             {
+                _onEnd?.Invoke(transform.position);
                 // Long enough for what's in the air to fade out by itself (the wind's motes live over a second).
                 _gone = 1f;
                 foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>())
@@ -2237,6 +2498,175 @@ namespace Eldenheim
                 {
                     l.enabled = false;
                 }
+            }
+        }
+    }
+
+    /// <summary>A burst of particles (and its light) that emits a moment, its light fading, then goes.</summary>
+    public class Flare : MonoBehaviour
+    {
+        private ParticleSystem _ps;
+        private Light _light;
+        private float _start, _emit, _life, _bright;
+
+        public static void Make(ParticleSystem ps, Light light, float emit, float life)
+        {
+            Flare f = ps.gameObject.AddComponent<Flare>();
+            f._ps = ps;
+            f._light = light;
+            f._start = Time.time;
+            f._emit = emit;
+            f._life = life;
+            f._bright = light != null ? light.intensity : 0f;
+        }
+
+        private void Update()
+        {
+            float t = Time.time - _start;
+            if (t >= _emit && _ps.isEmitting)
+            {
+                _ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+            if (_light != null)
+            {
+                _light.intensity = _bright * Mathf.Clamp01(1f - (t - _emit) / Mathf.Max(0.1f, _life - _emit));
+            }
+            if (t >= _life)
+            {
+                Destroy(gameObject);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Black Flame Tornado's tornado: black smoke and fire swirling up round its edge, as far round as its radius, with a
+    /// red light and Yagluth's frozen twirl's roar; on a body it follows it (the held spin's), else it stays (the slam's).
+    /// </summary>
+    public class Tornado : MonoBehaviour
+    {
+        private Transform _follow;
+        private float _end;
+        private Light _light;
+        private bool _ending;
+
+        public static void Make(Vector3 at, Transform follow, float radius, float life)
+        {
+            var go = new GameObject("EldenheimTornado");
+            go.transform.position = at;
+            Tornado t = go.AddComponent<Tornado>();
+            t._follow = follow;
+            t._end = Time.time + life;
+            Swirl(SkillFx.Particles(go.transform, "Smoke", new Color(0.06f, 0.02f, 0.02f, 0.8f), radius * 0.55f, 1.3f, 0f, false), radius, 90f);
+            ParticleSystem fire = SkillFx.TorchFire("Fire");
+            if (fire != null)
+            {
+                fire.transform.SetParent(go.transform, false);
+                fire.transform.localPosition = Vector3.zero;
+                fire.transform.localRotation = Quaternion.identity;
+                ParticleSystem.MainModule main = fire.main;
+                main.startSpeed = 0f;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1f);
+                main.startSizeMultiplier *= 1.5f;
+                // A dark, deep red: the black flame's.
+                main.startColor = new Color(1f, 0.35f, 0.2f, 1f);
+                Swirl(fire, radius, 140f);
+                fire.Play(true);
+            }
+            t._light = new GameObject("Light").AddComponent<Light>();
+            t._light.transform.SetParent(go.transform, false);
+            t._light.transform.localPosition = Vector3.up * 1.5f;
+            t._light.type = LightType.Point;
+            t._light.color = new Color(1f, 0.3f, 0.15f);
+            t._light.range = radius * 3f;
+            t._light.intensity = 2f;
+            SkillFx.Sound(at, life + 0.5f, "sfx_frozenking_frozentwirl_tornado");
+        }
+
+        /// <summary>Emitting round the edge of a ring this wide, rising about 3.5 m as it turns round it.</summary>
+        private static void Swirl(ParticleSystem ps, float radius, float rate)
+        {
+            ParticleSystem.MainModule main = ps.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.maxParticles = 3000;
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = radius;
+            shape.radiusThickness = 0.25f;
+            shape.rotation = new Vector3(90f, 0f, 0f);
+            ParticleSystem.VelocityOverLifetimeModule v = ps.velocityOverLifetime;
+            v.enabled = true;
+            v.space = ParticleSystemSimulationSpace.Local;
+            v.x = v.z = 0f;
+            v.y = 3.5f;
+            v.orbitalY = 5f;
+            v.radial = -0.3f;
+            ParticleSystem.EmissionModule e = ps.emission;
+            e.enabled = true;
+            e.rateOverTime = rate * radius;
+            e.rateOverDistance = 0f;
+        }
+
+        private void Update()
+        {
+            if (_follow != null)
+            {
+                transform.position = _follow.position;
+            }
+            if (!_ending && Time.time >= _end)
+            {
+                _ending = true;
+                foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>())
+                {
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                }
+                Destroy(gameObject, 1.5f);
+            }
+            if (_ending && _light != null)
+            {
+                _light.intensity = Mathf.MoveTowards(_light.intensity, 0f, Time.deltaTime * 2f);
+            }
+        }
+    }
+
+    /// <summary>One of Hoarfrost Stomp's crystals: Moder's ice breaking up out of the ground after a moment, then sinking back.</summary>
+    public class IceCrystal : MonoBehaviour
+    {
+        private float _start, _scale;
+        private const float Rise = 0.12f, Stay = 1.4f, Sink = 0.5f;
+
+        public static void Make(Vector3 at, float delay, float scale, bool burst)
+        {
+            GameObject ice = SkillFx.Solid("IceBlocker", at);
+            if (ice == null)
+            {
+                return;
+            }
+            ice.name = "EldenheimIce";
+            ice.transform.rotation = Quaternion.Euler(Random.Range(-12f, 12f), Random.Range(0f, 360f), Random.Range(-12f, 12f));
+            ice.transform.localScale = Vector3.zero;
+            IceCrystal c = ice.AddComponent<IceCrystal>();
+            c._start = Time.time + delay;
+            c._scale = scale;
+            c._burst = burst;
+        }
+
+        private bool _burst;
+
+        private void Update()
+        {
+            float t = Time.time - _start;
+            if (_burst && t >= 0f)
+            {
+                _burst = false;
+                // (An ice shard's small burst: Moder's own, even at half size, hid the whole fan in cloud.)
+                SkillFx.Fx(transform.position, "fx_iceshard_hit");
+            }
+            float grown = t < 0f ? 0f : t < Rise ? t / Rise : t < Rise + Stay ? 1f : 1f - (t - Rise - Stay) / Sink;
+            transform.localScale = Vector3.one * (_scale * Mathf.Clamp01(grown));
+            if (t >= Rise + Stay + Sink)
+            {
+                Destroy(gameObject);
             }
         }
     }

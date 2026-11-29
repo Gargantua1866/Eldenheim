@@ -976,6 +976,15 @@ namespace Eldenheim
                         vp.HitWhileDodging();
                     }
                     break;
+                case "hitme":
+                {
+                    // hitme N: an enemy's blow of N (blunt) landing on the player from in front, as a melee swing sends it.
+                    var hit = new HitData { m_point = vp.GetCenterPoint() + vp.transform.forward * 0.3f, m_dir = -vp.transform.forward, m_hitType = HitData.HitType.EnemyHit };
+                    hit.m_damage.m_blunt = F(a[1]);
+                    vp.Damage(hit);
+                    Plugin.Report($"hitme: {a[1]} | {c.Status()}");
+                    break;
+                }
                 case "power":
                     // power: use the Forsaken power, as its key does.
                     Plugin.Report($"power: {vp.GetGuardianPowerName()} used {Traverse.Create(vp).Method("ActivateGuardianPower").GetValue<bool>()}");
@@ -1286,6 +1295,15 @@ namespace Eldenheim
             if (drop == null && humanoid == null)
             {
                 InspectObject(name, prefab);
+            }
+            // A creature's or a breakable's end (the crow's feathers).
+            if (prefab.GetComponent<Character>() is Character ch)
+            {
+                Plugin.Report($"inspect: {name} death {Effects(ch.m_deathEffects)} hit {Effects(ch.m_hitEffects)}");
+            }
+            if (prefab.GetComponent<Destructible>() is Destructible de)
+            {
+                Plugin.Report($"inspect: {name} destroyed {Effects(de.m_destroyedEffect)} hit {Effects(de.m_hitEffect)}");
             }
         }
     }
