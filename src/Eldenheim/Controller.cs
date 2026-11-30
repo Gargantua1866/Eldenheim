@@ -2752,7 +2752,8 @@ namespace Eldenheim
             Sim.PairByType = true;
             if (Sim.HeavyFollowUps.Count == 0)
             {
-                foreach (string heavy in new[] { "Flaming Strike", "Flame Skewer", "Raging Beast" })
+                foreach (string heavy in new[] { "Flaming Strike", "Flame Skewer", "Raging Beast", "Dynastic Sickleplay", "Blinkbolt: Twinaxe",
+                                                 "Blinkbolt: Long-hafted Axe" })
                 {
                     Sim.HeavyFollowUps.Add(ErData.SkillIndex(heavy));
                 }
@@ -3511,9 +3512,20 @@ namespace Eldenheim
             {
                 return ErData.SkillIndex(choice);
             }
+            // A Valheim weapon a skill suits plays it unless another is chosen for it (or its type).
+            if (item.m_dropPrefab != null && UniqueSkills.TryGetValue(item.m_dropPrefab.name, out string unique))
+            {
+                return ErData.SkillIndex(unique);
+            }
             int weapon = MovesetClass(item) is string name ? Weapon(name) : -1;
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
+
+        /// <summary>Valheim's own weapons whose skill is one of these by default (the class's otherwise).</summary>
+        private static readonly Dictionary<string, string> UniqueSkills = new Dictionary<string, string>
+        {
+            { "AtgeirBlackmetal", "Black Flame Tornado" }, { "AtgeirHimminAfl", "Thunderbolt" }, { "MaceSilver", "Hoarfrost Stomp" },
+        };
 
         private bool _skillFromLeft;
 
@@ -4202,8 +4214,8 @@ namespace Eldenheim
 
         /// <summary>Raptor of the Mists' crouch escapes a blow from this frame to this one. ESTIMATED (Elden Ring's is the crouch's start).</summary>
         private const float RaptorFrom = 3f, RaptorTo = 33f;
-        /// <summary>Its escape is drawn this much higher again than its own lift (about 2.5 m at the top), where it is left in the air.</summary>
-        private const float RaptorMore = 1f;
+        /// <summary>Its escape is drawn this many times its own lift (about 2.5 m at the top), where it is left in the air at that height.</summary>
+        private const float RaptorMore = 2f;
         private bool _raptorUp;
 
         private bool RaptorCrouching() =>
@@ -4236,8 +4248,9 @@ namespace Eldenheim
             if (!_raptorUp && Sim.Act.F >= at)
             {
                 _raptorUp = true;
-                Sim.TakeToAir(top * (1f + RaptorMore));
-                Log.Add($"Raptor of the Mists: in the air {top * (1f + RaptorMore):0.0} m up at frame {Sim.Act.F:0}");
+                // (As high as it is drawn there: the body went up twice when it was put higher than that.)
+                Sim.TakeToAir(top * RaptorMore);
+                Log.Add($"Raptor of the Mists: in the air {top * RaptorMore:0.0} m up at frame {Sim.Act.F:0}");
             }
         }
 

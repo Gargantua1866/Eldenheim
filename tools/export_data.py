@@ -29,6 +29,7 @@ KINDS = [
     "PairedLight5", "PairedLight6", "PairedRun", "PairedRoll", "PairedBackstep", "PairedJumpLand",
     "PairedJumpLandShort", "Feint1", "Feint2", "Skill1", "Skill2", "Skill1Weak", "Skill2Weak",
     "Skill3", "Skill3Weak", "SkillStance", "SkillLoop", "SkillStanceEnd", "SkillLight", "SkillLightWeak", "SkillHeavy", "SkillHeavyWeak", "SkillLoopWeak", "SkillRelease", "SkillReleaseWeak",
+    "SkillBack", "SkillBackWeak", "SkillLeft", "SkillLeftWeak", "SkillRight", "SkillRightWeak",
 ]
 ENUMS = {"Load": LOADS, "Dir": DIRS, "HurtLevel": LEVELS, "JumpKind": JUMPS, "SwapKind": SWAPS, "AttackKind": KINDS}
 

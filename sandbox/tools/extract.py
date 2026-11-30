@@ -216,15 +216,25 @@ SKILL_ROWS = [
     ("Ice Spear", 202, "chain"),
     ("Hoarfrost Stomp", 501, "chain"),
     ("Thunderbolt", 216, "chain"),
-    # The step forward (40080; ER's other three directions, 40081-40083, unused) and its heavy follow-up (40010).
+    # The step (40080 forward, 40081 back, 40082 left, 40083 right: the stick's way) and its heavy follow-up (40010).
     ("Raging Beast", 4060, "beast"),
     ("Savage Claws", 4070, "chain"),
     ("Flame Skewer", 4140, "chain"),
     # Held through its charge window (TAE 66 100285), the charged thrust (40000); let go there, the quick one (40001).
     ("Flame Spear", 4170, "charge"),
+    # Round 20. Weed Cutter: three swings, the last two looping on (Eldenheim). Dynastic Sickleplay: a backstep the stick's
+    # way (40080 back, 40081 back again, 40082 left, 40083 right), heavy twice for its follow-ups (40010, 40020).
+    # The Blinkbolts: a dash (40000), the axes' heavy follow-up (40010).
+    ("Weed Cutter", 5450, "chain"),
+    ("Dynastic Sickleplay", 5120, "sickle"),
+    ("Blinkbolt", 4130, "chain"),
+    ("Blinkbolt: Twinaxe", 5130, "chain"),
+    ("Blinkbolt: Long-hafted Axe", 5140, "chain"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}
+# A class's own skill other than its weapon's (Eldenheim's choice): the Reaper class reaps as Dynastic Sickleplay.
+CLASS_SKILLS = {"Reaper": 5120}
 # Parts by layout: (kind, offset from 40000 plus the size variant). "stance":
 # held, 40050 enters it, 40051 loops while held (Wild Strikes: striking,
 # 40056 its weaker copy), 40053 lets go, a light or heavy press in it plays
@@ -241,7 +251,10 @@ LAYOUTS = {
     "tap": [("Skill1", 1), ("Skill1Weak", 6), ("SkillHeavy", 0), ("SkillHeavyWeak", 5)],
     "stamp": [("Skill1", 0), ("Skill1Weak", 5), ("SkillLight", 10), ("SkillLightWeak", 15)],
     "leap": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 4), ("SkillReleaseWeak", 9)],
-    "beast": [("Skill1", 80), ("Skill1Weak", 85), ("Skill2", 10), ("Skill2Weak", 15)],
+    "sickle": [("Skill1", 80), ("Skill1Weak", 85), ("SkillBack", 81), ("SkillBackWeak", 86), ("SkillLeft", 82), ("SkillLeftWeak", 87),
+               ("SkillRight", 83), ("SkillRightWeak", 88), ("Skill2", 10), ("Skill2Weak", 15), ("Skill3", 20), ("Skill3Weak", 25)],
+    "beast": [("Skill1", 80), ("Skill1Weak", 85), ("SkillBack", 81), ("SkillBackWeak", 86), ("SkillLeft", 82), ("SkillLeftWeak", 87),
+              ("SkillRight", 83), ("SkillRightWeak", 88), ("Skill2", 10), ("Skill2Weak", 15)],
 }
 CHARGE_SP = {"charge": 100285}
 # Each chain skill has a variant per family of weapon (chosen in the game's
@@ -1217,7 +1230,7 @@ def main():
 
     # Weapon skills, for every class that can have one (Eldenheim plays them; the sandbox doesn't).
     rows = [row for _n, row, _l in SKILL_ROWS]
-    own = lambda w: SKILL_ALIASES.get(w["skill_row"], w["skill_row"])
+    own = lambda w: CLASS_SKILLS.get(w["name"], SKILL_ALIASES.get(w["skill_row"], w["skill_row"]))
     defaults = [rows.index(own(w)) if own(w) in rows and w["category"] not in NO_SKILLS else -1 for w in weapons]
     out += ["/// Weapon skills: name, held stance or not, Elden Ring's FP per button (L1, L2, R1, R2; -1 none).", "pub const SKILLS: &[SkillInfo] = &["]
     for name, row, layout in SKILL_ROWS:

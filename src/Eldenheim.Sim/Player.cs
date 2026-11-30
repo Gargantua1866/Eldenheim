@@ -649,6 +649,8 @@ namespace Eldenheim.Sim
         public void Step(Input inp, ILevel level, Vec3? target, bool inCombat)
         {
             InCombat = inCombat;
+            _stepWish = inp.Wish(out Vec3 stick) ? stick : (Vec3?)null;
+            _stepLocked = target.HasValue;
             _sinceDodge = F.Min(_sinceDodge + Consts.DT, 1000f);
             if (State == StateKind.Dead)
             {
@@ -1749,6 +1751,11 @@ namespace Eldenheim.Sim
 
         private ActionId? NextLight(ActionId from, float f)
         {
+            // After a Blinkbolt's dash a light attack is the rolling attack (Elden Ring lets it in during the last i-frames).
+            if (from.Skill >= 0 && ChainPart(from) == 1 && from.Skill < ErData.Skills.Length && ErData.Skills[from.Skill].Name.StartsWith("Blinkbolt"))
+            {
+                return Pick(AttackKind.RollAttack, AttackKind.Light1);
+            }
             if ((InStance(from) || ChainPart(from) == 1) && SkillAct(AttackKind.SkillLight, AttackKind.SkillLightWeak) is ActionId stanceLight)
             {
                 return stanceLight;
@@ -1852,11 +1859,17 @@ namespace Eldenheim.Sim
         public static bool FullSkill(ActionId id) =>
             id.Skill >= 0 && (id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill3
                               || id.Kind == AttackKind.SkillLight || id.Kind == AttackKind.SkillHeavy || id.Kind == AttackKind.SkillLoop
-                              || id.Kind == AttackKind.SkillRelease);
+                              || id.Kind == AttackKind.SkillRelease
+                              || id.Kind == AttackKind.SkillBack || id.Kind == AttackKind.SkillLeft || id.Kind == AttackKind.SkillRight);
+
+        /// <summary>A first part's other ways (Raging Beast's step back, left or right): Skill1's, or its weak copy's.</summary>
+        public static AttackKind AsFirst(AttackKind k) =>
+            k == AttackKind.SkillBack || k == AttackKind.SkillLeft || k == AttackKind.SkillRight ? AttackKind.Skill1
+            : k == AttackKind.SkillBackWeak || k == AttackKind.SkillLeftWeak || k == AttackKind.SkillRightWeak ? AttackKind.Skill1Weak : k;
 
         /// <summary>A chain skill's part (1-3), or 0.</summary>
         public static int ChainPart(ActionId id) =>
-            id.Skill < 0 ? 0 : id.Kind == AttackKind.Skill1 || id.Kind == AttackKind.Skill1Weak ? 1
+            id.Skill < 0 ? 0 : AsFirst(id.Kind) == AttackKind.Skill1 || AsFirst(id.Kind) == AttackKind.Skill1Weak ? 1
             : id.Kind == AttackKind.Skill2 || id.Kind == AttackKind.Skill2Weak ? 2 : id.Kind == AttackKind.Skill3 || id.Kind == AttackKind.Skill3Weak ? 3 : 0;
 
         /// <summary>In a held skill's stance (entering it or holding it).</summary>
@@ -1885,7 +1898,32 @@ namespace Eldenheim.Sim
             return id;
         }
 
-        private ActionId? SkillStart() => Stance ? SkillAct(AttackKind.SkillStance, AttackKind.SkillStance) : SkillAct(AttackKind.Skill1, AttackKind.Skill1Weak);
+        private ActionId? SkillStart()
+        {
+            if (Stance)
+            {
+                return SkillAct(AttackKind.SkillStance, AttackKind.SkillStance);
+            }
+            // Raging Beast, locked on: the step the stick's way, relative to the facing (forward without one). Not locked on, the
+            // attack turns to the stick at its start and steps forward, as a roll goes the stick's way.
+            if (_stepWish is Vec3 wish && _stepLocked && HasSkill(AttackKind.SkillBack))
+            {
+                float ahead = wish.Dot(Facing()), left = wish.Dot(LeftDir());
+                if (-ahead > F.Abs(left))
+                {
+                    return SkillAct(AttackKind.SkillBack, AttackKind.SkillBackWeak);
+                }
+                if (F.Abs(left) > F.Abs(ahead))
+                {
+                    return left > 0f ? SkillAct(AttackKind.SkillLeft, AttackKind.SkillLeftWeak) : SkillAct(AttackKind.SkillRight, AttackKind.SkillRightWeak);
+                }
+            }
+            return SkillAct(AttackKind.Skill1, AttackKind.Skill1Weak);
+        }
+
+        /// <summary>The stick this step (Eldenheim: Raging Beast's step goes its way).</summary>
+        private Vec3? _stepWish;
+        private bool _stepLocked;
 
         /// <summary>The skill button in an action: a chain's next part (after its last, the first again); a stance ignores it.</summary>
         private ActionId? NextSkill(ActionId from)
@@ -1906,6 +1944,16 @@ namespace Eldenheim.Sim
             }
             // Storm Blade's third swing is from the first's side: it goes on alternating, the second's next.
             if (part == 3 && HasSkill(AttackKind.Skill2) && ErData.Skills[Skill].Name == "Storm Blade")
+            {
+                return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
+            }
+            // Thunderbolt fires on from its quick second part, not its first's long raise again.
+            if (part == 2 && ErData.Skills[Skill].Name == "Thunderbolt")
+            {
+                return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
+            }
+            // Weed Cutter goes on swinging, its second and third swings in turn.
+            if (part == 3 && HasSkill(AttackKind.Skill2) && ErData.Skills[Skill].Name == "Weed Cutter")
             {
                 return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
             }
@@ -1950,6 +1998,11 @@ namespace Eldenheim.Sim
             if (HeavyFollows(from))
             {
                 return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
+            }
+            // A heavy follow-up's own next one, heavy again (Dynastic Sickleplay's: the weapon brought back down).
+            if (from.Skill == Skill && HeavyFollowUps.Contains(Skill) && ChainPart(from) == 2 && HasSkill(AttackKind.Skill3))
+            {
+                return SkillAct(AttackKind.Skill3, AttackKind.Skill3Weak);
             }
             if ((InStance(from) || ChainPart(from) == 1) && SkillAct(AttackKind.SkillHeavy, AttackKind.SkillHeavyWeak) is ActionId stanceHeavy)
             {

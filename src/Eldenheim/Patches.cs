@@ -30,6 +30,7 @@ namespace Eldenheim
             Try(h, typeof(Humanoid), nameof(Humanoid.IsBlocking), postfix: nameof(IsBlocking));
             Try(h, typeof(Humanoid), "GetCurrentBlocker", postfix: nameof(CurrentBlocker));
             Try(h, typeof(Player), nameof(Player.IsDodgeInvincible), postfix: nameof(DodgeInvincible));
+            Try(h, typeof(Skills), nameof(Skills.GetRandomSkillFactor), prefix: nameof(NoDamageRoll));
             Try(h, typeof(Player), "Awake", postfix: nameof(PlayerAwake));
             Try(h, typeof(Player), nameof(Player.InAttack), postfix: nameof(InAttack));
             Try(h, typeof(Player), nameof(Player.IsCrouching), postfix: nameof(IsCrouching));
@@ -154,6 +155,17 @@ namespace Eldenheim
             {
                 Controller.Local?.Catapulted();
             }
+        }
+
+        /// <summary>NoDamageRoll: Skills.GetRandomSkillFactor without its roll (the middle of its +-0.15 range).</summary>
+        private static bool NoDamageRoll(Skills __instance, Skills.SkillType skillType, ref float __result)
+        {
+            if (!Settings.NoDamageRoll.Value)
+            {
+                return true;
+            }
+            __result = Mathf.Lerp(0.4f, 1f, __instance.GetSkillFactor(skillType));
+            return false;
         }
 
         private static bool HitWhileDodging(Player __instance)

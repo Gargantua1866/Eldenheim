@@ -134,7 +134,7 @@ backstep's attack. Milady's unique attack chain is included.
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
 - **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
-  weapon's skill. 50 so far:
+  weapon's skill. 55 so far:
   - one press, again for the next part: Spinning Slash, Double Slash,
     Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
     Claw, Savage Lion's Claw, Dryleaf Whirlwind, Palm Blast, Giant Hunt,
@@ -143,9 +143,17 @@ backstep's attack. Milady's unique attack chain is included.
     Slash, Gravitas, Waves of Darkness, Flaming Strike, Lightning Slash,
     Poisonous Mist, Chilling Mist, Bloody Slash, Piercing Throw, Scattershot
     Throw, Flame of the Redmanes, Ice Spear, Hoarfrost Stomp, Thunderbolt,
-    Savage Claws;
-  - heavy attack for the follow-up: Flaming Strike, Flame Skewer, Raging Beast
-    (its step forward only: Elden Ring's other three directions aren't in);
+    Savage Claws, Weed Cutter (swinging on as long as you press, the
+    Rakshasa class's own), Blinkbolt;
+  - heavy attack for the follow-up: Flaming Strike, Flame Skewer, Raging Beast,
+    Dynastic Sickleplay (heavy twice; the Reaper class's own), Blinkbolt:
+    Twinaxe and Blinkbolt: Long-hafted Axe. Raging Beast's step and Dynastic
+    Sickleplay's backstep go the stick's way when locked on;
+  - the Blinkbolts: a dash as a bolt of lightning, invisible through its
+    i-frames (frames 14-30), forward when locked on; a light attack after it
+    is the rolling attack. Twinaxe's follow-up is a spinning slash with
+    lightning (paired axes or a power stance), Long-hafted Axe's a leaping
+    slash that bursts with lightning where it lands;
   - Raptor of the Mists: a crouch; a blow landing on it is escaped (no damage),
     in a burst of feathers, up into the air (light or heavy: a jump attack);
     its 6 FP are spent only then;
@@ -194,17 +202,26 @@ backstep's attack. Milady's unique attack chain is included.
   Blob's splash and its cold fog, slowing whoever is in it; the mists do no
   damage themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
   of your health (never the last of it), and a bleed of 5% of the target's
-  health a second for 5 s). Round 19's: Piercing Throw throws a copy of the
-  weapon through every enemy in its path (24 m), Scattershot Throw a fan of
-  eight (a target meets four at most); Flame of the Redmanes a wide burst of
-  fire 6.5 m ahead; Black Flame Tornado a tornado of black smoke and fire as
-  wide as the weapon is long, round you while held and where the weapon goes
-  in after (2.5 s, burning several times); Ice Spear Moder's ice thrown as a
-  spear, slowing for 5 s; Hoarfrost Stomp Moder's ice crystals breaking out of
-  the ground in a fan ahead (slowing 5 s); Thunderbolt Himminafl's bolt onto
-  the lock-on target (7 m ahead without one), the same two flashes as
-  Lightning Slash; Flame Skewer's follow-up fire from the left hand; Flame
-  Spear a spear of flame (14 m charged, 8 m quick). The Redmanes, Black Flame
+  health a second for 5 s). Piercing Throw throws a copy of the weapon, level,
+  through every enemy in its path (24 m; an axe spins end over end, as the
+  Smithscript Axe's throw); Scattershot Throw a fan of eight from both hands, a
+  copy appearing in the left hand first (a target meets four at most; any
+  weapon but a knife does half damage with it); Flame of the Redmanes a wide
+  burst of fire, burning each enemy as it reaches it (5.7 m); Black Flame
+  Tornado a tall swirling column of black flame 1 m in front of you, as wide
+  as the weapon is long plus 1.5 m, while held, then the slam's, rising away
+  fast within a second and throwing up what it burns (the weapon coated in
+  black flame, its trails black); Ice Spear Moder's ice thrown as a spear,
+  slowing for 3 s; Hoarfrost Stomp Moder's ice crystals breaking out of the
+  ground in a fan ahead, each enemy struck as they reach it (slowing 5 s);
+  Thunderbolt Himminafl's bolt onto the lock-on target (7 m ahead without
+  one), the same two flashes as Lightning Slash, chaining on from its quick
+  second part, the weapon crackling with lightning while it plays; Flame
+  Skewer's follow-up fire from the left hand, only while it sweeps (Flaming
+  Strike's too); Flame Spear a spear of flame (14 m charged, 8 m quick).
+  Chilling Mist's coat drifts Frostner's snow and cold off the blade.
+  Black metal atgeirs play Black Flame Tornado, Himminafl Thunderbolt and
+  Frostner Hoarfrost Stomp unless another skill is chosen for them. The Redmanes, Black Flame
   Tornado, Hoarfrost Stomp and Thunderbolt are all element (all the weapon's
   damage as fire, frost or lightning), as are Ice Spear's spear and the two
   Flame skills' flames; their other blows are physical plus 10%. Flame Skewer
@@ -299,7 +316,8 @@ layouts LT is the radial wheel and, tapped, sheathing: while LT is the skill
 button the wheel moves to D-pad down (hold; a tap still sits,
 `RadialWheelButton` in F1 → 2 - Controls) and LT no longer sheathes while
 Eldenheim plays. `SkillsFree` (F1 → Debug) makes skills cost nothing, for
-testing.
+testing, and `NoDamageRoll` turns off Valheim's random roll on each blow (±15%
+round its skill's factor), so damage buffs compare hit for hit.
 
 Using a Forsaken power plays Valheim's own animation; the weapons stay in
 the hands that hold them.

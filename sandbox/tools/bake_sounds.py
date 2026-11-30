@@ -80,6 +80,8 @@ EFFECT_SOUNDS = [
     # Tornado's, Ice Spear's, Hoarfrost Stomp's stomp, Thunderbolt's, Raging Beast's step, Flame Skewer's, Flame Spear's).
     440700, 440705, 451400, 451130, 451135, 440170, 440172, 440680, 440681, 440682, 440683, 440530, 440532, 440533,
     450040, 450041, 440310, 451040, 451041, 451042, 451043, 451044, 451045, 441144, 441149, 524030, 524035,
+    # Round 20's: Blinkbolt's, its Twinaxe's and Long-hafted Axe's follow-ups.
+    441050, 441051, 441052, 451060, 440060, 450584, 451140,
 ]
 # Likewise character sounds from a skill's TAE a port plays by id, baked as "c<id>": Loretta's Slash's
 # own two (its clip's sound events, which a port doesn't play as a whole).
@@ -88,7 +90,9 @@ EFFECT_CHARACTER_SOUNDS = [103863100, 103861100,
                            102763000, 102963100, 102962000, 102363100, 102760900, 103763100, 102960200, 102360100,
                            # Round 19's: wings, throws, the tornado's whirl, Thunderbolt's, the beast claws' swipes, the thrusts'.
                            102563100, 102061000, 102061100, 103760900, 103660101, 106261302, 106261102, 106260302, 106261100,
-                           103962000, 102762000, 6800]
+                           103962000, 102762000, 6800,
+                           # Weed Cutter's swings, Dynastic Sickleplay's.
+                           106160900, 106163100, 105060900, 105063100, 105061000]
 
 
 def write_tree(f, tree):

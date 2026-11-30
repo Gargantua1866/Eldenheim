@@ -49,6 +49,7 @@ namespace Eldenheim
         public static ConfigEntry<int> ParryVolume;
         public static ConfigEntry<bool> IframeDebug;
         public static ConfigEntry<bool> SkillsFree;
+        public static ConfigEntry<bool> NoDamageRoll;
 
         /// <summary>The Weapon Skills choices beside the skills themselves.</summary>
         public const string ClassDefaultSkill = "Class default", NoSkill = "None";
@@ -71,6 +72,7 @@ namespace Eldenheim
             "Flaming Strike", "Lightning Slash", "Poisonous Mist", "Chilling Mist", "Bloody Slash",
             "Raptor of the Mists", "Piercing Throw", "Scattershot Throw", "Flame of the Redmanes", "Black Flame Tornado", "Ice Spear",
             "Hoarfrost Stomp", "Thunderbolt", "Raging Beast", "Savage Claws", "Flame Skewer", "Flame Spear",
+            "Weed Cutter", "Dynastic Sickleplay", "Blinkbolt", "Blinkbolt: Twinaxe", "Blinkbolt: Long-hafted Axe",
         };
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =
@@ -592,6 +594,9 @@ namespace Eldenheim
                 "action's frame and its i-frame window (Elden Ring's or, with ValheimIframes, Valheim's).");
             SkillsFree = Bind(c, DEBUG, "SkillsFree", false,
                 "For testing: weapon skills play in full without spending adrenaline.");
+            NoDamageRoll = Bind(c, DEBUG, "NoDamageRoll", false,
+                "For testing: Valheim's random roll on every blow (its weapon skill's factor, from 15% under to 15% over) is off: each blow " +
+                "does the middle of that range, so damage buffs can be compared hit for hit.");
             HitboxDebug = Bind(c, DEBUG, "HitboxDebug", false,
                 "Draws the weapons' hit capsules: each held item's always (green, red while a hit window is open) and Elden Ring's own blade " +
                 "path during a window (yellow). A hit lands where either touches.");

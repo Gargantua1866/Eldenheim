@@ -29,7 +29,7 @@ SIZE = 128
 # MENU_Tab_32_MagicStone in SB_Tab (SB_Tab.layout in 01_common.sblytbnd): x, y, width, height.
 TAB = (0, 0, 148, 150)
 # A unique skill without an Ash of War of its own would take its weapon's icon (EquipParamWeapon row).
-UNIQUE = {}
+UNIQUE = {"Weed Cutter": 66520000, "Dynastic Sickleplay": 19500000, "Blinkbolt: Twinaxe": 14510000, "Blinkbolt: Long-hafted Axe": 15500000}
 # The icon of another skill row: the Stamp plays both Stamps (the Upward Cut's, 106); Loretta's Slash is the
 # War Sickle's row 1165, and its Ash of War's row 118.
 ICON_ROW = {"Stamp": 106, "Loretta's Slash": 118}

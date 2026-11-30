@@ -320,6 +320,13 @@ pub enum AttackKind {
     SkillLoopWeak,
     SkillRelease,
     SkillReleaseWeak,
+    /// Raging Beast's steps back, left and right (its forward one is Skill1).
+    SkillBack,
+    SkillBackWeak,
+    SkillLeft,
+    SkillLeftWeak,
+    SkillRight,
+    SkillRightWeak,
 }
 
 /// A weapon skill (Eldenheim): its name, whether it is a held stance, and

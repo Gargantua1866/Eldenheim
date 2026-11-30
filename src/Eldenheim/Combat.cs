@@ -123,6 +123,7 @@ namespace Eldenheim
             _kicking = Kicking(p);
             Pending(vp, p, log);
             Tornadoes(vp, p, log);
+            Reaching(vp, p, log);
             Clouds(vp);
             Bleeding(vp);
             FrameBulletsDue(vp, p, right, log);
@@ -837,7 +838,7 @@ namespace Eldenheim
             CurrentAttack(vp) = current;
             CurrentSecondary(vp) = heavy;
             // Thrown up before the blow lands: one it kills falls as a ragdoll with the body's speed.
-            Launch(p, character);
+            Launch(p, character, _launching);
             if (p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
             {
                 LastSkillBlow = Time.time;
@@ -855,7 +856,9 @@ namespace Eldenheim
             if (data.m_damage.m_frost > 0f && character != null)
             {
                 string by = _asSkill ?? SkillName(p);
-                Linger(character, SEMan.s_statusEffectFrost, by == "Ice Spear" || by == "Hoarfrost Stomp" ? FrostSkillFor : FrostHitFor);
+                // (The ice skills' own time exactly: their frost damage alone made Valheim's run 7-15 s.)
+                bool ice = by == "Ice Spear" || by == "Hoarfrost Stomp";
+                Linger(character, SEMan.s_statusEffectFrost, by == "Ice Spear" ? IceSpearFor : by == "Hoarfrost Stomp" ? HoarfrostFor : FrostHitFor, ice);
             }
             // A kick at a raised guard breaks it at once (ER fills its guard meter).
             if (_kicking && character is Humanoid guard && guard.IsBlocking())
@@ -931,11 +934,13 @@ namespace Eldenheim
                 case "Chilling Mist": radius = MistRadius; length = 0f; break;
                 // Round 19: the Redmanes' wide burst of flame, Hoarfrost Stomp's fan of ice, Flame Skewer's flames out of the
                 // left hand, Thunderbolt's bolt (onto the lock-on target), Black Flame Tornado's tornadoes (Tornadoes).
-                case "Flame of the Redmanes": radius = 2.2f; length = 4.5f; break;
+                case "Flame of the Redmanes": radius = 2.2f; length = 3.5f; break;
                 case "Hoarfrost Stomp": radius = 1.8f; length = 6f; break;
                 case "Flame Skewer": radius = 1f; length = 3f; break;
                 case "Thunderbolt": radius = 1.5f; length = 0f; break;
                 case "Black Flame Tornado": radius = 2f; length = 0f; break;
+                // Blinkbolt: Long-hafted Axe's leaping slash bursts with lightning where the blade comes down.
+                case "Blinkbolt: Long-hafted Axe": radius = 2.5f; length = 0f; break;
                 default: radius = length = 0f; return false;
             }
             return true;
@@ -948,7 +953,7 @@ namespace Eldenheim
         private static void BulletScale(string skill, out float damage, out float stagger)
         {
             // (Hoarfrost Stomp's bullet reads 0.4: Elden Ring's flat magic, which hits hard. Black Flame Tornado's: each burn a share.)
-            damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" ? 0.6f : skill == "Hoarfrost Stomp" ? 2.5f : 1f;
+            damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" || skill == "Blinkbolt: Long-hafted Axe" ? 0.6f : skill == "Hoarfrost Stomp" ? 2.5f : 1f;
             // Valheim's stagger is the damage times this: Storm Stomp's, at so little damage, needs a great deal.
             stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
         }
@@ -963,6 +968,11 @@ namespace Eldenheim
         public System.Func<Collider, Vector3, bool> ShotStrike(VPlayer vp, SimPlayer p, ItemDrop.ItemData item, Hit h, float stagger)
         {
             var hit = new ActiveHit { Attack = p.Act.Id.Moveset.Info.Attack, Mv = h.Mv, GuardDamage = h.GuardDamage * stagger, Stop = h.Stop, Radius = h.Radius };
+            // Scattershot Throw is the throwing knives' (Elden Ring's throwing blades): any other weapon's copies hit half as hard.
+            if (SkillName(p) == "Scattershot Throw" && item?.m_shared.m_skillType != Skills.SkillType.Knives)
+            {
+                hit.Mv *= 0.5f;
+            }
             var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit) };
             var log = new List<string>();
             // Vacuum Slice loses some of its bite in each body it cuts through.
@@ -1004,6 +1014,8 @@ namespace Eldenheim
             // Lightning Slash's burst where the blade meets the ground (from frame 47, at 59 at the latest); its bolt strikes
             // BoltDelay after.
             ("Lightning Slash", AttackKind.Skill1, 59f, 47f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
+            // Blinkbolt: Long-hafted Axe's burst of lightning as its leaping slash comes down (its bullet at frame 30).
+            ("Blinkbolt: Long-hafted Axe", AttackKind.Skill2, 30f, 30f),
         };
 
         /// <summary>Whether a frame bullet is due this tick: its frame passed, or from its earliest the blade's tip down at the ground.</summary>
@@ -1048,7 +1060,7 @@ namespace Eldenheim
         /// <summary>A frost-coated blow slows at least this long.</summary>
         private const float FrostHitFor = 1f;
         /// <summary>Ice Spear's and Hoarfrost Stomp's blows slow this long.</summary>
-        private const float FrostSkillFor = 5f;
+        private const float IceSpearFor = 3f, HoarfrostFor = 5f;
         public const int PoisonPulses = 6;
         /// <summary>Each of a poison cloud's pulses adds this share of the weapon's damage (times the skill's motion value) as poison.</summary>
         private const float PoisonShare = 0.25f;
@@ -1115,7 +1127,7 @@ namespace Eldenheim
         /// now. Only where its owner is this client (as it is for the host's and a lone player's world).
         /// shortcut: on another's creature the frost isn't applied and the poison keeps Valheim's own time; route an RPC if it matters.
         /// </summary>
-        private static void Linger(Character ch, int hash, float seconds)
+        private static void Linger(Character ch, int hash, float seconds, bool exactly = false)
         {
             ZNetView nview = ch.GetComponent<ZNetView>();
             SEMan seman = ch.GetSEMan();
@@ -1129,7 +1141,7 @@ namespace Eldenheim
             }
             StatusEffect se = seman.GetStatusEffect(hash) ?? (hash == SEMan.s_statusEffectFrost ? seman.AddStatusEffect(hash) : null);
             // (Only ever longer: never cuts short what is already there.)
-            if (se == null || se.m_ttl > 0f && se.GetRemaningTime() >= seconds)
+            if (se == null || !exactly && se.m_ttl > 0f && se.GetRemaningTime() >= seconds)
             {
                 return;
             }
@@ -1198,6 +1210,10 @@ namespace Eldenheim
                 // Onto the lock-on target (else ahead), as its bolt comes down (SkillFx's burst, BoltDelay before).
                 a = b = ThunderboltAt(vp.transform) + Vector3.up * 0.5f;
             }
+            if (skill == "Blinkbolt: Long-hafted Axe")
+            {
+                a = b = LightningAt(vp.transform, blade) + Vector3.up * 0.5f;
+            }
             if (skill == "Flame Skewer" && System.Array.FindIndex(p.Act.Id.Def().Hits, h => h.Throw == 3) != index)
             {
                 // Its five bullets one spray of flame.
@@ -1211,10 +1227,11 @@ namespace Eldenheim
                 bool spinning = Spinning(p, index);
                 ItemDrop.ItemData item = Item(vp, blade);
                 float wide = TornadoRadius(item);
-                Vector3 at = spinning ? vp.transform.position : TornadoAt(vp.transform, blade);
-                float last = spinning ? (all[index].To - all[index].From) / 30f : TornadoLast;
+                Vector3 at = TornadoAt(vp.transform);
+                float last = spinning ? (all[index].To - all[index].From) / 30f : TornadoLast, share = spinning ? SpinShare : SlamShare;
                 _tornadoes.Add((Time.time, Time.time + last, at, wide, spinning,
-                                new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * TornadoShare, GuardDamage = hit.GuardDamage * TornadoShare, Stop = hit.Stop, Radius = hit.Radius }, item));
+                                new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * share, GuardDamage = hit.GuardDamage * share, Stop = hit.Stop, Radius = hit.Radius },
+                                item, spinning ? SpinEvery : SlamEvery, !spinning));
                 log.Add($"bullet: {skill} tornado {(spinning ? "round the player" : "at " + at.ToString("F1"))}, {wide:0.0} m, {last:0.0} s");
                 return;
             }
@@ -1264,6 +1281,21 @@ namespace Eldenheim
             _hitThisWindow.Clear();
             float stop = hit.Stop * Consts.HIT_STOP_SCALE;
             int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+            if (skill == "Flame of the Redmanes" || skill == "Hoarfrost Stomp")
+            {
+                // Each struck as the flames (or the ice) reach it, not all at once (SkillFx: the fire's speed, the crystals' rows).
+                var struck = new HashSet<GameObject>();
+                for (int c = 0; c < n; c++)
+                {
+                    Vector3 flat = Vector3.ProjectOnPlane(_overlap[c].bounds.center - vp.transform.position, Vector3.up);
+                    float d = Mathf.Max(0f, Vector3.Dot(flat, vp.transform.forward));
+                    float wait = skill == "Hoarfrost Stomp" ? Mathf.Max(0f, d - SkillFx.IceFirst) / SkillFx.IceRow * SkillFx.IceRowEvery + SkillFx.IceRise
+                                                             : Mathf.Max(0f, d - 0.5f) / SkillFx.RedmaneSpeed;
+                    _reaching.Add((Time.time + wait, _overlap[c], strike, Item(vp, blade), skill, struck));
+                }
+                log.Add($"bullet: {skill} radius {radius:0.0} m, {n} colliders, struck as it reaches them");
+                return;
+            }
             _asBullet = true;
             try
             {
@@ -1313,17 +1345,58 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Black Flame Tornado's slam's tornado lasts this long; tornadoes burn this often. ESTIMATED.</summary>
-        public const float TornadoLast = 2.5f, TornadoEvery = 0.4f;
-        /// <summary>Each burn of a tornado: this share of its bullet's motion value (the slam's six burns about 3x the weapon in all). ESTIMATED.</summary>
-        private const float TornadoShare = 0.3f;
+        /// <summary>
+        /// Black Flame Tornado: the slam's tornado lasts a second, burning this often and throwing up what it burns; the held
+        /// spin's this often. Each burn this share of its bullet's motion value (the spin's some 2x the weapon in all, the slam's
+        /// four burns 4x). ESTIMATED: Elden Ring's hits hard.
+        /// </summary>
+        public const float TornadoLast = 1f, SlamEvery = 0.25f, SpinEvery = 0.3f;
+        private const float SlamShare = 0.6f, SpinShare = 0.5f;
+        /// <summary>Both tornadoes stand this far in front of the player.</summary>
+        public const float TornadoAhead = 1f;
 
-        /// <summary>Black Flame Tornado's tornadoes: (next burn, until, centre, radius, round the player, hit, item).</summary>
-        private readonly List<(float Next, float Until, Vector3 At, float Radius, bool Follows, ActiveHit Hit, ItemDrop.ItemData Item)> _tornadoes =
-            new List<(float, float, Vector3, float, bool, ActiveHit, ItemDrop.ItemData)>();
+        /// <summary>Black Flame Tornado's tornadoes: (next burn, until, centre, radius, round the player, hit, item, every, throws up).</summary>
+        private readonly List<(float Next, float Until, Vector3 At, float Radius, bool Follows, ActiveHit Hit, ItemDrop.ItemData Item, float Every, bool Launches)> _tornadoes =
+            new List<(float, float, Vector3, float, bool, ActiveHit, ItemDrop.ItemData, float, bool)>();
 
-        /// <summary>A tornado as far round as the weapon is long (its spin's reach), at least 1.2 m.</summary>
-        public static float TornadoRadius(ItemDrop.ItemData item) => Mathf.Max(1.2f, item != null ? ThrownReach(item) / ThrownReachShare : 1.5f);
+        /// <summary>A tornado as far round as the weapon is long (its spin's reach) and 0.75 m more (1.5 m wider), at least 1.95 m.</summary>
+        public static float TornadoRadius(ItemDrop.ItemData item) => Mathf.Max(1.2f, item != null ? ThrownReach(item) / ThrownReachShare : 1.5f) + 0.75f;
+
+        /// <summary>The Redmanes' and Hoarfrost's strikes as they reach: (when, collider, hit, item, skill, the cast's struck).</summary>
+        private readonly List<(float At, Collider Collider, ActiveHit Hit, ItemDrop.ItemData Item, string Skill, HashSet<GameObject> Struck)> _reaching =
+            new List<(float, Collider, ActiveHit, ItemDrop.ItemData, string, HashSet<GameObject>)>();
+
+        private void Reaching(VPlayer vp, SimPlayer p, List<string> log)
+        {
+            for (int i = _reaching.Count - 1; i >= 0; i--)
+            {
+                var r = _reaching[i];
+                if (Time.time < r.At)
+                {
+                    continue;
+                }
+                _reaching.RemoveAt(i);
+                if (r.Collider == null)
+                {
+                    continue;
+                }
+                _hitThisWindow.Clear();
+                _hitThisWindow.UnionWith(r.Struck);
+                _asSkill = r.Skill;
+                _asBullet = true;
+                try
+                {
+                    Strike(vp, p, r.Item, r.Hit, r.Collider, r.Collider.bounds.center, r.Hit.Stop * Consts.HIT_STOP_SCALE, log,
+                           new Thrown { Motion = MotionScale(p, r.Hit), Guard = GuardScale(p, r.Hit) });
+                }
+                finally
+                {
+                    _asSkill = null;
+                    _asBullet = false;
+                }
+                r.Struck.UnionWith(_hitThisWindow);
+            }
+        }
 
         /// <summary>Black Flame Tornado's held part's first bullet: the tornado round the player as it spins (the slam's is the other).</summary>
         public static bool Spinning(SimPlayer p, int index)
@@ -1332,9 +1405,8 @@ namespace Eldenheim
             return p.Act.Id.Kind == AttackKind.Skill1 && System.Array.FindIndex(all, h => h.Throw == 3) == index && all.Count(h => h.Throw == 3) > 1;
         }
 
-        /// <summary>The slam's tornado: where the weapon goes into the ground (else 2 m ahead).</summary>
-        public static Vector3 TornadoAt(Transform body, Blade blade) =>
-            GroundAt(blade != null && blade.Valid ? blade.B : body.position + body.forward * 2f);
+        /// <summary>The slam's tornado: on the ground TornadoAhead in front of the player.</summary>
+        public static Vector3 TornadoAt(Transform body) => GroundAt(body.position + body.forward * TornadoAhead + Vector3.up);
 
         private void Tornadoes(VPlayer vp, SimPlayer p, List<string> log)
         {
@@ -1345,11 +1417,12 @@ namespace Eldenheim
                 {
                     continue;
                 }
-                Vector3 at = (t.Follows ? vp.transform.position : t.At) + Vector3.up;
+                Vector3 at = (t.Follows ? vp.transform.position + vp.transform.forward * TornadoAhead : t.At) + Vector3.up;
                 _hitThisWindow.Clear();
                 int n = Physics.OverlapCapsuleNonAlloc(at, at + Vector3.up * 2f, t.Radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                 _asSkill = "Black Flame Tornado";
                 _asBullet = true;
+                _launching = t.Launches;
                 try
                 {
                     for (int c = 0; c < n; c++)
@@ -1361,12 +1434,13 @@ namespace Eldenheim
                 {
                     _asSkill = null;
                     _asBullet = false;
+                    _launching = false;
                 }
                 if (_hitThisWindow.Count > 0)
                 {
                     log.Add($"tornado: {_hitThisWindow.Count} burnt");
                 }
-                t.Next += TornadoEvery;
+                t.Next += t.Every;
                 if (t.Next >= t.Until)
                 {
                     _tornadoes.RemoveAt(i);
@@ -1476,11 +1550,14 @@ namespace Eldenheim
                 || skill == "Square Off" && (kind == AttackKind.SkillLight || kind == AttackKind.SkillLightWeak);
         }
 
-        private static void Launch(SimPlayer p, Character character)
+        /// <summary>A tornado's burn throws up what it burns (Black Flame Tornado's slam's).</summary>
+        private bool _launching;
+
+        private static void Launch(SimPlayer p, Character character, bool force = false)
         {
             string skill = SkillName(p);
-            if (character == null || character.IsPlayer() || !SimPlayer.FullSkill(p.Act.Id)
-                || !(skill == "Giant Hunt" || skill == "Stamp" && p.Act.Id.Kind == AttackKind.SkillHeavy))
+            if (character == null || character.IsPlayer()
+                || !force && (!SimPlayer.FullSkill(p.Act.Id) || !(skill == "Giant Hunt" || skill == "Stamp" && p.Act.Id.Kind == AttackKind.SkillHeavy)))
             {
                 return;
             }
@@ -1523,7 +1600,8 @@ namespace Eldenheim
         // short damage over time). Flaming Strike's follow-up and the mists leave the weapon coated in theirs for a
         // while: its other blows add some of it. ESTIMATED shares and times throughout.
 
-        public enum Element { None, Fire, Lightning, Poison, Frost, Blood }
+        /// <summary>(BlackFire: Black Flame Tornado's look alone, its damage fire.)</summary>
+        public enum Element { None, Fire, Lightning, Poison, Frost, Blood, BlackFire }
 
         /// <summary>A skill's element, paid in full or not.</summary>
         public static Element SkillElement(string skill)
@@ -1542,7 +1620,10 @@ namespace Eldenheim
                 // (Elden Ring's magic and frost: Valheim's frost.)
                 case "Ice Spear":
                 case "Hoarfrost Stomp": return Element.Frost;
-                case "Thunderbolt": return Element.Lightning;
+                case "Thunderbolt":
+                case "Blinkbolt":
+                case "Blinkbolt: Twinaxe":
+                case "Blinkbolt: Long-hafted Axe": return Element.Lightning;
                 default: return Element.None;
             }
         }
@@ -1559,7 +1640,10 @@ namespace Eldenheim
                 case "Flame of the Redmanes":
                 case "Black Flame Tornado":
                 case "Hoarfrost Stomp":
-                case "Thunderbolt": return true;
+                case "Thunderbolt":
+                // (Blinkbolt's dash: Elden Ring's "minimal lightning damage".)
+                case "Blinkbolt": return true;
+                case "Blinkbolt: Long-hafted Axe":
                 case "Ice Spear":
                 case "Flame Skewer":
                 case "Flame Spear": return bullet;
@@ -1808,11 +1892,24 @@ namespace Eldenheim
             {
                 return;
             }
+            int spinning = nview.GetZDO().GetInt(ThrownSpin);
+            if (spinning != 0)
+            {
+                SpinReady(model, longest, a, z, spinning == 1);
+            }
+        }
+
+        /// <summary>
+        /// A thrown model made to spin about its middle (TipForward's): an axe (end over end) turned to tumble in its blade's
+        /// plane, edge leading.
+        /// </summary>
+        public static void SpinReady(GameObject model, MeshFilter longest, Vector3 a, Vector3 z, bool axe)
+        {
             Bounds b = longest.sharedMesh.bounds;
             Vector3 e = b.size;
             Vector3 axis = e.x >= e.y && e.x >= e.z ? new Vector3(e.x, 0f, 0f) : e.y >= e.z ? new Vector3(0f, e.y, 0f) : new Vector3(0f, 0f, e.z);
             Vector3 tip = a.sqrMagnitude >= z.sqrMagnitude ? a - z : z - a;
-            if (nview.GetZDO().GetInt(ThrownSpin) == 1)
+            if (axe)
             {
                 // An axe tumbles in its blade's plane, edge leading: the head's second-longest
                 // axis, on the side the mesh's middle sits from the haft (the grip, at the origin).
@@ -1831,11 +1928,8 @@ namespace Eldenheim
                     model.transform.localRotation = Quaternion.Inverse(Quaternion.LookRotation(tip, -edge));
                 }
             }
-            if (nview.GetZDO().GetInt(ThrownSpin) != 0)
-            {
-                // A spinning item turns about its middle, not its grip.
-                model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
-            }
+            // A spinning item turns about its middle, not its grip.
+            model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
         }
 
         /// <summary>
@@ -2344,6 +2438,10 @@ namespace Eldenheim
             {
                 return LorettaCyan;
             }
+            if (skill == "Black Flame Tornado")
+            {
+                return ElementColour(Element.BlackFire);
+            }
             Element e = SkillElement(skill);
             return e == Element.None ? (Color?)null : ElementColour(e);
         }
@@ -2358,6 +2456,8 @@ namespace Eldenheim
                 case Element.Poison: return new Color(0.7f, 2.4f, 0.4f, 1f);
                 case Element.Frost: return new Color(1.5f, 2.3f, 3.2f, 1f);
                 case Element.Blood: return new Color(2.6f, 0.15f, 0.2f, 1f);
+                // Nearly black, a deep red in it (drawn over, not added: see Trails).
+                case Element.BlackFire: return new Color(0.06f, 0.01f, 0.01f, 1f);
                 default: return Color.white;
             }
         }
@@ -2387,6 +2487,8 @@ namespace Eldenheim
                         OwnColours[trail] = own = TrailColours(trail);
                     }
                     TrailColours(trail) = tint.HasValue ? Tinted(own, tint.Value) : bright ? Whiter(own) : own;
+                    // A dark tint on an additive trail draws nothing: drawn over the scene instead (its own texture, alpha blended).
+                    DarkTrail(trail, tint.HasValue && tint.Value.maxColorComponent < 0.2f);
                 }
                 // A trail adds a point only once its own object has moved 10 cm, and most (Warfare's
                 // all but the scythe's) sit at the grip: ER's swings turn the blade about the hand, so
@@ -2421,6 +2523,33 @@ namespace Eldenheim
                 }
                 tip.Emit = on;
             }
+        }
+
+        private static readonly AccessTools.FieldRef<MeleeWeaponTrail, GameObject> TrailObject = AccessTools.FieldRefAccess<MeleeWeaponTrail, GameObject>("m_trailObject");
+        private static readonly Dictionary<Material, Material> DarkMaterials = new Dictionary<Material, Material>();
+        private static readonly Dictionary<MeleeWeaponTrail, Material> OwnMaterials = new Dictionary<MeleeWeaponTrail, Material>();
+
+        private static void DarkTrail(MeleeWeaponTrail trail, bool dark)
+        {
+            Renderer r = TrailObject(trail)?.GetComponent<Renderer>();
+            if (r == null)
+            {
+                return;
+            }
+            if (!OwnMaterials.TryGetValue(trail, out Material own))
+            {
+                OwnMaterials[trail] = own = r.sharedMaterial;
+            }
+            if (!dark || own == null)
+            {
+                r.sharedMaterial = own;
+                return;
+            }
+            if (!DarkMaterials.TryGetValue(own, out Material over))
+            {
+                DarkMaterials[own] = over = new Material(Shader.Find("Sprites/Default")) { mainTexture = own.mainTexture };
+            }
+            r.sharedMaterial = over;
         }
 
         private static readonly System.Reflection.FieldInfo TrailPoints = AccessTools.Field(typeof(MeleeWeaponTrail), "m_points");

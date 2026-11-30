@@ -976,6 +976,31 @@ namespace Eldenheim
                         vp.HitWhileDodging();
                     }
                     break;
+                case "particles":
+                    // particles NAME: each particle system under objects so named: count, speed, shape, bounds.
+                    foreach (GameObject found in Resources.FindObjectsOfTypeAll<GameObject>().Where(o => o.scene.IsValid() && o.name == a[1]).Take(3))
+                    {
+                        foreach (ParticleSystem ps in found.GetComponentsInChildren<ParticleSystem>())
+                        {
+                            var r = ps.GetComponent<ParticleSystemRenderer>();
+                            Plugin.Report($"particles: {found.name}/{ps.name} at {found.transform.position:F1} n {ps.particleCount} speed {ps.main.startSpeed.constantMin:0.0}-{ps.main.startSpeed.constantMax:0.0} " +
+                                          $"life {ps.main.startLifetime.constantMax:0.0} shape {ps.shape.shapeType} {ps.shape.enabled} rot {ps.transform.rotation.eulerAngles:F0} space {ps.main.simulationSpace} " +
+                                          $"bounds {r?.bounds.center:F1}/{r?.bounds.size:F1} vel {ps.velocityOverLifetime.enabled} limit {ps.limitVelocityOverLifetime.enabled} grav {ps.main.gravityModifier.constant:0.0}");
+                        }
+                    }
+                    break;
+                case "skillof":
+                {
+                    // skillof PREFAB: the skill a fresh copy of that item would play (no choice of its own).
+                    ItemDrop drop = ObjectDB.instance.GetItemPrefab(a[1])?.GetComponent<ItemDrop>();
+                    ItemDrop.ItemData fresh = drop?.m_itemData.Clone();
+                    if (fresh != null)
+                    {
+                        fresh.m_dropPrefab = drop.gameObject;
+                    }
+                    Plugin.Report($"skillof: {a[1]} {(fresh != null ? c.SkillNameFor(fresh) ?? "none" : "no such item")}");
+                    break;
+                }
                 case "hitme":
                 {
                     // hitme N: an enemy's blow of N (blunt) landing on the player from in front, as a melee swing sends it.
@@ -1003,6 +1028,7 @@ namespace Eldenheim
                     {
                         case "ThrowSpears": Settings.ThrowSpears.Value = bool.Parse(a[2]); break;
                         case "SkillsFree": Settings.SkillsFree.Value = bool.Parse(a[2]); break;
+                        case "NoDamageRoll": Settings.NoDamageRoll.Value = bool.Parse(a[2]); break;
                         case "PerWeaponSkills": Settings.PerWeaponSkills.Value = bool.Parse(a[2]); break;
                         case "PerWeaponMovesets": Settings.PerWeaponMovesets.Value = bool.Parse(a[2]); break;
                         case "AdrenalineCostScale": Settings.AdrenalineCostScale.Value = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); break;
@@ -1244,7 +1270,8 @@ namespace Eldenheim
                 var audio = t.GetComponent<AudioSource>();
                 var zsfx = t.GetComponent<ZSFX>();
                 var line = t.GetComponent<LineRenderer>();
-                if (ps != null || light != null || audio != null || zsfx != null || line != null)
+                var mesh = t.GetComponent<MeshFilter>();
+                if (ps != null || light != null || audio != null || zsfx != null || line != null || mesh != null)
                 {
                     string path = t.name;
                     for (Transform up = t.parent; up != null && up != go.transform; up = up.parent)
@@ -1253,7 +1280,7 @@ namespace Eldenheim
                     }
                     string shape = ps != null ? $" shape {ps.shape.shapeType} mesh {ps.shape.mesh?.name ?? ps.shape.meshRenderer?.name ?? ps.shape.skinnedMeshRenderer?.name ?? "-"} r {ps.shape.radius:0.00} scale {ps.shape.scale} space {ps.main.simulationSpace} rate {ps.emission.rateOverTimeMultiplier:0} dist {ps.emission.rateOverDistanceMultiplier:0} at {t.localPosition} lossy {t.lossyScale}" : "";
                     Plugin.Report($"inspect: {who} child {path}{shape}{(ps != null ? $" ps(start {ps.main.startColor.color}, life {ps.main.startLifetime.constantMax:0.00}, size {ps.main.startSize.constantMax:0.00})" : "")}" +
-                                  $"{(light != null ? $" light {light.color}" : "")}{(zsfx != null ? $" zsfx {string.Join("/", zsfx.m_audioClips.Select(c => c?.name))}" : "")}{(line != null ? " line" : "")}");
+                                  $"{(light != null ? $" light {light.color}" : "")}{(zsfx != null ? $" zsfx {string.Join("/", zsfx.m_audioClips.Select(c => c?.name))}" : "")}{(line != null ? " line" : "")}{(mesh != null ? $" mesh {mesh.sharedMesh?.name} {mesh.GetComponent<Renderer>()?.sharedMaterial?.name} active {t.gameObject.activeSelf} local {t.localPosition} scale {t.lossyScale}" : "")}");
                 }
             }
             foreach (var comp in go.GetComponentsInChildren<Component>(true).Where(c => c is Projectile || c is Aoe || c is TimedDestruction).Take(6))
