@@ -430,6 +430,11 @@ namespace Eldenheim.Sim
                         return Act.F < DodgeIframes;
                     }
                     ActionDef d = Act.Id.Def();
+                    // Eldenheim: a Blinkbolt played without its FP dashes unprotected (Elden Ring's; its data keeps the window).
+                    if (IsSkill(Act.Id) && !FullSkill(Act.Id) && Act.Id.Skill < ErData.Skills.Length && ErData.Skills[Act.Id.Skill].Name.StartsWith("Blinkbolt"))
+                    {
+                        return false;
+                    }
                     return Act.F >= d.IframesFrom && Act.F < d.IframesTo;
                 case StateKind.Dead:
                     return true;

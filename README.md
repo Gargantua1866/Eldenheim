@@ -208,10 +208,10 @@ backstep's attack. Milady's unique attack chain is included.
   copy appearing in the left hand first (a target meets four at most; any
   weapon but a knife does half damage with it); Flame of the Redmanes a wide
   burst of fire, burning each enemy as it reaches it (5.7 m); Black Flame
-  Tornado a tall swirling column of black flame 1 m in front of you, as wide
-  as the weapon is long plus 1.5 m, while held, then the slam's, rising away
-  fast within a second and throwing up what it burns (the weapon coated in
-  black flame, its trails black); Ice Spear Moder's ice thrown as a spear,
+  Tornado a swirling column of black flame 1 m in front of you, as wide as
+  the weapon is long plus 1.5 m, while held, then the slam's, rising away
+  fast within a second and throwing what it burns up 1.5 m, once (the weapon
+  coated in black flame once it spins, its trails black); Ice Spear Moder's ice thrown as a spear,
   slowing for 3 s; Hoarfrost Stomp Moder's ice crystals breaking out of the
   ground in a fan ahead, each enemy struck as they reach it (slowing 5 s);
   Thunderbolt Himminafl's bolt onto the lock-on target (7 m ahead without
@@ -221,10 +221,14 @@ backstep's attack. Milady's unique attack chain is included.
   Strike's too); Flame Spear a spear of flame (14 m charged, 8 m quick).
   Chilling Mist's coat drifts Frostner's snow and cold off the blade.
   Black metal atgeirs play Black Flame Tornado, Himminafl Thunderbolt and
-  Frostner Hoarfrost Stomp unless another skill is chosen for them. The Redmanes, Black Flame
-  Tornado, Hoarfrost Stomp and Thunderbolt are all element (all the weapon's
-  damage as fire, frost or lightning), as are Ice Spear's spear and the two
-  Flame skills' flames; their other blows are physical plus 10%. Flame Skewer
+  Frostner Hoarfrost Stomp unless another skill is chosen for them.
+  Valheim's fire only burns, over time, so every fire skill (and fire coat)
+  hits for all of the weapon's damage plus 5%, and adds 5% as fire, setting
+  the target ablaze. Hoarfrost Stomp and Thunderbolt are all element (frost,
+  lightning), as are Ice Spear's spear and Blinkbolt's dash; the other
+  skills' blows are physical plus 10% as their element. Piercing Throw loses
+  30% of its damage in each enemy it passes through, as Vacuum Slice does.
+  The Blinkbolts without adrenaline dash with no i-frames, as in Elden Ring. Flame Skewer
   coats the weapon in fire for 15 s, Flame Spear for 40 s. Without FP,
   none of these: the swing alone, and the adrenaline bar flashes red. The held strikes (Wild Strikes, Spinning
   Strikes) stop when stamina runs out; the held stances (Square Off,

@@ -25,6 +25,12 @@ BINDER = "msg/engus/item_dlc02.msgbnd.dcx"
 # Where Eldenheim's skill does more than Elden Ring's text says (the Stamp plays both Stamps).
 # The row whose Ash of War gives a skill its place (the War Sickle's Loretta's Slash is row 1165, its Ash of War's 118).
 ORDER_ROW = {"Loretta's Slash": 118}
+# Eldenheim's own notes, after the game's text.
+NOTES = {"Raging Beast": "The step has 6 frames of invulnerability as it begins.",
+         "Scattershot Throw": "Weapons other than knives deal 50% damage with this skill.",
+         "Flaming Strike": "Fire: 5% more damage, and 5% of it as fire, setting enemies ablaze.",
+         "Flame Skewer": "Fire: 5% more damage, and 5% of it as fire, setting enemies ablaze.",
+         "Flame Spear": "Fire: 5% more damage, and 5% of it as fire, setting enemies ablaze."}
 REWORD = {"Stamp": [("that prevents recoil from most enemy attacks.", "that briefly reduces damage taken by 40%."),
                     ("Follow up with a strong attack for a sweeping strike.",
                      "Follow up with a normal attack for a sweeping strike, or a strong attack for an upward cut.")]}
@@ -91,6 +97,8 @@ def main():
         body = text.split("\n\n", 1)[1] if text.startswith("Skill:") and "\n\n" in text else text
         for old, new in REWORD.get(name, []):
             body = body.replace(old, new)
+        if name in NOTES:
+            body = body.rstrip() + "\n\n" + NOTES[name]
         lines.append(name + "\t" + body.strip().replace("\r", "").replace("\n", "\\n"))
     OUT.parent.mkdir(exist_ok=True)
     # The wheel's None: Elden Ring's "No Skill" (ArtsCaption 10 in the base game's table: the DLC's has a dummy there),

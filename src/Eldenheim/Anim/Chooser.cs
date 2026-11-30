@@ -47,7 +47,10 @@ namespace Eldenheim.Anim
 
         private readonly ErPose _from, _target, _layer, _base, _blended;
         private bool _hasShown;
-        private float _fade, _fadeLen;
+        private float _fade, _fadeLen, _lastFrame = -1f;
+
+        /// <summary>The next clip shows at once, not faded in (Raptor of the Mists left in the air: its body moved up as its pose's raised hips went).</summary>
+        public bool SnapNext;
         private float _phase, _guard, _carry, _swap;
         private string _rest;
         private float _restFrame;
@@ -317,9 +320,12 @@ namespace Eldenheim.Anim
                 return _hasShown;
             }
             _clips.Sample(clip, frame, looped, _target);
+            // The same clip started over (Thunderbolt's quick part chained on itself): faded in as a new one, not snapped back.
+            bool again = name == Clip && !looped && frame < _lastFrame - 4f;
+            _lastFrame = looped ? -1f : frame;
             Frame = looped ? Clips.Mod(frame, Mathf.Max(clip.Frames - 1, 1)) : frame;
             Looped = looped;
-            if (name != Clip)
+            if (name != Clip || again)
             {
                 Clip = name;
                 // From the clips' own blend, not Shown: the layers, the sprint's unlean and
@@ -327,7 +333,8 @@ namespace Eldenheim.Anim
                 // counted them twice for the fade's first frames (the aim: a 10° jerk back to idle).
                 _from.CopyFrom(_blended);
                 _fade = 0f;
-                _fadeLen = _hasShown ? clip.Blend / Consts.ANIM_FPS : 0f;
+                _fadeLen = _hasShown && !SnapNext ? clip.Blend / Consts.ANIM_FPS : 0f;
+                SnapNext = false;
                 // A quick skill held on into its charged part (Palm Blast) carries on mid-way in another clip,
                 // whose own blend is for starting from rest: too short there, the pose jumped.
                 if (_hasShown && p.State == StateKind.Act && p.Act.F > 2f

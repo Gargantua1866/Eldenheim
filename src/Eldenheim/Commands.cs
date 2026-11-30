@@ -163,7 +163,7 @@ namespace Eldenheim
             if (_ytrace != null && Player.m_localPlayer != null && (Controller.Local?.Active ?? false) && Controller.Local.Sim is Eldenheim.Sim.Player sp)
             {
                 Vector3 b = Player.m_localPlayer.transform.position;
-                _ytrace.Add($"{Time.time:0.000} body {b.x:0.00},{b.y:0.000},{b.z:0.00} sim y {sp.Pos.Y:0.000} simx {sp.Pos.X:0.000} {sp.State} {(sp.State == Eldenheim.Sim.StateKind.Act ? sp.Act.Id.ToString() : "")} speed {sp.Speed:0.0} slip {Controller.Local.Level?.Slippage:0.00} n.y {Controller.Local.Level?.GroundNormal.y:0.00} miss {Controller.Local.LastMiss.x:0.000},{Controller.Local.LastMiss.y:0.000},{Controller.Local.LastMiss.z:0.000} hips {Controller.Local.HipsY:0.000} aim {sp.AimPitch * Mathf.Rad2Deg:0} shown {Controller.Local.AimShown * Mathf.Rad2Deg:0.00} chest {Controller.Local.ChestPitch:0.00} yaw {sp.Yaw * Mathf.Rad2Deg:0} cam {GameCamera.instance?.transform.eulerAngles.y:0} look {Quaternion.LookRotation(Player.m_localPlayer.GetLookDir()).eulerAngles.y:0} radial {Hud.InRadial()} head {Controller.Local.HeadDebug} clip {Controller.Local.ShownClip} {Controller.Local.FeetDebug} {Controller.Local.HandDebug}");
+                _ytrace.Add($"{Time.time:0.000} body {b.x:0.00},{b.y:0.000},{b.z:0.00} sim y {sp.Pos.Y:0.000} simx {sp.Pos.X:0.000} {sp.State} {(sp.State == Eldenheim.Sim.StateKind.Act ? sp.Act.Id.ToString() : "")} speed {sp.Speed:0.0} slip {Controller.Local.Level?.Slippage:0.00} n.y {Controller.Local.Level?.GroundNormal.y:0.00} miss {Controller.Local.LastMiss.x:0.000},{Controller.Local.LastMiss.y:0.000},{Controller.Local.LastMiss.z:0.000} hips {Controller.Local.HipsY:0.000} drawn {Controller.Local.DrawnHipsY:0.000} aim {sp.AimPitch * Mathf.Rad2Deg:0} shown {Controller.Local.AimShown * Mathf.Rad2Deg:0.00} chest {Controller.Local.ChestPitch:0.00} yaw {sp.Yaw * Mathf.Rad2Deg:0} cam {GameCamera.instance?.transform.eulerAngles.y:0} look {Quaternion.LookRotation(Player.m_localPlayer.GetLookDir()).eulerAngles.y:0} radial {Hud.InRadial()} head {Controller.Local.HeadDebug} clip {Controller.Local.ShownClip} {Controller.Local.FeetDebug} {Controller.Local.HandDebug}");
             }
             if (_smooth != null && Player.m_localPlayer != null && Time.deltaTime > 0f)
             {
@@ -852,7 +852,8 @@ namespace Eldenheim
                         Renderer[] rs = found.GetComponentsInChildren<Renderer>(true);
                         Renderer r0 = rs.FirstOrDefault(r => !(r is ParticleSystemRenderer));
                         Plugin.Report($"find: {found.name} at {found.transform.position:F2} active {found.activeInHierarchy} renderers {rs.Length} ({rs.Count(r => r.enabled)} on)" +
-                                      (r0 != null ? $" first {r0.name} {r0.GetType().Name} bounds {r0.bounds.center:F1}/{r0.bounds.size:F1} mat {r0.sharedMaterial?.shader?.name} {r0.sharedMaterial?.color}" : ""));
+                                      (r0 != null ? $" first {r0.name} {r0.GetType().Name} bounds {r0.bounds.center:F1}/{r0.bounds.size:F1} mat {r0.sharedMaterial?.shader?.name} {r0.sharedMaterial?.color}" : "") +
+                                      " | on: " + string.Join(", ", rs.Where(r => r.enabled && r.gameObject.activeInHierarchy).Take(10).Select(r => $"{r.name} ({r.GetType().Name}, {r.sharedMaterial?.name})")));
                     }
                     break;
                 case "compsof":
@@ -989,6 +990,20 @@ namespace Eldenheim
                         }
                     }
                     break;
+                case "solid":
+                {
+                    // solid PREFAB DISTANCE [CHILD]: a copy kept for its look (SkillFx.Solid) ahead of the player, full size; CHILD alone shown.
+                    GameObject look = SkillFx.Solid(a[1], vp.transform.position + vp.transform.forward * F(a[2]));
+                    if (look != null && a.Length > 3)
+                    {
+                        foreach (Renderer r in look.GetComponentsInChildren<Renderer>())
+                        {
+                            r.enabled = r.name == string.Join(" ", a.Skip(3));
+                        }
+                    }
+                    Plugin.Report($"solid: {a[1]} {(look != null ? "made" : "none")}");
+                    break;
+                }
                 case "skillof":
                 {
                     // skillof PREFAB: the skill a fresh copy of that item would play (no choice of its own).

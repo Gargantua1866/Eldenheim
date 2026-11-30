@@ -2470,6 +2470,9 @@ namespace Eldenheim
         internal PhysicsLevel Level => _level;
         internal Vector3 LastMiss;
         internal float HipsY => _bodyY;
+
+        /// <summary>Test harness: the drawn hips' height in the world.</summary>
+        internal float DrawnHipsY => _retarget?.Hips != null ? _retarget.Hips.position.y : 0f;
         internal float AimShown => _chooser?.AimShown ?? 0f;
         internal string ShownClip => _chooser?.Clip;
         internal string FeetDebug => _retarget == null ? "" : $"sink {_retarget.LastSink:0.000} feet {_retarget.FootLift[0]:0.000} {_retarget.FootLift[1]:0.000}";
@@ -4214,8 +4217,13 @@ namespace Eldenheim
 
         /// <summary>Raptor of the Mists' crouch escapes a blow from this frame to this one. ESTIMATED (Elden Ring's is the crouch's start).</summary>
         private const float RaptorFrom = 3f, RaptorTo = 33f;
-        /// <summary>Its escape is drawn this many times its own lift (about 2.5 m at the top), where it is left in the air at that height.</summary>
+        /// <summary>
+        /// Its escape is drawn this many times its root's lift (about 2.5 m at the top: the pose has no root height of its own, the
+        /// lift is all drawn), where it is left in the air at that height.
+        /// </summary>
         private const float RaptorMore = 2f;
+        /// <summary>Until then the body is drawn at the sim's height while the physical body catches up (it lags a tick or more).</summary>
+        private float _catchUpUntil;
         private bool _raptorUp;
 
         private bool RaptorCrouching() =>
@@ -4248,8 +4256,21 @@ namespace Eldenheim
             if (!_raptorUp && Sim.Act.F >= at)
             {
                 _raptorUp = true;
-                // (As high as it is drawn there: the body went up twice when it was put higher than that.)
+                // (Measured: at the switch the drawn lift went with the act while the body took three frames to rise: it sank to
+                // the ground and rose again. Drawn at the sim's height meanwhile, and the jump's pose shown at once.)
                 Sim.TakeToAir(top * RaptorMore);
+                // The body there now, not over the next ticks (it lagged a tick or more, followed by its velocity).
+                Vector3 up = _body.position;
+                up.y = Space.ToUnity(Sim.Pos).y;
+                _body.position = up;
+                transform.position = up;
+                _groundY = up.y;
+                _tickFrom.y = up.y;
+                _catchUpUntil = Time.time + 0.5f;
+                if (_chooser != null)
+                {
+                    _chooser.SnapNext = true;
+                }
                 Log.Add($"Raptor of the Mists: in the air {top * RaptorMore:0.0} m up at frame {Sim.Act.F:0}");
             }
         }
@@ -4464,7 +4485,8 @@ namespace Eldenheim
             {
                 _pose.Set(slot, _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
             }
-            Vector3 world = transform.TransformPoint(hips) + Vector3.up * SkillLift(Sim);
+            float catchUp = Time.time < _catchUpUntil ? Mathf.Max(0f, Space.ToUnity(Sim.Pos).y - transform.position.y) : 0f;
+            Vector3 world = transform.TransformPoint(hips) + Vector3.up * (SkillLift(Sim) + catchUp);
             _pose.SetHipsLocal(_retarget.Hips.parent.InverseTransformPoint(world));
         }
 

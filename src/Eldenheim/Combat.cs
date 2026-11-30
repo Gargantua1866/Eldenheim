@@ -332,9 +332,12 @@ namespace Eldenheim
                 return (false, false);
             }
             bool right = false, left = false;
+            // Piercing and Scattershot Throw throw (copies of) the weapon: it is gone from the hand as they fly, as a Smithscript's.
+            string skill = SkillName(p);
+            bool throwing = SimPlayer.FullSkill(p.Act.Id) && (skill == "Piercing Throw" || skill == "Scattershot Throw");
             foreach (Hit h in p.Act.Id.Def().Hits)
             {
-                if ((h.Throw == 1 || h.Throw == 2) && p.Act.F >= h.From && p.Act.F < h.From + ThrowReturnFrames)
+                if ((h.Throw == 1 || h.Throw == 2 || h.Throw == 3 && throwing) && p.Act.F >= h.From && p.Act.F < h.From + ThrowReturnFrames)
                 {
                     right |= h.Throw == 1;
                     left |= h.Throw == 2;
@@ -838,7 +841,10 @@ namespace Eldenheim
             CurrentAttack(vp) = current;
             CurrentSecondary(vp) = heavy;
             // Thrown up before the blow lands: one it kills falls as a ragdoll with the body's speed.
-            Launch(p, character, _launching);
+            if (!_launching || _thrownUp.Add(character))
+            {
+                Launch(p, character, _launching, _launching ? TornadoThrow : 3f);
+            }
             if (p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
             {
                 LastSkillBlow = Time.time;
@@ -977,7 +983,7 @@ namespace Eldenheim
             var log = new List<string>();
             // Vacuum Slice loses some of its bite in each body it cuts through.
             string skill = SkillName(p);
-            float through = skill == "Vacuum Slice" ? VacuumThrough : 1f;
+            float through = skill == "Vacuum Slice" || skill == "Piercing Throw" ? VacuumThrough : 1f;
             return (collider, at) =>
             {
                 _hitThisWindow.Clear();
@@ -1229,6 +1235,11 @@ namespace Eldenheim
                 float wide = TornadoRadius(item);
                 Vector3 at = TornadoAt(vp.transform);
                 float last = spinning ? (all[index].To - all[index].From) / 30f : TornadoLast, share = spinning ? SpinShare : SlamShare;
+                if (!spinning)
+                {
+                    // Each thrown up once by this tornado.
+                    _thrownUp.Clear();
+                }
                 _tornadoes.Add((Time.time, Time.time + last, at, wide, spinning,
                                 new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * share, GuardDamage = hit.GuardDamage * share, Stop = hit.Stop, Radius = hit.Radius },
                                 item, spinning ? SpinEvery : SlamEvery, !spinning));
@@ -1351,7 +1362,7 @@ namespace Eldenheim
         /// four burns 4x). ESTIMATED: Elden Ring's hits hard.
         /// </summary>
         public const float TornadoLast = 1f, SlamEvery = 0.25f, SpinEvery = 0.3f;
-        private const float SlamShare = 0.6f, SpinShare = 0.5f;
+        private const float SlamShare = 1.05f, SpinShare = 0.875f;
         /// <summary>Both tornadoes stand this far in front of the player.</summary>
         public const float TornadoAhead = 1f;
 
@@ -1359,8 +1370,8 @@ namespace Eldenheim
         private readonly List<(float Next, float Until, Vector3 At, float Radius, bool Follows, ActiveHit Hit, ItemDrop.ItemData Item, float Every, bool Launches)> _tornadoes =
             new List<(float, float, Vector3, float, bool, ActiveHit, ItemDrop.ItemData, float, bool)>();
 
-        /// <summary>A tornado as far round as the weapon is long (its spin's reach) and 0.75 m more (1.5 m wider), at least 1.95 m.</summary>
-        public static float TornadoRadius(ItemDrop.ItemData item) => Mathf.Max(1.2f, item != null ? ThrownReach(item) / ThrownReachShare : 1.5f) + 0.75f;
+        /// <summary>A tornado as wide as the weapon is long, and 1.5 m more (its radius half that).</summary>
+        public static float TornadoRadius(ItemDrop.ItemData item) => (Mathf.Max(1.2f, item != null ? ThrownReach(item) / ThrownReachShare : 1.5f) + 1.5f) * 0.5f;
 
         /// <summary>The Redmanes' and Hoarfrost's strikes as they reach: (when, collider, hit, item, skill, the cast's struck).</summary>
         private readonly List<(float At, Collider Collider, ActiveHit Hit, ItemDrop.ItemData Item, string Skill, HashSet<GameObject> Struck)> _reaching =
@@ -1456,6 +1467,12 @@ namespace Eldenheim
         public static Vector3 ThunderboltAt(Transform body) => GroundAt(AimAt ?? body.position + body.forward * ThunderboltAhead + Vector3.up);
         public const float ThunderboltAhead = 7f;
 
+        private static readonly int TerrainMask = LayerMask.GetMask("terrain", "static_solid");
+
+        /// <summary>The terrain (or rock) under a point, nothing else (or the point).</summary>
+        public static Vector3 TerrainAt(Vector3 at) =>
+            Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 8f, TerrainMask, QueryTriggerInteraction.Ignore) ? ground.point : at;
+
         /// <summary>The ground under a point (or the point).</summary>
         public static Vector3 GroundAt(Vector3 at)
         {
@@ -1550,10 +1567,12 @@ namespace Eldenheim
                 || skill == "Square Off" && (kind == AttackKind.SkillLight || kind == AttackKind.SkillLightWeak);
         }
 
-        /// <summary>A tornado's burn throws up what it burns (Black Flame Tornado's slam's).</summary>
+        /// <summary>A tornado's burn throws up what it burns (Black Flame Tornado's slam's): once each, this high.</summary>
         private bool _launching;
+        private readonly HashSet<Character> _thrownUp = new HashSet<Character>();
+        private const float TornadoThrow = 1.5f;
 
-        private static void Launch(SimPlayer p, Character character, bool force = false)
+        private static void Launch(SimPlayer p, Character character, bool force = false, float upTo = 3f)
         {
             string skill = SkillName(p);
             if (character == null || character.IsPlayer()
@@ -1581,8 +1600,8 @@ namespace Eldenheim
             }
             body.position += Vector3.up * 0.15f;
             Vector3 v = body.linearVelocity;
-            // Up 3 m against gravity: v = sqrt(2 g h).
-            float up = Mathf.Sqrt(2f * -Physics.gravity.y * 3f);
+            // Up so high against gravity: v = sqrt(2 g h).
+            float up = Mathf.Sqrt(2f * -Physics.gravity.y * upTo);
             Launched[character] = (Time.time, up);
             body.linearVelocity = new Vector3(v.x, up, v.z);
             Plugin.Report($"launch: {character.name} up at {body.linearVelocity.y:0.0} m/s");
@@ -1637,16 +1656,12 @@ namespace Eldenheim
         {
             switch (skill)
             {
-                case "Flame of the Redmanes":
-                case "Black Flame Tornado":
                 case "Hoarfrost Stomp":
                 case "Thunderbolt":
                 // (Blinkbolt's dash: Elden Ring's "minimal lightning damage".)
                 case "Blinkbolt": return true;
                 case "Blinkbolt: Long-hafted Axe":
-                case "Ice Spear":
-                case "Flame Skewer":
-                case "Flame Spear": return bullet;
+                case "Ice Spear": return bullet;
                 default: return false;
             }
         }
@@ -1672,6 +1687,12 @@ namespace Eldenheim
 
         /// <summary>Of the weapon's physical damage, a skill (and its coat) keeps this much and adds this much as its element.</summary>
         public const float ElementKeep = 1f, ElementAdd = 0.1f;
+        /// <summary>
+        /// Fire's: Valheim's fire is all burning, over time (no blow), so the element's share is split: 5% more of the blow
+        /// itself and 5% as fire (it burns). Every fire skill's, Black Flame Tornado's and the Redmanes' included (all fire, they
+        /// struck nothing at once).
+        /// </summary>
+        public const float FireKeep = 1.05f, FireAdd = 0.05f;
         /// <summary>Bloody Slash's own: more of its blow as blood.</summary>
         private const float BloodKeep = 0.6f, BloodAdd = 0.6f;
         /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds (Elden Ring's 40: eldenring.wiki.gg, Buffs).</summary>
@@ -1704,8 +1725,9 @@ namespace Eldenheim
             Element element = _pendingElement != Element.None ? _pendingElement : SkillElement(name);
             if (element != Element.None && (_pendingElement != Element.None || _asSkill != null || SimPlayer.FullSkill(p.Act.Id)))
             {
-                bool blood = element == Element.Blood, all = AllElement(name, _asBullet);
-                Split(ref data, element, physical, blood ? BloodKeep : all ? 0f : ElementKeep, blood ? BloodAdd : all ? 1f : ElementAdd);
+                bool blood = element == Element.Blood, fire = element == Element.Fire, all = AllElement(name, _asBullet);
+                Split(ref data, element, physical, blood ? BloodKeep : fire ? FireKeep : all ? 0f : ElementKeep,
+                      blood ? BloodAdd : fire ? FireAdd : all ? 1f : ElementAdd);
                 if (element == Element.Blood && target != null && !target.IsDead())
                 {
                     _bleeding[target] = (Time.time + BleedFor, _bleeding.TryGetValue(target, out var b) ? b.Next : Time.time + 1f);
@@ -1713,8 +1735,10 @@ namespace Eldenheim
             }
             else if (Coat != Element.None && weapon == _coatItem && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
             {
-                // A coated weapon's blows as the skill's own: all their physical damage, and 10% more as its element.
-                Split(ref data, _coat, physical, ElementKeep, ElementAdd);
+                // A coated weapon's blows as the skill's own: all their physical damage, and 10% more as its element (fire: 5% more
+                // of the blow, and 5% as fire).
+                bool fire = _coat == Element.Fire;
+                Split(ref data, _coat, physical, fire ? FireKeep : ElementKeep, fire ? FireAdd : ElementAdd);
             }
         }
 
