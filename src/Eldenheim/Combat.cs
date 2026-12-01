@@ -1316,7 +1316,7 @@ namespace Eldenheim
                 float wide = TornadoRadius(item);
                 Vector3 at = TornadoAt(vp.transform);
                 float last = quick ? QuickTornadoLast : spinning ? (all[index].To - all[index].From) / 30f : TornadoLast,
-                      share = spinning || quick ? SpinShare : SlamShare;
+                      share = quick ? QuickShare : spinning ? SpinShare : SlamShare;
                 if (quick)
                 {
                     _tornadoes.Add((Time.time, Time.time + last, at, wide, true,
@@ -1465,7 +1465,9 @@ namespace Eldenheim
         /// </summary>
         // (The slam's stays on the ground 2 s, its four burns spread over it.)
         public const float TornadoLast = 2f, SlamEvery = 0.5f, SpinEvery = 0.3f;
-        private const float SlamShare = 0.36f, SpinShare = 0.3f;
+        // (The held spin's and the quick one's burns swapped: the quick one's, off its finish's heavier blow, burned 38 a time to
+        // the spin's 14, and the uncharged skill outdid the charged one.)
+        private const float SlamShare = 0.36f, SpinShare = 0.81f, QuickShare = 0.11f;
         /// <summary>Both tornadoes stand this far in front of the player.</summary>
         public const float TornadoAhead = 1f;
 
@@ -1801,7 +1803,7 @@ namespace Eldenheim
         /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds (Elden Ring's 40: eldenring.wiki.gg, Buffs).</summary>
         public const float CoatFor = 40f;
         /// <summary>Bleeding: this share of the target's maximum health each second (a boss's or miniboss's less), for BleedFor seconds; another cut renews it.</summary>
-        private const float BleedShare = 0.05f, BossBleedShare = 0.01f, BleedFor = 5f;
+        private const float BleedShare = 0.05f, BossBleedShare = 0.005f, BleedFor = 5f;
 
         /// <summary>
         /// A boss, or a miniboss. Valheim marks none: Hildir's (Brenna, Geirrhafa, Zil and Thungr), the Bog Witch's Aspects and
