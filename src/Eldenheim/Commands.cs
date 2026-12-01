@@ -572,6 +572,11 @@ namespace Eldenheim
                         Plugin.Report($"se: {se.name} ({se.GetType().Name}) ttl {se.m_ttl} start {Effects(se.m_startEffects)}");
                     }
                     break;
+                case "bosses":
+                    // bosses: every creature prefab Combat.Boss counts as a boss or miniboss.
+                    Plugin.Report("bosses: " + string.Join(", ", ZNetScene.instance.m_prefabs.Select(g => g.GetComponent<Character>())
+                        .Where(ch => ch != null && Combat.Boss(ch)).Select(ch => ch.name)));
+                    break;
                 case "frames":
                     // frames LABEL | frames stop: rendered frame times since LABEL (mean, worst, frames over 25 ms), and the particles alive.
                     if (a[1] != "stop")

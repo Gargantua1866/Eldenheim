@@ -1465,7 +1465,7 @@ namespace Eldenheim
         /// </summary>
         // (The slam's stays on the ground 2 s, its four burns spread over it.)
         public const float TornadoLast = 2f, SlamEvery = 0.5f, SpinEvery = 0.3f;
-        private const float SlamShare = 0.6f, SpinShare = 0.5f;
+        private const float SlamShare = 0.36f, SpinShare = 0.3f;
         /// <summary>Both tornadoes stand this far in front of the player.</summary>
         public const float TornadoAhead = 1f;
 
@@ -1800,8 +1800,18 @@ namespace Eldenheim
         private const float BloodKeep = 0.6f, BloodAdd = 0.6f;
         /// <summary>A coat adds this share of a blow's physical damage as its element, for CoatFor seconds (Elden Ring's 40: eldenring.wiki.gg, Buffs).</summary>
         public const float CoatFor = 40f;
-        /// <summary>Bleeding: this share of the target's maximum health each second, for BleedFor seconds; another cut renews it.</summary>
-        private const float BleedShare = 0.05f, BleedFor = 5f;
+        /// <summary>Bleeding: this share of the target's maximum health each second (a boss's or miniboss's less), for BleedFor seconds; another cut renews it.</summary>
+        private const float BleedShare = 0.05f, BossBleedShare = 0.01f, BleedFor = 5f;
+
+        /// <summary>
+        /// A boss, or a miniboss. Valheim marks none: Hildir's (Brenna, Geirrhafa, Zil and Thungr), the Bog Witch's Aspects and
+        /// Lord Reto by name.
+        /// </summary>
+        public static bool Boss(Character c)
+        {
+            string n = c.name;
+            return c.IsBoss() || n.Contains("_Hildir") || n.StartsWith("GoblinBruteBros") || n.StartsWith("Aspect_") || n.StartsWith("Charred_Melee_Dyrnwyn");
+        }
 
         private Element _coat, _pendingElement;
         private float _coatUntil;
@@ -1896,7 +1906,7 @@ namespace Eldenheim
                 }
                 _bleeding[c] = (until, next + 1f);
                 var bleed = new HitData { m_point = c.GetCenterPoint(), m_dir = Vector3.zero, m_hitType = HitData.HitType.PlayerHit, m_staggerMultiplier = 0f };
-                bleed.m_damage.m_damage = c.GetMaxHealth() * BleedShare;
+                bleed.m_damage.m_damage = c.GetMaxHealth() * (Boss(c) ? BossBleedShare : BleedShare);
                 bleed.SetAttacker(vp);
                 c.Damage(bleed);
                 SkillFx.Visual(BloodMist, c.GetCenterPoint());

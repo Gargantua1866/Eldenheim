@@ -29,7 +29,7 @@ ORDER_ROW = {"Loretta's Slash": 118}
 NOTES = {"Raging Beast": "The step has 6 frames of invulnerability as it begins.",
          "Scattershot Throw": "Weapons other than knives deal 50% damage with this skill.",
          # (Combat.cs: BleedShare, BleedFor.)
-         "Bloody Slash": "Enemies cut bleed for 5 seconds, losing 5% of their maximum health each second; another cut renews it.",
+         "Bloody Slash": "Enemies bleed 5% of their maximum health per second for 5 seconds. Bosses bleed less.",
          "Black Flame Tornado": "The tornadoes are as wide as the weapon is long, plus 1.5 m: a longer weapon makes a larger tornado."}
 REWORD = {"Stamp": [("that prevents recoil from most enemy attacks.", "that briefly reduces damage taken by 40%."),
                     ("Follow up with a strong attack for a sweeping strike.",

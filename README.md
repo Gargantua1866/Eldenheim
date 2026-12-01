@@ -207,7 +207,7 @@ backstep's attack. Milady's unique attack chain is included.
   Blob's splash and its cold fog, slowing whoever is in it; the mists do no
   damage themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
   of your health (never the last of it), and a bleed of 5% of the target's
-  health a second for 5 s, red mist bursting off it as Valheim's blood weapons'
+  health a second for 5 s (a boss's or miniboss's 1%), red mist bursting off it as Valheim's blood weapons'
   hits do). Piercing Throw throws a copy of the weapon, level,
   through every enemy in its path (24 m; an axe spins end over end, as the
   Smithscript Axe's throw); Scattershot Throw a fan of eight from both hands, a
