@@ -1032,12 +1032,15 @@ namespace Eldenheim
             ("Lightning Slash", AttackKind.Skill1, 59f, 47f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
             // Blinkbolt: Long-hafted Axe's burst of lightning as its leaping slash comes down (its bullet at frame 30).
             ("Blinkbolt: Long-hafted Axe", AttackKind.Skill2, 30f, 30f),
-            // Black Flame Tornado's quick finish: a short, low tornado as the weapon ignites.
+            // Black Flame Tornado's quick finish: a short, low tornado round the player as the weapon ignites.
             ("Black Flame Tornado", AttackKind.SkillRelease, QuickTornadoFrame, QuickTornadoFrame),
         };
 
-        /// <summary>Black Flame Tornado's quick tornado: at this frame of its quick finish, this tall (of the others') and this long. ESTIMATED.</summary>
-        public const float QuickTornadoFrame = 24f, QuickTornadoTall = 0.45f, QuickTornadoLast = 0.6f;
+        /// <summary>
+        /// Black Flame Tornado's quick tornado: from this frame of its quick finish (the weapon ignites as it begins), this tall
+        /// (of the others'), this long, its puffs this long, so it is gone before the slam's (its bullet some 31 frames in). ESTIMATED.
+        /// </summary>
+        public const float QuickTornadoFrame = 2f, QuickTornadoTall = 0.45f, QuickTornadoLast = 0.45f, QuickTornadoPuffs = 0.35f;
 
         /// <summary>Whether a frame bullet is due this tick: its frame passed, or from its earliest the blade's tip down at the ground.</summary>
         public static bool BulletDue((string Skill, AttackKind Part, float Frame, float Earliest) b, float from, float f, Blade blade) =>
@@ -1255,7 +1258,7 @@ namespace Eldenheim
                       share = spinning || quick ? SpinShare : SlamShare;
                 if (quick)
                 {
-                    _tornadoes.Add((Time.time, Time.time + last, at, wide, false,
+                    _tornadoes.Add((Time.time, Time.time + last, at, wide, true,
                                     new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * share, GuardDamage = hit.GuardDamage * share, Stop = hit.Stop, Radius = hit.Radius },
                                     item, SpinEvery, false));
                     log.Add($"bullet: {skill} quick tornado at {at:F1}, {wide:0.0} m, {last:0.0} s");

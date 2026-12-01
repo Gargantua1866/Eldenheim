@@ -253,6 +253,27 @@ namespace Eldenheim
             return sprite;
         }
 
+        private static int _warmed = -1;
+        private static string[] _toWarm;
+
+        /// <summary>
+        /// Called each frame while playing: the page's icons and texts loaded a few at a time beforehand (all at once, the
+        /// first opening of the page stalled some 150 ms decoding them).
+        /// </summary>
+        public static void WarmUp()
+        {
+            if (_toWarm == null)
+            {
+                Text("No Skill");
+                _toWarm = new[] { "_ashofwar", "No Skill" }.Concat(Settings.SkillNames).Concat(Settings.BareSkills).Distinct().ToArray();
+                _warmed = 0;
+            }
+            for (int i = 0; i < 2 && _warmed < _toWarm.Length; i++)
+            {
+                Icon(_toWarm[_warmed++]);
+            }
+        }
+
         private static Dictionary<string, string> _texts;
         private static Dictionary<string, int> _order;
 

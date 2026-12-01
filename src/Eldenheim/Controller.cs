@@ -38,7 +38,8 @@ namespace Eldenheim
         private SkillFx _fx;
 
         /// <summary>The weapon skills' own effects (SkillFx), made with the player's visual.</summary>
-        private SkillFx Fx => _fx ?? (_fx = new SkillFx(transform, Traverse.Create(_vp).Field("m_visual").GetValue<GameObject>()));
+        private SkillFx Fx => _fx ?? (_fx = new SkillFx(transform, Traverse.Create(_vp).Field("m_visual").GetValue<GameObject>())
+                                      { HiddenByOwner = t => _hidden.Any(h => h != null && t.IsChildOf(h.transform)) });
         private readonly Combat.Blade _rightBlade = new Combat.Blade(), _leftBlade = new Combat.Blade();
         private Steps _steps;
         private Chooser _chooser;
@@ -574,6 +575,11 @@ namespace Eldenheim
             Vector3 moving = _body.linearVelocity;
             CurrentVel(_vp) = new Vector3(moving.x, 0f, moving.z);
             _combat.StopTrails();
+            // A skill cut off here leaves nothing behind: a Blinkbolt's hidden body and its passing through creatures, the
+            // left hand's copy, the coats on the blades.
+            _fx?.End();
+            _level.Ghost = false;
+            _body.excludeLayers = 0;
             Hitboxes.Begin();
             Hitboxes.End();
             _vis?.SetWeaponTrails(false);
@@ -2148,6 +2154,7 @@ namespace Eldenheim
                 return;
             }
             SyncEquipment(force: false);
+            SkillWheel.WarmUp();
             Sim.Skill = SkillFor(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             _combat.BoostHeld(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             if (_playerController == null)

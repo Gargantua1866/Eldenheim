@@ -359,6 +359,17 @@ namespace Eldenheim
             FlameHand(flaming, full && skill == "Flame Skewer" ? SkewerRate : FlameRate, f);
         }
 
+        /// <summary>Eldenheim off mid-skill: the body shown again, the left hand's copy and the coats gone.</summary>
+        public void End()
+        {
+            Blink(false);
+            LeftCopy(null);
+            _copyBlade.Clear();
+            _copyTrailed = false;
+            _coatRight.Clear();
+            _coatLeft.Clear();
+        }
+
         /// <summary>The left hand's copy's blade: the right's, as it sits on the copy (both made from the item's attach).</summary>
         private readonly Combat.Blade _copyBlade = new Combat.Blade();
         private bool _copyTrailed;
@@ -385,7 +396,9 @@ namespace Eldenheim
 
         private const float BlackFlameFrom = 33f;
         private readonly List<Renderer> _hidden = new List<Renderer>();
-        private readonly List<Light> _hiddenLights = new List<Light>();
+        private readonly List<Behaviour> _hiddenLights = new List<Behaviour>();
+        /// <summary>Whether the owner (Controller) keeps this hidden itself: a Blinkbolt's end leaves it so.</summary>
+        public System.Func<Transform, bool> HiddenByOwner;
         private ParticleSystem _bolt;
         private Light _boltLight;
 
@@ -416,6 +429,13 @@ namespace Eldenheim
                 }
                 foreach (Light l in _body.GetComponentsInChildren<Light>())
                 {
+                    // (Valheim's LightLod turns lights back on by distance: paused with them.)
+                    LightLod lod = l.GetComponent<LightLod>();
+                    if (lod != null && lod.enabled)
+                    {
+                        lod.enabled = false;
+                        _hiddenLights.Add(lod);
+                    }
                     if (l.enabled)
                     {
                         l.enabled = false;
@@ -428,15 +448,16 @@ namespace Eldenheim
             {
                 foreach (Renderer r in _hidden)
                 {
-                    if (r != null)
+                    // (Not what the owner has hidden meanwhile: a weapon put away.)
+                    if (r != null && !(HiddenByOwner?.Invoke(r.transform) ?? false))
                     {
                         r.enabled = true;
                     }
                 }
                 _hidden.Clear();
-                foreach (Light l in _hiddenLights)
+                foreach (Behaviour l in _hiddenLights)
                 {
-                    if (l != null)
+                    if (l != null && !(HiddenByOwner?.Invoke(l.transform) ?? false))
                     {
                         l.enabled = true;
                     }
@@ -833,15 +854,44 @@ namespace Eldenheim
         /// <summary>A Visual (meshes too, or not), only the children in keep (all, for none) and not those in drop; gone after 10 s.</summary>
         public static GameObject Copy(string prefabName, Vector3 at, bool meshes, string[] keep, params string[] drop)
         {
+            // Stripped once and kept (inactive): copying the prefab and destroying its parts each time cost a frame's worth
+            // (Hoarfrost Stomp makes some fifteen).
+            string key = prefabName + "|" + meshes + "|" + (keep != null ? string.Join(",", keep) : "") + "|" + string.Join(",", drop);
+            if (!Templates.TryGetValue(key, out GameObject template) || template == null)
+            {
+                template = Strip(prefabName, meshes, keep, drop);
+                if (template == null)
+                {
+                    return null;
+                }
+                Templates[key] = template;
+            }
+            GameObject copy = Object.Instantiate(template, at, template.transform.rotation);
+            copy.name = "EldenheimVisual";
+            // (The prefab's own timed end is stripped with its scripts.)
+            Object.Destroy(copy, 10f);
+            return copy;
+        }
+
+        private static readonly Dictionary<string, GameObject> Templates = new Dictionary<string, GameObject>();
+        private static GameObject _templateHolder;
+
+        /// <summary>The prefab's look alone (Copy), active under an inactive holder kept for the session.</summary>
+        private static GameObject Strip(string prefabName, bool meshes, string[] keep, string[] drop)
+        {
             GameObject prefab = ZNetScene.instance?.GetPrefab(prefabName);
             if (prefab == null)
             {
                 Plugin.Report("skill fx: no " + prefabName);
                 return null;
             }
-            var holder = new GameObject("EldenheimVisualHolder");
-            holder.SetActive(false);
-            GameObject copy = Object.Instantiate(prefab, holder.transform, false);
+            if (_templateHolder == null)
+            {
+                _templateHolder = new GameObject("EldenheimVisualTemplates");
+                _templateHolder.SetActive(false);
+                Object.DontDestroyOnLoad(_templateHolder);
+            }
+            GameObject copy = Object.Instantiate(prefab, _templateHolder.transform, false);
             foreach (Component c in copy.GetComponentsInChildren<Component>(true))
             {
                 if (c is Transform || c is ParticleSystem || c is ParticleSystemRenderer || c is Light || c is AudioSource || c is ZSFX
@@ -858,13 +908,8 @@ namespace Eldenheim
                     t.gameObject.SetActive(false);
                 }
             }
-            copy.transform.SetParent(null, false);
-            Object.Destroy(holder);
-            copy.name = "EldenheimVisual";
-            copy.transform.position = at;
+            copy.name = prefabName;
             copy.SetActive(true);
-            // (The prefab's own timed end is stripped with its scripts.)
-            Object.Destroy(copy, 10f);
             return copy;
         }
 
@@ -1074,13 +1119,13 @@ namespace Eldenheim
                 case "Black Flame Tornado":
                 {
                     // Held, in front of the player as it spins, going with it; the slam's there too, standing, its top rising.
-                    // (The quick finish's: a short, low one as the weapon ignites, a frame bullet.)
+                    // (The quick finish's: a short, low one going with the player as the weapon ignites, gone before the slam's; a frame bullet.)
                     bool quick = p.Act.Id.Kind == AttackKind.SkillRelease && h.From == Combat.QuickTornadoFrame;
                     bool spinning = !quick && Combat.Spinning(p, i);
                     float wide = Combat.TornadoRadius(right?.Item);
                     if (quick)
                     {
-                        Tornado.Make(Combat.TornadoAt(_body), null, wide, Combat.QuickTornadoLast, false, Combat.QuickTornadoTall);
+                        Tornado.Make(Combat.TornadoAt(_body), _body, wide, Combat.QuickTornadoLast, false, Combat.QuickTornadoTall, Combat.QuickTornadoPuffs);
                         break;
                     }
                     Tornado.Make(Combat.TornadoAt(_body), spinning ? _body : null, wide, spinning ? (h.To - h.From) / 30f : Combat.TornadoLast, !spinning);
@@ -2954,7 +2999,11 @@ namespace Eldenheim
         /// <summary>The column: this tall (about), its top rising this fast when it does. ESTIMATED.</summary>
         private const float Height = 5f, RiseSpeed = 4f, Life = 1.2f;
 
-        public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises, float tall = 1f)
+        /// <summary>
+        /// A tornado: its column tall times the others' (Height), its puffs living this long (a short one's die quickly, so it is
+        /// gone soon after it ends).
+        /// </summary>
+        public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises, float tall = 1f, float puffs = Life)
         {
             var go = new GameObject("EldenheimTornado");
             go.transform.position = at;
@@ -2962,10 +3011,15 @@ namespace Eldenheim
             t._follow = follow;
             t._end = Time.time + life;
             t._rises = rises;
-            // Black flame: dark puffs drawn over the scene (fire's own glow can't be black), in two sizes, and smoke.
-            Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.95f), 0.5f, Life, 0f, false), radius, 220f, tall);
-            Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.08f, 0.015f, 0.01f, 0.9f), 0.28f, Life, 0f, false), radius, 300f, 1.1f * tall);
-            Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.5f), 1f, Life, 0f, false), radius * 1.1f, 40f, 0.8f * tall);
+            // As Elden Ring's: tongues of black flame licking up a twisting column (dark, drawn over the scene: fire's own glow
+            // can't be black), drawn out along their way; a deep red fire low in it and glowing embers whirled up its edge; smoke.
+            Flames(Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.95f), 0.5f, puffs, 0f, false), radius, 170f, tall));
+            Flames(Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.09f, 0.015f, 0.01f, 0.9f), 0.3f, puffs, 0f, false), radius, 170f, 1.1f * tall));
+            Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.5f), 1f, puffs, 0f, false), radius * 1.1f, 35f, 0.8f * tall);
+            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", new Color(1f, 0.35f, 0.08f, 1f), 0.07f, puffs, 0f, false),
+                                           radius * 0.85f, 45f, 1.3f * tall);
+            ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
+            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
             ParticleSystem fire = SkillFx.TorchFire("Fire");
             if (fire != null)
             {
@@ -2973,7 +3027,7 @@ namespace Eldenheim
                 fire.transform.localPosition = Vector3.zero;
                 fire.transform.localRotation = Quaternion.identity;
                 ParticleSystem.MainModule main = fire.main;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.7f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Min(0.5f, puffs * 0.8f), Mathf.Min(0.7f, puffs));
                 main.startColor = new Color(0.7f, 0.12f, 0.06f, 1f);
                 // Low in the column: the fire's own life climbs a third of it.
                 Column(fire, radius * 0.9f, 60f, 0.8f * tall);
@@ -2992,7 +3046,16 @@ namespace Eldenheim
         /// Rising from a ring this wide in a widening cone (the column, Height tall), turning about it fast: a swirl. Faster
         /// than its lifetime's climb would make it, so the particles reach the top.
         /// </summary>
-        private static void Column(ParticleSystem ps, float radius, float rate, float speedScale)
+        /// <summary>Puffs drawn out along their way: flames licking up and round, not balls of smoke.</summary>
+        private static void Flames(ParticleSystem ps)
+        {
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.06f;
+            r.lengthScale = 1.3f;
+        }
+
+        private static ParticleSystem Column(ParticleSystem ps, float radius, float rate, float speedScale)
         {
             ParticleSystem.MainModule main = ps.main;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
@@ -3016,7 +3079,8 @@ namespace Eldenheim
             v.x = v.y = v.z = 0f;
             v.orbitalX = 0f;
             v.orbitalY = 0f;
-            v.orbitalZ = 7f;
+            // A tight twist.
+            v.orbitalZ = 9f;
             v.radial = 0f;
             // Opaque most of the way up (faded from 15%, they showed a squat cloud), growing as they climb.
             ParticleSystem.ColorOverLifetimeModule fade = ps.colorOverLifetime;
@@ -3033,6 +3097,7 @@ namespace Eldenheim
             e.rateOverTime = rate * Mathf.Max(1f, radius);
             e.rateOverDistance = 0f;
             ps.Play();
+            return ps;
         }
 
         private void Update()
@@ -3057,7 +3122,7 @@ namespace Eldenheim
                     ParticleSystem.MainModule main = _systems[i].main;
                     main.startSpeedMultiplier = _speeds[i] * tall;
                     ParticleSystem.EmissionModule e = _systems[i].emission;
-                    e.rateOverTimeMultiplier = _rates[i] * tall;
+                    e.rateOverTimeMultiplier = _rates[i] * Mathf.Sqrt(tall);
                 }
             }
             if (!_ending && Time.time >= _end)

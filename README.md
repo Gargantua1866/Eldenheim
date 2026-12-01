@@ -216,7 +216,8 @@ backstep's attack. Milady's unique attack chain is included.
   Tornado a swirling column of black flame 1 m in front of you, as far round
   as the weapon is long and 1.5 m wider, while held, then the slam's,
   standing 2 s with its top rising and throwing what it burns up 1.5 m, once;
-  the quick finish raises a short, low one as the weapon ignites (a longer
+  the quick finish raises a short, low one round you as the weapon ignites,
+  gone before the slam's (a longer
   weapon makes larger tornadoes; the weapon
   coated in black flame once it spins, its trails black); Ice Spear Moder's ice thrown as a spear,
   slowing for 3 s; Hoarfrost Stomp Moder's ice crystals breaking out of the

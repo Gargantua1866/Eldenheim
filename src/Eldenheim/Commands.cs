@@ -35,6 +35,9 @@ namespace Eldenheim
         private static string _probeRun;
         private static List<float> _smooth;
         private static List<string> _ytrace;
+        private static List<float> _frames;
+        private static string _framesLabel;
+        private static int _peakParticles;
         internal static bool Tracing => _ytrace != null;
         internal static Vector3? VDrive;
         internal static bool VDriveRun;
@@ -154,6 +157,24 @@ namespace Eldenheim
             if (_cape != null && Player.m_localPlayer != null)
             {
                 SampleCape(Player.m_localPlayer);
+            }
+            if (_frames != null)
+            {
+                _frames.Add(Time.unscaledDeltaTime);
+                if (Time.unscaledDeltaTime > 0.05f)
+                {
+                    var cur = Controller.Local?.Sim;
+                    Plugin.Report($"frames: slow {Time.unscaledDeltaTime * 1000f:0} ms at {Time.time:0.00}, gc {System.GC.CollectionCount(0)} heap {System.GC.GetTotalMemory(false) / 1048576} MB, {(cur != null && cur.State == Eldenheim.Sim.StateKind.Act ? cur.Act.Id + " f=" + cur.Act.F.ToString("0") : cur?.State.ToString())}");
+                }
+                if (Time.frameCount % 10 == 0)
+                {
+                    int alive = 0;
+                    foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+                    {
+                        alive += ps.particleCount;
+                    }
+                    _peakParticles = Mathf.Max(_peakParticles, alive);
+                }
             }
             if (_ytrace != null && Player.m_localPlayer != null && !(Controller.Local?.Active ?? false))
             {
@@ -543,6 +564,26 @@ namespace Eldenheim
                     break;
                 case "heal":
                     vp.Heal(1000f);
+                    break;
+                case "frames":
+                    // frames LABEL | frames stop: rendered frame times since LABEL (mean, worst, frames over 25 ms), and the particles alive.
+                    if (a[1] != "stop")
+                    {
+                        _frames = new List<float>();
+                        _framesLabel = a[1];
+                    }
+                    else if (_frames != null && _frames.Count > 0)
+                    {
+                        int particles = 0;
+                        foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+                        {
+                            particles += ps.particleCount;
+                        }
+                        Plugin.Report($"frames: {_framesLabel} {_frames.Count} frames, mean {_frames.Average() * 1000f:0.0} ms, worst {_frames.Max() * 1000f:0.0} ms, " +
+                                      $"over 25 ms {_frames.Count(t => t > 0.025f)}, peak particles {_peakParticles}, now {particles}");
+                        _frames = null;
+                        _peakParticles = 0;
+                    }
                     break;
                 case "ytrace":
                     // ytrace start|stop: per rendered frame, the body's height and the sim's state (bounces on slopes).
