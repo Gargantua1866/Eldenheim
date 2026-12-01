@@ -440,6 +440,18 @@ namespace Eldenheim
             };
             data.SetAttacker(vp);
             data.m_damage.Modify(factor);
+            // (As FireProjectileBurst: the attack's health and eitr back, its damage for health missing.)
+            data.m_healthReturn = throwing.m_attackHealthReturnHit;
+            data.m_eitrAdd = throwing.m_attackEitrAdd;
+            data.m_variant = weapon.m_shared.m_hitVariant;
+            if (throwing.m_damageMultiplierPerMissingHP > 0f)
+            {
+                data.m_damage.Modify(1f + (vp.GetMaxHealth() - vp.GetHealth()) * throwing.m_damageMultiplierPerMissingHP);
+            }
+            if (throwing.m_damageMultiplierByTotalHealthMissing > 0f)
+            {
+                data.m_damage.Modify(1f + (1f - vp.GetHealthPercentage()) * throwing.m_damageMultiplierByTotalHealthMissing);
+            }
             vp.GetSEMan().ModifyAttack(weapon.m_shared.m_skillType, ref data);
             // ThrowSpears: the spear itself flies (the projectile drops it where
             // it lands) and leaves the inventory, as vanilla's throw does. Never
@@ -468,6 +480,11 @@ namespace Eldenheim
                 projectile.m_rayRadius = Mathf.Max(projectile.m_rayRadius, ThrownReach(weapon));
             }
             go.GetComponent<IProjectile>()?.Setup(vp, velocity, throwing.m_attackHitNoise, data, consume ? flying : null, null);
+            if (projectile != null && throwing.m_spawnOnHit != null && throwing.m_spawnOnHitChance > 0f)
+            {
+                projectile.m_spawnOnHit = throwing.m_spawnOnHit;
+                projectile.m_spawnOnHitChance = throwing.m_spawnOnHitChance;
+            }
             TamedOnlyThrows.RemoveWhere(k => k == null);
             if (weapon.m_shared.m_tamedOnly && projectile != null)
             {
@@ -820,6 +837,40 @@ namespace Eldenheim
             };
             data.SetAttacker(vp);
             data.m_damage.Modify(factor);
+            // The weapon's own on-hit powers, as Attack.DoMeleeAttack gives them (the Berserkir axes' chain lightning, roots and
+            // fury, the Thunderblood Atgeir's two): its status (by chance), the attack's damage for health missing, health and
+            // eitr back, what it spawns where it hits; the item's own spawn once a swing.
+            Attack own = (Heavy(p) && weapon.m_shared.m_secondaryAttack != null ? weapon.m_shared.m_secondaryAttack : attack);
+            if (weapon.m_shared.m_attackStatusEffect != null && (weapon.m_shared.m_attackStatusEffectChance >= 1f
+                || UnityEngine.Random.Range(0f, 1f) < weapon.m_shared.m_attackStatusEffectChance))
+            {
+                data.m_statusEffectHash = weapon.m_shared.m_attackStatusEffect.NameHash();
+            }
+            data.m_variant = weapon.m_shared.m_hitVariant;
+            if (own != null && kick == null)
+            {
+                data.m_healthReturn = own.m_attackHealthReturnHit;
+                data.m_eitrAdd = own.m_attackEitrAdd;
+                if (own.m_damageMultiplierPerMissingHP > 0f)
+                {
+                    data.m_damage.Modify(1f + (vp.GetMaxHealth() - vp.GetHealth()) * own.m_damageMultiplierPerMissingHP);
+                }
+                if (own.m_damageMultiplierByTotalHealthMissing > 0f)
+                {
+                    data.m_damage.Modify(1f + (1f - vp.GetHealthPercentage()) * own.m_damageMultiplierByTotalHealthMissing);
+                }
+                if (own.m_spawnOnHit != null && own.m_spawnOnHitChance > 0f && UnityEngine.Random.Range(0f, 1f) < own.m_spawnOnHitChance)
+                {
+                    Object.Instantiate(own.m_spawnOnHit, go.transform.position, go.transform.rotation).GetComponentInChildren<IProjectile>()
+                        ?.Setup(vp, vp.transform.forward, -1f, null, weapon, null);
+                    log.Add($"spawn on hit: {own.m_spawnOnHit.name}");
+                }
+            }
+            if (weapon.m_shared.m_spawnOnHit != null && _hitThisWindow.Count == 1)
+            {
+                Object.Instantiate(weapon.m_shared.m_spawnOnHit, point, Quaternion.identity).GetComponent<IProjectile>()
+                    ?.Setup(vp, Vector3.zero, own?.m_attackHitNoise ?? 30f, null, weapon, null);
+            }
             vp.GetSEMan().ModifyAttack(skill, ref data);
             Elemental(p, weapon, ref data, character);
             if (pull.HasValue && character != null)
@@ -864,6 +915,14 @@ namespace Eldenheim
             {
                 CurrentAttack(vp) = wasAttack;
                 CurrentSecondary(vp) = wasSecondary;
+            }
+            if (character != null && data.m_healthReturn > 0f)
+            {
+                vp.Heal(data.m_healthReturn);
+            }
+            if (character != null && data.m_eitrAdd > 0f)
+            {
+                vp.AddEitr(data.m_eitrAdd);
             }
             // Frost on a blow slows for its damage over the target's health x 10 s: a fraction of a second for a coat's share.
             if (data.m_damage.m_frost > 0f && character != null)
@@ -1404,7 +1463,7 @@ namespace Eldenheim
         /// </summary>
         // (The slam's stays on the ground 2 s, its four burns spread over it.)
         public const float TornadoLast = 2f, SlamEvery = 0.5f, SpinEvery = 0.3f;
-        private const float SlamShare = 0.8f, SpinShare = 0.665f;
+        private const float SlamShare = 0.6f, SpinShare = 0.5f;
         /// <summary>Both tornadoes stand this far in front of the player.</summary>
         public const float TornadoAhead = 1f;
 
@@ -1773,6 +1832,8 @@ namespace Eldenheim
                 if (element == Element.Blood && target != null && !target.IsDead())
                 {
                     _bleeding[target] = (Time.time + BleedFor, _bleeding.TryGetValue(target, out var b) ? b.Next : Time.time + 1f);
+                    // The blood weapons' red mist off the cut (and again each time it bleeds).
+                    SkillFx.Visual(BloodMist, target.GetCenterPoint());
                 }
             }
             else if (Coat != Element.None && weapon == _coatItem && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
@@ -1802,6 +1863,9 @@ namespace Eldenheim
                 case Element.Frost: data.m_damage.m_frost += amount; break;
             }
         }
+
+        /// <summary>Valheim's blood weapons' hit (the Berserkir's, the blood gold ones'): a burst of red mist.</summary>
+        private const string BloodMist = "fx_bloodweapon_hit";
 
         // Bleeding targets: (until, next tick).
         private readonly Dictionary<Character, (float Until, float Next)> _bleeding = new Dictionary<Character, (float, float)>();
@@ -1833,6 +1897,7 @@ namespace Eldenheim
                 bleed.m_damage.m_damage = c.GetMaxHealth() * BleedShare;
                 bleed.SetAttacker(vp);
                 c.Damage(bleed);
+                SkillFx.Visual(BloodMist, c.GetCenterPoint());
             }
         }
 

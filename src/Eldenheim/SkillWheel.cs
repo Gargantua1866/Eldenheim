@@ -237,7 +237,8 @@ namespace Eldenheim
             }
             if (!Icons.TryGetValue(name, out Sprite sprite))
             {
-                string path = Path.Combine(Plugin.Dir, "skill_icons", name + ".png");
+                // (Written without colons: tools/skill_icons.py.)
+                string path = Path.Combine(Plugin.Dir, "skill_icons", name.Replace(":", "") + ".png");
                 if (File.Exists(path))
                 {
                     var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);

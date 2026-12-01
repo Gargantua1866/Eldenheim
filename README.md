@@ -207,7 +207,8 @@ backstep's attack. Milady's unique attack chain is included.
   Blob's splash and its cold fog, slowing whoever is in it; the mists do no
   damage themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
   of your health (never the last of it), and a bleed of 5% of the target's
-  health a second for 5 s). Piercing Throw throws a copy of the weapon, level,
+  health a second for 5 s, red mist bursting off it as Valheim's blood weapons'
+  hits do). Piercing Throw throws a copy of the weapon, level,
   through every enemy in its path (24 m; an axe spins end over end, as the
   Smithscript Axe's throw); Scattershot Throw a fan of eight from both hands, a
   copy appearing in the left hand first (a target meets four at most; any
@@ -435,6 +436,11 @@ Some only activate on a fully charged heavy: the big ones (a lightning strike,
 anything spawned or shot) and the war pikes' dust burst (also on guard
 counters). Its sledges slam as vanilla's do, and its on-hit effects
 (Vampirism, Bleeding...) count Eldenheim's hits.
+
+Valheim's own on-hit powers work on Eldenheim's hits too, as on vanilla's: the
+Berserkir axes' chain lightning (Thundering), rooting (Nature) and more damage
+the more health you're missing (Blood), the Thunderblood Atgeir's, a weapon's
+status effect by its chance, health and eitr back on a hit.
 
 ## Sound
 

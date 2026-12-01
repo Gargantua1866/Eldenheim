@@ -37,7 +37,7 @@ namespace Eldenheim
         private static List<string> _ytrace;
         private static List<float> _frames;
         private static string _framesLabel;
-        private static int _peakParticles;
+        private static int _peakParticles, _gcFrom;
         internal static bool Tracing => _ytrace != null;
         internal static Vector3? VDrive;
         internal static bool VDriveRun;
@@ -565,12 +565,20 @@ namespace Eldenheim
                 case "heal":
                     vp.Heal(1000f);
                     break;
+                case "se":
+                    // se TEXT: status effects whose name contains TEXT: their type and their start effects.
+                    foreach (StatusEffect se in ObjectDB.instance.m_StatusEffects.Where(e => e != null && e.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        Plugin.Report($"se: {se.name} ({se.GetType().Name}) ttl {se.m_ttl} start {Effects(se.m_startEffects)}");
+                    }
+                    break;
                 case "frames":
                     // frames LABEL | frames stop: rendered frame times since LABEL (mean, worst, frames over 25 ms), and the particles alive.
                     if (a[1] != "stop")
                     {
                         _frames = new List<float>();
                         _framesLabel = a[1];
+                        _gcFrom = System.GC.CollectionCount(0);
                     }
                     else if (_frames != null && _frames.Count > 0)
                     {
@@ -580,7 +588,8 @@ namespace Eldenheim
                             particles += ps.particleCount;
                         }
                         Plugin.Report($"frames: {_framesLabel} {_frames.Count} frames, mean {_frames.Average() * 1000f:0.0} ms, worst {_frames.Max() * 1000f:0.0} ms, " +
-                                      $"over 25 ms {_frames.Count(t => t > 0.025f)}, peak particles {_peakParticles}, now {particles}");
+                                      $"over 25 ms {_frames.Count(t => t > 0.025f)}, peak particles {_peakParticles}, now {particles}, " +
+                                      $"gcs {System.GC.CollectionCount(0) - _gcFrom} (incremental {UnityEngine.Scripting.GarbageCollector.isIncremental})");
                         _frames = null;
                         _peakParticles = 0;
                     }
@@ -1085,6 +1094,7 @@ namespace Eldenheim
                         case "ThrowSpears": Settings.ThrowSpears.Value = bool.Parse(a[2]); break;
                         case "SkillsFree": Settings.SkillsFree.Value = bool.Parse(a[2]); break;
                         case "NoDamageRoll": Settings.NoDamageRoll.Value = bool.Parse(a[2]); break;
+                        case "SwingTrails": Settings.SwingTrails.Value = bool.Parse(a[2]); break;
                         case "PerWeaponSkills": Settings.PerWeaponSkills.Value = bool.Parse(a[2]); break;
                         case "PerWeaponMovesets": Settings.PerWeaponMovesets.Value = bool.Parse(a[2]); break;
                         case "AdrenalineCostScale": Settings.AdrenalineCostScale.Value = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); break;
@@ -1306,7 +1316,9 @@ namespace Eldenheim
             Plugin.Report($"inspect: {who} anim {at.m_attackAnimation} type {at.m_attackType} start {Effects(at.m_startEffect)} trigger {Effects(at.m_triggerEffect)} " +
                           $"hit {Effects(at.m_hitEffect)} terrain {Effects(at.m_hitTerrainEffect)} trailStart {Effects(at.m_trailStartEffect)} " +
                           $"projectile {at.m_attackProjectile?.name ?? "-"} spawnOnTrigger {at.m_spawnOnTrigger?.name ?? "-"} burst {at.m_projectileBursts} " +
-                          $"range {at.m_attackRange} height {at.m_attackHeight} vel {at.m_projectileVel} attachJoint {at.m_attackOriginJoint}");
+                          $"range {at.m_attackRange} height {at.m_attackHeight} vel {at.m_projectileVel} attachJoint {at.m_attackOriginJoint} " +
+                          $"spawnOnHit {at.m_spawnOnHit?.name ?? "-"} x{at.m_spawnOnHitChance} perMissingHP {at.m_damageMultiplierPerMissingHP} byMissing {at.m_damageMultiplierByTotalHealthMissing} " +
+                          $"healthReturn {at.m_attackHealthReturnHit} eitrAdd {at.m_attackEitrAdd} healthCost {at.m_attackHealth}/{at.m_attackHealthPercentage}%");
             if (at.m_attackProjectile != null)
             {
                 InspectObject("  projectile " + at.m_attackProjectile.name, at.m_attackProjectile);
@@ -1363,6 +1375,8 @@ namespace Eldenheim
             var drop = prefab.GetComponent<ItemDrop>();
             if (drop != null)
             {
+                Plugin.Report($"inspect: {name} status {drop.m_itemData.m_shared.m_attackStatusEffect?.name ?? "-"} x{drop.m_itemData.m_shared.m_attackStatusEffectChance} " +
+                              $"item spawnOnHit {drop.m_itemData.m_shared.m_spawnOnHit?.name ?? "-"} variant {drop.m_itemData.m_shared.m_hitVariant}");
                 InspectAttack(name + " primary", drop.m_itemData.m_shared.m_attack);
                 InspectAttack(name + " secondary", drop.m_itemData.m_shared.m_secondaryAttack);
                 InspectObject(name, prefab);

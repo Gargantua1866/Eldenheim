@@ -2997,7 +2997,7 @@ namespace Eldenheim
         private ParticleSystem[] _systems;
         private float[] _speeds, _rates;
         /// <summary>The column: this tall (about), its top rising this fast when it does. ESTIMATED.</summary>
-        private const float Height = 5f, RiseSpeed = 4f, Life = 1.2f;
+        private const float Height = 5f, RiseSpeed = 1.5f, Life = 1.2f;
 
         /// <summary>
         /// A tornado: its column tall times the others' (Height), its puffs living this long (a short one's die quickly, so it is

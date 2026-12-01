@@ -136,7 +136,8 @@ def main():
             f.seek(off)
             dds = next(iter(tpf(f.read(size)).values()))
             for n in names:
-                save(Image.open(io.BytesIO(dds)), OUT / f"{n}.png")
+                # (No colon in a file name on Windows: "Blinkbolt: Twinaxe" went into an NTFS stream of a file "Blinkbolt".)
+                save(Image.open(io.BytesIO(dds)), OUT / f"{n.replace(':', '')}.png")
                 done += 1
     bdt.unlink()  # 1.4 GB; the icons are all it was needed for
     print(f"wrote {OUT}: {done} skill icons and the tab symbol" + (f", none for {missing}" if missing else ""))
