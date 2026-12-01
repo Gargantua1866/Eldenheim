@@ -139,9 +139,9 @@ namespace Eldenheim
             ("Thunderbolt", AttackKind.Skill1, 26f, 450041, 2.5f), ("Thunderbolt", AttackKind.Skill1, 29f, -103660101, 2f), ("Thunderbolt", AttackKind.Skill2, 0f, 450040, 2f),
             ("Thunderbolt", AttackKind.Skill2, 11f, 450041, 2.5f), ("Thunderbolt", AttackKind.Skill2, 14f, -103660101, 2f), ("Raging Beast", AttackKind.Skill1, 4f, 440310, 1.5f),
             ("Raging Beast", AttackKind.Skill1, 13f, -106261302, 1.5f), ("Raging Beast", AttackKind.Skill1, 26f, -106261102, 1.5f), ("Raging Beast", AttackKind.Skill2, 4f, 440310, 1.5f),
-            ("Raging Beast", AttackKind.Skill2, 22f, -106260302, 1.5f), ("Raging Beast", AttackKind.Skill2, 35f, -106261102, 1.5f), ("Savage Claws", AttackKind.Skill1, 14f, -106261100, 1f),
-            ("Savage Claws", AttackKind.Skill1, 20f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 29f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 37f, -106261100, 1f),
-            ("Savage Claws", AttackKind.Skill1, 47f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 66f, -106261100, 1f), ("Flame Skewer", AttackKind.Skill1, 4f, 451041, 2f),
+            ("Raging Beast", AttackKind.Skill2, 22f, -106260302, 1.5f), ("Raging Beast", AttackKind.Skill2, 35f, -106261102, 1.5f), ("Savage Claws", AttackKind.Skill1, 16f, -106261100, 1f),
+            ("Savage Claws", AttackKind.Skill1, 22f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 31f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 39f, -106261100, 1f),
+            ("Savage Claws", AttackKind.Skill1, 49f, -106261100, 1f), ("Savage Claws", AttackKind.Skill1, 68f, -106261100, 1f), ("Flame Skewer", AttackKind.Skill1, 4f, 451041, 2f),
             ("Flame Skewer", AttackKind.Skill1, 5f, 451045, 2f), ("Flame Skewer", AttackKind.Skill1, 25f, 451041, 2f), ("Flame Skewer", AttackKind.Skill1, 25f, -103962000, 1.5f),
             ("Flame Skewer", AttackKind.Skill1, 30f, 451044, 2f), ("Flame Skewer", AttackKind.Skill2, 1f, 451040, 2f), ("Flame Skewer", AttackKind.Skill2, 1f, 451043, 2f),
             ("Flame Skewer", AttackKind.Skill2, 14f, 451041, 2f), ("Flame Skewer", AttackKind.Skill2, 19f, 451042, 2f), ("Flame Spear", AttackKind.Skill1, 6f, 441149, 2f),
@@ -274,12 +274,33 @@ namespace Eldenheim
                 coat = skill == "Black Flame Tornado" ? Combat.Element.BlackFire : Combat.Element.Lightning;
                 coatItem = right.Item;
             }
+            // Scattershot Throw: the left hand's copy, till its throw. Blinkbolt: Twinaxe's follow-up: through it. (Not for a pair:
+            // its left hand holds its own.)
+            bool copying = false;
+            if (full && skill == "Scattershot Throw")
+            {
+                Hit[] hits = p.Act.Id.Def().Hits;
+                int throwAt = System.Array.FindIndex(hits, h => h.Throw == 3);
+                copying = throwAt >= 0 && f < hits[throwAt].From;
+            }
+            bool twinCopy = full && skill == "Blinkbolt: Twinaxe" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill2;
+            copying = (copying || twinCopy) && !Hands.IsPair(right?.Item);
+            LeftCopy(copying ? right?.Item : null);
+            CopyBlade(right, twinCopy);
             bool rightHand = right != null && right.Item != null && right.Instance == null;
             bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, right, rightHand ? _rightAttach : null);
             // (A pair's left blade may carry no item: the pair's, the right's.)
             ItemDrop.ItemData leftItem = left?.Item ?? (right != null && Hands.IsPair(right.Item) ? right.Item : null);
             bool leftHand = left != null && leftItem != null && (left.Instance == null || left.Instance == right?.Instance);
-            _coatLeft.Show(left != null && leftItem != null && leftItem == coatItem ? coat : Combat.Element.None, left, leftHand ? _leftAttach : null);
+            if (_copyBlade.Valid)
+            {
+                // The left hand's copy wears the right's coat.
+                _coatLeft.Show(right.Item == coatItem ? coat : Combat.Element.None, _copyBlade);
+            }
+            else
+            {
+                _coatLeft.Show(left != null && leftItem != null && leftItem == coatItem ? coat : Combat.Element.None, left, leftHand ? _leftAttach : null);
+            }
             bool purple = Time.time < _purpleUntil, coated = !purple && glow <= 0f && coat != Combat.Element.None && coat != Combat.Element.Frost && !worn;
             // (A coat's glow faint: at the buffs' strength the poison's green bloomed into a cloud round the blade.)
             Color coatTint = Combat.ElementColour(coat);
@@ -336,19 +357,35 @@ namespace Eldenheim
                 flaming = hits.Length > 0 && f >= hits[0].From - 4f && f <= hits[hits.Length - 1].To + 10f;
             }
             FlameHand(flaming, full && skill == "Flame Skewer" ? SkewerRate : FlameRate, f);
-            // Scattershot Throw: the left hand's copy, till its throw.
-            bool copying = false;
-            if (full && skill == "Scattershot Throw")
+        }
+
+        /// <summary>The left hand's copy's blade: the right's, as it sits on the copy (both made from the item's attach).</summary>
+        private readonly Combat.Blade _copyBlade = new Combat.Blade();
+        private bool _copyTrailed;
+
+        /// <summary>Measures the copy's blade; Blinkbolt: Twinaxe's (trails) draws its lightning-blue trail all through.</summary>
+        private void CopyBlade(Combat.Blade right, bool trails)
+        {
+            if (_leftCopy == null || right == null || !right.Valid || right.Instance == null)
             {
-                Hit[] hits = p.Act.Id.Def().Hits;
-                int throwAt = System.Array.FindIndex(hits, h => h.Throw == 3);
-                copying = throwAt >= 0 && f < hits[throwAt].From;
+                _copyBlade.Clear();
+                _copyTrailed = false;
+                return;
             }
-            LeftCopy(copying ? right?.Item : null);
+            Transform from = right.Instance.transform, to = _leftCopy.transform;
+            _copyBlade.Item = right.Item;
+            _copyBlade.Instance = _leftCopy;
+            _copyBlade.Move(to.TransformPoint(from.InverseTransformPoint(right.A)), to.TransformPoint(from.InverseTransformPoint(right.B)));
+            if (trails && !_copyTrailed)
+            {
+                _copyTrailed = true;
+                Combat.LightningTrails(_copyBlade, true);
+            }
         }
 
         private const float BlackFlameFrom = 33f;
         private readonly List<Renderer> _hidden = new List<Renderer>();
+        private readonly List<Light> _hiddenLights = new List<Light>();
         private ParticleSystem _bolt;
         private Light _boltLight;
 
@@ -368,13 +405,21 @@ namespace Eldenheim
             LightFlash.On(burst, 0f);
             if (on)
             {
-                // Every drawn part of the body and its gear (not the effects on it).
+                // Every drawn part of the body and its gear, the held and sheathed weapons' own effects and lights too.
                 foreach (Renderer r in _body.GetComponentsInChildren<Renderer>())
                 {
-                    if (r.enabled && !(r is ParticleSystemRenderer) && !(r is TrailRenderer) && !r.name.StartsWith("Eldenheim"))
+                    if (r.enabled)
                     {
                         r.enabled = false;
                         _hidden.Add(r);
+                    }
+                }
+                foreach (Light l in _body.GetComponentsInChildren<Light>())
+                {
+                    if (l.enabled)
+                    {
+                        l.enabled = false;
+                        _hiddenLights.Add(l);
                     }
                 }
                 BoltAlong();
@@ -389,6 +434,14 @@ namespace Eldenheim
                     }
                 }
                 _hidden.Clear();
+                foreach (Light l in _hiddenLights)
+                {
+                    if (l != null)
+                    {
+                        l.enabled = true;
+                    }
+                }
+                _hiddenLights.Clear();
                 if (_boltLight != null)
                 {
                     _boltLight.intensity = 0f;
@@ -993,7 +1046,7 @@ namespace Eldenheim
                     break;
                 case "Black Flame Tornado":
                 {
-                    // Held, in front of the player as it spins, going with it; the slam's there too, a second, rising away fast.
+                    // Held, in front of the player as it spins, going with it; the slam's there too, standing, its top rising.
                     bool spinning = Combat.Spinning(p, i);
                     float wide = Combat.TornadoRadius(right?.Item);
                     Tornado.Make(Combat.TornadoAt(_body), spinning ? _body : null, wide, spinning ? (h.To - h.From) / 30f : Combat.TornadoLast, !spinning);
@@ -1002,7 +1055,8 @@ namespace Eldenheim
                 case "Blinkbolt: Long-hafted Axe":
                 {
                     // Himminafl's burst where the blade comes down, its bolt at once.
-                    GameObject burst = Copy("fx_himminafl_aoe", Combat.LightningAt(_body, right), false, null, "sfx_shockwave (1)");
+                    // (With its thunder: it has no Elden Ring sound of its own here.)
+                    GameObject burst = Copy("fx_himminafl_aoe", Combat.LightningAt(_body, right), false, null);
                     OneBolt(burst);
                     break;
                 }
@@ -1058,18 +1112,21 @@ namespace Eldenheim
                     // (On a hand, or a skinned pair with no mesh of its own to glow over: along the blade.)
                     // (Lightning's blue at half: it bathed the player.)
                     // (Frost: Frostner's mist alone, no blue glow.)
+                    // (Poison: Jotun Bane's drips and glow alone, no green glow.)
                     float glowAt = coat == Combat.Element.Lightning ? 0.5f : 1f;
-                    _glow = coat == Combat.Element.Frost ? null
+                    _glow = coat == Combat.Element.Frost || coat == Combat.Element.Poison ? null
                         : Glow(item, Combat.ElementColour(coat), anchor != null ? _fx.transform : null, glowAt)
                           ?? Glow(item, Combat.ElementColour(coat), _fx.transform, glowAt);
                     string from = coat == Combat.Element.Fire || coat == Combat.Element.BlackFire ? "SwordDyrnwyn"
-                        : coat == Combat.Element.Lightning ? "AtgeirHimminAfl" : coat == Combat.Element.Frost ? "MaceSilver" : null;
+                        : coat == Combat.Element.Lightning ? "AtgeirHimminAfl" : coat == Combat.Element.Frost ? "MaceSilver"
+                        : coat == Combat.Element.Poison ? "AxeJotunBane" : null;
                     GameObject source = from != null ? ObjectDB.instance?.GetItemPrefab(from) : null;
                     // (Frost: Frostner's cold cloud and the snow drifting off it.)
                     string[] parts = coat == Combat.Element.Fire ? new[] { "attach/Burny vfx", "attach/Point Light" }
                         : coat == Combat.Element.BlackFire ? new[] { "attach/Burny vfx" }
                         : coat == Combat.Element.Lightning ? new[] { "attach/equiped/Lighting", "attach/equiped/Lighting (1)", "attach/equiped/Sparcs", "attach/Point light" }
                         : coat == Combat.Element.Frost ? new[] { "attach/effects" }
+                        : coat == Combat.Element.Poison ? new[] { "attach/poison drip", "attach/poison drip swing", "attach/Glow", "attach/Point light" }
                         : new string[0];
                     foreach (string path in parts)
                     {
@@ -1078,6 +1135,27 @@ namespace Eldenheim
                         {
                             GameObject copy = Object.Instantiate(part.gameObject, _fx.transform, false);
                             copy.name = part.name;
+                            if (coat == Combat.Element.Poison)
+                            {
+                                // Along the blade (as made, a patch on Jotun Bane's head), twice as thick.
+                                foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
+                                {
+                                    ParticleSystem.ShapeModule shape = ps.shape;
+                                    if (shape.shapeType == ParticleSystemShapeType.Cone)
+                                    {
+                                        continue;
+                                    }
+                                    shape.shapeType = ParticleSystemShapeType.Box;
+                                    shape.scale = new Vector3(0.06f, 0.06f, 1f);
+                                    shape.position = Vector3.zero;
+                                    shape.rotation = Vector3.zero;
+                                    ParticleSystem.EmissionModule e = ps.emission;
+                                    e.rateOverTimeMultiplier *= 2f;
+                                    e.rateOverDistanceMultiplier *= 2f;
+                                    ParticleSystem.MainModule m = ps.main;
+                                    m.maxParticles *= 2;
+                                }
+                            }
                             if (coat == Combat.Element.Frost)
                             {
                                 // Along the blade (round Frostner's head, as made), four times as thick.
@@ -1126,6 +1204,11 @@ namespace Eldenheim
                                     e.SetBursts(bursts);
                                     ParticleSystem.MainModule m = ps.main;
                                     m.maxParticles = Mathf.Max(m.maxParticles * 20, 300);
+                                    if (ps.name == "Sparcs")
+                                    {
+                                        // Left where they flew off: a swung blade trails its sparks.
+                                        m.simulationSpace = ParticleSystemSimulationSpace.World;
+                                    }
                                     if (ps.name.StartsWith("Lighting"))
                                     {
                                         ParticleSystem.ShapeModule shape = ps.shape;
@@ -1186,6 +1269,14 @@ namespace Eldenheim
                                     SetShapeLength(inner, length);
                                 }
                             }
+                            break;
+                        case "poison drip":
+                        case "poison drip swing":
+                        case "Glow":
+                            // (Jotun Bane's sit 0.64 m up its head: along this blade instead.)
+                            t.localPosition = Vector3.zero;
+                            t.localRotation = Quaternion.identity;
+                            SetShapeLength(t.GetComponent<ParticleSystem>(), length);
                             break;
                         case "Lighting":
                         case "Lighting (1)":
@@ -2814,8 +2905,8 @@ namespace Eldenheim
 
     /// <summary>
     /// Black Flame Tornado's tornado: a tall column of black flame swirling up and out from a base as wide as its radius, a
-    /// deep red fire low in it and a dim red light; Yagluth's frozen twirl's roar. On a body it goes with it, TornadoAhead in
-    /// front (the held spin's); else it stays, or rises away fast (the slam's).
+    /// deep red fire low in it and a dim red light. On a body it goes with it, TornadoAhead in front (the held spin's); else
+    /// it stays, its top rising (the slam's).
     /// </summary>
     public class Tornado : MonoBehaviour
     {
@@ -2823,8 +2914,11 @@ namespace Eldenheim
         private float _end;
         private Light _light;
         private bool _ending, _rises;
-        /// <summary>The column: this tall (about), rising this fast when it does. ESTIMATED.</summary>
-        private const float Height = 5f, RiseSpeed = 7f, Life = 1.2f;
+        private float _born;
+        private ParticleSystem[] _systems;
+        private float[] _speeds, _rates;
+        /// <summary>The column: this tall (about), its top rising this fast when it does. ESTIMATED.</summary>
+        private const float Height = 5f, RiseSpeed = 4f, Life = 1.2f;
 
         public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises)
         {
@@ -2878,10 +2972,10 @@ namespace Eldenheim
             // The cone's axis (the system's own z) straight up; the swirl about it. (Turned by the shape alone, it emitted sideways.)
             ps.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
             shape.rotation = Vector3.zero;
-            // A funnel: narrower at the ground, widening as it climbs.
-            shape.radius = radius * 0.45f;
+            // As wide as it strikes at the ground (Combat's radius), widening a little as it climbs.
+            shape.radius = radius * 0.9f;
             shape.radiusThickness = 0.3f;
-            shape.angle = 20f;
+            shape.angle = 8f;
             ParticleSystem.VelocityOverLifetimeModule v = ps.velocityOverLifetime;
             v.enabled = true;
             v.space = ParticleSystemSimulationSpace.Local;
@@ -2913,9 +3007,24 @@ namespace Eldenheim
             {
                 transform.position = Combat.GroundAt(_follow.position + _follow.forward * Combat.TornadoAhead + Vector3.up);
             }
-            else if (_rises)
+            else if (_rises && !_ending)
             {
-                transform.position += Vector3.up * RiseSpeed * Time.deltaTime;
+                // The slam's stays on the ground, its top rising: each puff thrown faster (and more of them) as it goes on.
+                if (_systems == null)
+                {
+                    _born = Time.time;
+                    _systems = GetComponentsInChildren<ParticleSystem>();
+                    _speeds = _systems.Select(s => s.main.startSpeedMultiplier).ToArray();
+                    _rates = _systems.Select(s => s.emission.rateOverTimeMultiplier).ToArray();
+                }
+                float tall = 1f + RiseSpeed * (Time.time - _born) / Height;
+                for (int i = 0; i < _systems.Length; i++)
+                {
+                    ParticleSystem.MainModule main = _systems[i].main;
+                    main.startSpeedMultiplier = _speeds[i] * tall;
+                    ParticleSystem.EmissionModule e = _systems[i].emission;
+                    e.rateOverTimeMultiplier = _rates[i] * tall;
+                }
             }
             if (!_ending && Time.time >= _end)
             {
@@ -2950,13 +3059,32 @@ namespace Eldenheim
             ice.name = "EldenheimIce";
             ice.transform.rotation = Quaternion.Euler(Random.Range(-12f, 12f), Random.Range(0f, 360f), Random.Range(-12f, 12f));
             ice.transform.localScale = Vector3.zero;
+            // (Seen in play: the white capsule still drawn. Any untextured mesh off, wherever it sits.)
+            foreach (MeshRenderer r in ice.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.name == "Capsule" || r.sharedMaterial == null || r.sharedMaterial.name.StartsWith("Default-Material"))
+                {
+                    r.enabled = false;
+                }
+            }
             IceCrystal c = ice.AddComponent<IceCrystal>();
             c._start = Time.time + delay;
             c._scale = scale;
             c._burst = burst;
+            // Its light (a world range: it doesn't shrink with the crystal) scaled to it, fading as it grows and sinks.
+            c._lights = ice.GetComponentsInChildren<Light>(true);
+            c._lit = new float[c._lights.Length];
+            for (int i = 0; i < c._lights.Length; i++)
+            {
+                c._lit[i] = c._lights[i].intensity;
+                c._lights[i].range *= scale;
+                c._lights[i].intensity = 0f;
+            }
         }
 
         private bool _burst;
+        private Light[] _lights;
+        private float[] _lit;
 
         private void Update()
         {
@@ -2966,10 +3094,25 @@ namespace Eldenheim
                 _burst = false;
                 // (An ice shard's small burst: Moder's own, even at half size, hid the whole fan in cloud. Its white smoke column left
                 // out: it stood among the crystals like a cylinder.)
-                SkillFx.Copy("fx_iceshard_hit", transform.position, false, null, "smoke");
+                GameObject shards = SkillFx.Copy("fx_iceshard_hit", transform.position, false, null, "smoke");
+                if (shards != null)
+                {
+                    // (Its scripts stripped, it stood lit for Copy's 10 s: gone with the crystal, its light fading with it.)
+                    Destroy(shards, Rise + Stay + Sink);
+                    Light[] more = shards.GetComponentsInChildren<Light>(true);
+                    _lit = _lit.Concat(more.Select(l => l.intensity)).ToArray();
+                    _lights = _lights.Concat(more).ToArray();
+                }
             }
             float grown = t < 0f ? 0f : t < Rise ? t / Rise : t < Rise + Stay ? 1f : 1f - (t - Rise - Stay) / Sink;
             transform.localScale = Vector3.one * (_scale * Mathf.Clamp01(grown));
+            for (int i = 0; i < _lights.Length; i++)
+            {
+                if (_lights[i] != null)
+                {
+                    _lights[i].intensity = _lit[i] * Mathf.Clamp01(grown);
+                }
+            }
             if (t >= Rise + Stay + Sink)
             {
                 Destroy(gameObject);

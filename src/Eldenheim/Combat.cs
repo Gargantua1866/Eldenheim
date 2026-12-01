@@ -216,6 +216,12 @@ namespace Eldenheim
                 }
                 else if (hit != null)
                 {
+                    if (SkillName(p) == "Blinkbolt: Twinaxe" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill2)
+                    {
+                        // Its spinning follow-up 10% under its data's.
+                        hit = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * TwinaxeSpin, GuardDamage = hit.GuardDamage, Stop = hit.Stop, Radius = hit.Radius,
+                                              SweepA = hit.SweepA, SweepB = hit.SweepB };
+                    }
                     _windowStrike = true;
                     try
                     {
@@ -339,8 +345,9 @@ namespace Eldenheim
             {
                 if ((h.Throw == 1 || h.Throw == 2 || h.Throw == 3 && throwing) && p.Act.F >= h.From && p.Act.F < h.From + ThrowReturnFrames)
                 {
-                    right |= h.Throw == 1;
-                    left |= h.Throw == 2;
+                    // (A skill's throw, 3, is the right hand's; Scattershot's from both.)
+                    right |= h.Throw == 1 || h.Throw == 3;
+                    left |= h.Throw == 2 || h.Throw == 3 && skill == "Scattershot Throw";
                 }
             }
             return (right, left);
@@ -964,6 +971,9 @@ namespace Eldenheim
             stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
         }
 
+        /// <summary>Blinkbolt: Twinaxe's spinning follow-up's blows, of its data's.</summary>
+        private const float TwinaxeSpin = 0.9f;
+
         /// <summary>Vacuum Slice's damage after each enemy it passes through, of what it was.</summary>
         private const float VacuumThrough = 0.7f;
 
@@ -1310,8 +1320,20 @@ namespace Eldenheim
             _asBullet = true;
             try
             {
-                for (int c = 0; c < n; c++)
+                // Thunderbolt's bolt strikes one enemy: the nearest to where it comes down.
+                bool one = skill == "Thunderbolt";
+                if (one)
                 {
+                    Vector3 centre = a;
+                    System.Array.Sort(_overlap, 0, n, Comparer<Collider>.Create((x, y) =>
+                        (x.bounds.center - centre).sqrMagnitude.CompareTo((y.bounds.center - centre).sqrMagnitude)));
+                }
+                for (int c = 0; c < n && !(one && _hitThisWindow.Count > 0); c++)
+                {
+                    if (one && _overlap[c].GetComponentInParent<Character>() == null)
+                    {
+                        continue;
+                    }
                     Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log, pull: pull);
                 }
             }
@@ -1361,8 +1383,9 @@ namespace Eldenheim
         /// spin's this often. Each burn this share of its bullet's motion value (the spin's some 2x the weapon in all, the slam's
         /// four burns 4x). ESTIMATED: Elden Ring's hits hard.
         /// </summary>
-        public const float TornadoLast = 1f, SlamEvery = 0.25f, SpinEvery = 0.3f;
-        private const float SlamShare = 1.05f, SpinShare = 0.875f;
+        // (The slam's stays on the ground 2 s, its four burns spread over it.)
+        public const float TornadoLast = 2f, SlamEvery = 0.5f, SpinEvery = 0.3f;
+        private const float SlamShare = 0.8f, SpinShare = 0.665f;
         /// <summary>Both tornadoes stand this far in front of the player.</summary>
         public const float TornadoAhead = 1f;
 
@@ -1370,8 +1393,8 @@ namespace Eldenheim
         private readonly List<(float Next, float Until, Vector3 At, float Radius, bool Follows, ActiveHit Hit, ItemDrop.ItemData Item, float Every, bool Launches)> _tornadoes =
             new List<(float, float, Vector3, float, bool, ActiveHit, ItemDrop.ItemData, float, bool)>();
 
-        /// <summary>A tornado as wide as the weapon is long, and 1.5 m more (its radius half that).</summary>
-        public static float TornadoRadius(ItemDrop.ItemData item) => (Mathf.Max(1.2f, item != null ? ThrownReach(item) / ThrownReachShare : 1.5f) + 1.5f) * 0.5f;
+        /// <summary>A tornado as far round as the weapon is long (the first version's), 1.5 m wider.</summary>
+        public static float TornadoRadius(ItemDrop.ItemData item) => Mathf.Max(1.2f, item != null ? ThrownReach(item) / ThrownReachShare : 1.5f) + 0.75f;
 
         /// <summary>The Redmanes' and Hoarfrost's strikes as they reach: (when, collider, hit, item, skill, the cast's struck).</summary>
         private readonly List<(float At, Collider Collider, ActiveHit Hit, ItemDrop.ItemData Item, string Skill, HashSet<GameObject> Struck)> _reaching =
@@ -2374,7 +2397,8 @@ namespace Eldenheim
                         {
                             // A skill's part paid in full draws brighter, its tip sharp.
                             Trails(by, true, !air && SimPlayer.FullSkill(act),
-                                   !air && SimPlayer.FullSkill(act) && act.Skill >= 0 ? SkillTint(ErData.Skills[act.Skill].Name) : (Color?)null);
+                                   !air && SimPlayer.FullSkill(act) && act.Skill >= 0 ? SkillTint(ErData.Skills[act.Skill].Name) : (Color?)null,
+                                   !air && SimPlayer.FullSkill(act) && SkillName(p) == "Blinkbolt: Twinaxe");
                             _trailed.Add(by);
                         }
                         // Held a few frames past the window, as the vanilla clips do.
@@ -2486,11 +2510,19 @@ namespace Eldenheim
             }
         }
 
-        private static void Trails(Blade b, bool on, bool bright = false, Color? tint = null)
+        /// <summary>A blade's swing trail in lightning blue, one added if it has none (Blinkbolt: Twinaxe's left-hand copy).</summary>
+        public static void LightningTrails(Blade b, bool on) => Trails(b, on, true, ElementColour(Element.Lightning), true);
+
+        private static void Trails(Blade b, bool on, bool bright = false, Color? tint = null, bool ensure = false)
         {
             if (b?.Instance == null)
             {
                 return;
+            }
+            // (ensure: a weapon without a trail of its own gets one, along the blade's outer 60%.)
+            if (on && ensure && b.Valid && b.Instance.GetComponentsInChildren<MeleeWeaponTrail>(true).All(t => t.name == SkillTip))
+            {
+                AddTrail(b, "EldenheimTrailTip", 0.4f);
             }
             if (on && b.Valid && b.Item?.m_shared.m_skillType == Skills.SkillType.Spears
                 && b.Instance.GetComponentInChildren<MeleeWeaponTrail>(true) == null && Controller.MovesetClass(b.Item) == "Guardian's Swordspear")

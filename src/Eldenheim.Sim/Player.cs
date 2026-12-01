@@ -1977,12 +1977,12 @@ namespace Eldenheim.Sim
         }
 
         /// <summary>Eldenheim: in the air this much higher, falling from rest as after a jump (its attacks to hand).</summary>
-        public void TakeToAir(float height)
+        public void TakeToAir(float height, float upSpeed = 0f)
         {
             Pos.Y += height;
             _peak = Pos.Y;
             State = StateKind.Air;
-            Air = new Air { Vel = Vec3.Zero, Jumped = true, F = 0f };
+            Air = new Air { Vel = new Vec3(0f, upSpeed, 0f), Jumped = true, F = 0f };
         }
 
         private bool HeavyFollows(ActionId from) =>

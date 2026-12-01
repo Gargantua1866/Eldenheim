@@ -330,8 +330,8 @@ namespace Eldenheim
             }
             if (Combat.SkillElement(skill) == Combat.Element.Fire)
             {
-                return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the armament deals {(Combat.FireKeep - 1f) * 100f:0}% more damage " +
-                       $"and {Combat.FireAdd * 100f:0}% of its damage as fire, setting enemies ablaze.";
+                return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the armament deals {Combat.FireAdd * 100f:0}% of its damage " +
+                       "as additional fire damage and sets enemies ablaze.";
             }
             return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the armament deals {Combat.ElementAdd * 100f:0}% of its damage as additional {element} damage.";
         }

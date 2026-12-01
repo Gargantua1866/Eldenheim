@@ -39,6 +39,8 @@ namespace Eldenheim
         public Rigidbody Self;
         /// <summary>Sprinting: as Valheim's running (its wall run), no slope slides the player.</summary>
         public bool NoSlide;
+        /// <summary>Passing through creatures (a Blinkbolt's dash): the casts meet the ground alone.</summary>
+        public bool Ghost;
         /// <summary>The moving body under the feet after the last move on foot (a creature, a ship), or null.</summary>
         public Rigidbody GroundBody;
         /// <summary>The ground under the feet after the last move on foot (Valheim's ground contact: footsteps, landings).</summary>
@@ -96,7 +98,7 @@ namespace Eldenheim
         {
             Vector3 at = Space.ToUnity(new Vec3(x, 0f, z));
             at.y = CastFrom;
-            int n = Physics.SphereCastNonAlloc(at, radius, Vector3.down, _hits, 80f, CastMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.SphereCastNonAlloc(at, radius, Vector3.down, _hits, 80f, Ghost ? GroundMask : CastMask, QueryTriggerInteraction.Ignore);
             int best = -1;
             for (int i = 0; i < n; i++)
             {

@@ -150,12 +150,17 @@ backstep's attack. Milady's unique attack chain is included.
     Twinaxe and Blinkbolt: Long-hafted Axe. Raging Beast's step and Dynastic
     Sickleplay's backstep go the stick's way when locked on;
   - the Blinkbolts: a dash as a bolt of lightning, invisible through its
-    i-frames (frames 14-30), forward when locked on; a light attack after it
-    is the rolling attack. Twinaxe's follow-up is a spinning slash with
-    lightning (paired axes or a power stance), Long-hafted Axe's a leaping
-    slash that bursts with lightning where it lands;
+    i-frames (frames 14-30, the weapons' own effects hidden too), forward
+    when locked on, through enemies when not; a light attack after it is the
+    rolling attack. Twinaxe's follow-up is a spinning slash with lightning
+    (paired axes, a power stance, or a copy of the axe in the left hand),
+    the blades trailing sparks and blue swing trails, 10% under its data's
+    damage; Long-hafted Axe's a leaping slash that bursts with lightning
+    (and thunder) where it lands. The Thundering Berserkir Axes play
+    Twinaxe unless another skill is chosen for them;
   - Raptor of the Mists: a crouch; a blow landing on it is escaped (no damage),
-    in a burst of feathers, up into the air (light or heavy: a jump attack);
+    in a burst of feathers, up into the air as a jump does, from the start of
+    its lift (light or heavy, even pressed at once: a jump attack);
     its 6 FP are spent only then;
   - Black Flame Tornado and Flame Spear: hold to charge on, let go early for
     the quick one;
@@ -208,18 +213,19 @@ backstep's attack. Milady's unique attack chain is included.
   copy appearing in the left hand first (a target meets four at most; any
   weapon but a knife does half damage with it); Flame of the Redmanes a wide
   burst of fire, burning each enemy as it reaches it (5.7 m); Black Flame
-  Tornado a swirling column of black flame 1 m in front of you, as wide as
-  the weapon is long plus 1.5 m, while held, then the slam's, rising away
-  fast within a second and throwing what it burns up 1.5 m, once (the weapon
+  Tornado a swirling column of black flame 1 m in front of you, as far round
+  as the weapon is long and 1.5 m wider, while held, then the slam's,
+  standing 2 s with its top rising and throwing what it burns up 1.5 m, once (the weapon
   coated in black flame once it spins, its trails black); Ice Spear Moder's ice thrown as a spear,
   slowing for 3 s; Hoarfrost Stomp Moder's ice crystals breaking out of the
   ground in a fan ahead, each enemy struck as they reach it (slowing 5 s);
   Thunderbolt Himminafl's bolt onto the lock-on target (7 m ahead without
-  one), the same two flashes as Lightning Slash, chaining on from its quick
+  one), striking one enemy, the same two flashes as Lightning Slash, chaining on from its quick
   second part, the weapon crackling with lightning while it plays; Flame
   Skewer's follow-up fire from the left hand, only while it sweeps (Flaming
   Strike's too); Flame Spear a spear of flame (14 m charged, 8 m quick).
-  Chilling Mist's coat drifts Frostner's snow and cold off the blade.
+  Chilling Mist's coat drifts Frostner's snow and cold off the blade,
+  Poisonous Mist's Jotun Bane's poison glow and drips.
   Black metal atgeirs play Black Flame Tornado, Himminafl Thunderbolt and
   Frostner Hoarfrost Stomp unless another skill is chosen for them.
   Valheim's fire only burns, over time, so every fire skill (and fire coat)

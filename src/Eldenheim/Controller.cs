@@ -2781,6 +2781,9 @@ namespace Eldenheim
             _wasAirF = Sim.AirAttackState?.F ?? -1f;
             _level.NoSlide = Sim.Sprinting;
             Vec3 before = Sim.Pos;
+            Ghost();
+            // (An attack pressed before Raptor's lift: up at once, so the press is heard in the air, a jump attack.)
+            RaptorAir(inp.Light.Pressed || inp.Heavy.Pressed);
             if (inp.Skill.Pressed && OffHandSkill())
             {
                 // As Elden Ring: a main hand with No Skill plays the off-hand's, with the off-hand's armament (held in both
@@ -2805,7 +2808,7 @@ namespace Eldenheim
                 Log.Add($"jump attack: off an edge at frame {back.F:0}, back in the air");
             }
             Ice(before);
-            RaptorAir();
+            RaptorAir(false);
             Combat.AimAt = LockTarget != null ? LockTarget.GetCenterPoint() : (Vector3?)null;
             _combat.AfterTick(_vp, Sim, _rightBlade, _leftBlade, Log);
             FlushSwingLog();
@@ -3528,6 +3531,7 @@ namespace Eldenheim
         private static readonly Dictionary<string, string> UniqueSkills = new Dictionary<string, string>
         {
             { "AtgeirBlackmetal", "Black Flame Tornado" }, { "AtgeirHimminAfl", "Thunderbolt" }, { "MaceSilver", "Hoarfrost Stomp" },
+            { "AxeBerzerkrLightning", "Blinkbolt: Twinaxe" },
         };
 
         private bool _skillFromLeft;
@@ -4222,6 +4226,21 @@ namespace Eldenheim
         /// lift is all drawn), where it is left in the air at that height.
         /// </summary>
         private const float RaptorMore = 2f;
+        /// <summary>Its lift has begun once the root is this far up (m).</summary>
+        private const float RaptorLiftFrom = 0.05f;
+
+        /// <summary>
+        /// A Blinkbolt's dash through its i-frames, not locked on: through creatures (PhysX's contacts and the sim's ground casts
+        /// both leave them out).
+        /// </summary>
+        private void Ghost()
+        {
+            bool ghost = LockTarget == null && Combat.SkillName(Sim)?.StartsWith("Blinkbolt") == true && SimPlayer.ChainPart(Sim.Act.Id) == 1 && Sim.Invincible();
+            _level.Ghost = ghost;
+            _body.excludeLayers = ghost ? GhostLayers : 0;
+        }
+
+        private static readonly int GhostLayers = LayerMask.GetMask("character", "character_net", "character_ghost", "character_noenv");
         /// <summary>Until then the body is drawn at the sim's height while the physical body catches up (it lags a tick or more).</summary>
         private float _catchUpUntil;
         private bool _raptorUp;
@@ -4234,7 +4253,7 @@ namespace Eldenheim
         /// Raptor of the Mists' escape (paid in full), at the top of its lift: left in the air there, falling as after a jump,
         /// its light or heavy a jump attack (Elden Ring's: "as if a normal jump was performed").
         /// </summary>
-        private void RaptorAir()
+        private void RaptorAir(bool attack)
         {
             bool escaping = Sim.State == StateKind.Act && Sim.Act.Id.Kind == AttackKind.Skill2 && SimPlayer.IsSkill(Sim.Act.Id)
                             && ErData.Skills[Sim.Act.Id.Skill].Name == "Raptor of the Mists";
@@ -4244,21 +4263,25 @@ namespace Eldenheim
                 return;
             }
             ActionDef def = Sim.Act.Id.Def();
-            float top = 0f, at = 0f;
+            float top = 0f, start = -1f;
             for (float f = 0f; f <= def.Total; f += 1f)
             {
-                if (def.UpAt(f) > top)
+                top = Mathf.Max(top, def.UpAt(f));
+                if (start < 0f && def.UpAt(f) > RaptorLiftFrom)
                 {
-                    top = def.UpAt(f);
-                    at = f;
+                    start = f;
                 }
             }
-            if (!_raptorUp && Sim.Act.F >= at)
+            // As its lift begins, not at its top: rising there as a jump does, the body (and the camera) with it, and an attack
+            // pressed on the way up a jump attack. (Left at the top, the camera stayed below till then and an attack there was a
+            // ground one.)
+            if (!_raptorUp && (start >= 0f && Sim.Act.F >= start || attack))
             {
                 _raptorUp = true;
+                float now = Mathf.Max(def.UpAt(Sim.Act.F), 0f) * RaptorMore, peak = top * RaptorMore;
                 // (Measured: at the switch the drawn lift went with the act while the body took three frames to rise: it sank to
                 // the ground and rose again. Drawn at the sim's height meanwhile, and the jump's pose shown at once.)
-                Sim.TakeToAir(top * RaptorMore);
+                Sim.TakeToAir(now, Mathf.Sqrt(2f * Consts.GRAVITY * Mathf.Max(0f, peak - now)));
                 // The body there now, not over the next ticks (it lagged a tick or more, followed by its velocity).
                 Vector3 up = _body.position;
                 up.y = Space.ToUnity(Sim.Pos).y;
@@ -4271,7 +4294,7 @@ namespace Eldenheim
                 {
                     _chooser.SnapNext = true;
                 }
-                Log.Add($"Raptor of the Mists: in the air {top * RaptorMore:0.0} m up at frame {Sim.Act.F:0}");
+                Log.Add($"Raptor of the Mists: in the air {now:0.0} m up at frame {Sim.Act.F:0}, rising to {peak:0.0} m");
             }
         }
 
