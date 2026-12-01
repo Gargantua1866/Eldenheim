@@ -216,7 +216,9 @@ backstep's attack. Milady's unique attack chain is included.
   burst of fire, burning each enemy as it reaches it (5.7 m); Black Flame
   Tornado a swirling column of black flame 1 m in front of you, as far round
   as the weapon is long and 1.5 m wider, while held, then the slam's,
-  standing 2 s with its top rising and throwing what it burns up 1.5 m, once;
+  standing 2 s with its top rising and throwing what it burns up 1.5 m, once
+  (its fire, and the weapon's, white, a ring of white fire round each
+  tornado's foot);
   the quick finish raises a short, low one round you as the weapon ignites,
   gone before the slam's (a longer
   weapon makes larger tornadoes; the weapon

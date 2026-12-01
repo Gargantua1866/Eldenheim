@@ -359,6 +359,90 @@ namespace Eldenheim
             FlameHand(flaming, full && skill == "Flame Skewer" ? SkewerRate : FlameRate, f);
         }
 
+        /// <summary>Every particle system under it white (its alpha kept): start colours and colour over lifetime.</summary>
+        public static void Whiten(GameObject root)
+        {
+            foreach (ParticleSystem ps in root.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ParticleSystem.MainModule m = ps.main;
+                ParticleSystem.MinMaxGradient c = m.startColor;
+                float alpha = Mathf.Max(c.color.a, c.colorMax.a);
+                m.startColor = new Color(1f, 1f, 1f, alpha > 0f ? alpha : 1f);
+                ParticleSystem.ColorOverLifetimeModule over = ps.colorOverLifetime;
+                if (over.enabled && over.color.gradient != null)
+                {
+                    var g = new Gradient();
+                    g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, over.color.gradient.alphaKeys);
+                    over.color = g;
+                }
+                // (The fire's colour is its texture's own: a grey copy, so white tints it white.)
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                if (r != null)
+                {
+                    r.sharedMaterial = Grey(r.sharedMaterial);
+                }
+            }
+        }
+
+        private static readonly Dictionary<Material, Material> Greys = new Dictionary<Material, Material>();
+
+        /// <summary>A copy of the material with its texture in greys (each pixel its brightest channel), its tints white; kept.</summary>
+        private static Material Grey(Material m)
+        {
+            if (m == null)
+            {
+                return null;
+            }
+            if (Greys.TryGetValue(m, out Material grey) && grey != null)
+            {
+                return grey;
+            }
+            // Valheim's flames (Custom/Gradient Mapped Particle) colour a grey flipbook through a gradient of the shader's own: drawn
+            // instead as plain alpha-blended sprites, the texture white with its brightness as alpha.
+            bool mapped = m.shader != null && m.shader.name.Contains("Gradient Mapped");
+            // (Sprites/Default: texture times the particle's colour, alpha blended; the legacy particle shaders aren't findable in the build.)
+            grey = mapped ? new Material(_unlit ? _unlit : (_unlit = Shader.Find("Sprites/Default"))) : new Material(m);
+            if (m.mainTexture is Texture tex)
+            {
+                // (Not readable: drawn into a render texture and read back.)
+                RenderTexture rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32);
+                Graphics.Blit(tex, rt);
+                RenderTexture was = RenderTexture.active;
+                RenderTexture.active = rt;
+                var copy = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, true);
+                copy.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+                RenderTexture.active = was;
+                RenderTexture.ReleaseTemporary(rt);
+                Color32[] px = copy.GetPixels32();
+                for (int i = 0; i < px.Length; i++)
+                {
+                    byte v = System.Math.Max(px[i].r, System.Math.Max(px[i].g, px[i].b));
+                    px[i] = mapped ? new Color32(255, 255, 255, (byte)(v * px[i].a / 255)) : new Color32(v, v, v, px[i].a);
+                }
+                copy.SetPixels32(px);
+                copy.Apply(true);
+                copy.wrapMode = tex.wrapMode;
+                grey.mainTexture = copy;
+                grey.mainTextureScale = m.mainTextureScale;
+                grey.mainTextureOffset = m.mainTextureOffset;
+            }
+            if (mapped)
+            {
+                grey.renderQueue = m.renderQueue;
+            }
+            foreach (string tint in new[] { "_TintColor", "_Color" })
+            {
+                if (grey.HasProperty(tint))
+                {
+                    Color c = grey.GetColor(tint);
+                    float v = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                    grey.SetColor(tint, new Color(v, v, v, c.a));
+                }
+            }
+            Greys[m] = grey;
+            return grey;
+        }
+
         /// <summary>Eldenheim off mid-skill: the body shown again, the left hand's copy and the coats gone.</summary>
         public void End()
         {
@@ -1252,12 +1336,8 @@ namespace Eldenheim
                             }
                             if (coat == Combat.Element.BlackFire)
                             {
-                                // Dyrnwyn's flames a deep, dark red, with black flame drawn over them.
-                                foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
-                                {
-                                    ParticleSystem.MainModule m = ps.main;
-                                    m.startColor = new Color(0.55f, 0.1f, 0.06f, 1f);
-                                }
+                                // Dyrnwyn's flames white, with black flame drawn over them.
+                                Whiten(copy);
                                 ParticleSystem black = Particles(_fx.transform, "Black", new Color(0.03f, 0.01f, 0.01f, 0.9f), 0.22f, 0.5f, 0.4f);
                                 ParticleSystem.ShapeModule bs = black.shape;
                                 bs.shapeType = ParticleSystemShapeType.Box;
@@ -3012,11 +3092,12 @@ namespace Eldenheim
             t._end = Time.time + life;
             t._rises = rises;
             // As Elden Ring's: tongues of black flame licking up a twisting column (dark, drawn over the scene: fire's own glow
-            // can't be black), drawn out along their way; a deep red fire low in it and glowing embers whirled up its edge; smoke.
+            // can't be black), drawn out along their way; a white fire low in it, white embers whirled up its edge, a ring of white
+            // fire round its foot; smoke.
             Flames(Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.95f), 0.5f, puffs, 0f, false), radius, 170f, tall));
             Flames(Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.09f, 0.015f, 0.01f, 0.9f), 0.3f, puffs, 0f, false), radius, 170f, 1.1f * tall));
             Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.5f), 1f, puffs, 0f, false), radius * 1.1f, 35f, 0.8f * tall);
-            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", new Color(1f, 0.35f, 0.08f, 1f), 0.07f, puffs, 0f, false),
+            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", Color.white, 0.07f, puffs, 0f, false),
                                            radius * 0.85f, 45f, 1.3f * tall);
             ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
             shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
@@ -3028,16 +3109,17 @@ namespace Eldenheim
                 fire.transform.localRotation = Quaternion.identity;
                 ParticleSystem.MainModule main = fire.main;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Min(0.5f, puffs * 0.8f), Mathf.Min(0.7f, puffs));
-                main.startColor = new Color(0.7f, 0.12f, 0.06f, 1f);
+                SkillFx.Whiten(fire.gameObject);
                 // Low in the column: the fire's own life climbs a third of it.
                 Column(fire, radius * 0.9f, 60f, 0.8f * tall);
                 fire.Play(true);
             }
+            FireRing(go.transform, radius, puffs);
             t._light = new GameObject("Light").AddComponent<Light>();
             t._light.transform.SetParent(go.transform, false);
             t._light.transform.localPosition = Vector3.up * 1.5f;
             t._light.type = LightType.Point;
-            t._light.color = new Color(1f, 0.2f, 0.1f);
+            t._light.color = new Color(1f, 0.95f, 0.9f);
             t._light.range = radius * 3f;
             t._light.intensity = 1.5f;
         }
@@ -3046,6 +3128,40 @@ namespace Eldenheim
         /// Rising from a ring this wide in a widening cone (the column, Height tall), turning about it fast: a swirl. Faster
         /// than its lifetime's climb would make it, so the particles reach the top.
         /// </summary>
+        /// <summary>FireRingLift above the ground the column stands on: a ring of white flame as wide as the column's foot.</summary>
+        private static void FireRing(Transform tornado, float radius, float puffs)
+        {
+            ParticleSystem ring = SkillFx.TorchFire("Ring");
+            if (ring == null)
+            {
+                return;
+            }
+            ring.transform.SetParent(tornado, false);
+            ring.transform.localPosition = Vector3.up * FireRingLift;
+            ring.transform.localRotation = Quaternion.identity;
+            SkillFx.Whiten(ring.gameObject);
+            ParticleSystem.MainModule main = ring.main;
+            // (Local: it goes with a tornado that follows the player.)
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.4f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Min(0.3f, puffs * 0.6f), Mathf.Min(0.45f, puffs));
+            main.startSizeMultiplier *= 0.6f;
+            main.gravityModifier = -0.6f;
+            ParticleSystem.ShapeModule shape = ring.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            // Flat on the ground (a circle lies in the shape's own XY plane).
+            shape.rotation = new Vector3(90f, 0f, 0f);
+            shape.radius = radius * 0.9f;
+            shape.radiusThickness = 0f;
+            shape.arc = 360f;
+            ParticleSystem.EmissionModule e = ring.emission;
+            e.rateOverTime = 90f * Mathf.Max(1f, radius);
+            ring.Play(true);
+        }
+
+        /// <summary>The fire ring this far above the ground (m).</summary>
+        private const float FireRingLift = 0.2f;
+
         /// <summary>Puffs drawn out along their way: flames licking up and round, not balls of smoke.</summary>
         private static void Flames(ParticleSystem ps)
         {
