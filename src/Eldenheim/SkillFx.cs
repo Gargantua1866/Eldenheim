@@ -775,6 +775,33 @@ namespace Eldenheim
                 e.SetBursts(new[] { bursts[0] });
             }
             main.startDelay = keepDelay ? Combat.BoltDelay : 0f;
+            if (!keepDelay && delay > 0f)
+            {
+                // The bolt at once: its smoke, rings and thunder as soon (they waited as long as it did, and came after it).
+                foreach (ParticleSystem other in burst.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (other == ps)
+                    {
+                        continue;
+                    }
+                    ParticleSystem.MainModule om = other.main;
+                    om.startDelay = Mathf.Max(0f, om.startDelay.constant - delay);
+                    ParticleSystem.EmissionModule oe = other.emission;
+                    var ob = new ParticleSystem.Burst[oe.burstCount];
+                    oe.GetBursts(ob);
+                    for (int k = 0; k < ob.Length; k++)
+                    {
+                        ob[k].time = Mathf.Max(0f, ob[k].time - delay);
+                    }
+                    oe.SetBursts(ob);
+                }
+                foreach (ZSFX sfx in burst.GetComponentsInChildren<ZSFX>(true))
+                {
+                    var t = HarmonyLib.Traverse.Create(sfx).Field("m_delay");
+                    Plugin.Trace($"skill fx: bolt sound {sfx.name} delay {t.GetValue<float>():0.00} less {delay:0.00}");
+                    t.SetValue(Mathf.Max(0f, t.GetValue<float>() - delay));
+                }
+            }
             // Its light two quick flashes with the bolt (Himminafl's stays lit a long while after it).
             LightFlash.On(burst, keepDelay ? Combat.BoltDelay : 0f);
         }
@@ -1047,8 +1074,15 @@ namespace Eldenheim
                 case "Black Flame Tornado":
                 {
                     // Held, in front of the player as it spins, going with it; the slam's there too, standing, its top rising.
-                    bool spinning = Combat.Spinning(p, i);
+                    // (The quick finish's: a short, low one as the weapon ignites, a frame bullet.)
+                    bool quick = p.Act.Id.Kind == AttackKind.SkillRelease && h.From == Combat.QuickTornadoFrame;
+                    bool spinning = !quick && Combat.Spinning(p, i);
                     float wide = Combat.TornadoRadius(right?.Item);
+                    if (quick)
+                    {
+                        Tornado.Make(Combat.TornadoAt(_body), null, wide, Combat.QuickTornadoLast, false, Combat.QuickTornadoTall);
+                        break;
+                    }
                     Tornado.Make(Combat.TornadoAt(_body), spinning ? _body : null, wide, spinning ? (h.To - h.From) / 30f : Combat.TornadoLast, !spinning);
                     break;
                 }
@@ -2920,7 +2954,7 @@ namespace Eldenheim
         /// <summary>The column: this tall (about), its top rising this fast when it does. ESTIMATED.</summary>
         private const float Height = 5f, RiseSpeed = 4f, Life = 1.2f;
 
-        public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises)
+        public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises, float tall = 1f)
         {
             var go = new GameObject("EldenheimTornado");
             go.transform.position = at;
@@ -2929,9 +2963,9 @@ namespace Eldenheim
             t._end = Time.time + life;
             t._rises = rises;
             // Black flame: dark puffs drawn over the scene (fire's own glow can't be black), in two sizes, and smoke.
-            Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.95f), 0.5f, Life, 0f, false), radius, 220f, 1f);
-            Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.08f, 0.015f, 0.01f, 0.9f), 0.28f, Life, 0f, false), radius, 300f, 1.1f);
-            Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.5f), 1f, Life, 0f, false), radius * 1.1f, 40f, 0.8f);
+            Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.95f), 0.5f, Life, 0f, false), radius, 220f, tall);
+            Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.08f, 0.015f, 0.01f, 0.9f), 0.28f, Life, 0f, false), radius, 300f, 1.1f * tall);
+            Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.5f), 1f, Life, 0f, false), radius * 1.1f, 40f, 0.8f * tall);
             ParticleSystem fire = SkillFx.TorchFire("Fire");
             if (fire != null)
             {
@@ -2942,7 +2976,7 @@ namespace Eldenheim
                 main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.7f);
                 main.startColor = new Color(0.7f, 0.12f, 0.06f, 1f);
                 // Low in the column: the fire's own life climbs a third of it.
-                Column(fire, radius * 0.9f, 60f, 0.8f);
+                Column(fire, radius * 0.9f, 60f, 0.8f * tall);
                 fire.Play(true);
             }
             t._light = new GameObject("Light").AddComponent<Light>();

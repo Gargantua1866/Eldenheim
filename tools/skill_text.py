@@ -27,7 +27,8 @@ BINDER = "msg/engus/item_dlc02.msgbnd.dcx"
 ORDER_ROW = {"Loretta's Slash": 118}
 # Eldenheim's own notes, after the game's text.
 NOTES = {"Raging Beast": "The step has 6 frames of invulnerability as it begins.",
-         "Scattershot Throw": "Weapons other than knives deal 50% damage with this skill."}
+         "Scattershot Throw": "Weapons other than knives deal 50% damage with this skill.",
+         "Black Flame Tornado": "The tornadoes are as wide as the weapon is long, plus 1.5 m: a longer weapon makes a larger tornado."}
 REWORD = {"Stamp": [("that prevents recoil from most enemy attacks.", "that briefly reduces damage taken by 40%."),
                     ("Follow up with a strong attack for a sweeping strike.",
                      "Follow up with a normal attack for a sweeping strike, or a strong attack for an upward cut.")]}

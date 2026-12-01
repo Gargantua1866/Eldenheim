@@ -154,7 +154,7 @@ backstep's attack. Milady's unique attack chain is included.
     when locked on, through enemies when not; a light attack after it is the
     rolling attack. Twinaxe's follow-up is a spinning slash with lightning
     (paired axes, a power stance, or a copy of the axe in the left hand),
-    the blades trailing sparks and blue swing trails, 10% under its data's
+    the blades trailing sparks and blue swing trails (none while invisible), 10% under its data's
     damage; Long-hafted Axe's a leaping slash that bursts with lightning
     (and thunder) where it lands. The Thundering Berserkir Axes play
     Twinaxe unless another skill is chosen for them;
@@ -215,7 +215,9 @@ backstep's attack. Milady's unique attack chain is included.
   burst of fire, burning each enemy as it reaches it (5.7 m); Black Flame
   Tornado a swirling column of black flame 1 m in front of you, as far round
   as the weapon is long and 1.5 m wider, while held, then the slam's,
-  standing 2 s with its top rising and throwing what it burns up 1.5 m, once (the weapon
+  standing 2 s with its top rising and throwing what it burns up 1.5 m, once;
+  the quick finish raises a short, low one as the weapon ignites (a longer
+  weapon makes larger tornadoes; the weapon
   coated in black flame once it spins, its trails black); Ice Spear Moder's ice thrown as a spear,
   slowing for 3 s; Hoarfrost Stomp Moder's ice crystals breaking out of the
   ground in a fan ahead, each enemy struck as they reach it (slowing 5 s);

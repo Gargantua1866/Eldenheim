@@ -1032,7 +1032,12 @@ namespace Eldenheim
             ("Lightning Slash", AttackKind.Skill1, 59f, 47f), ("Poisonous Mist", AttackKind.Skill1, 52f, 52f), ("Chilling Mist", AttackKind.Skill1, 52f, 52f),
             // Blinkbolt: Long-hafted Axe's burst of lightning as its leaping slash comes down (its bullet at frame 30).
             ("Blinkbolt: Long-hafted Axe", AttackKind.Skill2, 30f, 30f),
+            // Black Flame Tornado's quick finish: a short, low tornado as the weapon ignites.
+            ("Black Flame Tornado", AttackKind.SkillRelease, QuickTornadoFrame, QuickTornadoFrame),
         };
+
+        /// <summary>Black Flame Tornado's quick tornado: at this frame of its quick finish, this tall (of the others') and this long. ESTIMATED.</summary>
+        public const float QuickTornadoFrame = 24f, QuickTornadoTall = 0.45f, QuickTornadoLast = 0.6f;
 
         /// <summary>Whether a frame bullet is due this tick: its frame passed, or from its earliest the blade's tip down at the ground.</summary>
         public static bool BulletDue((string Skill, AttackKind Part, float Frame, float Earliest) b, float from, float f, Blade blade) =>
@@ -1240,11 +1245,22 @@ namespace Eldenheim
                 // Held, the first round the player as it spins; the slam's where the weapon goes into the ground. As wide
                 // as the weapon is long, burning whatever is in it a few times a second.
                 Hit[] all = p.Act.Id.Def().Hits;
-                bool spinning = Spinning(p, index);
+                // (The quick finish's short one: a frame bullet, past the part's hits; burning as the held one does, not throwing up.)
+                bool quick = index >= 100;
+                bool spinning = !quick && Spinning(p, index);
                 ItemDrop.ItemData item = Item(vp, blade);
                 float wide = TornadoRadius(item);
                 Vector3 at = TornadoAt(vp.transform);
-                float last = spinning ? (all[index].To - all[index].From) / 30f : TornadoLast, share = spinning ? SpinShare : SlamShare;
+                float last = quick ? QuickTornadoLast : spinning ? (all[index].To - all[index].From) / 30f : TornadoLast,
+                      share = spinning || quick ? SpinShare : SlamShare;
+                if (quick)
+                {
+                    _tornadoes.Add((Time.time, Time.time + last, at, wide, false,
+                                    new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * share, GuardDamage = hit.GuardDamage * share, Stop = hit.Stop, Radius = hit.Radius },
+                                    item, SpinEvery, false));
+                    log.Add($"bullet: {skill} quick tornado at {at:F1}, {wide:0.0} m, {last:0.0} s");
+                    return;
+                }
                 if (!spinning)
                 {
                     // Each thrown up once by this tornado.
@@ -2393,7 +2409,7 @@ namespace Eldenheim
                         SwingLog = $"swing: {(air ? "air attack" : act.ToString())} at frame {f:0.0}, window {opens[i]:0.#}-{closes[i]:0.#} ({Item(vp, by)?.m_shared.m_name})";
                         // Once a swing: setting a trail's Emit again mid-swing restarts its point pool under its live points.
                         // Not on a throw: the weapon has left the hand, and the trail would draw from the one reforming there.
-                        if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i))
+                        if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i) && !Blinking(p))
                         {
                             // A skill's part paid in full draws brighter, its tip sharp.
                             Trails(by, true, !air && SimPlayer.FullSkill(act),
@@ -2407,7 +2423,7 @@ namespace Eldenheim
                     }
                 }
             }
-            if (_trailUntil >= 0f && (_trailSerial != _actSerial || f >= _trailUntil))
+            if (_trailUntil >= 0f && (_trailSerial != _actSerial || f >= _trailUntil || Blinking(p)))
             {
                 _trailUntil = -1f;
                 StopTrails();
@@ -2415,6 +2431,34 @@ namespace Eldenheim
         }
 
         private readonly List<Blade> _trailed = new List<Blade>();
+
+        /// <summary>A Blinkbolt's dash through its i-frames: the body gone from sight (SkillFx), its swing trails with it.</summary>
+        private static bool Blinking(SimPlayer p) =>
+            SkillName(p)?.StartsWith("Blinkbolt") == true && SimPlayer.ChainPart(p.Act.Id) == 1 && p.Invincible();
+
+        // The trails added here (no trail of the weapon's own), kept on their blade: a skinned pair's instance is the body's,
+        // so points left where they were made drew a still line by the feet.
+        private static readonly List<(MeleeWeaponTrail Trail, Transform From, Blade Blade, float From01)> Added =
+            new List<(MeleeWeaponTrail, Transform, Blade, float)>();
+
+        /// <summary>Each added trail's two points put on its blade as it is now (before the trails sample).</summary>
+        public static void FollowAddedTrails()
+        {
+            for (int i = Added.Count - 1; i >= 0; i--)
+            {
+                var a = Added[i];
+                if (a.Trail == null || a.From == null)
+                {
+                    Added.RemoveAt(i);
+                    continue;
+                }
+                if (a.Blade.Valid)
+                {
+                    a.From.position = Vector3.Lerp(a.Blade.A, a.Blade.B, a.From01);
+                    a.Trail.transform.position = a.Blade.B;
+                }
+            }
+        }
 
         public void StopTrails()
         {
@@ -2643,6 +2687,7 @@ namespace Eldenheim
             AccessTools.Field(typeof(MeleeWeaponTrail), "_base").SetValue(trail, from);
             AccessTools.Field(typeof(MeleeWeaponTrail), "_tip").SetValue(trail, to);
             trail.Emit = false;
+            Added.Add((trail, from, b, from01));
             return trail;
         }
 

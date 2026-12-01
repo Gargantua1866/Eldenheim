@@ -2240,6 +2240,7 @@ namespace Eldenheim
             {
                 return;
             }
+            Combat.FollowAddedTrails();
             TrailScratch.Clear();
             foreach (IMonoUpdater u in MeleeWeaponTrail.Instances)
             {
