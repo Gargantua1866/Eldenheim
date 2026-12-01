@@ -443,7 +443,8 @@ namespace Eldenheim
             // (As FireProjectileBurst: the attack's health and eitr back, its damage for health missing.)
             data.m_healthReturn = throwing.m_attackHealthReturnHit;
             data.m_eitrAdd = throwing.m_attackEitrAdd;
-            data.m_variant = weapon.m_shared.m_hitVariant;
+            // (Only a variant the weapon names: its -1, "none", made a burn show all three of Burning's fires, red, blue and green.)
+            data.m_variant = weapon.m_shared.m_hitVariant >= 0 ? weapon.m_shared.m_hitVariant : (short)0;
             if (throwing.m_damageMultiplierPerMissingHP > 0f)
             {
                 data.m_damage.Modify(1f + (vp.GetMaxHealth() - vp.GetHealth()) * throwing.m_damageMultiplierPerMissingHP);
@@ -846,7 +847,8 @@ namespace Eldenheim
             {
                 data.m_statusEffectHash = weapon.m_shared.m_attackStatusEffect.NameHash();
             }
-            data.m_variant = weapon.m_shared.m_hitVariant;
+            // (Only a variant the weapon names: its -1, "none", made a burn show all three of Burning's fires, red, blue and green.)
+            data.m_variant = weapon.m_shared.m_hitVariant >= 0 ? weapon.m_shared.m_hitVariant : (short)0;
             if (own != null && kick == null)
             {
                 data.m_healthReturn = own.m_attackHealthReturnHit;
