@@ -142,28 +142,28 @@ namespace Eldenheim
             new[] { "Straight Swords", "Longsword", "Warhawk's Talon", "Carian Knight's Sword" },
             new[] { "Light Greatswords", "Milady" },
             new[] { "Greatswords", "Claymore", "Knight's Greatsword" },
-            new[] { "Colossal Swords", "Colossal Sword", "Zweihander", "Godslayer's Greatsword" },
+            new[] { "Colossal Swords", "Greatsword", "Zweihander", "Godslayer's Greatsword" },
             new[] { "Thrusting Swords", "Rapier", "Estoc", "Rogier's Rapier" },
-            new[] { "Heavy Thrusting Swords", "Heavy Thrusting Sword", "Great Épée" },
-            new[] { "Curved Swords", "Curved Sword", "Beastman's Curved Sword", "Shamshir", "Flowing Curved Sword" },
-            new[] { "Curved Greatswords", "Curved Greatsword", "Zamor Curved Sword" },
+            new[] { "Heavy Thrusting Swords", "Bloody Helice", "Great Épée", "Godskin Stitcher" },
+            new[] { "Curved Swords", "Scimitar", "Beastman's Curved Sword", "Shamshir", "Flowing Curved Sword" },
+            new[] { "Curved Greatswords", "Dismounter", "Zamor Curved Sword" },
             new[] { "Katanas", "Uchigatana", "Serpentbone Blade", "Meteoric Ore Blade" },
             new[] { "Great Katanas", "Great Katana", "Rakshasa's Great Katana" },
             new[] { "Twinblades", "Twinblade", "Godskin Peeler" },
             new[] { "Axes", "Battle Axe", "Hand Axe", "Warped Axe", "Smithscript Axe" },
             new[] { "Greataxes", "Greataxe", "Crescent Moon Axe" },
-            new[] { "Hammers", "Club", "Morning Star", "Stone Club" },
+            new[] { "Hammers", "Mace", "Morning Star", "Stone Club" },
             new[] { "Flails", "Flail" },
-            new[] { "Great Hammers", "Great Hammer", "Smithscript Hammer" },
-            new[] { "Colossal Weapons", "Colossal Weapon" },
-            new[] { "Spears", "Short Spear", "Smithscript Spear", "Cross-Naginata" },
-            new[] { "Great Spears", "Great Spear", "Spear of the Impaler", "Messmer Soldier's Spear" },
-            new[] { "Halberds", "Halberd", "Banished Knight's Halberd", "Guardian's Swordspear" },
-            new[] { "Reapers", "Reaper" },
+            new[] { "Great Hammers", "Great Mace", "Smithscript Hammer" },
+            new[] { "Colossal Weapons", "Colossal Weapon", "Giant-Crusher", "Golem's Halberd" },
+            new[] { "Spears", "Short Spear", "Smithscript Spear", "Cross-Naginata", "Swift Spear" },
+            new[] { "Great Spears", "Lance", "Spear of the Impaler", "Messmer Soldier's Spear" },
+            new[] { "Halberds", "Glaive", "Banished Knight's Halberd", "Guardian's Swordspear", "Lucerne" },
+            new[] { "Reapers", "Scythe", "Grave Scythe" },
             new[] { "Whips", "Whip" },
             new[] { "Fists", "Fist" },
             new[] { "Hand-to-Hand Arts", "Dryleaf Arts", "Dane's Footwork" },
-            new[] { "Claws", "Claw", "Raptor Talons" },
+            new[] { "Claws", "Hookclaws", "Raptor Talons" },
             new[] { "Beast Claws", "Beast Claw" },
             new[] { "Torches", "Torch" },
         };
@@ -197,31 +197,37 @@ namespace Eldenheim
                                         "Smithscript Dagger: every attack throws the knife, which reforms in the hand. " +
                                         "Main-gauche: in the left hand, it power-stances with a Rapier in the right." },
             new[] { "OneHandedClubs", "Morning Star", "Valheim's one-handed clubs and maces. Morning Star: the hammer category's own heavies. " +
-                                                       "Club: the earlier moveset (the Mace's style). Stone Club: its own style." },
-            new[] { "TwoHandedClubs", "Great Hammer", "Valheim's sledges. Smithscript Hammer: its heavies spin and throw the sledge, which slams " +
+                                                       "Mace: the earlier moveset (the hammer category's own). Stone Club: its own style." },
+            new[] { "TwoHandedClubs", "Great Mace", "Valheim's sledges. Smithscript Hammer: its heavies spin and throw the sledge, which slams " +
                                                       "(its area blow) where it lands and reforms in the hand." },
             new[] { "OneHandedAxes", "Hand Axe", "Valheim's one-handed axes, and the dual axes (as a power stance). Hand Axe: its style (a170). " +
                                                   "Battle Axe: the earlier moveset (the axe category's own). Warped Axe: its own style. " +
                                                   "Smithscript Axe: its heavies throw the axe, which reforms in the hand." },
             new[] { "TwoHandedAxes", "Greataxe", "Valheim's battleaxes." },
-            new[] { "Polearms", "Halberd", "Valheim's atgeirs. Halberd: the category's own moveset. Banished Knight's Halberd: its style (a210, swung like a great spear). Guardian's Swordspear: its own style." },
+            new[] { "Polearms", "Glaive", "Valheim's atgeirs. Glaive: the halberd category's own moveset. Lucerne: its own heavies. Banished Knight's Halberd: its style (a210, swung like a great spear). Guardian's Swordspear: its own style." },
             new[] { "Spears", "Smithscript Spear", "Valheim's spears. Smithscript Spear: its heavy attacks throw the spear, which reforms in the hand " +
                                                    "(with ThrowSpears it flies off for good); any other class swings it. Cross-Naginata: a spear of its own style." },
-            new[] { "Knuckles", "Claw", "Valheim's knuckles and claws, held two-handed. Claw: the claw category's moveset (the Hookclaws'). Raptor Talons: its style (a227). " +
+            new[] { "Knuckles", "Hookclaws", "Valheim's knuckles and claws, held two-handed. Hookclaws: the claw category's moveset. Raptor Talons: its style (a227). " +
                                         "Beast Claw: Shadow of the Erdtree's beast claws. Fist: the earlier moveset (the Caestus)." },
-            new[] { "PairedSwords", "Curved Sword", "Paired swords from other mods (Therzie's Warfare's Blackmetal Scimitar Swords), in power stance." },
-            new[] { "Scythes", "Reaper", "Scythes from other mods (Therzie's Warfare; its dual scythes play the class's power stance). Reaper: Elden Ring's scythes." },
+            new[] { "PairedSwords", "Scimitar", "Paired swords from other mods (Therzie's Warfare's Blackmetal Scimitar Swords), in power stance." },
+            new[] { "Scythes", "Scythe", "Scythes from other mods (Therzie's Warfare; its dual scythes play the class's power stance). Scythe: Elden Ring's Scythe's style. Grave Scythe: the reaper category's own moveset." },
             new[] { "ThrowingAxes", "Smithscript Axe", "Throwing axes from other mods (Therzie's Warfare), a pair in power stance. Smithscript Axe: its heavies throw an axe, one from the stack each time." },
         };
 
         /// <summary>Menu names that differ from the sandbox class they play.</summary>
         private static readonly System.Collections.Generic.Dictionary<string, string> Shown =
-            new System.Collections.Generic.Dictionary<string, string> { { "Knight's Greatsword", "Inseparable Sword" }, { "Colossal Sword", "Greatsword" }, { "Great Épée", "Great Epee" } };
+            new System.Collections.Generic.Dictionary<string, string> {
+                { "Knight's Greatsword", "Inseparable Sword" }, { "Great Épée", "Great Epee" }, { "Bloody Helice", "Heavy Thrusting Sword" },
+                { "Scimitar", "Curved Sword" }, { "Dismounter", "Curved Greatsword" }, { "Mace", "Club" }, { "Great Mace", "Great Hammer" },
+                { "Lance", "Great Spear" }, { "Glaive", "Halberd" }, { "Scythe", "Reaper" }, { "Hookclaws", "Claw" },
+            };
 
         /// <summary>Earlier saved values, and what they are called now.</summary>
         private static readonly System.Collections.Generic.Dictionary<string, string> Renamed = new System.Collections.Generic.Dictionary<string, string>
         {
-            { "InseparableSword", "Knight's Greatsword" }, { "Inseparable Sword", "Knight's Greatsword" }, { "Greatsword", "Colossal Sword" },
+            { "InseparableSword", "Knight's Greatsword" }, { "Inseparable Sword", "Knight's Greatsword" }, { "Colossal Sword", "Greatsword" },
+            { "Heavy Thrusting Sword", "Bloody Helice" }, { "Curved Sword", "Scimitar" }, { "Curved Greatsword", "Dismounter" }, { "Club", "Mace" },
+            { "Great Hammer", "Great Mace" }, { "Great Spear", "Lance" }, { "Halberd", "Glaive" }, { "Reaper", "Scythe" }, { "Claw", "Hookclaws" },
         };
 
         public static ConfigEntry<bool> PerWeaponMovesets, PerWeaponSkills;
@@ -232,7 +238,8 @@ namespace Eldenheim
 
         /// <summary>An item's own choice (ItemMoveset, ItemSkill), or null.</summary>
         public static string ItemChoice(ItemDrop.ItemData item, string what) =>
-            item?.m_customData != null && item.m_customData.TryGetValue(what, out string v) && !string.IsNullOrEmpty(v) ? v : null;
+            item?.m_customData != null && item.m_customData.TryGetValue(what, out string v) && !string.IsNullOrEmpty(v)
+                ? (what == ItemMoveset && Renamed.TryGetValue(v, out string now) ? now : v) : null;
 
         /// <summary>Sets (null: clears) an item's own choice; the held weapons are mapped again.</summary>
         public static void SetItemChoice(ItemDrop.ItemData item, string what, string value)

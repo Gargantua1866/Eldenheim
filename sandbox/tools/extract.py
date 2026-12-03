@@ -147,6 +147,19 @@ WEAPONS = [
     ("Rapier", 5020000),
     ("Rogier's Rapier", 5030000),
     ("Beastman's Curved Sword", 7010000),
+    # Styles of their own (row ids from Smithbox's English row names): the
+    # Godskin Stitcher (a heavy thrusting sword, a150; the category's feint
+    # too), two colossal weapons (Giant-Crusher a197, Golem's Halberd a198),
+    # the Swift Spear (a252), the Lucerne (a halberd, a211) and the Grave
+    # Scythe (the reaper category's own moveset; the "Reaper" class is the
+    # Scythe's style a225). The Treespear is not here: its style and behavior
+    # rows are Messmer Soldier's Spear's (a206, 1707).
+    ("Godskin Stitcher", 6010000),
+    ("Giant-Crusher", 23110000),
+    ("Golem's Halberd", 23120000),
+    ("Swift Spear", 16520000),
+    ("Lucerne", 18020000),
+    ("Grave Scythe", 19010000),
     ("Shield", 30000000),
 ]
 
@@ -375,6 +388,13 @@ BLADES = {
     "Rapier": ((0.0, 0.1), (0.0, 0.98)),
     "Rogier's Rapier": ((0.0, 0.1), (0.0, 1.0)),
     "Beastman's Curved Sword": ((0.0, 0.1), (0.05, 0.85)),
+    # ESTIMATES, as the stand-in shapes in rig.rs.
+    "Godskin Stitcher": ((0.0, 0.1), (0.0, 1.25)),
+    "Giant-Crusher": ((0.0, 0.7), (0.0, 1.75)),
+    "Golem's Halberd": ((0.0, 0.9), (0.2, 2.2)),
+    "Swift Spear": ((0.0, 0.5), (0.0, 1.7)),
+    "Lucerne": ((0.0, 0.6), (0.0, 1.9)),
+    "Grave Scythe": ((0.0, 0.7), (0.5, 1.5)),
     "Shield": ((-0.28, 0.0), (0.28, 0.0)),
 }
 

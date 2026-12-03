@@ -244,7 +244,18 @@ const WEAPON_PARTS: &[&[([f32; 3], [f32; 3], Stuff)]] = &[
     &[([0.025, 0.16, 0.025], [0.0, -0.02, 0.0], Stuff::Wood), ([0.1, 0.05, 0.1], [0.0, 0.08, 0.0], Stuff::Steel), ([0.016, 0.88, 0.016], [0.0, 0.54, 0.0], Stuff::Steel)],
     &[([0.025, 0.16, 0.025], [0.0, -0.02, 0.0], Stuff::Wood), ([0.12, 0.05, 0.12], [0.0, 0.08, 0.0], Stuff::Steel), ([0.016, 0.9, 0.016], [0.0, 0.55, 0.0], Stuff::Steel)],
     // Beastman's curved sword: a broad, rough cleaver
-    &[([0.03, 0.2, 0.03], [0.0, -0.02, 0.0], Stuff::Wood), ([0.1, 0.02, 0.04], [0.0, 0.08, 0.0], Stuff::Steel), ([0.1, 0.72, 0.014], [0.02, 0.46, 0.0], Stuff::Steel)],
+    &[([0.03, 0.2, 0.03], [0.0, -0.02, 0.0], Stuff::Wood), ([0.1, 0.02, 0.04], [0.0, 0.08, 0.0], Stuff::Steel), ([0.1, 0.72, 0.014], [0.02, 0.46, 0.0], Stuff::Steel)],    // Godskin stitcher: a heavy thrusting sword
+    &[([0.03, 0.22, 0.03], [0.0, -0.03, 0.0], Stuff::Wood), ([0.12, 0.06, 0.12], [0.0, 0.1, 0.0], Stuff::Steel), ([0.026, 1.12, 0.026], [0.0, 0.68, 0.0], Stuff::Steel)],
+    // Giant-crusher: a long haft with a huge block of a head
+    &[([0.06, 1.3, 0.06], [0.0, 0.4, 0.0], Stuff::Wood), ([0.5, 0.5, 0.4], [0.0, 1.45, 0.0], Stuff::Steel)],
+    // Golem's halberd: a colossal halberd
+    &[([0.06, 2.2, 0.06], [0.0, 0.7, 0.0], Stuff::Wood), ([0.5, 0.5, 0.03], [0.2, 1.75, 0.0], Stuff::Steel), ([0.06, 0.35, 0.02], [0.0, 2.05, 0.0], Stuff::Steel)],
+    // Swift spear: a short spear
+    &[([0.03, 1.8, 0.03], [0.0, 0.5, 0.0], Stuff::Wood), ([0.05, 0.32, 0.014], [0.0, 1.54, 0.0], Stuff::Steel)],
+    // Lucerne: a halberd with a hammer's back
+    &[([0.035, 2.0, 0.035], [0.0, 0.55, 0.0], Stuff::Wood), ([0.22, 0.2, 0.06], [0.06, 1.45, 0.0], Stuff::Steel), ([0.04, 0.35, 0.014], [0.0, 1.72, 0.0], Stuff::Steel)],
+    // Grave scythe: a reaper
+    &[([0.035, 1.8, 0.035], [0.0, 0.55, 0.0], Stuff::Wood), ([0.7, 0.1, 0.015], [0.33, 1.45, 0.0], Stuff::Steel)],
 ];
 
 #[derive(Clone, Copy)]

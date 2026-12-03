@@ -58,7 +58,7 @@ tools but nothing from Elden Ring, so it can be shared.
 
 ### Movesets
 
-Eldenheim has 59 Elden Ring movesets. Any can be picked for any Valheim weapon class in F1 → 5 - Movesets
+Eldenheim has 68 Elden Ring movesets. Any can be picked for any Valheim weapon class in F1 → 5 - Movesets
 
 | Elden Ring weapon class | Movesets |
 |---|---|
@@ -67,28 +67,28 @@ Eldenheim has 59 Elden Ring movesets. Any can be picked for any Valheim weapon c
 | Straight swords | Longsword, Warhawk's Talon, Carian Knight's Sword |
 | Light greatswords | Milady |
 | Greatswords | Claymore, Knight's Greatsword |
-| Colossal swords | Colossal Sword, Zweihander, Godslayer's Greatsword |
+| Colossal swords | Greatsword, Zweihander, Godslayer's Greatsword |
 | Thrusting swords | Rapier, Estoc, Rogier's Rapier |
-| Heavy thrusting swords | Heavy Thrusting Sword, Great Épée |
-| Curved swords | Curved Sword, Beastman's Curved Sword, Shamshir, Flowing Curved Sword |
-| Curved greatswords | Curved Greatsword, Zamor Curved Sword |
+| Heavy thrusting swords | Bloody Helice, Great Épée, Godskin Stitcher |
+| Curved swords | Scimitar, Beastman's Scimitar, Shamshir, Flowing Curved Sword |
+| Curved greatswords | Dismounter, Zamor Curved Sword |
 | Katanas | Uchigatana, Serpentbone Blade, Meteoric Ore Blade |
 | Great katanas | Great Katana, Rakshasa's Great Katana |
 | Twinblades | Twinblade, Godskin Peeler |
 | Axes | Battle Axe, Hand Axe, Warped Axe, Smithscript Axe |
 | Greataxes | Greataxe, Crescent Moon Axe |
-| Hammers | Club, Morning Star, Stone Club |
+| Hammers | Mace, Morning Star, Stone Club |
 | Flails | Flail |
-| Great hammers | Great Hammer, Smithscript Hammer |
-| Colossal weapons | Colossal Weapon |
-| Spears | Short Spear, Smithscript Spear, Cross-Naginata |
-| Great spears | Great Spear, Spear of the Impaler, Messmer Soldier's Spear |
-| Halberds | Halberd, Banished Knight's Halberd, Guardian's Swordspear |
-| Reapers | Reaper |
+| Great hammers | Great Mace, Smithscript Hammer |
+| Colossal weapons | Colossal Weapon, Giant-Crusher, Golem's Halberd |
+| Spears | Short Spear, Smithscript Spear, Cross-Naginata, Swift Spear |
+| Great spears | Lance, Spear of the Impaler, Messmer Soldier's Spear |
+| Halberds | Glaive, Banished Knight's Halberd, Guardian's Swordspear, Lucerne |
+| Reapers | Scythe, Grave Scythe |
 | Whips | Whip |
 | Fists | Fist |
 | Hand-to-hand arts | Dryleaf Arts, Dane's Footwork |
-| Claws | Claw, Raptor Talons |
+| Claws | Hookclaws, Raptor Talons |
 | Beast claws | Beast Claw |
 | Torches | Torch |
 
@@ -148,7 +148,7 @@ backstep's attack. Milady's unique attack chain is included.
     rolls forward, the body clad in lightning, for as long as you hold the button,
     without the weapon's swing sounds);
   - heavy attack for the follow-up: Flaming Strike, Flame Skewer, Raging Beast,
-    Dynastic Sickleplay (heavy twice; the Reaper class's own), Blinkbolt:
+    Dynastic Sickleplay (heavy twice; the Scythe class's own), Blinkbolt:
     Twinaxe and Blinkbolt: Long-hafted Axe. Raging Beast's step and Dynastic
     Sickleplay's backstep go the stick's way when locked on;
   - the Blinkbolts: a dash as a bolt of lightning, invisible through its
@@ -417,12 +417,12 @@ held when a menu closes or the game unpauses does nothing until it is let go
 - TwoHandedSwords → Claymore
 - Knives → Dagger
 - OneHandedClubs → Morning Star
-- TwoHandedClubs → Great Hammer
+- TwoHandedClubs → Great Mace
 - OneHandedAxes → Hand Axe
 - TwoHandedAxes → Greataxe
-- Polearms → Halberd
+- Polearms → Glaive
 - Spears → Smithscript Spear
-- Knuckles → Claw
+- Knuckles → Hookclaws
 
 Sledgehammer AoE comes with fully charged heavies, guard counters, 
 and the Smithscript Hammer's fully charged throws (F1 → 6 - Combat → `SledgeAoeChargedOnly`;
@@ -430,7 +430,7 @@ if off, uncharged heavies slam too, which is overpowered).
 
 Therzie's Warfare:
 - PairedSwords → Power stanced curved swords
-- Scythes → Reaper
+- Scythes → Scythe
 - ThrowingAxes → Smithscript Axe
 
 Therzie's weapons follow their Valheim type above.

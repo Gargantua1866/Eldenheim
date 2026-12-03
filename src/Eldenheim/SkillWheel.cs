@@ -556,7 +556,7 @@ namespace Eldenheim
                     string label = c == TypeDefault ? "Class Default" : c;
                     string title = c == TypeDefault ? $"Class Default: {typeChoice}" : c;
                     string pick = c;
-                    list.Add(Entry(held, label, title, Settings.MovesetDescription(c == TypeDefault ? typeChoice : c), null, c == choice, () =>
+                    list.Add(Entry(held, label, title, Settings.MovesetDescription(c == TypeDefault ? typeChoice : c), Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
                     {
                         Controller now = Controller.Local;
                         ItemDrop.ItemData nowItem = now?.SkillItem;

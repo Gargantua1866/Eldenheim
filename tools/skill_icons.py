@@ -1,6 +1,7 @@
 """Writes build/skill_icons/: each weapon skill's Elden Ring icon (its Ash of War's, or for a unique skill
 its weapon's) as "<skill name>.png", and Elden Ring's Ash of War inventory tab symbol as "_ashofwar.png",
-for the radial wheel's Weapon Skill page (SkillWheel.cs).
+for the radial wheel's Weapon Skill page (SkillWheel.cs), and each moveset's weapon icon as "moveset <class>.png"
+for the moveset page.
 
 The icons are textures in the game's menu archives: an item's icon is MENU_Knowledge_<iconId> in
 menu/hi/00_solo.tpfbhd/.tpfbdt (EquipParamGem's iconId, the u16 at 4, beside its swordArtsParamId, the i32
@@ -14,7 +15,7 @@ import struct
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sandbox" / "tools"))
@@ -22,7 +23,7 @@ import erfmt  # noqa: E402
 import param  # noqa: E402
 import paths  # noqa: E402
 import unpack_game_files as unpack  # noqa: E402
-from extract import SKILL_ROWS  # noqa: E402
+from extract import SKILL_ROWS, WEAPONS  # noqa: E402
 
 OUT = ROOT / "build" / "skill_icons"
 SIZE = 128
@@ -34,6 +35,9 @@ UNIQUE = {"Weed Cutter": 66520000, "Dynastic Sickleplay": 19500000, "Blinkbolt: 
 # War Sickle's row 1165, and its Ash of War's row 118.
 ICON_ROW = {"Stamp": 106, "Loretta's Slash": 118}
 WEAPON_ICON = 190  # EquipParamWeapon iconId (u16)
+# A moveset shown under another weapon's name takes that weapon's icon (Settings.cs Shown).
+MOVESET_ICON = {"Curved Sword": 7140000, "Curved Greatsword": 8020000, "Great Hammer": 12060000,
+                "Great Spear": 17060000, "Halberd": 18090000}
 
 
 def menu(rel, truncate=False):
@@ -91,8 +95,13 @@ def tpf(data):
     return out
 
 
-def save(image, path):
+def save(image, path, bright=False):
     image = image.convert("RGBA")
+    if bright:
+        # Weapon icons are dark steel on the wheel's dark background: lift them.
+        alpha = image.getchannel("A")
+        image = ImageEnhance.Contrast(ImageEnhance.Brightness(image.convert("RGB")).enhance(1.6)).enhance(1.3).convert("RGBA")
+        image.putalpha(alpha)
     image.thumbnail((SIZE, SIZE), Image.LANCZOS)
     image.save(path)
 
@@ -113,6 +122,10 @@ def main():
         if found:
             icons[name] = found[0]
     missing = [n for n, _r, _l in SKILL_ROWS if n not in icons]
+    bright = set(UNIQUE)
+    for name, row in WEAPONS:
+        icons["moveset " + name] = struct.unpack_from("<H", weapons[MOVESET_ICON.get(name, row)], WEAPON_ICON)[0]
+        bright.add("moveset " + name)
 
     common = tpf(menu("menu/hi/01_common.tpf.dcx").read_bytes())
     x, y, w, h = TAB
@@ -137,7 +150,7 @@ def main():
             dds = next(iter(tpf(f.read(size)).values()))
             for n in names:
                 # (No colon in a file name on Windows: "Blinkbolt: Twinaxe" went into an NTFS stream of a file "Blinkbolt".)
-                save(Image.open(io.BytesIO(dds)), OUT / f"{n.replace(':', '')}.png")
+                save(Image.open(io.BytesIO(dds)), OUT / f"{n.replace(':', '')}.png", n in bright)
                 done += 1
     bdt.unlink()  # 1.4 GB; the icons are all it was needed for
     print(f"wrote {OUT}: {done} skill icons and the tab symbol" + (f", none for {missing}" if missing else ""))
