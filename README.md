@@ -80,7 +80,7 @@ Eldenheim has 68 Elden Ring movesets. Any can be picked for any Valheim weapon c
 | Hammers | Mace, Morning Star, Stone Club |
 | Flails | Flail |
 | Great hammers | Great Mace, Smithscript Hammer |
-| Colossal weapons | Colossal Weapon, Giant-Crusher, Golem's Halberd |
+| Colossal weapons | Prelate's Inferno Crozier, Giant-Crusher, Golem's Halberd |
 | Spears | Short Spear, Smithscript Spear, Cross-Naginata, Swift Spear |
 | Great spears | Lance, Spear of the Impaler, Messmer Soldier's Spear |
 | Halberds | Glaive, Banished Knight's Halberd, Guardian's Swordspear, Lucerne |

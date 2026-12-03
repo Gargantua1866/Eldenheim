@@ -155,7 +155,7 @@ namespace Eldenheim
             new[] { "Hammers", "Mace", "Morning Star", "Stone Club" },
             new[] { "Flails", "Flail" },
             new[] { "Great Hammers", "Great Mace", "Smithscript Hammer" },
-            new[] { "Colossal Weapons", "Colossal Weapon", "Giant-Crusher", "Golem's Halberd" },
+            new[] { "Colossal Weapons", "Prelate's Inferno Crozier", "Giant-Crusher", "Golem's Halberd" },
             new[] { "Spears", "Short Spear", "Smithscript Spear", "Cross-Naginata", "Swift Spear" },
             new[] { "Great Spears", "Lance", "Spear of the Impaler", "Messmer Soldier's Spear" },
             new[] { "Halberds", "Glaive", "Banished Knight's Halberd", "Guardian's Swordspear", "Lucerne" },
@@ -219,7 +219,7 @@ namespace Eldenheim
             new System.Collections.Generic.Dictionary<string, string> {
                 { "Knight's Greatsword", "Inseparable Sword" }, { "Great Épée", "Great Epee" }, { "Bloody Helice", "Heavy Thrusting Sword" },
                 { "Scimitar", "Curved Sword" }, { "Dismounter", "Curved Greatsword" }, { "Mace", "Club" }, { "Great Mace", "Great Hammer" },
-                { "Lance", "Great Spear" }, { "Glaive", "Halberd" }, { "Scythe", "Reaper" }, { "Hookclaws", "Claw" },
+                { "Lance", "Great Spear" }, { "Glaive", "Halberd" }, { "Scythe", "Reaper" }, { "Hookclaws", "Claw" }, { "Prelate's Inferno Crozier", "Colossal Weapon" },
             };
 
         /// <summary>Earlier saved values, and what they are called now.</summary>
@@ -227,7 +227,7 @@ namespace Eldenheim
         {
             { "InseparableSword", "Knight's Greatsword" }, { "Inseparable Sword", "Knight's Greatsword" }, { "Colossal Sword", "Greatsword" },
             { "Heavy Thrusting Sword", "Bloody Helice" }, { "Curved Sword", "Scimitar" }, { "Curved Greatsword", "Dismounter" }, { "Club", "Mace" },
-            { "Great Hammer", "Great Mace" }, { "Great Spear", "Lance" }, { "Halberd", "Glaive" }, { "Reaper", "Scythe" }, { "Claw", "Hookclaws" },
+            { "Great Hammer", "Great Mace" }, { "Great Spear", "Lance" }, { "Halberd", "Glaive" }, { "Reaper", "Scythe" }, { "Claw", "Hookclaws" }, { "Colossal Weapon", "Prelate's Inferno Crozier" },
         };
 
         public static ConfigEntry<bool> PerWeaponMovesets, PerWeaponSkills;
