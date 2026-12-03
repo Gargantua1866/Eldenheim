@@ -984,7 +984,7 @@ namespace Eldenheim
         }
 
         // The slow movesets land fewer blows: the colossals earn more per hit than a Valheim swing (a light
-        // 1.2x, where others' lights earn 0.4x), reapers 1.5x, the other heavy classes 1.25x (ESTIMATED).
+        // 1.2x, where others' lights earn 0.4x), the other heavy classes (reapers too) 1.3x (ESTIMATED).
         private static float SlowBonus(ItemDrop.ItemData weapon)
         {
             string menu = Settings.MenuName(Controller.MovesetClass(weapon));
@@ -992,8 +992,7 @@ namespace Eldenheim
             switch (group)
             {
                 case "Colossal Swords": case "Colossal Weapons": return 3f;
-                case "Reapers": return 1.5f;
-                case "Greataxes": case "Great Hammers": case "Great Spears": case "Halberds": case "Heavy Thrusting Swords": return 1.25f;
+                case "Greataxes": case "Great Hammers": case "Great Spears": case "Halberds": case "Reapers": case "Heavy Thrusting Swords": return 1.3f;
                 default: return 1f;
             }
         }
