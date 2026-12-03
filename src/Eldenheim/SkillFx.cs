@@ -3094,9 +3094,9 @@ namespace Eldenheim
             // As Elden Ring's: tongues of black flame licking up a twisting column (dark, drawn over the scene: fire's own glow
             // can't be black), drawn out along their way; a white fire low in it, white embers whirled up its edge, a ring of white
             // fire round its foot; smoke.
-            Flames(Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.95f), 0.5f, puffs, 0f, false), radius, 170f, tall));
-            Flames(Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.09f, 0.015f, 0.01f, 0.9f), 0.3f, puffs, 0f, false), radius, 170f, 1.1f * tall));
-            Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.5f), 1f, puffs, 0f, false), radius * 1.1f, 35f, 0.8f * tall);
+            Flames(Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.75f), 0.5f, puffs, 0f, false), radius, 170f, tall));
+            Flames(Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.09f, 0.015f, 0.01f, 0.7f), 0.3f, puffs, 0f, false), radius, 170f, 1.1f * tall));
+            Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.25f), 1f, puffs, 0f, false), radius * 1.1f, 35f, 0.8f * tall);
             ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", Color.white, 0.07f, puffs, 0f, false),
                                            radius * 0.85f, 45f, 1.3f * tall);
             ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
@@ -3110,6 +3110,7 @@ namespace Eldenheim
                 ParticleSystem.MainModule main = fire.main;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Min(0.5f, puffs * 0.8f), Mathf.Min(0.7f, puffs));
                 SkillFx.Whiten(fire.gameObject);
+                main.startColor = new Color(1f, 1f, 1f, 0.6f);
                 // Low in the column: the fire's own life climbs a third of it.
                 Column(fire, radius * 0.9f, 60f, 0.8f * tall);
                 fire.Play(true);
@@ -3167,7 +3168,7 @@ namespace Eldenheim
         {
             var r = ps.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.06f;
+            r.velocityScale = 0.035f;
             r.lengthScale = 1.3f;
         }
 
@@ -3196,14 +3197,14 @@ namespace Eldenheim
             v.orbitalX = 0f;
             v.orbitalY = 0f;
             // A tight twist.
-            v.orbitalZ = 9f;
+            v.orbitalZ = 7.5f;
             v.radial = 0f;
-            // Opaque most of the way up (faded from 15%, they showed a squat cloud), growing as they climb.
+            // Fading in gently (a quick fade-in popped) and out from two thirds up, growing as they climb.
             ParticleSystem.ColorOverLifetimeModule fade = ps.colorOverLifetime;
             fade.enabled = true;
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) });
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(1f, 0.65f), new GradientAlphaKey(0f, 1f) });
             fade.color = g;
             ParticleSystem.SizeOverLifetimeModule grow = ps.sizeOverLifetime;
             grow.enabled = true;
@@ -3212,6 +3213,9 @@ namespace Eldenheim
             e.enabled = true;
             e.rateOverTime = rate * Mathf.Max(1f, radius);
             e.rateOverDistance = 0f;
+            // (Drawn oldest first, not by distance: sorted afresh each frame as they whirled round, they swapped places and the
+            // column flickered.)
+            ps.GetComponent<ParticleSystemRenderer>().sortMode = ParticleSystemSortMode.OldestInFront;
             ps.Play();
             return ps;
         }
