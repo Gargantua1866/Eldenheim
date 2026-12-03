@@ -30,6 +30,7 @@ namespace Eldenheim
             Patch(h, AccessTools.Method(typeof(ItemElement), "SetDurability"), prefix: nameof(SetDurability));
             Patch(h, AccessTools.Method(typeof(ElementInfo), "Set",
                 new[] { typeof(RadialMenuElement), AccessTools.TypeByName("Valheim.UI.RadialMenuAnimationManager") }), postfix: nameof(CentreIcon));
+            Patch(h, AccessTools.PropertySetter(typeof(ElementInfo), "Alpha"), postfix: nameof(CentreAlpha));
         }
 
         private static void Patch(Harmony h, System.Reflection.MethodInfo method, string prefix = null, string postfix = null)
@@ -199,8 +200,21 @@ namespace Eldenheim
             UnityEngine.UI.Image icon = CentreIconOf(__instance);
             if (icon != null)
             {
-                icon.rectTransform.localScale = Vector3.one * (element is ItemElement el && el.m_data != null && Labels.ContainsKey(el.m_data) ? 2f : 1f);
+                _ownCentre = element is ItemElement el && el.m_data != null && Labels.ContainsKey(el.m_data);
+                icon.rectTransform.localScale = Vector3.one * (_ownCentre ? 2f : 1f);
+                CentreAlpha(__instance, __instance.Alpha);
             }
+        }
+
+        private static bool _ownCentre;
+
+        /// <summary>Valheim fades the centre in to 0.8, which leaves ER's dark icons see-through: ours go to full.</summary>
+        private static void CentreAlpha(ElementInfo __instance, float value)
+        {
+            Material m = __instance.IconMaterial;
+            Color c = m.color;
+            c.a = _ownCentre ? Mathf.Clamp01(value / 0.8f) : value;
+            m.color = c;
         }
 
         private static bool SetDurability(ItemElement __instance, ItemDrop.ItemData item)
