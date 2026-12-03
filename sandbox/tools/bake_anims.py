@@ -51,6 +51,8 @@ EXTRA = [
     ("a00", 4000),     # start of a fall off a ledge
     ("a00", 4060), ("a00", 4010),  # knocked off a ledge by a hit: thrown back, then tumbling
     ("a00", 17002),    # death
+    ("a00", 80920), ("a00", 80921), ("a00", 80922),  # the Rest gesture: sitting down, sat, standing up (Eldenheim's /sit)
+    ("a00", 60090),    # picking an item up (Eldenheim)
     # Style 125's heavy swings. The extractor's weapon table only covers the
     # styles the sandbox plays, and the two-handed greatsword's own heavy suits
     # the game better out of this style than out of style 25.

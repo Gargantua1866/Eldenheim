@@ -2783,6 +2783,12 @@ namespace Eldenheim
             Sim.HeavyDebounce = 1f;
             Sim.DodgeIframes = Settings.ValheimIframes.Value ? ValheimDodgeIframes * Consts.ANIM_FPS : 0f;
             Sim.DodgeRecovery = Settings.ValheimIframes.Value ? ValheimDodgeGap : 0f;
+            if (Picking)
+            {
+                // As ER: picking something up, you walk (no running, sprinting or rolling) until it's done.
+                inp.Walk = true;
+                inp.Dodge = default;
+            }
             if (_vp.IsEncumbered() || StatusSpeed() <= 0f)
             {
                 // As Valheim: encumbered (or held fast, Immobilized) there's no jumping, dodging or running.
@@ -4403,8 +4409,14 @@ namespace Eldenheim
             {
                 return;
             }
-            // Using a Forsaken power or an emote (sitting too), Valheim's own animation shows.
-            float want = Active && !Powering() && !Emoting() ? 1f : 0f;
+            // Using a Forsaken power or an emote, Valheim's own animation shows; /sit is ER's Rest gesture instead.
+            bool resting = _chooser != null && _chooser.HasRest && _vp != null && EmoteState(_vp) == "sit";
+            if (_chooser != null)
+            {
+                _chooser.Resting = resting;
+                _chooser.PickupAt = Picking ? (Time.time - _pickupStart) * Consts.ANIM_FPS : -1f;
+            }
+            float want = Active && !Powering() && (resting || !Emoting()) ? 1f : 0f;
             _weight = Mathf.MoveTowards(_weight, want, dt / 0.15f);
             _pose.Weight = _weight;
             if (!Active || _chooser == null)
@@ -4606,6 +4618,21 @@ namespace Eldenheim
         /// Valheim plays an emote (sitting too): its animator's emote state, or a looping one set. Its pose
         /// shows as a Forsaken power's does; synced, so for remote players as well.
         /// </summary>
+        private float _pickupStart = -100f;
+
+        private bool Picking => _chooser != null && (Time.time - _pickupStart) * Consts.ANIM_FPS < _chooser.PickupFrames;
+
+        /// <summary>Valheim's interact animation for an item picked up (Patches.InteractAnimation): ER's pickup.</summary>
+        public void PickedUp()
+        {
+            if (Active && Sim != null && Sim.State == StateKind.Ground)
+            {
+                _pickupStart = Time.time;
+            }
+        }
+
+        private static readonly AccessTools.FieldRef<VPlayer, string> EmoteState = AccessTools.FieldRefAccess<VPlayer, string>("m_emoteState");
+
         private bool Emoting() => _vp != null && _animator != null && _animator.isInitialized && _vp.InEmote();
 
         public void FadeOutPose(float dt)

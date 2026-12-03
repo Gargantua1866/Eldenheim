@@ -28,6 +28,8 @@ namespace Eldenheim.Anim
         private const string THROWN_START = "a000_004060", THROWN_LOOP = "a000_004010";
         private const float THROWN_START_FRAMES = 55f;
         private const string DEATH = "a000_017002";
+        // ER's Rest gesture, for Valheim's /sit emote: sitting down, sat (looped), standing up.
+        private const string REST_START = "a000_080920", REST_LOOP = "a000_080921", REST_END = "a000_080922";
         private const float LAYER_BLEND = 0.12f;
 
         private static readonly string[] Fingers =
@@ -51,6 +53,17 @@ namespace Eldenheim.Anim
 
         /// <summary>The next clip shows at once, not faded in (Raptor of the Mists left in the air: its body moved up as its pose's raised hips went).</summary>
         public bool SnapNext;
+
+        /// <summary>Sat by /sit: the Rest gesture plays (its standing up after, while still).</summary>
+        public bool Resting;
+        public bool HasRest => _clips.Get(REST_START) != null && _clips.Get(REST_LOOP) != null;
+        private float _restT = -1f, _restEnd = -1f;
+
+        private const string PICKUP = "a000_060090";
+        /// <summary>Frames into ER's pickup (-1: none): the whole body standing still, the arms only on the move.</summary>
+        public float PickupAt = -1f;
+        public float PickupFrames => _clips.Get(PICKUP) is Clip c ? c.Frames - 1 : 0f;
+        private float _pickupArms, _pickupLast;
         private float _phase, _guard, _carry, _swap;
         private string _rest;
         private float _restFrame;
@@ -157,6 +170,47 @@ namespace Eldenheim.Anim
         }
 
         /// <summary>rig.rs playing(): the clip, frame and looping the state shows.</summary>
+        private bool RestClip(SimPlayer p, float dt, out string name, out float frame, out bool looped)
+        {
+            name = null;
+            frame = 0f;
+            looped = false;
+            if (Resting)
+            {
+                _restEnd = -1f;
+                _restT = Mathf.Max(_restT, 0f) + Consts.ANIM_FPS * dt;
+                float start = _clips.Get(REST_START).Frames - 1;
+                if (_restT < start)
+                {
+                    (name, frame) = (REST_START, _restT);
+                }
+                else
+                {
+                    (name, frame, looped) = (REST_LOOP, _restT - start, true);
+                }
+                return true;
+            }
+            if (_restT >= 0f)
+            {
+                _restT = -1f;
+                _restEnd = 0f;
+            }
+            if (_restEnd < 0f)
+            {
+                return false;
+            }
+            _restEnd += Consts.ANIM_FPS * dt;
+            Clip end = _clips.Get(REST_END);
+            // Moving off (or anything else) cuts the standing up short.
+            if (end == null || _restEnd >= end.Frames - 1 || p.State != StateKind.Ground || p.Speed >= 0.05f)
+            {
+                _restEnd = -1f;
+                return false;
+            }
+            (name, frame) = (REST_END, _restEnd);
+            return true;
+        }
+
         private void Playing(SimPlayer p, float time, float dt, float ahead, out string name, out float frame, out bool looped)
         {
             looped = false;
@@ -164,6 +218,15 @@ namespace Eldenheim.Anim
             {
                 name = attack.Def.Source;
                 frame = attack.F + ahead * attack.Def.SpeedAt(attack.F);
+                return;
+            }
+            if (RestClip(p, dt, out name, out frame, out looped))
+            {
+                return;
+            }
+            if (PickupAt >= 0f && p.State == StateKind.Ground && p.Speed < 0.05f)
+            {
+                (name, frame) = (PICKUP, PickupAt);
                 return;
             }
             int stance = Stance(p);
@@ -436,6 +499,10 @@ namespace Eldenheim.Anim
                 }
                 LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase);
             }
+            bool pickupArms = PickupAt >= 0f && p.State == StateKind.Ground && Clip != PICKUP;
+            _pickupArms = Mathf.Clamp01(_pickupArms + (pickupArms ? step : -step));
+            _pickupLast = PickupAt >= 0f ? PickupAt : _pickupLast;
+            Overlay(PICKUP, _pickupLast, time, _leftArm, _rightArm, _pickupArms);
             if (p.SwapState is Swap swap)
             {
                 SwapDef def = ErData.Swap(swap.Kind);

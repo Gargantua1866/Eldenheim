@@ -50,6 +50,8 @@ namespace Eldenheim
             Try(h, typeof(Player), nameof(Player.AddAdrenaline), prefix: nameof(AdrenalineBefore), postfix: nameof(AdrenalineAfter));
             Try(h, typeof(Character), "UpdateGroundContact", prefix: nameof(GroundContact));
             Try(h, typeof(Character), nameof(Character.CustomFixedUpdate), postfix: nameof(LaunchStep));
+            Try(h, typeof(Player), "HandleRadialInput", prefix: nameof(RadialInput));
+            Try(h, typeof(Humanoid), "DoInteractAnimation", postfix: nameof(InteractAnimation));
             try
             {
                 h.Patch(AccessTools.Method(typeof(Player), "UpdateStats", new[] { typeof(float) }),
@@ -60,6 +62,38 @@ namespace Eldenheim
             {
                 Plugin.Report("patch: Player.UpdateStats failed: " + e.Message);
             }
+        }
+
+        /// <summary>Picking an item (or a berry, a mushroom...) off the ground: ER's pickup plays instead of Valheim's interact.</summary>
+        private static void InteractAnimation(Humanoid __instance, GameObject obj)
+        {
+            if (__instance == Player.m_localPlayer && obj != null && (obj.GetComponent<ItemDrop>() != null || obj.GetComponentInParent<Pickable>() != null))
+            {
+                Controller.Local?.PickedUp();
+            }
+        }
+
+        // How long the radial wheel's gamepad button has been held, kept through its release frame.
+        private static float _radialHeld;
+
+        /// <summary>
+        /// Valheim sits on the gamepad sit button's release. With the radial wheel moved onto that button
+        /// (Bindings.MoveValheimButtons: D-pad down), a hold that opened the wheel must not also sit when
+        /// it lets go (the wheel may already be closed on that frame); a tap still sits.
+        /// </summary>
+        private static bool RadialInput()
+        {
+            if (ZInput.GetButton("JoyRadial"))
+            {
+                _radialHeld = ZInput.GetButtonPressedTimer("JoyRadial");
+                return true;
+            }
+            bool held = _radialHeld > 0.33f;
+            if (!ZInput.GetButtonUp("JoyRadial"))
+            {
+                _radialHeld = 0f;
+            }
+            return !(held && ZInput.GetButtonUp("JoySit"));
         }
 
         // Inside Player.UpdateStats, whose regeneration stops for InAttack().
