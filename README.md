@@ -145,7 +145,7 @@ backstep's attack. Milady's unique attack chain is included.
     Throw, Flame of the Redmanes, Ice Spear, Hoarfrost Stomp, Thunderbolt,
     Savage Claws, Weed Cutter (swinging on as long as you press, the
     Rakshasa class's own), Blinkbolt, Lightning Ram (a boar's bleat, then
-    rolls forward clad in lightning for as long as you hold the button,
+    rolls forward, the body clad in lightning, for as long as you hold the button,
     without the weapon's swing sounds);
   - heavy attack for the follow-up: Flaming Strike, Flame Skewer, Raging Beast,
     Dynastic Sickleplay (heavy twice; the Reaper class's own), Blinkbolt:

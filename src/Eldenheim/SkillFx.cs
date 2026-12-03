@@ -259,6 +259,8 @@ namespace Eldenheim
                 }
             }
             Smoke(bracing);
+            // Lightning Ram: the body clad in the lightning coat, not the weapon.
+            BodyCoat(full && skill == "Lightning Ram");
             float glow = GlowStrength(p, skill, full, fresh, boost);
             // Fire and lightning wear Dyrnwyn's flames and Himminafl's sparks (CoatFx); the others glow in their colour.
             // The coat is the coated item's: on whichever blade holds it (both hands' for a pair).
@@ -269,7 +271,7 @@ namespace Eldenheim
             bool charged = full && skill != null && skill.StartsWith("Blinkbolt:") && p.Act.Id.Kind == AttackKind.Skill2;
             // (Black Flame Tornado's once the weapon spins, its 33rd frame; its quick finish from its start.)
             bool blackFlame = full && skill == "Black Flame Tornado" && (p.Act.Id.Kind != AttackKind.Skill1 || f >= BlackFlameFrom);
-            if ((full && (skill == "Thunderbolt" || skill == "Lightning Ram") || blackFlame || charged) && right?.Item != null)
+            if ((full && skill == "Thunderbolt" || blackFlame || charged) && right?.Item != null)
             {
                 coat = skill == "Black Flame Tornado" ? Combat.Element.BlackFire : Combat.Element.Lightning;
                 coatItem = right.Item;
@@ -452,6 +454,7 @@ namespace Eldenheim
             _copyTrailed = false;
             _coatRight.Clear();
             _coatLeft.Clear();
+            BodyCoat(false);
         }
 
         /// <summary>The left hand's copy's blade: the right's, as it sits on the copy (both made from the item's attach).</summary>
@@ -1257,7 +1260,7 @@ namespace Eldenheim
             /// Shows (or ends) the coat on the blade's weapon (or, anchor given, on that: a pair's left hand, its half not an
             /// instance of its own); true while one is worn.
             /// </summary>
-            public bool Show(Combat.Element coat, Combat.Blade b, Transform anchor = null)
+            public bool Show(Combat.Element coat, Combat.Blade b, Transform anchor = null, float width = 0.04f, bool lit = true)
             {
                 bool wanted = coat != Combat.Element.None && b != null && b.Valid && (anchor != null || b.Instance != null);
                 Transform item = wanted ? anchor ?? b.Instance.transform : null;
@@ -1297,6 +1300,10 @@ namespace Eldenheim
                         : new string[0];
                     foreach (string path in parts)
                     {
+                        if (!lit && path.EndsWith("Point light"))
+                        {
+                            continue;
+                        }
                         Transform part = source != null ? source.transform.Find(path) : null;
                         if (part != null)
                         {
@@ -1376,7 +1383,7 @@ namespace Eldenheim
                                     {
                                         ParticleSystem.ShapeModule shape = ps.shape;
                                         shape.shapeType = ParticleSystemShapeType.Box;
-                                        shape.scale = new Vector3(0.04f, 0.04f, 1f);
+                                        shape.scale = new Vector3(width, width, 1f);
                                     }
                                 }
                                 foreach (Light light in copy.GetComponentsInChildren<Light>(true))
@@ -1814,6 +1821,44 @@ namespace Eldenheim
             }
         }
 
+        // --- Lightning Ram: the weapon's lightning coat worn on the body, a coat per limb -----------
+
+        private static readonly string[][] CoatLimbs = { new[] { "Hips", "Head" }, new[] { "LeftArm", "LeftForeArm" },
+            new[] { "LeftForeArm", "LeftHand" }, new[] { "RightArm", "RightForeArm" }, new[] { "RightForeArm", "RightHand" },
+            new[] { "LeftUpLeg", "LeftLeg" }, new[] { "LeftLeg", "LeftFoot" }, new[] { "RightUpLeg", "RightLeg" }, new[] { "RightLeg", "RightFoot" } };
+        private List<(Transform from, Transform to, Combat.Blade blade, CoatLook look)> _bodyCoat;
+
+        private void BodyCoat(bool on)
+        {
+            if (_bodyCoat == null && !on)
+            {
+                return;
+            }
+            if (_bodyCoat == null)
+            {
+                _bodyCoat = new List<(Transform, Transform, Combat.Blade, CoatLook)>();
+                Transform[] all = (_visual != null ? _visual.transform : _body).GetComponentsInChildren<Transform>(true);
+                foreach (string[] limb in CoatLimbs)
+                {
+                    Transform from = all.FirstOrDefault(x => x.name == limb[0]), to = all.FirstOrDefault(x => x.name == limb[1]);
+                    if (from != null && to != null)
+                    {
+                        _bodyCoat.Add((from, to, new Combat.Blade(), new CoatLook()));
+                    }
+                }
+            }
+            foreach (var (from, to, blade, look) in _bodyCoat)
+            {
+                if (from == null || to == null)
+                {
+                    continue;
+                }
+                blade.Move(from.position, to.position);
+                // Over the skin, not inside the limb; one light for the whole body (the torso's).
+                look.Show(on ? Combat.Element.Lightning : Combat.Element.None, blade, from, width: 0.14f, lit: look == _bodyCoat[0].look);
+            }
+        }
+
         // --- Determination, Royal Knight's Resolve: the weapon glows white till the boost goes -----
 
         private float _glowUntil;
@@ -2228,6 +2273,7 @@ namespace Eldenheim
             }
             _coatRight.Clear();
             _coatLeft.Clear();
+            BodyCoat(false);
         }
     }
 
