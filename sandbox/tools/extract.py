@@ -230,6 +230,8 @@ SKILL_ROWS = [
     ("Blinkbolt", 4130, "chain"),
     ("Blinkbolt: Twinaxe", 5130, "chain"),
     ("Blinkbolt: Long-hafted Axe", 5140, "chain"),
+    # A bleat and a roll forward (40000), then rolls (40010), on while held (Eldenheim).
+    ("Lightning Ram", 504, "chain"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}

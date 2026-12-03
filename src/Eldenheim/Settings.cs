@@ -72,7 +72,7 @@ namespace Eldenheim
             "Flaming Strike", "Lightning Slash", "Poisonous Mist", "Chilling Mist", "Bloody Slash",
             "Raptor of the Mists", "Piercing Throw", "Scattershot Throw", "Flame of the Redmanes", "Black Flame Tornado", "Ice Spear",
             "Hoarfrost Stomp", "Thunderbolt", "Raging Beast", "Savage Claws", "Flame Skewer", "Flame Spear",
-            "Weed Cutter", "Dynastic Sickleplay", "Blinkbolt", "Blinkbolt: Twinaxe", "Blinkbolt: Long-hafted Axe",
+            "Weed Cutter", "Dynastic Sickleplay", "Blinkbolt", "Blinkbolt: Twinaxe", "Blinkbolt: Long-hafted Axe", "Lightning Ram",
         };
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =

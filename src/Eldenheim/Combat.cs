@@ -1747,7 +1747,8 @@ namespace Eldenheim
                 case "Thunderbolt":
                 case "Blinkbolt":
                 case "Blinkbolt: Twinaxe":
-                case "Blinkbolt: Long-hafted Axe": return Element.Lightning;
+                case "Blinkbolt: Long-hafted Axe":
+                case "Lightning Ram": return Element.Lightning;
                 default: return Element.None;
             }
         }
@@ -2465,9 +2466,9 @@ namespace Eldenheim
                 // Not before the charge is kept: let go earlier, it becomes the uncharged heavy, with its own sounds.
                 float earliest = charged && act.Def().HasCharge ? act.Def().ChargeTo : 0f;
                 Hit[] own = !air && acting && act.IsAttack ? act.Def().Hits : null;
-                // No swing of the weapon's own: Storm Stomp's (a gust), Ground Slam's (a quake).
+                // No swing of the weapon's own: Storm Stomp's (a gust), Ground Slam's (a quake), Lightning Ram's (a roll).
                 string own_skill = own != null && act.Skill >= 0 ? ErData.Skills[act.Skill].Name : null;
-                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam";
+                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Lightning Ram";
                 for (int i = 0; i < opens.Length; i++)
                 {
                     if (stomp || own != null && i < own.Length && own[i].Throw == 3)

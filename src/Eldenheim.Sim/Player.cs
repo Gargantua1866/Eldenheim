@@ -779,7 +779,8 @@ namespace Eldenheim.Sim
                     // (Paired: the light button's power-stance attacks, except a skill's light follow-up: Wild Strikes', a stance's.)
                     Buffer = PairedOnLight && Paired() && !SkillTakesLight() ? Req.Left : Req.Light;
                 }
-                if (inp.Skill.Pressed && !inAir && Skill >= 0)
+                // Lightning Ram rolls on while the button is held.
+                if ((inp.Skill.Pressed || inp.Skill.Held && Rolling()) && !inAir && Skill >= 0)
                 {
                     Buffer = Req.Skill;
                 }
@@ -1957,6 +1958,11 @@ namespace Eldenheim.Sim
             {
                 return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
             }
+            // Lightning Ram rolls on: its second part again.
+            if (part == 2 && ErData.Skills[Skill].Name == "Lightning Ram")
+            {
+                return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
+            }
             // Weed Cutter goes on swinging, its second and third swings in turn.
             if (part == 3 && HasSkill(AttackKind.Skill2) && ErData.Skills[Skill].Name == "Weed Cutter")
             {
@@ -1964,6 +1970,10 @@ namespace Eldenheim.Sim
             }
             return SkillStart();
         }
+
+        /// <summary>In Lightning Ram's rolls (Eldenheim: held, it rolls on).</summary>
+        private bool Rolling() =>
+            State == StateKind.Act && Act.Id.Skill == Skill && Skill >= 0 && ErData.Skills[Skill].Name == "Lightning Ram";
 
         /// <summary>Eldenheim: plays the skill's follow-up (its weaker copy without the FP) at once: Raptor of the Mists' escape.</summary>
         public bool Escape()

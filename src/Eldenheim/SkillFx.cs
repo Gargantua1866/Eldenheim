@@ -269,7 +269,7 @@ namespace Eldenheim
             bool charged = full && skill != null && skill.StartsWith("Blinkbolt:") && p.Act.Id.Kind == AttackKind.Skill2;
             // (Black Flame Tornado's once the weapon spins, its 33rd frame; its quick finish from its start.)
             bool blackFlame = full && skill == "Black Flame Tornado" && (p.Act.Id.Kind != AttackKind.Skill1 || f >= BlackFlameFrom);
-            if ((full && skill == "Thunderbolt" || blackFlame || charged) && right?.Item != null)
+            if ((full && (skill == "Thunderbolt" || skill == "Lightning Ram") || blackFlame || charged) && right?.Item != null)
             {
                 coat = skill == "Black Flame Tornado" ? Combat.Element.BlackFire : Combat.Element.Lightning;
                 coatItem = right.Item;
@@ -1064,6 +1064,10 @@ namespace Eldenheim
                     break;
                 case "Giant Hunt":
                     Sound(at, 2f, "sfx_frozenking_attackmelee_double_whoosh_lead", "sfx_battleaxe_swing_wosh");
+                    break;
+                // Lightning Ram's bleat: a boar's (Valheim has no ram), as its first roll begins.
+                case "Lightning Ram" when id.Kind == AttackKind.Skill1:
+                    Sound(at, 2f, "sfx_boar_alerted", "sfx_boar_idle");
                     break;
                 // The stomp's own Elden Ring sounds (its brace's among them).
                 case "Stamp" when id.Kind == AttackKind.Skill1:
