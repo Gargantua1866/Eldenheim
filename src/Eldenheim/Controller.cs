@@ -50,6 +50,9 @@ namespace Eldenheim
         private float _weight;
         private ItemDrop.ItemData _lastRight, _lastLeft;
         private Grip _lastGrip;
+        // The grip last chosen for these hands: a portal, a chair or a redraw keeps it instead of the default.
+        private ItemDrop.ItemData _chosenRight, _chosenLeft;
+        private Grip _chosenGrip;
         private GameObject _lastRightInstance, _lastLeftInstance;
         private Vector3 _bladeRight, _bladeLeft;
         private Vector2 _rangeRight, _rangeLeft;
@@ -641,6 +644,10 @@ namespace Eldenheim
             if (!Map(right, left, out int weapon, out int leftHand, out Grip grip))
             {
                 return;
+            }
+            if ((right != null || left != null) && right == _chosenRight && left == _chosenLeft)
+            {
+                grip = _chosenGrip;
             }
             bool animate = !force && !settingChanged && !_syncInstantly && Sim.State != StateKind.Dead
                            && (weapon != Sim.Weapon || leftHand != Sim.Left || grip != Sim.Grip);
@@ -2740,6 +2747,10 @@ namespace Eldenheim
             TrackBlades();
             Locking(inp);
             FinishSwap();
+            if (!_swapping && !Sim.SwapState.HasValue && !_skillFromLeft && Right == _lastRight && Left == _lastLeft)
+            {
+                (_chosenRight, _chosenLeft, _chosenGrip) = (Right, Left, Sim.Grip);
+            }
             if (Hands.IsPair(Right))
             {
                 // Paired weapons are one item for both hands: always held as the pair.
