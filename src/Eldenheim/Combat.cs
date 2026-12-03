@@ -980,7 +980,21 @@ namespace Eldenheim
             // Fists (knuckles, claws, bare hands) strike in quick flurries of small windows that split it: twice
             // as much for them (ESTIMATED).
             float fists = weapon.m_shared.m_skillType == Skills.SkillType.Unarmed ? FistAdrenaline : 1f;
-            vp.AddAdrenaline(Mathf.Round(most * share * fists * 10f) / 10f * _adrenalineMult * _share);
+            vp.AddAdrenaline(Mathf.Round(most * share * fists * SlowBonus(weapon) * 10f) / 10f * _adrenalineMult * _share);
+        }
+
+        // The slow movesets land fewer blows: the colossals earn more per hit than a Valheim swing (a light
+        // 1.2x, where others' lights earn 0.4x), the other heavy classes a little more than the rest (ESTIMATED).
+        private static float SlowBonus(ItemDrop.ItemData weapon)
+        {
+            string menu = Settings.MenuName(Controller.MovesetClass(weapon));
+            string group = Settings.ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menu))?[0];
+            switch (group)
+            {
+                case "Colossal Swords": case "Colossal Weapons": return 3f;
+                case "Greataxes": case "Great Hammers": case "Great Spears": case "Halberds": case "Reapers": case "Heavy Thrusting Swords": return 1.25f;
+                default: return 1f;
+            }
         }
 
         /// <summary>
