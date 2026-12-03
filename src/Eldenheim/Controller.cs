@@ -2791,6 +2791,11 @@ namespace Eldenheim
                 inp.Walk = true;
                 inp.Dodge = default;
             }
+            if (inp.Tilt() >= Consts.STICK_DEADZONE)
+            {
+                // Moving off a fire: Eldenheim's walk again (Valheim's interact pose would slide along with no steps).
+                _feedStart = -100f;
+            }
             if (_vp.IsEncumbered() || StatusSpeed() <= 0f)
             {
                 // As Valheim: encumbered (or held fast, Immobilized) there's no jumping, dodging or running.
@@ -4616,13 +4621,15 @@ namespace Eldenheim
             && (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == GuardianPowerState
                 || _animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).shortNameHash == GuardianPowerState);
 
-        // Valheim's interact animation in seconds (measured in game): how long picking up keeps you to a walk.
+        // Valheim's interact animation in seconds (measured in game): how long feeding a fire shows it.
         private const float VanillaInteract = 1.93f;
         // ER's pickup plays this much faster than ER's own.
         private const float PickupSpeed = 1.33f;
         private float _pickupStart = -100f, _feedStart = -100f;
 
-        private bool Picking => Time.time - _pickupStart < VanillaInteract;
+        // How long Valheim's pickup keeps you to a walk (its "minoraction" tag on animator layer 1, measured in game).
+        private const float VanillaPickupWalk = 0.56f;
+        private bool Picking => Time.time - _pickupStart < VanillaPickupWalk;
 
         private float PickupFrame => (Time.time - _pickupStart) * Consts.ANIM_FPS * PickupSpeed;
 

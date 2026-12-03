@@ -49,7 +49,7 @@ namespace Eldenheim
                 return "-";
             }
             AnimatorStateInfo st = an.GetCurrentAnimatorStateInfo(0);
-            return $"{st.shortNameHash} {st.normalizedTime * st.length:0.00}/{st.length:0.00}";
+            return $"{st.shortNameHash} {st.normalizedTime * st.length:0.00}/{st.length:0.00} minor {Player.m_localPlayer.InMinorActionSlowdown()}";
         }
         internal static Vector3? VDrive;
         internal static bool VDriveRun;
