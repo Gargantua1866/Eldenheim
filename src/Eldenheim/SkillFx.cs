@@ -1260,7 +1260,7 @@ namespace Eldenheim
             /// Shows (or ends) the coat on the blade's weapon (or, anchor given, on that: a pair's left hand, its half not an
             /// instance of its own); true while one is worn.
             /// </summary>
-            public bool Show(Combat.Element coat, Combat.Blade b, Transform anchor = null, float width = 0.04f, bool lit = true)
+            public bool Show(Combat.Element coat, Combat.Blade b, Transform anchor = null, float width = 0.04f, bool body = false)
             {
                 bool wanted = coat != Combat.Element.None && b != null && b.Valid && (anchor != null || b.Instance != null);
                 Transform item = wanted ? anchor ?? b.Instance.transform : null;
@@ -1284,7 +1284,8 @@ namespace Eldenheim
                     // (Frost: Frostner's mist alone, no blue glow.)
                     // (Poison: Jotun Bane's drips and glow alone, no green glow.)
                     float glowAt = coat == Combat.Element.Lightning ? 0.5f : 1f;
-                    _glow = coat == Combat.Element.Frost || coat == Combat.Element.Poison ? null
+                    // (On the body: no glow, the sparks alone.)
+                    _glow = body || coat == Combat.Element.Frost || coat == Combat.Element.Poison ? null
                         : Glow(item, Combat.ElementColour(coat), anchor != null ? _fx.transform : null, glowAt)
                           ?? Glow(item, Combat.ElementColour(coat), _fx.transform, glowAt);
                     string from = coat == Combat.Element.Fire || coat == Combat.Element.BlackFire ? "SwordDyrnwyn"
@@ -1300,7 +1301,7 @@ namespace Eldenheim
                         : new string[0];
                     foreach (string path in parts)
                     {
-                        if (!lit && path.EndsWith("Point light"))
+                        if (body && path.EndsWith("Point light"))
                         {
                             continue;
                         }
@@ -1364,12 +1365,13 @@ namespace Eldenheim
                                 foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
                                 {
                                     ParticleSystem.EmissionModule e = ps.emission;
-                                    e.rateOverTimeMultiplier = Mathf.Max(e.rateOverTimeMultiplier * 12f, ps.name == "Sparcs" ? 45f : 14f);
+                                    // (On the body: half as thick, nine limbs at once.)
+                                    e.rateOverTimeMultiplier = Mathf.Max(e.rateOverTimeMultiplier * 12f, ps.name == "Sparcs" ? 45f : 14f) * (body ? 0.5f : 1f);
                                     var bursts = new ParticleSystem.Burst[e.burstCount];
                                     e.GetBursts(bursts);
                                     for (int k = 0; k < bursts.Length; k++)
                                     {
-                                        bursts[k].count = new ParticleSystem.MinMaxCurve(bursts[k].count.constantMax * 6f);
+                                        bursts[k].count = new ParticleSystem.MinMaxCurve(bursts[k].count.constantMax * (body ? 3f : 6f));
                                     }
                                     e.SetBursts(bursts);
                                     ParticleSystem.MainModule m = ps.main;
@@ -1854,8 +1856,8 @@ namespace Eldenheim
                     continue;
                 }
                 blade.Move(from.position, to.position);
-                // Over the skin, not inside the limb; one light for the whole body (the torso's).
-                look.Show(on ? Combat.Element.Lightning : Combat.Element.None, blade, from, width: 0.14f, lit: look == _bodyCoat[0].look);
+                // Over the skin, not inside the limb.
+                look.Show(on ? Combat.Element.Lightning : Combat.Element.None, blade, from, width: 0.14f, body: true);
             }
         }
 
