@@ -39,6 +39,18 @@ namespace Eldenheim
         private static string _framesLabel;
         private static int _peakParticles, _gcFrom;
         internal static bool Tracing => _ytrace != null;
+
+        // Valheim's animator, base layer: the state's hash, time into it and length (s), for traces.
+        private static string VState()
+        {
+            Animator an = Player.m_localPlayer?.GetComponentInChildren<Animator>();
+            if (an == null || !an.isInitialized)
+            {
+                return "-";
+            }
+            AnimatorStateInfo st = an.GetCurrentAnimatorStateInfo(0);
+            return $"{st.shortNameHash} {st.normalizedTime * st.length:0.00}/{st.length:0.00}";
+        }
         internal static Vector3? VDrive;
         internal static bool VDriveRun;
         internal static bool VDodge;
@@ -184,7 +196,7 @@ namespace Eldenheim
             if (_ytrace != null && Player.m_localPlayer != null && (Controller.Local?.Active ?? false) && Controller.Local.Sim is Eldenheim.Sim.Player sp)
             {
                 Vector3 b = Player.m_localPlayer.transform.position;
-                _ytrace.Add($"{Time.time:0.000} body {b.x:0.00},{b.y:0.000},{b.z:0.00} sim y {sp.Pos.Y:0.000} simx {sp.Pos.X:0.000} {sp.State} {(sp.State == Eldenheim.Sim.StateKind.Act ? sp.Act.Id.ToString() : "")} speed {sp.Speed:0.0} slip {Controller.Local.Level?.Slippage:0.00} n.y {Controller.Local.Level?.GroundNormal.y:0.00} miss {Controller.Local.LastMiss.x:0.000},{Controller.Local.LastMiss.y:0.000},{Controller.Local.LastMiss.z:0.000} hips {Controller.Local.HipsY:0.000} drawn {Controller.Local.DrawnHipsY:0.000} aim {sp.AimPitch * Mathf.Rad2Deg:0} shown {Controller.Local.AimShown * Mathf.Rad2Deg:0.00} chest {Controller.Local.ChestPitch:0.00} yaw {sp.Yaw * Mathf.Rad2Deg:0} cam {GameCamera.instance?.transform.eulerAngles.y:0} look {Quaternion.LookRotation(Player.m_localPlayer.GetLookDir()).eulerAngles.y:0} radial {Hud.InRadial()} head {Controller.Local.HeadDebug} clip {Controller.Local.ShownClip} {Controller.Local.FeetDebug} {Controller.Local.HandDebug}");
+                _ytrace.Add($"{Time.time:0.000} body {b.x:0.00},{b.y:0.000},{b.z:0.00} sim y {sp.Pos.Y:0.000} simx {sp.Pos.X:0.000} {sp.State} {(sp.State == Eldenheim.Sim.StateKind.Act ? sp.Act.Id.ToString() : "")} speed {sp.Speed:0.0} slip {Controller.Local.Level?.Slippage:0.00} n.y {Controller.Local.Level?.GroundNormal.y:0.00} miss {Controller.Local.LastMiss.x:0.000},{Controller.Local.LastMiss.y:0.000},{Controller.Local.LastMiss.z:0.000} hips {Controller.Local.HipsY:0.000} drawn {Controller.Local.DrawnHipsY:0.000} aim {sp.AimPitch * Mathf.Rad2Deg:0} shown {Controller.Local.AimShown * Mathf.Rad2Deg:0.00} chest {Controller.Local.ChestPitch:0.00} yaw {sp.Yaw * Mathf.Rad2Deg:0} cam {GameCamera.instance?.transform.eulerAngles.y:0} look {Quaternion.LookRotation(Player.m_localPlayer.GetLookDir()).eulerAngles.y:0} radial {Hud.InRadial()} head {Controller.Local.HeadDebug} clip {Controller.Local.ShownClip} {Controller.Local.FeetDebug} {Controller.Local.HandDebug} rot {Player.m_localPlayer.transform.eulerAngles.y:0.0} weight {Controller.Local.PoseWeight:0.00} vstate {VState()}");
             }
             if (_smooth != null && Player.m_localPlayer != null && Time.deltaTime > 0f)
             {
@@ -839,6 +851,19 @@ namespace Eldenheim
                     }
                     Plugin.Report($"near: guard held? sim guarding {c.Sim?.Guarding} up {c.Sim?.GuardUp()} t {c.Sim?.GuardT} forced {(Bindings.Forced.TryGetValue("Guard", out bool g) && g)}");
                     break;
+                case "interact":
+                {
+                    // interact NAME: Use on the nearest interactable whose name has NAME (a dropped item, a fire, a smelter's switch...).
+                    Interactable best = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).OfType<Interactable>()
+                        .Where(i => ((MonoBehaviour)i).name.IndexOf(a[1], System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        .OrderBy(i => Vector3.Distance(((MonoBehaviour)i).transform.position, vp.transform.position)).FirstOrDefault();
+                    if (best != null)
+                    {
+                        Traverse.Create(vp).Method("Interact", new[] { typeof(GameObject), typeof(bool), typeof(bool) }).GetValue(((MonoBehaviour)best).gameObject, false, false);
+                    }
+                    Plugin.Report($"interact: {a[1]} {(best == null ? "none" : ((MonoBehaviour)best).name + " at " + ((MonoBehaviour)best).transform.position.ToString("F1"))}");
+                    break;
+                }
                 case "spawn":
                 {
                     // spawn PREFAB DISTANCE: a creature (or anything) ahead of the player.

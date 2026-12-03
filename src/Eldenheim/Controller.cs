@@ -2491,6 +2491,7 @@ namespace Eldenheim
         internal float DrawnHipsY => _retarget?.Hips != null ? _retarget.Hips.position.y : 0f;
         internal float AimShown => _chooser?.AimShown ?? 0f;
         internal string ShownClip => _chooser?.Clip;
+        internal float PoseWeight => _weight;
         internal string FeetDebug => _retarget == null ? "" : $"sink {_retarget.LastSink:0.000} feet {_retarget.FootLift[0]:0.000} {_retarget.FootLift[1]:0.000}";
         /// <summary>Test harness: the chest's pitch against the body (degrees, up positive).</summary>
         internal float ChestPitch;
@@ -4410,14 +4411,14 @@ namespace Eldenheim
             {
                 return;
             }
-            // Using a Forsaken power or an emote, Valheim's own animation shows; /sit is ER's Rest gesture instead.
+            // Using a Forsaken power, an emote or feeding a fire, Valheim's own animation shows; /sit is ER's Rest gesture instead.
             bool resting = _chooser != null && _chooser.HasRest && _vp != null && EmoteState(_vp) == "sit";
             if (_chooser != null)
             {
                 _chooser.Resting = resting;
-                _chooser.PickupAt = Picking ? (Time.time - _pickupStart) * Consts.ANIM_FPS : -1f;
+                _chooser.PickupAt = PickupFrame < _chooser.PickupFrames ? PickupFrame : -1f;
             }
-            float want = Active && !Powering() && (resting || !Emoting()) ? 1f : 0f;
+            float want = Active && !Powering() && !Feeding() && (resting || !Emoting()) ? 1f : 0f;
             _weight = Mathf.MoveTowards(_weight, want, dt / 0.15f);
             _pose.Weight = _weight;
             if (!Active || _chooser == null)
@@ -4615,13 +4616,15 @@ namespace Eldenheim
             && (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == GuardianPowerState
                 || _animator.IsInTransition(0) && _animator.GetNextAnimatorStateInfo(0).shortNameHash == GuardianPowerState);
 
-        /// <summary>
-        /// Valheim plays an emote (sitting too): its animator's emote state, or a looping one set. Its pose
-        /// shows as a Forsaken power's does; synced, so for remote players as well.
-        /// </summary>
-        private float _pickupStart = -100f;
+        // Valheim's interact animation in seconds (measured in game): how long picking up keeps you to a walk.
+        private const float VanillaInteract = 1.93f;
+        // ER's pickup plays this much faster than ER's own.
+        private const float PickupSpeed = 1.33f;
+        private float _pickupStart = -100f, _feedStart = -100f;
 
-        private bool Picking => _chooser != null && (Time.time - _pickupStart) * Consts.ANIM_FPS < _chooser.PickupFrames;
+        private bool Picking => Time.time - _pickupStart < VanillaInteract;
+
+        private float PickupFrame => (Time.time - _pickupStart) * Consts.ANIM_FPS * PickupSpeed;
 
         /// <summary>Valheim's interact animation for an item picked up (Patches.InteractAnimation): ER's pickup.</summary>
         public void PickedUp()
@@ -4632,8 +4635,23 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>Fuel, ore or food put in a fire, kiln, smelter or cooking station: Valheim's own interact animation shows.</summary>
+        public void Fed(float yaw)
+        {
+            _feedStart = Time.time;
+            // Facing it, as Valheim turned the body.
+            Sim.Yaw = Space.YawToSim(yaw);
+            _yawFrom = _yawTo = yaw;
+        }
+
+        private bool Feeding() => Time.time - _feedStart < VanillaInteract;
+
         private static readonly AccessTools.FieldRef<VPlayer, string> EmoteState = AccessTools.FieldRefAccess<VPlayer, string>("m_emoteState");
 
+        /// <summary>
+        /// Valheim plays an emote (sitting too): its animator's emote state, or a looping one set. Its pose
+        /// shows as a Forsaken power's does; synced, so for remote players as well.
+        /// </summary>
         private bool Emoting() => _vp != null && _animator != null && _animator.isInitialized && _vp.InEmote();
 
         public void FadeOutPose(float dt)

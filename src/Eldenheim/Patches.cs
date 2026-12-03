@@ -51,7 +51,7 @@ namespace Eldenheim
             Try(h, typeof(Character), "UpdateGroundContact", prefix: nameof(GroundContact));
             Try(h, typeof(Character), nameof(Character.CustomFixedUpdate), postfix: nameof(LaunchStep));
             Try(h, typeof(Player), "HandleRadialInput", prefix: nameof(RadialInput));
-            Try(h, typeof(Humanoid), "DoInteractAnimation", postfix: nameof(InteractAnimation));
+            Try(h, typeof(Humanoid), "DoInteractAnimation", prefix: nameof(InteractTurn), postfix: nameof(InteractAnimation));
             try
             {
                 h.Patch(AccessTools.Method(typeof(Player), "UpdateStats", new[] { typeof(float) }),
@@ -64,12 +64,29 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Picking an item (or a berry, a mushroom...) off the ground: ER's pickup plays instead of Valheim's interact.</summary>
-        private static void InteractAnimation(Humanoid __instance, GameObject obj)
+        private static void InteractTurn(Humanoid __instance, out Quaternion __state) => __state = __instance.transform.rotation;
+
+        /// <summary>
+        /// Picking an item (or a berry, a mushroom...) off the ground: ER's pickup plays instead of Valheim's interact,
+        /// and the body doesn't turn to it (Valheim's turn, undone by the sim the next frame, was a one-frame jitter).
+        /// Feeding a fire, kiln, smelter or cooking station: Valheim's own interact shows, facing it as Valheim does.
+        /// </summary>
+        private static void InteractAnimation(Humanoid __instance, GameObject obj, Quaternion __state)
         {
-            if (__instance == Player.m_localPlayer && obj != null && (obj.GetComponent<ItemDrop>() != null || obj.GetComponentInParent<Pickable>() != null))
+            if (__instance != Player.m_localPlayer || obj == null || !(Controller.Local is Controller c) || !c.Active || c.Sim == null)
             {
-                Controller.Local?.PickedUp();
+                return;
+            }
+            if (obj.GetComponentInParent<Fireplace>() != null || obj.GetComponentInParent<Smelter>() != null || obj.GetComponentInParent<CookingStation>() != null)
+            {
+                c.Fed(__instance.transform.eulerAngles.y);
+                return;
+            }
+            __instance.transform.rotation = __state;
+            Physics.SyncTransforms();
+            if (obj.GetComponent<ItemDrop>() != null || obj.GetComponentInParent<Pickable>() != null)
+            {
+                c.PickedUp();
             }
         }
 
