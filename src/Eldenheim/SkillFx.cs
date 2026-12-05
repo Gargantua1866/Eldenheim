@@ -2009,7 +2009,7 @@ namespace Eldenheim
             // Where the clip's own motion takes it, from where the player stood and the way they faced as it
             // appeared (the player covers the same, a moment behind), PhantomAhead in front.
             def.MotionAt(Mathf.Min(_phantomF, def.Total), out float side, out _, out float forward);
-            _phantomPos = _phantomOrigin + _phantomRot * new Vector3(-side * _phantomTravel, 0f, forward * _phantomTravel + _phantomAhead);
+            _phantomPos = OnGround(_phantomOrigin + _phantomRot * new Vector3(-side * _phantomTravel, 0f, forward * _phantomTravel + _phantomAhead), _phantomPos.y);
             float alpha = Mathf.Clamp01((Time.time - _phantomAt) / 0.15f) * Mathf.Clamp01((def.Total - 8f - _phantomF) / 12f);
             _phantomMat.color = new Color(1.05f, 1.1f, 1.2f, 0.18f * alpha);
 
@@ -2046,6 +2046,26 @@ namespace Eldenheim
             {
                 _ribbon.Emit = swinging && PhantomBlade(right, out Vector3 ra, out Vector3 rb) && _ribbon.Add(ra, rb);
             }
+        }
+
+        /// <summary>
+        /// The phantom's feet on the ground under it, as a player's walking up or down a slope: found from a step's
+        /// height over where it last stood (not from high above: onto roofs and overhangs), kept where it was over nothing.
+        /// </summary>
+        private static readonly int PhantomGround = LayerMask.GetMask("terrain", "static_solid", "piece");
+
+        private static Vector3 OnGround(Vector3 at, float lastY)
+        {
+            const float step = 1.5f;
+            if (Physics.Raycast(new Vector3(at.x, lastY + step, at.z), Vector3.down, out RaycastHit hit, step * 3f, PhantomGround, QueryTriggerInteraction.Ignore))
+            {
+                at.y = hit.point.y;
+            }
+            else
+            {
+                at.y = lastY;
+            }
+            return at;
         }
 
         /// <summary>Where the copy's weapon is: the held blade's line, carried from the hand's attach point to the copy's.</summary>
@@ -2217,7 +2237,7 @@ namespace Eldenheim
                 _phantomAhead = Mathf.Clamp(want, 0.3f, _phantomAhead);
                 _phantomTravel = travel > 0.01f ? Mathf.Clamp01((want - _phantomAhead) / travel) : 1f;
             }
-            _phantomPos = _phantomOrigin + _phantomRot * Vector3.forward * _phantomAhead;
+            _phantomPos = OnGround(_phantomOrigin + _phantomRot * Vector3.forward * _phantomAhead, _phantomOrigin.y);
             _ribbon = new GameObject("EldenheimPhantomTrail").AddComponent<Ribbon>();
             // A wake of white motes off its body as it goes, as Vacuum Slice's.
             // From the whole body: a box from the feet to the head on the copy's (upright) root.
