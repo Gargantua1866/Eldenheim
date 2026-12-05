@@ -118,7 +118,7 @@ namespace Eldenheim
             new[] { "Guard", "Valheim:Block", "<Gamepad>/leftShoulder", "Guard, or the left-hand attack." },
             new[] { "Crouch", "Valheim:Crouch", "<Gamepad>/leftStickPress", "Crouch (toggle)." },
             new[] { "Walk", "Valheim:ToggleWalk", "", "Walk (toggle)." },
-            new[] { "Skill", "<Keyboard>/f", "<Gamepad>/leftTrigger", "The weapon skill (Elden Ring's Ash of War; which one: 5b - Weapon Skills). Press again in a chain skill for its next part; " +
+            new[] { "Skill", "<Keyboard>/z", "<Gamepad>/leftTrigger", "The weapon skill (Elden Ring's Ash of War; which one: 5b - Weapon Skills). Press again in a chain skill for its next part; " +
                                                                   "hold for a stance skill, then light or heavy attack. Each attack spends adrenaline as Elden Ring spends FP; without enough, it plays weaker. " +
                                                                   "On the gamepad, a Valheim button on the same trigger moves: the radial wheel to RadialWheelButton, sheathing (in the layout that has it there) is off while Eldenheim plays." },
             new[] { "LockOn", "<Keyboard>/capsLock", "<Gamepad>/rightStickPress", "Lock on; with nothing to lock onto, recentre the camera (unless NoLockOnRecentre)." },

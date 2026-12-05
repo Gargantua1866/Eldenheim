@@ -133,7 +133,7 @@ backstep's attack. Milady's unique attack chain is included.
 - **Two-handing:** hold Use and press light attack (right weapon) or guard
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
-- **Weapon skills (Ashes of War):** the skill button (F / LT) plays the
+- **Weapon skills (Ashes of War):** the skill button (Z / LT) plays the
   weapon's skill. 55 so far:
   - one press, again for the next part: Spinning Slash, Double Slash,
     Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
@@ -323,7 +323,7 @@ button.
 | Crouch | Valheim's Crouch | L3 |
 | Walk (toggle) | Valheim's ToggleWalk | — |
 | Lock on (with nothing to lock: recenter the camera) | Caps Lock | R3 |
-| Weapon skill (press again for its next part) | F | LT |
+| Weapon skill (press again for its next part) | Z | LT |
 | Reverse backstep (not locked on): backstep, then immediately press a direction (S goes forward, A right, D left) | — | — |
 | Switch lock-on target | flick the mouse left/right | right stick left/right |
 | Two-hand right / left | hold Valheim's Use + Attack / Block | hold Valheim's Use (A; X in its alternative layouts) + RB / LB |
