@@ -2883,12 +2883,23 @@ namespace Eldenheim
                     {
                         continue;
                     }
-                    parts.Add(new SwingPart { Effect = e, Pitch = charged ? 0.8f : 1f, Volume = charged ? 1.6f : 1f });
+                    bool three = charged && Settings.ChargedSwingSound.Value == ChargedSound.ThreeLayers;
+                    parts.Add(new SwingPart { Effect = e, Pitch = !charged ? 1f : three ? 0.85f : 0.8f, Volume = !charged ? 1f : three ? 1.4f : 1.6f });
                     if (charged && Sounding(e.m_prefab))
                     {
-                        parts.Add(new SwingPart { Effect = e, Pitch = 0.5f, Volume = 1.6f });
+                        parts.Add(new SwingPart { Effect = e, Pitch = three ? 0.6f : 0.5f, Volume = three ? 1.4f : 1.6f });
+                        if (three)
+                        {
+                            parts.Add(new SwingPart { Effect = e, Pitch = 0.4f, Volume = 1.1f });
+                        }
                     }
                 }
+            }
+            // A sledge's swing under a charged one (a sledge has its own already).
+            GameObject sledge = charged && !slams && Settings.ChargedSwingSound.Value == ChargedSound.SledgeUnder ? ZNetScene.instance?.GetPrefab("sfx_sledge_swing") : null;
+            if (sledge != null)
+            {
+                parts.Add(new SwingPart { Effect = new EffectList.EffectData { m_prefab = sledge, m_enabled = true }, Pitch = 1f, Volume = 1.2f });
             }
             return parts;
         }

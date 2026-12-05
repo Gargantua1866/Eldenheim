@@ -4,6 +4,7 @@ using BepInEx.Configuration;
 namespace Eldenheim
 {
     public enum DodgeTrigger { Release, Press }
+    public enum ChargedSound { Current, SledgeUnder, ThreeLayers }
 
     /// <summary>Everything in the F1 menu (BepInEx Configuration Manager).</summary>
     public static class Settings
@@ -46,6 +47,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> SledgeAoeChargedOnly;
         public static ConfigEntry<float> WeaponKnockbackScale;
         public static ConfigEntry<bool> ParrySound;
+        public static ConfigEntry<ChargedSound> ChargedSwingSound;
         public static ConfigEntry<int> ParryVolume;
         public static ConfigEntry<bool> IframeDebug;
         public static ConfigEntry<bool> SkillsFree;
@@ -592,6 +594,9 @@ namespace Eldenheim
                 "Needs the sandbox's baked sounds (see README).");
             ParryVolume = Bind(c, SOUND, "ParryVolumePercent", 40,
                 new ConfigDescription("Its level, in percent of the game's own mix.", new AcceptableValueRange<int>(0, 100)));
+            ChargedSwingSound = Bind(c, SOUND, "ChargedSwingSound", ChargedSound.Current,
+                "A charged heavy's swing. Current: the swing at 0.8 pitch plus again an octave down. SledgeUnder: that, with a sledge's swing under it. " +
+                "ThreeLayers: the swing at 0.85, 0.6 and 0.4 pitch.");
             SkillVolume = Bind(c, SOUND, "SkillVolumePercent", 60,
                 new ConfigDescription("The weapon skills' Elden Ring sounds, in percent of their own level (at 100 they stand out over Valheim's). " +
                                       "Needs the sandbox's baked sounds (see README). 0 = off.", new AcceptableValueRange<int>(0, 100)));
