@@ -79,7 +79,7 @@ Eldenheim has 68 Elden Ring movesets. Any can be picked for any Valheim weapon c
 | Colossal swords | Greatsword, Zweihander, Godslayer's Greatsword |
 | Thrusting swords | Rapier, Estoc, Rogier's Rapier |
 | Heavy thrusting swords | Bloody Helice, Great Épée, Godskin Stitcher |
-| Curved swords | Scimitar, Beastman's Scimitar, Shamshir, Flowing Curved Sword |
+| Curved swords | Scimitar, Beastman's Curved Sword, Shamshir, Flowing Curved Sword |
 | Curved greatswords | Dismounter, Zamor Curved Sword |
 | Katanas | Uchigatana, Serpentbone Blade, Meteoric Ore Blade |
 | Great katanas | Great Katana, Rakshasa's Great Katana |
