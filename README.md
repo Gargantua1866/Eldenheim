@@ -6,6 +6,11 @@ to control Valheim's player. Melee weapons and bare fists use the
 sandbox's simulation to attack, move, dodge, jump, guard, and take hits,
 all with Elden Ring's frame data and animations.
 
+Valheim's radial wheel has two new pages: **Eldenheim**, to pick the
+moveset of the weapon in your hand, and **Weapon Skill**, to pick its skill.
+A pick applies to every weapon of that type, or to just that weapon with
+`PerWeaponMovesets` / `PerWeaponSkills` on (F1).
+
 Showcase video
 
 [![Eldenheim showcase video](https://img.youtube.com/vi/2Gdm8KkQkZU/maxresdefault.jpg)](https://youtu.be/2Gdm8KkQkZU)
