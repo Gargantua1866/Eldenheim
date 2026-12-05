@@ -4262,6 +4262,8 @@ namespace Eldenheim
         private const float RaptorLiftFrom = 0.05f;
         /// <summary>Its rise and fall pulled this many times a jump's gravity: at one it hung in the air, its jump attacks hard to land.</summary>
         private const float RaptorGravity = 2.2f;
+        /// <summary>Its escape rises to this height (m) above where it left the ground (its drawn lift's top, about 5 m, was too high).</summary>
+        private const float RaptorPeak = 4f;
 
         /// <summary>
         /// A Blinkbolt's dash through its i-frames, not locked on: through creatures (PhysX's contacts and the sim's ground casts
@@ -4297,10 +4299,9 @@ namespace Eldenheim
                 return;
             }
             ActionDef def = Sim.Act.Id.Def();
-            float top = 0f, start = -1f;
+            float start = -1f;
             for (float f = 0f; f <= def.Total; f += 1f)
             {
-                top = Mathf.Max(top, def.UpAt(f));
                 if (start < 0f && def.UpAt(f) > RaptorLiftFrom)
                 {
                     start = f;
@@ -4312,7 +4313,7 @@ namespace Eldenheim
             if (!_raptorUp && (start >= 0f && Sim.Act.F >= start || attack))
             {
                 _raptorUp = true;
-                float now = Mathf.Max(def.UpAt(Sim.Act.F), 0f) * RaptorMore, peak = top * RaptorMore;
+                float now = Mathf.Max(def.UpAt(Sim.Act.F), 0f) * RaptorMore, peak = Mathf.Max(RaptorPeak, now);
                 // (Measured: at the switch the drawn lift went with the act while the body took three frames to rise: it sank to
                 // the ground and rose again. Drawn at the sim's height meanwhile, and the jump's pose shown at once.)
                 Sim.TakeToAir(now, Mathf.Sqrt(2f * Consts.GRAVITY * RaptorGravity * Mathf.Max(0f, peak - now)), RaptorGravity);
