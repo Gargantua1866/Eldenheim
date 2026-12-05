@@ -156,6 +156,8 @@ namespace Eldenheim
         private bool _warned;
         private ItemDrop.ItemData _remoteRight, _remoteLeft;
         private bool _sentInvincible;
+        private static readonly int CoatKey = "eh_coat".GetStableHashCode(), CoatItemKey = "eh_coat_item".GetStableHashCode();
+        private int _sentCoat, _sentCoatItem;
 
         /// <summary>The owner: the sim's pose state into the ZDO (empty while Eldenheim is off), only when it changed.</summary>
         private void Publish(bool on)
@@ -173,6 +175,16 @@ namespace Eldenheim
             {
                 _sentInvincible = invincible;
                 zdo.Set(ZDOVars.s_dodgeinv, invincible);
+            }
+            // The weapon's coat (its flames, sparks or glow), for other clients and replays to draw it too.
+            int coat = on ? (int)_combat.Coat : 0;
+            int coatItem = coat != 0 && _combat.CoatItem?.m_dropPrefab != null ? _combat.CoatItem.m_dropPrefab.name.GetStableHashCode() : 0;
+            if (coat != _sentCoat || coatItem != _sentCoatItem)
+            {
+                _sentCoat = coat;
+                _sentCoatItem = coatItem;
+                zdo.Set(CoatKey, coat);
+                zdo.Set(CoatItemKey, coatItem);
             }
             byte[] now = on && Sim != null ? PoseState.Write(Sim) : System.Array.Empty<byte>();
             if (_sent != null && now.SequenceEqual(_sent))
@@ -276,6 +288,10 @@ namespace Eldenheim
             SkillWind(Sim);
             TrackBlades();
             Fx.Bind(_retarget?.Bones, _retarget?.RightAttach, _retarget?.LeftAttach, _retarget?.Hips, PhantomPose);
+            // The owner's coat, on whichever held item it published (none if that item is no longer held).
+            int coatHash = zdo.GetInt(CoatItemKey);
+            Fx.CoatItem = coatHash == 0 ? null : coatHash == RightHash(_vis) ? _remoteRight : coatHash == LeftHash(_vis) ? _remoteLeft : null;
+            Fx.Coat = coatHash != 0 && Fx.CoatItem == null ? Combat.Element.None : (Combat.Element)zdo.GetInt(CoatKey);
             Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null, null);
             _combat.RemoteTrails(_vp, Sim, _rightBlade, _leftBlade);
             RemoteSounds();
