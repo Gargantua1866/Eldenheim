@@ -131,23 +131,15 @@ Eldenheim has 56 Elden Ring weapon skills (Ashes of War). Any can be picked for 
 | Lion's Claw | Royal Knight's Resolve | Scattershot Throw | Blinkbolt: Long-hafted Axe |
 | Savage Lion's Claw | Earthshaker | Flame of the Redmanes | Lightning Ram |
 
-A weapon's tooltip lists the moveset and skill it plays, and the skill's adrenaline cost.
+A weapon's tooltip lists its selected moveset, skill, and adrenaline cost.
 AdrenalineCostScale (F1, Combat) scales every skill's cost. Bigger weapons
 play Elden Ring's slower variant where it has one.
 
-**FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
-costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,
-its heavy 8). Without enough, it plays Elden Ring's weaker version: about
-two thirds of the damage, normal sound and trail, no extra effects. Paid
-in full it swings louder, with a whiter trail and a sharp line at the tip;
-Spinning Slash raises a ring of wind round your feet on each hit. With
-something in the off hand (a weapon, shield or torch), it shows on your
-back while a skill plays. Adrenaline comes from hitting enemies (a
-charged heavy or guard counter earns what Valheim's best attack of that
-weapon does, an uncharged heavy 0.7 of it, a light 0.4; a multi-hit or
-power-stance attack shares one swing's worth) and Valheim's blocks and
-dodges. With Eldenheim on, the bar shows and holds up to 50 without a
-trinket; a trinket keeps its own maximum and effect.
+**FP is adrenaline:** Skills spend adrenaline equivalent to their FP cost in
+Elden Ring. Without enough adrenaline, skills use their weaker version: less damage,
+no special effects, weaker audio.
+With Eldenheim on, the adrenaline bar shows and holds up to 50 units without a
+trinket. Trinkets keep their own maximum and effect.
 
 ### Attacks list for players new to Elden Ring
 
