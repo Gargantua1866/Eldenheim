@@ -133,7 +133,24 @@ namespace Eldenheim
             if (_actSerial != _hitsSerial)
             {
                 _hitsSerial = _actSerial;
+                var carried = new HashSet<GameObject>();
+                foreach (int key in new[] { 15, 16 })
+                {
+                    if (_airCarried && _struck.TryGetValue(key, out HashSet<GameObject> set))
+                    {
+                        carried.UnionWith(set);
+                    }
+                }
+                _airCarried = false;
                 _struck.Clear();
+                if (carried.Count > 0 && p.State == StateKind.Act)
+                {
+                    // Whom the air swing struck, its landing strike doesn't strike again (others it may).
+                    for (int i = 0; i < p.Act.Id.Def().Hits.Length; i++)
+                    {
+                        _struck[i] = new HashSet<GameObject>(carried);
+                    }
+                }
                 _owners.Clear();
                 _terrainEffectDone = false;
                 _impactDone = false;
@@ -542,7 +559,7 @@ namespace Eldenheim
         private readonly Dictionary<int, HashSet<GameObject>> _struck = new Dictionary<int, HashSet<GameObject>>();
         private readonly Dictionary<int, Blade> _owners = new Dictionary<int, Blade>();
         private int _hitsSerial = -1;
-        private bool _resumedSwing;
+        private bool _resumedSwing, _airCarried;
 
         /// <summary>One hit window's sweeps this tick. True if it struck something new.</summary>
         private bool Window(VPlayer vp, SimPlayer p, ActiveHit hit, int index, Swinging hand, Blade right, Blade left, List<string> log)
@@ -2414,6 +2431,11 @@ namespace Eldenheim
             bool landing = _lastAir && !air && acting && act.IsAttack && SimPlayer.IsJumpLanding(act.Kind) && !p.Act.NewStrike;
             // That landing gone over an edge mid-swing (ResumeAirAttacks): the same swing, back in the air.
             bool resumed = air && p.AirAttackState.Value.Resumed && !_lastAir && _lastAct.IsAttack && SimPlayer.IsJumpLanding(_lastAct.Kind);
+            if (_lastAir && !air && acting && act.IsAttack && SimPlayer.IsJumpLanding(act.Kind) && p.Act.NewStrike && !remote)
+            {
+                // Landed mid-swing into the landing's own strike: it's still the air swing (AfterTick).
+                _airCarried = true;
+            }
             if (resumed)
             {
                 _resumedSwing = true;
