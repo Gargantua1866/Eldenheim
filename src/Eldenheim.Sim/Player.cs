@@ -101,6 +101,8 @@ namespace Eldenheim.Sim
         public float F;
         /// <summary>Knocked off a ledge by a hit (flinch, guard blow or break): tumbles back, lands in the sprawl.</summary>
         public bool Thrown;
+        /// <summary>Gravity times this (0: once, as a jump's).</summary>
+        public float Gravity;
         public bool Falling => !Jumped || F >= Consts.JUMP_BECOMES_FALL;
     }
 
@@ -1337,7 +1339,7 @@ namespace Eldenheim.Sim
         private void DoAir(Air a, Input inp, ILevel level, bool locked)
         {
             a.F += Consts.DF;
-            a.Vel.Y = F.Max(a.Vel.Y - Consts.GRAVITY * Consts.DT, -Consts.TERMINAL_VELOCITY);
+            a.Vel.Y = F.Max(a.Vel.Y - Consts.GRAVITY * (a.Gravity > 0f ? a.Gravity : 1f) * Consts.DT, -Consts.TERMINAL_VELOCITY);
             if (MaxFallSpeed > 0f && a.Vel.Y < -MaxFallSpeed)
             {
                 // Slow fall: the drop so far doesn't count towards the landing.
@@ -1987,12 +1989,12 @@ namespace Eldenheim.Sim
         }
 
         /// <summary>Eldenheim: in the air this much higher, falling from rest as after a jump (its attacks to hand).</summary>
-        public void TakeToAir(float height, float upSpeed = 0f)
+        public void TakeToAir(float height, float upSpeed = 0f, float gravity = 1f)
         {
             Pos.Y += height;
             _peak = Pos.Y;
             State = StateKind.Air;
-            Air = new Air { Vel = new Vec3(0f, upSpeed, 0f), Jumped = true, F = 0f };
+            Air = new Air { Vel = new Vec3(0f, upSpeed, 0f), Jumped = true, F = 0f, Gravity = gravity };
         }
 
         private bool HeavyFollows(ActionId from) =>
