@@ -36,7 +36,7 @@ UNIQUE = {"Weed Cutter": 66520000, "Dynastic Sickleplay": 19500000, "Blinkbolt: 
 ICON_ROW = {"Stamp": 106, "Loretta's Slash": 118}
 WEAPON_ICON = 190  # EquipParamWeapon iconId (u16)
 # A moveset shown under another weapon's name takes that weapon's icon (Settings.cs Shown).
-MOVESET_ICON = {"Curved Sword": 7140000, "Curved Greatsword": 8020000, "Great Hammer": 12060000,
+MOVESET_ICON = {"Inseparable Sword": 3040000, "Curved Sword": 7140000, "Curved Greatsword": 8020000, "Great Hammer": 12060000,
                 "Great Spear": 17060000, "Halberd": 18090000}
 
 
