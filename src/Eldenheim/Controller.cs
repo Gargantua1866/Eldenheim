@@ -4210,8 +4210,10 @@ namespace Eldenheim
                 Log.Add("Incoming below the hips of a leaping skill: passes under");
                 return false;
             }
-            // Spinning Strikes' held spin turns arrows (not its finishers).
-            if (hit.m_ranged && Sim.State == StateKind.Act && (Sim.Act.Id.Kind == AttackKind.SkillLoop || Sim.Act.Id.Kind == AttackKind.SkillLoopWeak)
+            // Spinning Strikes' spin turns arrows: held, and its start's from as the spin gets going (not its finishers).
+            AttackKind spin = Sim.State == StateKind.Act ? Sim.Act.Id.Kind : AttackKind.Light1;
+            if (hit.m_ranged && Sim.State == StateKind.Act && (spin == AttackKind.SkillLoop || spin == AttackKind.SkillLoopWeak
+                    || spin == AttackKind.SkillStance && Sim.Act.F >= (Sim.Act.Id.Def().FirstHit?.From ?? 0f) - SpinGuardEarly)
                 && Sim.Act.Id.Skill >= 0 && ErData.Skills[Sim.Act.Id.Skill].Name == "Spinning Strikes")
             {
                 // Blocked as Valheim blocks, with the spinning weapon (its block power, stamina, sound, the block
@@ -4259,8 +4261,8 @@ namespace Eldenheim
         private const float RaptorLiftFrom = 0.05f;
         /// <summary>Its rise and fall pulled this many times a jump's gravity: at one it hung in the air, its jump attacks hard to land.</summary>
         private const float RaptorGravity = 2.2f;
-        /// <summary>Its escape rises to this height (m) above where it left the ground (its drawn lift's top, about 5 m, was too high).</summary>
-        private const float RaptorPeak = 4f;
+        /// <summary>Its escape rises to this height (m) above where it left the ground (its drawn lift doubled, 2.5 m, was too high).</summary>
+        private const float RaptorPeak = 2f;
 
         /// <summary>
         /// A Blinkbolt's dash through its i-frames, not locked on: through creatures (PhysX's contacts and the sim's ground casts
@@ -4355,6 +4357,8 @@ namespace Eldenheim
 
         // Spinning Strikes blocks the arrow being judged.
         private bool _deflecting;
+        /// <summary>Frames before its start's first blow that Spinning Strikes already turns arrows (its spin under way).</summary>
+        private const float SpinGuardEarly = 8f;
 
         /// <summary>After Valheim applied a hit: one that took a large share of maximum health, unblocked, knocks the player down.</summary>
         public void Damaged(float lost)
