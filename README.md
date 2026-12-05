@@ -110,6 +110,45 @@ Attacks chain as the game's script has them: a light after a run heavy, first
 heavy or guard counter is the chain's second swing, and after a feint it's the
 backstep's attack. Milady's unique attack chain is included.
 
+### Weapon skills
+
+Eldenheim has 56 Elden Ring weapon skills (Ashes of War). Any can be picked for any Valheim weapon class in F1 → 5b - Weapon Skills.
+
+| Weapon skills | | | |
+|---|---|---|---|
+| Spinning Slash | Dryleaf Whirlwind | Kick | Black Flame Tornado |
+| Double Slash | Palm Blast | Ground Slam | Ice Spear |
+| Sword Dance | Charge Forth | Loretta's Slash | Hoarfrost Stomp |
+| Impaling Thrust | Giant Hunt | Gravitas | Thunderbolt |
+| Piercing Fang | Storm Blade | Waves of Darkness | Raging Beast |
+| Repeating Thrust | Storm Assault | Flaming Strike | Savage Claws |
+| Square Off | Stormcaller | Lightning Slash | Flame Skewer |
+| Unsheathe | Vacuum Slice | Poisonous Mist | Flame Spear |
+| Overhead Stance | Phantom Slash | Chilling Mist | Weed Cutter |
+| Stamp | Wing Stance | Bloody Slash | Dynastic Sickleplay |
+| Wild Strikes | Storm Stomp | Raptor of the Mists | Blinkbolt |
+| Spinning Strikes | Determination | Piercing Throw | Blinkbolt: Twinaxe |
+| Lion's Claw | Royal Knight's Resolve | Scattershot Throw | Blinkbolt: Long-hafted Axe |
+| Savage Lion's Claw | Earthshaker | Flame of the Redmanes | Lightning Ram |
+
+A weapon's tooltip lists the moveset and skill it plays, and the skill's adrenaline cost.
+AdrenalineCostScale (F1, Combat) scales every skill's cost. Bigger weapons
+play Elden Ring's slower variant where it has one.
+
+**FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
+costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,
+its heavy 8). Without enough, it plays Elden Ring's weaker version: about
+two thirds of the damage, normal sound and trail, no extra effects. Paid
+in full it swings louder, with a whiter trail and a sharp line at the tip;
+Spinning Slash raises a ring of wind round your feet on each hit. With
+something in the off hand (a weapon, shield or torch), it shows on your
+back while a skill plays. Adrenaline comes from hitting enemies (a
+charged heavy or guard counter earns what Valheim's best attack of that
+weapon does, an uncharged heavy 0.7 of it, a light 0.4; a multi-hit or
+power-stance attack shares one swing's worth) and Valheim's blocks and
+dodges. With Eldenheim on, the bar shows and holds up to 50 without a
+trinket; a trinket keeps its own maximum and effect.
+
 ### Attacks list for players new to Elden Ring
 
 - **Light attack combo:** press light attack again as each swing ends to go
@@ -133,158 +172,12 @@ backstep's attack. Milady's unique attack chain is included.
 - **Two-handing:** hold Use and press light attack (right weapon) or guard
   (left weapon) to hold one weapon in both hands, with its two-handed
   moveset. Do it again to go back to one hand.
-- **Weapon skills (Ashes of War):** the skill button (Z / LT) plays the
-  weapon's skill. 55 so far:
-  - one press, again for the next part: Spinning Slash, Double Slash,
-    Sword Dance, Impaling Thrust, Piercing Fang, Repeating Thrust, Lion's
-    Claw, Savage Lion's Claw, Dryleaf Whirlwind, Palm Blast, Giant Hunt,
-    Storm Blade (it goes on alternating sides), Storm Assault, Stormcaller,
-    Vacuum Slice, Phantom Slash, Storm Stomp, Earthshaker, Kick, Loretta's
-    Slash, Gravitas, Waves of Darkness, Flaming Strike, Lightning Slash,
-    Poisonous Mist, Chilling Mist, Bloody Slash, Piercing Throw, Scattershot
-    Throw, Flame of the Redmanes, Ice Spear, Hoarfrost Stomp, Thunderbolt,
-    Savage Claws, Weed Cutter (swinging on as long as you press, the
-    Rakshasa class's own), Blinkbolt, Lightning Ram (a boar's bleat, then
-    rolls forward, the body clad in lightning, for as long as you hold the button,
-    without the weapon's swing sounds);
-  - heavy attack for the follow-up: Flaming Strike, Flame Skewer, Raging Beast,
-    Dynastic Sickleplay (heavy twice; the Scythe class's own), Blinkbolt:
-    Twinaxe and Blinkbolt: Long-hafted Axe. Raging Beast's step and Dynastic
-    Sickleplay's backstep go the stick's way when locked on;
-  - the Blinkbolts: a dash as a bolt of lightning, invisible through its
-    i-frames (frames 14-30, the weapons' own effects hidden too), forward
-    when locked on, through enemies when not; a light attack after it is the
-    rolling attack. Twinaxe's follow-up is a spinning slash with lightning
-    (paired axes, a power stance, or a copy of the axe in the left hand),
-    the blades trailing sparks and blue swing trails (none while invisible), 10% under its data's
-    damage; Long-hafted Axe's a leaping slash that bursts with lightning
-    (and thunder) where it lands. The Thundering Berserkir Axes play
-    Twinaxe unless another skill is chosen for them;
-  - Raptor of the Mists: a crouch; a blow landing on it is escaped (no damage),
-    in a burst of feathers, up into the air as a jump does, from the start of
-    its lift (light or heavy, even pressed at once: a jump attack);
-    its 6 FP are spent only then;
-  - Black Flame Tornado and Flame Spear: hold to charge on, let go early for
-    the quick one;
-  - Ground Slam: a leap, slamming down where it lands;
-  - held stances, then light or heavy attack for their two attacks: Square
-    Off, Unsheathe, Overhead Stance, Wing Stance (you can walk while
-    holding them);
-  - held strikes, light or heavy to finish: Wild Strikes, Spinning Strikes
-    (walkable too; each turn of the loop spends FP);
-  - Stamp: a stomp, then light for the sweep or heavy for the upward cut;
-    paid in full, the stomp braces you (40% less damage for a moment, white
-    smoke off the body);
-  - Charge Forth: hold to charge on, let go to finish;
-  - Palm Blast: tap for the quick blast, hold for the charged one;
-  - Determination and Royal Knight's Resolve: your next attack within 10 s
-    hits 1.5x / 1.8x harder, the weapon glowing white till then (nothing
-    without FP; another weapon in hand ends it).
-
-  Paid in full: Storm Blade fires a ring of wind that leaves its own
-  spiral, Vacuum Slice an upright white crescent with a thin wake (both
-  fly through enemies and aim up or down with the camera); Palm Blast (a golden shockwave), Stormcaller's and Storm Assault's winds and Storm
-  Stomp's gust strike their area once (Storm Stomp barely hurts but
-  staggers hard; the storms stagger hard too); Storm Assault and Wing
-  Stance's heavy leap about 2 m; Giant Hunt and the Stamp's upward cut
-  throw what they strike about 3 m up (not bosses or anything as big as a
-  troll); Earthshaker's slam bursts rock and dust on its second blow,
-  striking all round it (Ground Slam's landing too); Phantom Slash sends a
-  see-through white phantom of you, with your weapon and a trail, that
-  leaps ahead the way you aimed and strikes first, your own swing after it; Gravitas lays a glowing violet circle that hurts a
-  little and pulls enemies in; Waves of Darkness three violet circles,
-  each wider, where the weapon went in; Loretta's Slash leaps high with a
-  glowing glintstone-blue trail; the leaps (Storm Assault, Wing Stance's heavy,
-  Ground Slam, Loretta's Slash) carry your legs over low blows as a jump
-  does; Spinning Strikes' held spin blocks arrows from any side (Valheim's
-  block, with that weapon); a Kick at a raised guard breaks it; the
-  elemental skills hit for all of the weapon's damage plus 10% more as their
-  element, and leave the weapon coated for 40 s (Elden Ring's), its blows
-  doing the same (frost slowing for at least a second), glowing with the Forge of Potential's glow in the
-  element's colour (Flaming Strike: fire from the left hand, its follow-up on
-  heavy attack setting the weapon aflame; Lightning Slash: a bolt onto the
-  raised blade and one where it meets the ground; Poisonous Mist: a poison
-  Blob's splash and its fog lingering 6 s, poisoning whoever is in it for
-  10 s; Chilling Mist: the Frost
-  Blob's splash and its cold fog, slowing whoever is in it; the mists do no
-  damage themselves; Bloody Slash: a blade of blood 1.5 m past the tip, costing 5%
-  of your health (never the last of it), and a bleed of 5% of the target's
-  health a second for 5 s (a boss's or miniboss's 0.5%), red mist bursting off it as Valheim's blood weapons'
-  hits do). Piercing Throw throws a copy of the weapon, level,
-  through every enemy in its path (24 m; an axe spins end over end, as the
-  Smithscript Axe's throw); Scattershot Throw a fan of eight from both hands, a
-  copy appearing in the left hand first (a target meets four at most; any
-  weapon but a knife does half damage with it); Flame of the Redmanes a wide
-  burst of fire, burning each enemy as it reaches it (5.7 m); Black Flame
-  Tornado a swirling column of black flame 1 m in front of you, as far round
-  as the weapon is long and 1.5 m wider, while held, then the slam's,
-  standing 2 s with its top rising and throwing what it burns up 1.5 m, once
-  (its fire, and the weapon's, white, a ring of white fire round each
-  tornado's foot);
-  the quick finish raises a short, low one round you as the weapon ignites,
-  gone before the slam's (a longer
-  weapon makes larger tornadoes; the weapon
-  coated in black flame once it spins, its trails black); Ice Spear Moder's ice thrown as a spear,
-  slowing for 3 s; Hoarfrost Stomp Moder's ice crystals breaking out of the
-  ground in a fan ahead, each enemy struck as they reach it (slowing 5 s);
-  Thunderbolt Himminafl's bolt onto the lock-on target (7 m ahead without
-  one), striking one enemy, the same two flashes as Lightning Slash, chaining on from its quick
-  second part, the weapon crackling with lightning while it plays; Flame
-  Skewer's follow-up fire from the left hand, only while it sweeps (Flaming
-  Strike's too); Flame Spear a spear of flame (14 m charged, 8 m quick).
-  Chilling Mist's coat drifts Frostner's snow and cold off the blade,
-  Poisonous Mist's Jotun Bane's poison glow and drips.
-  Black metal atgeirs play Black Flame Tornado, Himminafl Thunderbolt and
-  Frostner Hoarfrost Stomp unless another skill is chosen for them.
-  Valheim's fire only burns, over time, so every fire skill (and fire coat)
-  hits for all of the weapon's damage plus 5%, and adds 5% as fire, setting
-  the target ablaze. Hoarfrost Stomp and Thunderbolt are all element (frost,
-  lightning), as are Ice Spear's spear and Blinkbolt's dash; the other
-  skills' blows are physical plus 10% as their element. Piercing Throw loses
-  30% of its damage in each enemy it passes through, as Vacuum Slice does.
-  The Blinkbolts without adrenaline dash with no i-frames, as in Elden Ring. Flame Skewer
-  coats the weapon in fire for 15 s, Flame Spear for 40 s. Without FP,
-  none of these: the swing alone, and the adrenaline bar flashes red. The held strikes (Wild Strikes, Spinning
-  Strikes) stop when stamina runs out; the held stances (Square Off,
-  Unsheathe, Overhead Stance, Wing Stance) let stamina come back slowly, as
-  a raised guard does.
-  Bare hands Kick by default, Palm Blast with Dryleaf Arts and Dryleaf
-  Whirlwind with Dane's Footwork (F1 → BareHands or the wheel picks any of
-  the three). The Kick does Valheim's own kick's damage, with enough stagger to stagger a Greyling in
-  one and a Greydwarf in two. Two-handing bare hands kicks too, with an
-  off-hand item kept through a sheathe.
-  The HUD shows the held weapon's skill beside the Forsaken power, and the
-  combat log (Debug) lists adrenaline gained and spent.
-  Each weapon type plays its Elden Ring class's own skill (Curved Swords:
-  Spinning Slash, Straight Swords: Square Off, Greatswords: Stamp, Axes:
-  Wild Strikes, Halberds: Charge Forth, ...); the radial wheel's Weapon
-  Skill page (beside Weapons & Tools) or F1 → 5b - Weapon Skills picks
-  another, or none, for the held weapon's type. The wheel's page shows each
-  skill's Elden Ring icon, its adrenaline cost (then each follow-up's in
-  brackets) and Elden Ring's own description, in Elden Ring's order. The
-  wheel's Eldenheim page picks the held weapon's moveset the same way.
-  A main hand with no skill (No Skill, a class without one, or empty) plays
-  the off-hand weapon's skill, with the off-hand weapon (held in both hands
-  for it), as Elden Ring does; held in both hands itself, it has none.
-  With PerWeaponSkills / PerWeaponMovesets on (F1, or the first element of
-  each page), a pick is that one weapon's own instead of its type's: two
-  swords can play different classes and skills. A weapon's tooltip lists
-  the moveset and skill it plays, and the skill's adrenaline cost. AdrenalineCostScale (F1, Combat) scales
-  every skill's cost. Bigger weapons
-  play Elden Ring's slower variant where it has one.
-- **FP is adrenaline:** each attack of a skill spends what Elden Ring's FP
-  costs (Spinning Slash 6, then 12; Square Off's stance nothing, its light 6,
-  its heavy 8). Without enough, it plays Elden Ring's weaker version: about
-  two thirds of the damage, normal sound and trail, no extra effects. Paid
-  in full it swings louder, with a whiter trail and a sharp line at the tip;
-  Spinning Slash raises a ring of wind round your feet on each hit. With
-  something in the off hand (a weapon, shield or torch), it shows on your
-  back while a skill plays. Adrenaline comes from hitting enemies (a
-  charged heavy or guard counter earns what Valheim's best attack of that
-  weapon does, an uncharged heavy 0.7 of it, a light 0.4; a multi-hit or
-  power-stance attack shares one swing's worth) and Valheim's blocks and
-  dodges. With Eldenheim on, the bar shows and holds up to 50 without a
-  trinket; a trinket keeps its own maximum and effect.
+- **Weapon skills (Ashes of War):** press the skill button (Z / LT) to perform
+  - Skills can use multiple inputs to be performed in different ways:
+  - Repeating the skill button
+  - Holding the skill button to charge
+  - Holding the skill button and pressing Light or Heavy attack
+  - Pressing Heavy attack after a skill (sometimes twice)
 - **Smithscript throws:** the Smithscript Dagger throws itself on every
   attack, and the Smithscript Spear, Axe and Hammer on their heavies. The
   weapon reforms in your hand. Throws go where the camera looks, or at the
