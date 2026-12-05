@@ -1810,9 +1810,11 @@ namespace Eldenheim
             }
             _wind = Instantiate(_windPrefab, transform, false);
             _wind.name = "EldenheimSkillWind";
-            foreach (Transform child in _wind.transform)
+            // At once, not at the frame's end: the trail below and the ring left behind (LeaveWind, this same frame) copy
+            // _wind, and copied the prefab's own effects with it, spraying the Valkyrie's spin on a skill's first wind.
+            for (int i = _wind.transform.childCount - 1; i >= 0; i--)
             {
-                Destroy(child.gameObject);
+                DestroyImmediate(_wind.transform.GetChild(i).gameObject);
             }
             _wind.transform.localPosition = new Vector3(0f, 0.15f, 0f);
             // The ring turns about the player (its own space: in world space its motes orbited the points they rose
@@ -1820,11 +1822,6 @@ namespace Eldenheim
             // where they rose, not turning, a trail that runs into the ring left behind (LeaveWind).
             GameObject trail = Instantiate(_wind, _wind.transform, false);
             trail.name = "EldenheimSkillWindTrail";
-            foreach (Transform child in trail.transform)
-            {
-                // (The prefab's own children, still there: Destroy above takes effect at the frame's end.)
-                Destroy(child.gameObject);
-            }
             trail.transform.localPosition = Vector3.zero;
             trail.transform.localRotation = Quaternion.identity;
             trail.transform.localScale = Vector3.one;
