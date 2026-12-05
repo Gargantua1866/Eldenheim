@@ -50,9 +50,9 @@ local = {p.stem for p in SCRIPTS}
 mods = set()
 for p in SCRIPTS:
     text = p.read_text(encoding="utf-8")
-    for m in re.finditer(r"^\s*from\s+([A-Za-z_][\w.]*)\s+import\s+(\w+)", text, re.M):
-        if m.group(1).split(".")[0] not in local:  # `from Crypto.Cipher import AES` needs the submodule too
-            mods |= {m.group(1), m.group(1) + "." + m.group(2)}
+    for m in re.finditer(r"^\s*from\s+([A-Za-z_][\w.]*)\s+import\s+\(?([\w ,]+)", text, re.M):
+        if m.group(1).split(".")[0] not in local:  # `from PIL import Image, ImageEnhance` needs each submodule too
+            mods |= {m.group(1)} | {m.group(1) + "." + n.split()[0] for n in m.group(2).split(",") if n.strip()}
     for m in re.finditer(r"^\s*import\s+([A-Za-z_][\w.]*)", text, re.M):
         if m.group(1).split(".")[0] not in local:
             mods.add(m.group(1))
@@ -70,6 +70,9 @@ def is_module(name):
 # and hashlib falls back to its built-in sha256). A "Crypto" folder in a game
 # tool's download also just looks like a coin miner.
 EXCLUDE = ["Crypto", "Cryptodome", "ssl", "_ssl", "_hashlib", "cffi", "_cffi_backend"]
+# Also numpy (PyInstaller packs it with Pillow; nothing uses it, ~9 MB) and the Pillow formats
+# the icons never touch (they are DDS read, PNG written).
+EXCLUDE += ["numpy", "PIL._avif", "PIL.AvifImagePlugin", "PIL._webp", "PIL.WebPImagePlugin", "PIL._imagingcms", "PIL.ImageCms"]
 mods = {m for m in mods if is_module(m) and m.split(".")[0] not in EXCLUDE}  # drops `from pathlib import Path` style names
 hidden = [a for m in sorted(mods) for a in ("--hidden-import", m)]
 print("hidden imports:", ", ".join(sorted(mods)))
