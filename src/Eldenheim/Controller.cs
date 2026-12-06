@@ -1699,6 +1699,11 @@ namespace Eldenheim
         private static bool _windLooked;
         private GameObject _wind;
         private ParticleSystem[] _windPs;
+        // Fainter rings stacked above the floor's, up to a metre, and dust blown round with them.
+        private static readonly float[] WindLayers = { 0.33f, 0.66f, 1f };
+        private Transform[] _windLayers;
+        private ParticleSystem _windDust;
+        private float _windSpin;
         private bool _windOn;
 
         private ActionId _windAct;
@@ -1777,6 +1782,19 @@ namespace Eldenheim
                 float scale = Mathf.Max(reach, 0.8f) * 0.9f / 7f;
                 // The prefab turns against the curved sword's sweep: mirrored, it turns with it (either way round).
                 _wind.transform.localScale = new Vector3(turn > 0f ? -scale : scale, scale, scale);
+                // The layers a metre up at most, whatever the ring's size, each a little wider.
+                for (int i = 0; i < _windLayers.Length; i++)
+                {
+                    // (The ring lies in its xy plane, its z up.)
+                    _windLayers[i].localPosition = Vector3.forward * (WindLayers[i] / scale);
+                    _windLayers[i].localScale = Vector3.one * (1f + 0.08f * (i + 1));
+                }
+                // The dust round the ring's edge, turning as the ring does (mirrored, the other way).
+                ParticleSystem.ShapeModule dustShape = _windDust.shape;
+                dustShape.radius = Mathf.Max(reach, 0.8f) * 0.9f;
+                ParticleSystem.VelocityOverLifetimeModule dustSpin = _windDust.velocityOverLifetime;
+                dustSpin.orbitalZ = new ParticleSystem.MinMaxCurve(_windSpin * (turn > 0f ? -1f : 1f));
+                Plugin.Trace($"skill wind: reach {reach:0.0}, scale {scale:0.00}, dust radius {dustShape.radius:0.0} spin {dustSpin.orbitalZMultiplier}");
                 LeaveWind();
             }
             foreach (ParticleSystem ps in _windPs ?? new ParticleSystem[0])
@@ -1800,7 +1818,7 @@ namespace Eldenheim
             GameObject left = Instantiate(_wind, _wind.transform.position, _wind.transform.rotation);
             left.name = "EldenheimSkillWindLeft";
             left.transform.localScale = _wind.transform.lossyScale;
-            foreach (ParticleSystem ps in left.GetComponents<ParticleSystem>())
+            foreach (ParticleSystem ps in left.GetComponentsInChildren<ParticleSystem>())
             {
                 ParticleSystem.MainModule main = ps.main;
                 main.loop = false;
@@ -1861,6 +1879,69 @@ namespace Eldenheim
                     emission.rateOverDistanceMultiplier = 25f;
                 }
             }
+            // The layers above: copies of the bare ring, fading with height (placed per window, by the ring's size).
+            _windLayers = new Transform[WindLayers.Length];
+            var layerPs = new List<ParticleSystem>();
+            for (int i = 0; i < WindLayers.Length; i++)
+            {
+                GameObject layer = Instantiate(_wind, _wind.transform, false);
+                layer.name = "EldenheimSkillWindLayer" + i;
+                layer.transform.localRotation = Quaternion.identity;
+                for (int k = layer.transform.childCount - 1; k >= 0; k--)
+                {
+                    DestroyImmediate(layer.transform.GetChild(k).gameObject);
+                }
+                _windLayers[i] = layer.transform;
+                foreach (ParticleSystem ps in layer.GetComponents<ParticleSystem>())
+                {
+                    ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    ParticleSystem.MainModule main = ps.main;
+                    main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                    main.loop = true;
+                    main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                    main.startLifetimeMultiplier *= 0.4f;
+                    main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.2f * (1f - WindLayers[i] / 1.25f));
+                    layerPs.Add(ps);
+                }
+            }
+            // Which way the ring turns as made (its motes orbit about its up): the dust turns with it.
+            ParticleSystem.VelocityOverLifetimeModule ringSpin = _wind.GetComponent<ParticleSystem>().velocityOverLifetime;
+            // (Its z is up: the prefab's motes orbit about z, at -10.)
+            float made = ringSpin.enabled ? ringSpin.orbitalZMultiplier : 0f;
+            _windSpin = (made < 0f ? -1f : 1f) * 3f;
+            {
+                ParticleSystem rp = _wind.GetComponent<ParticleSystem>();
+                Plugin.Trace($"skill wind: the ring's orbit {ringSpin.orbitalX.mode}/{ringSpin.orbitalXMultiplier} {ringSpin.orbitalY.mode}/{ringSpin.orbitalYMultiplier} " +
+                             $"{ringSpin.orbitalZ.mode}/{ringSpin.orbitalZMultiplier}, vel {ringSpin.x.mode}/{ringSpin.xMultiplier} {ringSpin.y.mode}/{ringSpin.yMultiplier} " +
+                             $"{ringSpin.z.mode}/{ringSpin.zMultiplier} space {ringSpin.space}, shape {rp.shape.shapeType} rot {rp.shape.rotation} arc {rp.shape.arcMode}/{rp.shape.arcSpeedMultiplier}, " +
+                             $"rot over life {rp.rotationOverLifetime.enabled}, local rot {_wind.transform.localEulerAngles}, the dust's {_windSpin}");
+            }
+            // Dust: small brown motes off the ground at the ring's edge, carried round and up, fading.
+            _windDust = SkillFx.Particles(transform, "EldenheimSkillWindDust", new Color(0.66f, 0.58f, 0.47f, 0.75f), 0.1f, 1.1f, 0f, world: false);
+            _windDust.transform.localPosition = new Vector3(0f, 0.1f, 0f);
+            _windDust.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            {
+                ParticleSystem.MainModule main = _windDust.main;
+                main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.14f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.4f);
+                main.loop = true;
+                ParticleSystem.ShapeModule shape = _windDust.shape;
+                shape.enabled = true;
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radiusThickness = 0.35f;
+                // (The circle lies in the system's xy: turned -90 about x it lies on the ground, its z up.)
+                ParticleSystem.VelocityOverLifetimeModule v = _windDust.velocityOverLifetime;
+                v.enabled = true;
+                v.space = ParticleSystemSimulationSpace.Local;
+                v.x = new ParticleSystem.MinMaxCurve(0f, 0f);
+                v.y = new ParticleSystem.MinMaxCurve(0f, 0f);
+                v.z = new ParticleSystem.MinMaxCurve(0.25f, 0.9f);
+                v.radial = new ParticleSystem.MinMaxCurve(0.15f);
+                ParticleSystem.EmissionModule e = _windDust.emission;
+                e.rateOverTime = 90f;
+                _windDust.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            _windPs = _windPs.Concat(layerPs).Concat(new[] { _windDust }).ToArray();
         }
 
         private void RestoreHandVisuals()
