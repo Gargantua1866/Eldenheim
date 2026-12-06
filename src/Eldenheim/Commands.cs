@@ -504,6 +504,13 @@ namespace Eldenheim
                     // wheelhover N: hover the open page's element N (its info box shows).
                     SkillWheel.Hover(int.Parse(a[1]));
                     break;
+                case "wheelstar":
+                    SkillWheel.Hover(int.Parse(a[1]));
+                    SkillWheel.ToggleStar(Hud.instance.m_radialMenu);
+                    break;
+                case "wheellist":
+                    SkillWheel.List();
+                    break;
                 case "wheelpick":
                     // wheelpick N: pick the open page's element N.
                     SkillWheel.Pick(int.Parse(a[1]));

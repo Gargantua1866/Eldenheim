@@ -31,6 +31,7 @@ namespace Eldenheim
             Patch(h, AccessTools.Method(typeof(ElementInfo), "Set",
                 new[] { typeof(RadialMenuElement), AccessTools.TypeByName("Valheim.UI.RadialMenuAnimationManager") }), postfix: nameof(CentreIcon));
             Patch(h, AccessTools.PropertySetter(typeof(ElementInfo), "Alpha"), postfix: nameof(CentreAlpha));
+            Patch(h, AccessTools.Method(typeof(RadialBase), "Update"), postfix: nameof(MiddleClick));
         }
 
         private static void Patch(Harmony h, System.Reflection.MethodInfo method, string prefix = null, string postfix = null)
@@ -115,6 +116,11 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>Test harness: the open page's entries in order, starred ones marked.</summary>
+        public static void List() =>
+            Plugin.Report("wheel: " + string.Join(", ", Shown.Select(e => e == null ? "?" :
+                (Labels.TryGetValue(e.m_data, out string l) ? l : e.Name) + (Starrable.TryGetValue(e, out var s) && Favorites(s.list).Contains(s.name) ? "*" : ""))));
+
         /// <summary>Test harness: pick an element of the open page.</summary>
         public static void Pick(int i)
         {
@@ -127,6 +133,129 @@ namespace Eldenheim
                     Hud.instance.m_radialMenu.QueuedClose();
                 }
             }
+        }
+
+        // --- Favourites: middle click stars an entry; starred ones list first (after the per-weapon switch), in the order starred.
+
+        private static readonly Dictionary<RadialMenuElement, (BepInEx.Configuration.ConfigEntry<string> list, string name)> Starrable =
+            new Dictionary<RadialMenuElement, (BepInEx.Configuration.ConfigEntry<string>, string)>();
+
+        private static List<string> Favorites(BepInEx.Configuration.ConfigEntry<string> list) =>
+            list.Value.Split('|').Where(n => n.Length > 0).ToList();
+
+        /// <summary>The page's entries with the starred ones first, in the order starred.</summary>
+        private static List<string> Starred(BepInEx.Configuration.ConfigEntry<string> list, List<string> choices)
+        {
+            List<string> favorites = Favorites(list).Where(choices.Contains).ToList();
+            return favorites.Concat(choices.Where(c => !favorites.Contains(c))).ToList();
+        }
+
+        /// <summary>Middle click on one of our pages: the hovered entry starred (to the end of the starred), or unstarred.</summary>
+        private static void MiddleClick(RadialBase __instance)
+        {
+            if (__instance.Active && UnityEngine.InputSystem.Mouse.current?.middleButton.wasPressedThisFrame == true)
+            {
+                ToggleStar(__instance);
+            }
+        }
+
+        /// <summary>The hovered entry starred or unstarred (also the test harness's wheelstar).</summary>
+        public static void ToggleStar(RadialBase __instance)
+        {
+            if (__instance.Selected == null || !Starrable.TryGetValue(__instance.Selected, out var entry))
+            {
+                return;
+            }
+            List<string> favorites = Favorites(entry.list);
+            if (!favorites.Remove(entry.name))
+            {
+                favorites.Add(entry.name);
+            }
+            entry.list.Value = string.Join("|", favorites);
+            Plugin.Report($"wheel: {entry.name} {(favorites.Contains(entry.name) ? "starred" : "unstarred")}");
+            __instance.Refresh();
+        }
+
+        private static Sprite _star;
+
+        /// <summary>A gold five-pointed star with a dark rim, drawn once.</summary>
+        private static Sprite StarSprite()
+        {
+            if (_star != null)
+            {
+                return _star;
+            }
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            var points = new Vector2[10];
+            for (int i = 0; i < 10; i++)
+            {
+                float a = Mathf.PI / 2f + i * Mathf.PI / 5f;
+                float r = i % 2 == 0 ? 0.48f : 0.2f;
+                points[i] = new Vector2(0.5f + r * Mathf.Cos(a), 0.47f + r * Mathf.Sin(a)) * n;
+            }
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    float d = Inside(points, p) ? -EdgeDistance(points, p) : EdgeDistance(points, p);
+                    // Gold inside, a dark rim 3 px wide, clear outside (a pixel's soft edge).
+                    Color c = d < -3f ? new Color(1f, 0.82f, 0.2f, 1f) : new Color(0.12f, 0.08f, 0f, 1f);
+                    c.a = Mathf.Clamp01(0.5f - d);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            _star = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+            return _star;
+        }
+
+        private static bool Inside(Vector2[] poly, Vector2 p)
+        {
+            bool inside = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+            {
+                if ((poly[i].y > p.y) != (poly[j].y > p.y) && p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+                {
+                    inside = !inside;
+                }
+            }
+            return inside;
+        }
+
+        private static float EdgeDistance(Vector2[] poly, Vector2 p)
+        {
+            float best = float.MaxValue;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+            {
+                Vector2 a = poly[j], ab = poly[i] - a;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+                best = Mathf.Min(best, (a + ab * t - p).magnitude);
+            }
+            return best;
+        }
+
+        /// <summary>The entry made starrable, with a little star in its box's top right corner when starred.</summary>
+        private static ItemElement Star(ItemElement el, BepInEx.Configuration.ConfigEntry<string> list, string name)
+        {
+            Starrable[el] = (list, name);
+            if (Favorites(list).Contains(name))
+            {
+                var go = new GameObject("EldenheimStar", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(el.transform, false);
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                float size = ((RectTransform)el.transform).rect.width;
+                size = size > 1f ? size : 90f;
+                rt.sizeDelta = Vector2.one * size * 0.22f;
+                rt.anchoredPosition = new Vector2(size * 0.3f, size * 0.3f);
+                var image = go.GetComponent<UnityEngine.UI.Image>();
+                image.sprite = StarSprite();
+                image.raycastTarget = false;
+            }
+            return el;
         }
 
         private static MovesetGroupConfig _movesetConfig;
@@ -453,6 +582,7 @@ namespace Eldenheim
                 var list = new List<RadialMenuElement>();
                 Labels.Clear();
                 Shown.Clear();
+                Starrable.Clear();
                 Controller ctl = Controller.Local;
                 ItemDrop.ItemData item = ctl?.SkillItem;
                 ItemDrop.ItemData held = item ?? Player.m_localPlayer?.m_unarmedWeapon?.m_itemData;
@@ -487,6 +617,7 @@ namespace Eldenheim
                     // (No weapon page: kicks.)
                     choices.Add("Kick");
                 }
+                choices = Starred(Settings.FavoriteSkills, choices);
                 foreach (string c in choices)
                 {
                     string shownAs = c;
@@ -500,7 +631,7 @@ namespace Eldenheim
                         : Text("No Skill") is string none && none.Length > 0 ? none
                         : "This armament has no skill.\nIf the armament in the other hand has a skill, that skill will be used instead.";
                     string pick = c;
-                    list.Add(Entry(held, label, title, description, Icon(skillName ?? "No Skill") ?? Icon("_ashofwar"), c == choice, () =>
+                    list.Add(Star(Entry(held, label, title, description, Icon(skillName ?? "No Skill") ?? Icon("_ashofwar"), c == choice, () =>
                     {
                         // The weapon held now: one swapped to while the page was open gets the pick.
                         Controller now = Controller.Local;
@@ -521,7 +652,7 @@ namespace Eldenheim
                             Plugin.Report($"skill wheel: {nowKey} -> {pick}");
                         }
                         return true;
-                    }));
+                    }), Settings.FavoriteSkills, c));
                 }
                 Construct(radial, list);
             }
@@ -542,6 +673,7 @@ namespace Eldenheim
                 var list = new List<RadialMenuElement>();
                 Labels.Clear();
                 Shown.Clear();
+                Starrable.Clear();
                 Controller ctl = Controller.Local;
                 ItemDrop.ItemData item = ctl?.SkillItem;
                 ItemDrop.ItemData held = item ?? Player.m_localPlayer?.m_unarmedWeapon?.m_itemData;
@@ -565,12 +697,13 @@ namespace Eldenheim
                 }
                 // Bare hands: the fists and the hand-to-hand arts (a weapon's class with nothing in hand has no blade to swing).
                 choices.AddRange(item != null ? Settings.ErClasses : Settings.ErClasses.Where(c => c == "Fist" || c == "Dryleaf Arts" || c == "Dane's Footwork"));
+                choices = Starred(Settings.FavoriteMovesets, choices);
                 foreach (string c in choices)
                 {
                     string label = c == TypeDefault ? "Class Default" : c;
                     string title = c == TypeDefault ? $"Class Default: {typeChoice}" : c;
                     string pick = c;
-                    list.Add(Entry(held, label, title, Settings.MovesetDescription(c == TypeDefault ? typeChoice : c), Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
+                    list.Add(Star(Entry(held, label, title, Settings.MovesetDescription(c == TypeDefault ? typeChoice : c), Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
                     {
                         Controller now = Controller.Local;
                         ItemDrop.ItemData nowItem = now?.SkillItem;
@@ -590,7 +723,7 @@ namespace Eldenheim
                             Plugin.Report($"moveset wheel: {nowKey} -> {pick}");
                         }
                         return true;
-                    }));
+                    }), Settings.FavoriteMovesets, c));
                 }
                 Construct(radial, list);
             }

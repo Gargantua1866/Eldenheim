@@ -14,6 +14,8 @@ namespace Eldenheim
         public System.Action<ConfigEntryBase> CustomDrawer;
         /// <summary>Higher lists first within a section (default: by name).</summary>
         public int? Order;
+        /// <summary>False: kept out of the F1 menu.</summary>
+        public bool? Browsable;
     }
 
     /// <summary>

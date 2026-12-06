@@ -231,6 +231,8 @@ namespace Eldenheim
         };
 
         public static ConfigEntry<bool> PerWeaponMovesets, PerWeaponSkills;
+        /// <summary>The wheel pages' starred entries, in the order starred ('|' between them).</summary>
+        public static ConfigEntry<string> FavoriteSkills, FavoriteMovesets;
         public static ConfigEntry<float> AdrenalineCostScale;
 
         /// <summary>An item's own moveset and skill (PerWeaponMovesets, PerWeaponSkills): kept in its custom data, saved with it.</summary>
@@ -479,6 +481,12 @@ namespace Eldenheim
                 new ConfigDescription("On: each weapon can have a skill of its own, picked on the radial wheel's Weapon Skill page with it held " +
                                       "(kept with that item). A weapon without one has its type's (the list below). Off: every weapon has its type's.",
                     null, new ConfigurationManagerAttributes { Order = 1000 }));
+            FavoriteSkills = Bind(c, SKILLS, "FavoriteSkills", "", new ConfigDescription(
+                "The Weapon Skill wheel page's starred skills (middle click on the wheel), in the order starred.", null,
+                new ConfigurationManagerAttributes { Browsable = false }));
+            FavoriteMovesets = Bind(c, MOVESETS, "FavoriteMovesets", "", new ConfigDescription(
+                "The Eldenheim wheel page's starred movesets (middle click on the wheel), in the order starred.", null,
+                new ConfigurationManagerAttributes { Browsable = false }));
             ThrowSpears = Bind(c, MOVESETS, "ThrowSpears", false,
                 "Off (Elden Ring's Smithscript Spear): the spear heavy throws a spear and the one in your hand stays. " +
                 "On (Valheim): the spear itself flies, leaves your inventory and lands where it hits, to be picked up.", weapons);

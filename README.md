@@ -14,6 +14,9 @@ Eldenheim adds two new radial wheel pages:
 This is available in the config menu too.
 A pick applies to every weapon of that type, or to just that weapon with
 `PerWeaponMovesets` / `PerWeaponSkills` on (F1).
+Middle-click an entry to star it: starred entries move to the front of the
+page (after the per-weapon switch), in the order you starred them, and show
+a little star. Middle-click again to unstar.
 
 Showcase video
 
