@@ -121,6 +121,12 @@ def main():
         found = [struct.unpack_from("<H", g, 4)[0] for gid, g in sorted(gems.items()) if gid >= 10000 and struct.unpack_from("<i", g, 24)[0] == row]
         if found:
             icons[name] = found[0]
+        elif row >= 1000 or name != "No Skill":
+            # A unique skill with no Ash of War of its own: the first weapon that has it (its swordArtsParamId, the i32 at 408).
+            own = [wid for wid, w in sorted(weapons.items()) if wid % 10000 == 0 and struct.unpack_from("<i", w, 408)[0] == row]
+            if own:
+                icons[name] = struct.unpack_from("<H", weapons[own[0]], WEAPON_ICON)[0]
+                UNIQUE[name] = own[0]
     missing = [n for n, _r, _l in SKILL_ROWS if n not in icons]
     bright = set(UNIQUE)
     for name, row in WEAPONS:

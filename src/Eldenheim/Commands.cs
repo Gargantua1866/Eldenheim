@@ -943,6 +943,36 @@ namespace Eldenheim
                                       " | on: " + string.Join(", ", rs.Where(r => r.enabled && r.gameObject.activeInHierarchy).Take(10).Select(r => $"{r.name} ({r.GetType().Name}, {r.sharedMaterial?.name})")));
                     }
                     break;
+                case "tree":
+                {
+                    // tree PREFAB [DEPTH]: a prefab's (or item's) hierarchy: renderers, particle systems, animators and their parameters.
+                    GameObject root = ZNetScene.instance.GetPrefab(a[1]) ?? ObjectDB.instance.GetItemPrefab(a[1]);
+                    int depth = a.Length > 2 ? int.Parse(a[2]) : 4;
+                    if (root == null)
+                    {
+                        Plugin.Report($"tree: {a[1]} not found");
+                        break;
+                    }
+                    void Walk(Transform t, int d, string path)
+                    {
+                        string what = string.Join(" ", t.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c =>
+                            c is SkinnedMeshRenderer sr ? $"skinned({sr.sharedMesh?.name},{sr.sharedMaterial?.name})"
+                            : c is MeshRenderer mr ? $"mesh({t.GetComponent<MeshFilter>()?.sharedMesh?.name},{mr.sharedMaterial?.name})"
+                            : c is ParticleSystem ps ? $"ps({ps.main.startColor.color},r{ps.emission.rateOverTimeMultiplier:0})"
+                            : c is Animator an ? $"animator({(an.runtimeAnimatorController != null ? string.Join("/", an.parameters.Select(x => x.name)) : "-")})"
+                            : c.GetType().Name));
+                        Plugin.Report($"tree: {path} {t.localPosition:F2} {t.localScale:F2} {what}");
+                        if (d < depth)
+                        {
+                            foreach (Transform c in t)
+                            {
+                                Walk(c, d + 1, path + "/" + c.name);
+                            }
+                        }
+                    }
+                    Walk(root.transform, 0, root.name);
+                    break;
+                }
                 case "compsof":
                     // compsof NAME: component types on the player's objects whose name contains NAME, and under them.
                     foreach (Transform t in vp.GetComponentsInChildren<Transform>(true).Where(t => t.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(4))

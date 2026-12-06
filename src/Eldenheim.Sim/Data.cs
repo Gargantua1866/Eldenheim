@@ -30,6 +30,8 @@ namespace Eldenheim.Sim
         Skill3, Skill3Weak, SkillStance, SkillLoop, SkillStanceEnd, SkillLight, SkillLightWeak, SkillHeavy, SkillHeavyWeak, SkillLoopWeak, SkillRelease, SkillReleaseWeak,
         // Raging Beast's steps the other three ways (its first part, as Skill1 is forward).
         SkillBack, SkillBackWeak, SkillLeft, SkillLeftWeak, SkillRight, SkillRightWeak,
+        // The heavies while a roar lasts: War Cry's and Braggart's Roar's (a0xx_0306xx), Barbaric Roar's (0306[2-3]x).
+        RoarHeavy1Charge, RoarHeavy1, RoarHeavy2Charge, RoarHeavy2, BarbHeavy1Charge, BarbHeavy1, BarbHeavy2Charge, BarbHeavy2,
     }
 
     public static class Consts

@@ -73,6 +73,14 @@ namespace Eldenheim
             "Raptor of the Mists", "Piercing Throw", "Scattershot Throw", "Flame of the Redmanes", "Black Flame Tornado", "Ice Spear",
             "Hoarfrost Stomp", "Thunderbolt", "Raging Beast", "Savage Claws", "Flame Skewer", "Flame Spear",
             "Weed Cutter", "Dynastic Sickleplay", "Blinkbolt", "Blinkbolt: Twinaxe", "Blinkbolt: Long-hafted Axe", "Lightning Ram",
+            "Red Bear Hunt", "War Cry", "Braggart's Roar", "Barbaric Roar", "Beast's Roar", "Troll's Roar", "Hoarah Loux's Earthshaker",
+            "Divine Beast Frost Stomp", "The Poison Flower Blooms Twice", "Aspects of the Crucible: Wings", "Spinning Gravity Thrust",
+            "Carian Sovereignty", "Dragonwound Slash", "Moon-and-Fire Stance", "Devonia's Vortex", "White Light Charge", "Smithing Art Spears",
+            "Flower Dragonbolt", "Solitary Moon Slash", "Flare, O Serpent", "Horn Calling", "Glintstone Dart", "Glintblade Phalanx",
+            "Tremendous Phalanx", "Spinning Weapon", "Eruption", "Prelate's Charge", "Poison Moth Flight", "Surge of Faith",
+            "Moonlight Greatsword", "Eochaid's Dancing Blade", "Night-and-Flame Stance", "Ruinous Ghostflame", "Wolf's Assault", "Storm Kick",
+            "Thunderstorm", "Rosus's Summons", "Transient Moonlight", "Dynast's Finesse", "The Queen's Black Flame", "Zamor Ice Storm",
+            "Ancient Lightning Spear", "Regal Beastclaw", "Ice Lightning Sword", "Onyx Lords' Repulsion", "I Command Thee, Kneel!",
         };
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =

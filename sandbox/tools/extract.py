@@ -245,6 +245,55 @@ SKILL_ROWS = [
     ("Blinkbolt: Long-hafted Axe", 5140, "chain"),
     # A bleat and a roll forward (40000), then rolls (40010), on while held (Eldenheim).
     ("Lightning Ram", 504, "chain"),
+    # Round 33.
+    ("Red Bear Hunt", 4080, "chain"),
+    ("War Cry", 651, "chain"),
+    ("Braggart's Roar", 654, "chain"),
+    ("Barbaric Roar", 650, "chain"),
+    ("Beast's Roar", 652, "chain"),
+    ("Troll's Roar", 653, "chain"),
+    ("Hoarah Loux's Earthshaker", 509, "chain"),
+    ("Divine Beast Frost Stomp", 4160, "charge"),
+    ("The Poison Flower Blooms Twice", 5050, "chain"),
+    ("Aspects of the Crucible: Wings", 2001, "chain"),
+    ("Spinning Gravity Thrust", 4000, "chain"),
+    # Charged slam (held through 40000's charge window, let go: 40001), then its follow-up (40010).
+    ("Carian Sovereignty", 4180, "chargechain"),
+    ("Dragonwound Slash", 5000, "charge"),
+    ("Moon-and-Fire Stance", 5170, "stance"),
+    ("Devonia's Vortex", 5180, "charge"),
+    ("White Light Charge", 5240, "chain"),
+    ("Smithing Art Spears", 5280, "chain"),
+    ("Flower Dragonbolt", 5380, "charge"),
+    ("Solitary Moon Slash", 5430, "chain"),
+    ("Flare, O Serpent", 5500, "chain"),
+    ("Horn Calling", 5530, "chain"),
+    ("Glintstone Dart", 1017, "chargechain"),
+    ("Glintblade Phalanx", 200, "chain"),
+    ("Tremendous Phalanx", 5550, "chain"),
+    ("Spinning Weapon", 120, "chain"),
+    ("Eruption", 207, "chain"),
+    # The slam (40000), the charge on while held (40003), its end (40004).
+    ("Prelate's Charge", 113, "prelate"),
+    ("Poison Moth Flight", 119, "chain"),
+    ("Surge of Faith", 1000, "chain"),
+    ("Moonlight Greatsword", 1008, "chain"),
+    ("Eochaid's Dancing Blade", 1012, "charge"),
+    ("Night-and-Flame Stance", 1019, "stance"),
+    ("Ruinous Ghostflame", 1021, "chain"),
+    ("Wolf's Assault", 1025, "chain"),
+    ("Storm Kick", 1190, "chain"),
+    ("Thunderstorm", 1186, "chain"),
+    ("Rosus's Summons", 1185, "chain"),
+    ("Transient Moonlight", 1178, "stance"),
+    ("Dynast's Finesse", 1171, "chain"),
+    ("The Queen's Black Flame", 1170, "chain"),
+    ("Zamor Ice Storm", 1168, "chain"),
+    ("Ancient Lightning Spear", 1049, "charge"),
+    ("Regal Beastclaw", 1044, "chain"),
+    ("Ice Lightning Sword", 1043, "chain"),
+    ("Onyx Lords' Repulsion", 1041, "chain"),
+    ("I Command Thee, Kneel!", 1030, "chain"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}
@@ -266,12 +315,14 @@ LAYOUTS = {
     "tap": [("Skill1", 1), ("Skill1Weak", 6), ("SkillHeavy", 0), ("SkillHeavyWeak", 5)],
     "stamp": [("Skill1", 0), ("Skill1Weak", 5), ("SkillLight", 10), ("SkillLightWeak", 15)],
     "leap": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 4), ("SkillReleaseWeak", 9)],
+    "chargechain": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 1), ("SkillReleaseWeak", 6), ("Skill2", 10), ("Skill2Weak", 15)],
+    "prelate": [("Skill1", 0), ("Skill1Weak", 5), ("Skill2", 3), ("Skill2Weak", 8), ("Skill3", 4), ("Skill3Weak", 9)],
     "sickle": [("Skill1", 80), ("Skill1Weak", 85), ("SkillBack", 81), ("SkillBackWeak", 86), ("SkillLeft", 82), ("SkillLeftWeak", 87),
                ("SkillRight", 83), ("SkillRightWeak", 88), ("Skill2", 10), ("Skill2Weak", 15), ("Skill3", 20), ("Skill3Weak", 25)],
     "beast": [("Skill1", 80), ("Skill1Weak", 85), ("SkillBack", 81), ("SkillBackWeak", 86), ("SkillLeft", 82), ("SkillLeftWeak", 87),
               ("SkillRight", 83), ("SkillRightWeak", 88), ("Skill2", 10), ("Skill2Weak", 15)],
 }
-CHARGE_SP = {"charge": 100285}
+CHARGE_SP = {"charge": 100285, "chargechain": 100285}
 # Each chain skill has a variant per family of weapon (chosen in the game's
 # own code, GetSwordArtsDiffCategory, so not readable from the files): +200
 # the greatsword grip (Spinning Slash's curved greatsword hits at frame 26, not
@@ -291,7 +342,7 @@ def skill_file(src, row):
 def skill_parts(src, row, layout, category):
     """(kind, file, anim id) of a skill's parts for a weapon category."""
     file = skill_file(src, row)
-    off = SKILL_FAMILY.get(category, 0) if layout in ("chain", "stamp", "charge") else 0
+    off = SKILL_FAMILY.get(category, 0) if layout in ("chain", "stamp", "charge", "chargechain") else 0
     if src.anim(file, 40000 + off) is None:
         off = 0
     parts = [(kind, file, 40000 + off + d) for kind, d in LAYOUTS[layout]]
@@ -431,7 +482,12 @@ ATTACKS = [
     # charge's own window) turns it into a slash stepping back. Only the
     # classes that have one: thrusting and curved swords, great katanas.
     ("Feint1", 30950), ("Feint2", 30955),
+    # The heavies while a roar's buff lasts (Eldenheim: the sandbox doesn't play them): War Cry's and Braggart's Roar's,
+    # Barbaric Roar's. A class without them (daggers, thrusting swords...) plays the Longsword's (ROAR_FALLBACK).
+    ("RoarHeavy1Charge", 30600), ("RoarHeavy1", 30605), ("RoarHeavy2Charge", 30610), ("RoarHeavy2", 30615),
+    ("BarbHeavy1Charge", 30620), ("BarbHeavy1", 30625), ("BarbHeavy2Charge", 30630), ("BarbHeavy2", 30635),
 ]
+ROAR_FALLBACK = "a23"
 AIR_LIGHT, AIR_HEAVY = 31030, 31230
 # The jump attack with a weapon in each hand.
 AIR_PAIRED = 34530
@@ -1134,6 +1190,8 @@ def gather(src):
                     continue
                 anim_id = base_id + offset
                 weapon["file"] = style_file(src, weapon, anim_id)
+                if kind.startswith(("Roar", "Barb")) and (src.anim(weapon["file"], anim_id) is None or src.hkx_name(weapon["file"], anim_id) is None):
+                    weapon["file"] = ROAR_FALLBACK
                 literal = action_def(src, kind, weapon["file"], anim_id, weapon["variation"], span=weapon["blade"], base=weapon["base_file"],
                                      throws=weapon["name"] in THROWS, spins=weapon["category"] == 24)
                 if not literal:

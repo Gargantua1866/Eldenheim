@@ -30,6 +30,8 @@ KINDS = [
     "PairedJumpLandShort", "Feint1", "Feint2", "Skill1", "Skill2", "Skill1Weak", "Skill2Weak",
     "Skill3", "Skill3Weak", "SkillStance", "SkillLoop", "SkillStanceEnd", "SkillLight", "SkillLightWeak", "SkillHeavy", "SkillHeavyWeak", "SkillLoopWeak", "SkillRelease", "SkillReleaseWeak",
     "SkillBack", "SkillBackWeak", "SkillLeft", "SkillLeftWeak", "SkillRight", "SkillRightWeak",
+    # The roars' heavies (War Cry's and Braggart's, Barbaric Roar's).
+    "RoarHeavy1Charge", "RoarHeavy1", "RoarHeavy2Charge", "RoarHeavy2", "BarbHeavy1Charge", "BarbHeavy1", "BarbHeavy2Charge", "BarbHeavy2",
 ]
 ENUMS = {"Load": LOADS, "Dir": DIRS, "HurtLevel": LEVELS, "JumpKind": JUMPS, "SwapKind": SWAPS, "AttackKind": KINDS}
 

@@ -327,6 +327,15 @@ pub enum AttackKind {
     SkillLeftWeak,
     SkillRight,
     SkillRightWeak,
+    /// The heavies while a roar's buff lasts (Eldenheim): War Cry's and Braggart's Roar's, Barbaric Roar's.
+    RoarHeavy1Charge,
+    RoarHeavy1,
+    RoarHeavy2Charge,
+    RoarHeavy2,
+    BarbHeavy1Charge,
+    BarbHeavy1,
+    BarbHeavy2Charge,
+    BarbHeavy2,
 }
 
 /// A weapon skill (Eldenheim): its name, whether it is a held stance, and
