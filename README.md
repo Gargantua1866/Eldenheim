@@ -124,7 +124,7 @@ backstep's attack. Milady's unique attack chain is included.
 
 ### Weapon skills
 
-Eldenheim has 56 Elden Ring weapon skills (Ashes of War). Any can be picked for any Valheim weapon class in F1 → 5b - Weapon Skills.
+Eldenheim has 102 Elden Ring weapon skills (Ashes of War). Any can be picked for any Valheim weapon class in F1 → 5b - Weapon Skills.
 
 | Weapon skills | | | |
 |---|---|---|---|
@@ -142,6 +142,18 @@ Eldenheim has 56 Elden Ring weapon skills (Ashes of War). Any can be picked for 
 | Spinning Strikes | Determination | Piercing Throw | Blinkbolt: Twinaxe |
 | Lion's Claw | Royal Knight's Resolve | Scattershot Throw | Blinkbolt: Long-hafted Axe |
 | Savage Lion's Claw | Earthshaker | Flame of the Redmanes | Lightning Ram |
+| Red Bear Hunt | War Cry | Braggart's Roar | Barbaric Roar |
+| Beast's Roar | Troll's Roar | Hoarah Loux's Earthshaker | Divine Beast Frost Stomp |
+| The Poison Flower Blooms Twice | Aspects of the Crucible: Wings | Spinning Gravity Thrust | Carian Sovereignty |
+| Dragonwound Slash | Moon-and-Fire Stance | Devonia's Vortex | White Light Charge |
+| Smithing Art Spears | Flower Dragonbolt | Solitary Moon Slash | Flare, O Serpent |
+| Horn Calling | Glintstone Dart | Glintblade Phalanx | Tremendous Phalanx |
+| Spinning Weapon | Eruption | Prelate's Charge | Poison Moth Flight |
+| Surge of Faith | Moonlight Greatsword | Eochaid's Dancing Blade | Night-and-Flame Stance |
+| Ruinous Ghostflame | Wolf's Assault | Storm Kick | Thunderstorm |
+| Rosus's Summons | Transient Moonlight | Dynast's Finesse | The Queen's Black Flame |
+| Zamor Ice Storm | Ancient Lightning Spear | Regal Beastclaw | Ice Lightning Sword |
+| Onyx Lords' Repulsion | I Command Thee, Kneel! |  |  |
 
 A weapon's tooltip lists its selected moveset, skill, and adrenaline cost.
 AdrenalineCostScale (F1, Combat) scales every skill's cost. Bigger weapons

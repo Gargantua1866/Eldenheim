@@ -16,7 +16,7 @@ namespace Eldenheim
     /// moveset's first light attack. Also the swing's sound and trail, on the
     /// hit's own active frames.
     /// </summary>
-    public class Combat
+    public partial class Combat
     {
         private static readonly int AttackMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "piece_nonsolid",
             "character", "character_net", "character_ghost", "hitbox", "character_noenv", "vehicle");
@@ -122,6 +122,7 @@ namespace Eldenheim
             Live = false;
             _kicking = Kicking(p);
             Pending(vp, p, log);
+            Beams(vp, p, log);
             Tornadoes(vp, p, log);
             Reaching(vp, p, log);
             Clouds(vp);
@@ -578,6 +579,10 @@ namespace Eldenheim
                 {
                     SpecialTrigger(vp, p, hit, Item(vp, main), log);
                 }
+                if (index == 0 || index == 15)
+                {
+                    Window33(vp, p, hit, main, log);
+                }
                 if (IsThrow(p, index) && Throw(vp, p, hit, Item(vp, main), log))
                 {
                     struck.Add(vp.gameObject);
@@ -892,6 +897,7 @@ namespace Eldenheim
             }
             vp.GetSEMan().ModifyAttack(skill, ref data);
             Elemental(p, weapon, ref data, character);
+            Special33(p, ref data, character);
             if (pull.HasValue && character != null)
             {
                 // Valheim pushes along the hit's direction (flat) at force / mass x 2.5, losing 100 m/s a second:
@@ -935,6 +941,7 @@ namespace Eldenheim
                 CurrentAttack(vp) = wasAttack;
                 CurrentSecondary(vp) = wasSecondary;
             }
+            AfterStrike33(p, character, data);
             if (character != null && data.m_healthReturn > 0f)
             {
                 vp.Heal(data.m_healthReturn);
@@ -1046,7 +1053,7 @@ namespace Eldenheim
                 case "Black Flame Tornado": radius = 2f; length = 0f; break;
                 // Blinkbolt: Long-hafted Axe's leaping slash bursts with lightning where the blade comes down.
                 case "Blinkbolt: Long-hafted Axe": radius = 2.5f; length = 0f; break;
-                default: radius = length = 0f; return false;
+                default: return BulletShape33(skill, out radius, out length);
             }
             return true;
         }
@@ -1061,6 +1068,11 @@ namespace Eldenheim
             damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" || skill == "Blinkbolt: Long-hafted Axe" ? 0.6f : skill == "Hoarfrost Stomp" ? 2.5f : 1f;
             // Valheim's stagger is the damage times this: Storm Stomp's, at so little damage, needs a great deal.
             stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
+            if (BulletScale33(skill, out float d33, out float s33))
+            {
+                damage = d33;
+                stagger = s33;
+            }
         }
 
         /// <summary>Blinkbolt: Twinaxe's spinning follow-up's blows, of its data's.</summary>
@@ -1126,6 +1138,18 @@ namespace Eldenheim
             ("Blinkbolt: Long-hafted Axe", AttackKind.Skill2, 30f, 30f),
             // Black Flame Tornado's quick finish: a short, low tornado round the player as the weapon ignites.
             ("Black Flame Tornado", AttackKind.SkillRelease, QuickTornadoFrame, QuickTornadoFrame),
+            // Round 33's: the roars and slams, the stances' finishes (Combat33).
+            ("Troll's Roar", AttackKind.Skill1, 42f, 42f),
+            // Hoarah Loux's shout (staggering what is near), then the slam's quake; the follow-up's smaller one.
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 25f, 25f), ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 113f, 113f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 38f, 38f),
+            ("Smithing Art Spears", AttackKind.Skill1, 36f, 36f),
+            ("Horn Calling", AttackKind.Skill1, 27f, 27f),
+            ("Eruption", AttackKind.Skill1, 61f, 61f),
+            ("Storm Kick", AttackKind.Skill1, 22f, 22f), ("Storm Kick", AttackKind.Skill2, 42f, 42f), ("Storm Kick", AttackKind.Skill3, 42f, 42f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 44f, 44f), ("Night-and-Flame Stance", AttackKind.SkillHeavy, 44f, 44f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 58f, 58f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 52f, 50f),
         };
 
         /// <summary>
@@ -1330,6 +1354,21 @@ namespace Eldenheim
             {
                 a = b = LightningAt(vp.transform, blade) + Vector3.up * 0.5f;
             }
+            float pullOut = 0f;
+            bool one33 = false;
+            if (Round33(skill))
+            {
+                var strike33 = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = hit.Stop, Radius = hit.Radius };
+                if (skill == "Divine Beast Frost Stomp")
+                {
+                    b = a + vp.transform.forward * (SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 ? 9f : 6f);
+                }
+                if (Bullet33(vp, p, skill, strike33, index, blade, ref a, ref b, ref radius, out pullOut, out one33, log))
+                {
+                    _struck[index].UnionWith(_hitThisWindow);
+                    return;
+                }
+            }
             if (skill == "Flame Skewer" && System.Array.FindIndex(p.Act.Id.Def().Hits, h => h.Throw == 3) != index)
             {
                 // Its five bullets one spray of flame.
@@ -1413,7 +1452,7 @@ namespace Eldenheim
             _hitThisWindow.Clear();
             float stop = hit.Stop * Consts.HIT_STOP_SCALE;
             int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
-            if (skill == "Flame of the Redmanes" || skill == "Hoarfrost Stomp")
+            if (skill == "Flame of the Redmanes" || skill == "Hoarfrost Stomp" || skill == "Divine Beast Frost Stomp")
             {
                 // Each struck as the flames (or the ice) reach it, not all at once (SkillFx: the fire's speed, the crystals' rows).
                 var struck = new HashSet<GameObject>();
@@ -1421,7 +1460,7 @@ namespace Eldenheim
                 {
                     Vector3 flat = Vector3.ProjectOnPlane(_overlap[c].bounds.center - vp.transform.position, Vector3.up);
                     float d = Mathf.Max(0f, Vector3.Dot(flat, vp.transform.forward));
-                    float wait = skill == "Hoarfrost Stomp" ? Mathf.Max(0f, d - SkillFx.IceFirst) / SkillFx.IceRow * SkillFx.IceRowEvery + SkillFx.IceRise
+                    float wait = skill != "Flame of the Redmanes" ? Mathf.Max(0f, d - SkillFx.IceFirst) / SkillFx.IceRow * SkillFx.IceRowEvery + SkillFx.IceRise
                                                              : Mathf.Max(0f, d - 0.5f) / SkillFx.RedmaneSpeed;
                     _reaching.Add((Time.time + wait, _overlap[c], strike, Item(vp, blade), skill, struck));
                 }
@@ -1432,7 +1471,7 @@ namespace Eldenheim
             try
             {
                 // Thunderbolt's bolt strikes one enemy: the nearest to where it comes down.
-                bool one = skill == "Thunderbolt";
+                bool one = skill == "Thunderbolt" || one33;
                 if (one)
                 {
                     Vector3 centre = a;
@@ -1445,7 +1484,7 @@ namespace Eldenheim
                     {
                         continue;
                     }
-                    Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log, pull: pull);
+                    Strike(vp, p, Item(vp, blade), strike, _overlap[c], (a + b) * 0.5f, stop, log, pull: pull ?? PushOut(a, _overlap[c], pullOut));
                 }
             }
             finally
@@ -1756,9 +1795,13 @@ namespace Eldenheim
         // while: its other blows add some of it. ESTIMATED shares and times throughout.
 
         /// <summary>(BlackFire: Black Flame Tornado's look alone, its damage fire.)</summary>
-        public enum Element { None, Fire, Lightning, Poison, Frost, Blood, BlackFire }
+        public enum Element { None, Fire, Lightning, Poison, Frost, Blood, BlackFire, IceLightning, DarkFire }
 
         /// <summary>A skill's element, paid in full or not.</summary>
+        /// <summary>A skill added in round 33 (Red Bear Hunt on, in Settings.SkillNames' order).</summary>
+        public static bool Round33(string skill) =>
+            skill != null && System.Array.IndexOf(Settings.SkillNames, skill) >= System.Array.IndexOf(Settings.SkillNames, "Red Bear Hunt");
+
         public static Element SkillElement(string skill)
         {
             switch (skill)
@@ -1780,7 +1823,7 @@ namespace Eldenheim
                 case "Blinkbolt: Twinaxe":
                 case "Blinkbolt: Long-hafted Axe":
                 case "Lightning Ram": return Element.Lightning;
-                default: return Element.None;
+                default: return Element33(skill);
             }
         }
 
@@ -1799,7 +1842,7 @@ namespace Eldenheim
                 case "Blinkbolt": return true;
                 case "Blinkbolt: Long-hafted Axe":
                 case "Ice Spear": return bullet;
-                default: return false;
+                default: return AllElement33(skill, bullet);
             }
         }
 
@@ -1814,7 +1857,7 @@ namespace Eldenheim
                 case "Chilling Mist":
                 case "Flame Spear": return CoatFor;
                 case "Flame Skewer": return 15f;
-                default: return 0f;
+                default: return CoatSeconds33(skill);
             }
         }
 
@@ -1872,7 +1915,7 @@ namespace Eldenheim
             Element element = _pendingElement != Element.None ? _pendingElement : SkillElement(name);
             if (element != Element.None && (_pendingElement != Element.None || _asSkill != null || SimPlayer.FullSkill(p.Act.Id)))
             {
-                bool blood = element == Element.Blood, fire = element == Element.Fire, all = AllElement(name, _asBullet);
+                bool blood = element == Element.Blood, fire = element == Element.Fire || element == Element.BlackFire || element == Element.DarkFire, all = AllElement(name, _asBullet);
                 Split(ref data, element, physical, blood ? BloodKeep : fire ? FireKeep : all ? 0f : ElementKeep,
                       blood ? BloodAdd : fire ? FireAdd : all ? 1f : ElementAdd);
                 if (element == Element.Blood && target != null && !target.IsDead())
@@ -1886,7 +1929,7 @@ namespace Eldenheim
             {
                 // A coated weapon's blows as the skill's own: all their physical damage, and 10% more as its element (fire: 5% more
                 // of the blow, and 5% as fire).
-                bool fire = _coat == Element.Fire;
+                bool fire = _coat == Element.Fire || _coat == Element.BlackFire || _coat == Element.DarkFire;
                 Split(ref data, _coat, physical, fire ? FireKeep : ElementKeep, fire ? FireAdd : ElementAdd);
             }
         }
@@ -1903,7 +1946,11 @@ namespace Eldenheim
         {
             switch (element)
             {
-                case Element.Fire: data.m_damage.m_fire += amount; break;
+                case Element.Fire:
+                case Element.BlackFire:
+                case Element.DarkFire: data.m_damage.m_fire += amount; break;
+                // (Half each: Ice Lightning Sword's 5% frost and 5% lightning.)
+                case Element.IceLightning: data.m_damage.m_frost += amount * 0.5f; data.m_damage.m_lightning += amount * 0.5f; break;
                 case Element.Lightning: data.m_damage.m_lightning += amount; break;
                 case Element.Poison: data.m_damage.m_poison += amount; break;
                 case Element.Frost: data.m_damage.m_frost += amount; break;
@@ -2229,7 +2276,7 @@ namespace Eldenheim
             SlamSkill(p) || Heavy(p) && (!Settings.SledgeAoeChargedOnly.Value || Charged(p) || p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Kind == AttackKind.GuardCounter);
 
         private static bool Charged(SimPlayer p) =>
-            p.State == StateKind.Act && p.Act.Id.IsAttack && (p.Act.Id.Kind == AttackKind.Heavy1Charge || p.Act.Id.Kind == AttackKind.Heavy2Charge);
+            p.State == StateKind.Act && p.Act.Id.IsAttack && (SimPlayer.Unroared(p.Act.Id.Kind) == AttackKind.Heavy1Charge || SimPlayer.Unroared(p.Act.Id.Kind) == AttackKind.Heavy2Charge);
 
         /// <summary>This heavy plays the weapon's special: null if not.</summary>
         private static Attack SpecialOf(SimPlayer p, ItemDrop.ItemData weapon)
@@ -2318,7 +2365,7 @@ namespace Eldenheim
         private static bool Heavy(SimPlayer p)
         {
             AttackKind k = p.AirAttackState.HasValue ? SimPlayer.LandingOf(p.AirAttackState.Value)
-                : p.State == StateKind.Act && p.Act.Id.IsAttack ? p.Act.Id.Kind : AttackKind.Light1;
+                : p.State == StateKind.Act && p.Act.Id.IsAttack ? SimPlayer.Unroared(p.Act.Id.Kind) : AttackKind.Light1;
             return k == AttackKind.Heavy1 || k == AttackKind.Heavy1Charge || k == AttackKind.Heavy2 || k == AttackKind.Heavy2Charge ||
                    k == AttackKind.RunHeavy || k == AttackKind.JumpHeavyLand || k == AttackKind.JumpHeavyLandShort || k == AttackKind.GuardCounter;
         }
@@ -2497,14 +2544,15 @@ namespace Eldenheim
             if (opens != null)
             {
                 // A fully charged heavy sounds heavier.
-                bool charged = !air && act.IsAttack && (act.Kind == AttackKind.Heavy1Charge || act.Kind == AttackKind.Heavy2Charge
+                bool charged = !air && act.IsAttack && (SimPlayer.Unroared(act.Kind) == AttackKind.Heavy1Charge || SimPlayer.Unroared(act.Kind) == AttackKind.Heavy2Charge
                                                         || SimPlayer.FullSkill(act));
                 // Not before the charge is kept: let go earlier, it becomes the uncharged heavy, with its own sounds.
                 float earliest = charged && act.Def().HasCharge ? act.Def().ChargeTo : 0f;
                 Hit[] own = !air && acting && act.IsAttack ? act.Def().Hits : null;
                 // No swing of the weapon's own: Storm Stomp's (a gust), Ground Slam's (a quake), Lightning Ram's (a roll).
                 string own_skill = own != null && act.Skill >= 0 ? ErData.Skills[act.Skill].Name : null;
-                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Lightning Ram";
+                // (Round 33's skills play Elden Ring's own whooshes: SkillFx.ErSkillSounds.)
+                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Lightning Ram" || Combat.Round33(own_skill);
                 for (int i = 0; i < opens.Length; i++)
                 {
                     if (stomp || own != null && i < own.Length && own[i].Throw == 3)
@@ -2653,6 +2701,10 @@ namespace Eldenheim
             {
                 return ElementColour(Element.BlackFire);
             }
+            if (SkillFx.Tint33(skill) is Color own)
+            {
+                return own;
+            }
             Element e = SkillElement(skill);
             return e == Element.None ? (Color?)null : ElementColour(e);
         }
@@ -2669,6 +2721,9 @@ namespace Eldenheim
                 case Element.Blood: return new Color(2.6f, 0.15f, 0.2f, 1f);
                 // Nearly black, a deep red in it (drawn over, not added: see Trails).
                 case Element.BlackFire: return new Color(0.06f, 0.01f, 0.01f, 1f);
+                // Ice Lightning Sword's nearly white blue; Flare, O Serpent's darker orange than Dyrnwyn's.
+                case Element.IceLightning: return new Color(1.7f, 2.2f, 2.9f, 1f);
+                case Element.DarkFire: return new Color(2.6f, 0.7f, 0.1f, 1f);
                 default: return Color.white;
             }
         }

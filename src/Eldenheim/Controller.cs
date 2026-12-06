@@ -1727,8 +1727,15 @@ namespace Eldenheim
                 for (int i = 0; i < hits.Length; i++)
                 {
                     // Spinning Slash's every hit; a blast round the player (Storm Stomp, the storms) as wide as it reaches.
+                    // (Thunderstorm's: a Stormcaller with lightning in it. Storm Kick's first part: its gust, a frame bullet.)
                     bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f
-                                 && skill != "Gravitas" && skill != "Waves of Darkness" && Combat.SkillElement(skill) == Combat.Element.None;
+                                 && skill != "Gravitas" && skill != "Waves of Darkness"
+                                 && (Combat.SkillElement(skill) == Combat.Element.None && !Combat.Round33(skill) || skill == "Thunderstorm");
+                    if (skill == "Storm Kick" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 && p.Act.F >= 18f && p.Act.F <= 34f)
+                    {
+                        hit = i;
+                        ring = 2.5f;
+                    }
                     if ((skill == "Spinning Slash" || blast) && p.Act.F >= hits[i].From - 4f && p.Act.F <= hits[i].To + (blast ? 8f : 0f))
                     {
                         hit = i;
@@ -3571,6 +3578,11 @@ namespace Eldenheim
             if ((started == "Flame Skewer" && SimPlayer.ChainPart(id) == 1 || started == "Flame Spear") && SimPlayer.FullSkill(id))
             {
                 _combat.CoatWith(Combat.Element.Fire, Sim.Grip == Grip.TwoHandLeft ? Left : Right, Combat.CoatSeconds(started));
+            }
+            // Round 33's buffs: their coats (and Flare's charge, Moonlight's waves) as they begin.
+            if (skill != null && Combat.Round33(skill) && SimPlayer.FullSkill(id))
+            {
+                _combat.Buff33(skill, Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             }
             if ((skill == "Determination" || skill == "Royal Knight's Resolve") && SimPlayer.FullSkill(id))
             {

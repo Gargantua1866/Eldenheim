@@ -394,6 +394,12 @@ namespace Eldenheim.Sim
             Moveset moveset = Moveset();
             foreach (AttackKind kind in kinds)
             {
+                // A roar's heavies while it lasts.
+                AttackKind roared = Roared(kind);
+                if (roared != kind && moveset.Has(roared))
+                {
+                    return ActionId.Attack(moveset, roared);
+                }
                 if (moveset.Has(kind))
                 {
                     return ActionId.Attack(moveset, kind);
@@ -401,6 +407,28 @@ namespace Eldenheim.Sim
             }
             return null;
         }
+
+        /// <summary>A roar's buff (Eldenheim: War Cry, Braggart's Roar 1, Barbaric Roar 2; 0 none) and the seconds it has left.</summary>
+        public int RoarSet;
+        public float RoarLeft;
+        /// <summary>The roar's damage (Elden Ring's: War Cry and Barbaric Roar +7.5%, Braggart's Roar +10%; without FP none) and whether it is Braggart's (10% less taken).</summary>
+        public float RoarDamage = 1f;
+        public bool RoarBrag;
+
+        /// <summary>A heavy as the roar plays it (else itself).</summary>
+        private AttackKind Roared(AttackKind kind)
+        {
+            if (RoarSet == 0 || RoarLeft <= 0f || kind < AttackKind.Heavy1Charge || kind > AttackKind.Heavy2)
+            {
+                return kind;
+            }
+            return (AttackKind)((RoarSet == 2 ? (int)AttackKind.BarbHeavy1Charge : (int)AttackKind.RoarHeavy1Charge) + (kind - AttackKind.Heavy1Charge));
+        }
+
+        /// <summary>A heavy of either roar's, as the plain heavy it stands for (else itself).</summary>
+        public static AttackKind Unroared(AttackKind kind) =>
+            kind >= AttackKind.RoarHeavy1Charge && kind <= AttackKind.BarbHeavy2
+                ? (AttackKind)((int)AttackKind.Heavy1Charge + ((kind - AttackKind.RoarHeavy1Charge) % 4)) : kind;
 
         public Vec3 Facing() => SimMath.DirOf(Yaw);
 
@@ -678,6 +706,7 @@ namespace Eldenheim.Sim
                 return;
             }
             _guardCounter = F.Max(_guardCounter - Consts.DF, 0f);
+            RoarLeft = F.Max(RoarLeft - Consts.DT, 0f);
             if (AirAttackState is AirAttack air)
             {
                 air.F += Consts.DF * air.Def.SpeedAt(air.F);
@@ -1101,6 +1130,11 @@ namespace Eldenheim.Sim
             if (def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && !inp.Heavy.Held && a.Id.IsAttack && !IsSkill(a.Id))
             {
                 AttackKind release = a.Id.Kind == AttackKind.Heavy2Charge ? AttackKind.Heavy2 : AttackKind.Heavy1;
+                // (A roar's charge lets go into its own heavy.)
+                if (Unroared(a.Id.Kind) != a.Id.Kind)
+                {
+                    release = a.Id.Kind + 1;
+                }
                 Moveset moveset = a.Id.Moveset;
                 if (moveset.Has(release))
                 {
@@ -1147,6 +1181,16 @@ namespace Eldenheim.Sim
                     Start(loop);
                     return false;
                 }
+            }
+
+            // Prelate's Charge goes on by itself from its slam and each charge (they hear no button): charging again while the
+            // skill is held, else its end.
+            if (a.F >= def.Total && a.Id.Skill == Skill && Skill >= 0 && ErData.Skills[Skill].Name == "Prelate's Charge"
+                && (ChainPart(a.Id) == 1 || ChainPart(a.Id) == 2)
+                && (inp.Skill.Held ? SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak) : SkillAct(AttackKind.Skill3, AttackKind.Skill3Weak)) is ActionId charge)
+            {
+                Start(charge);
+                return false;
             }
 
             bool fixedFacing = target.HasValue && (a.Id.IsRollLike || a.Id.Tag == ActionTag.Backstep);
@@ -1644,6 +1688,18 @@ namespace Eldenheim.Sim
                 return;
             }
             Spend(id.StartCost());
+            // A roar: its heavies for its buff's time (Elden Ring's: War Cry and Barbaric Roar 40 s, Braggart's Roar 60 s; without FP 6 s).
+            if (IsSkill(id) && ChainPart(id) == 1 && Skill >= 0)
+            {
+                string name = ErData.Skills[Skill].Name;
+                if (name == "War Cry" || name == "Braggart's Roar" || name == "Barbaric Roar")
+                {
+                    RoarSet = name == "Barbaric Roar" ? 2 : 1;
+                    RoarLeft = !FullSkill(id) ? 6f : name == "Braggart's Roar" ? 60f : 40f;
+                    RoarDamage = !FullSkill(id) ? 1f : name == "Braggart's Roar" ? 1.1f : 1.075f;
+                    RoarBrag = FullSkill(id) && name == "Braggart's Roar";
+                }
+            }
             ActFalling = false;
             State = StateKind.Act;
             Act = new Act { Id = id, F = 0f, Landed = 0, Paid = 0 };
@@ -1778,7 +1834,7 @@ namespace Eldenheim.Sim
             {
                 AttackKind k = from.Kind;
                 if (k == AttackKind.RunLight || k == AttackKind.RollAttack || k == AttackKind.BackstepAttack || k == AttackKind.CrouchAttack
-                    || k == AttackKind.RunHeavy || k == AttackKind.Heavy1 || k == AttackKind.Heavy1Charge || k == AttackKind.GuardCounter)
+                    || k == AttackKind.RunHeavy || Unroared(k) == AttackKind.Heavy1 || Unroared(k) == AttackKind.Heavy1Charge || k == AttackKind.GuardCounter)
                 {
                     return Pick(AttackKind.Light2, AttackKind.Light1);
                 }
@@ -2029,7 +2085,7 @@ namespace Eldenheim.Sim
             {
                 return Pick(AttackKind.GuardCounter, AttackKind.Heavy1Charge);
             }
-            if (from.Def().Heavy2At(f) || from.IsAttack && (from.Kind == AttackKind.Heavy1 || from.Kind == AttackKind.Heavy1Charge))
+            if (from.Def().Heavy2At(f) || from.IsAttack && (Unroared(from.Kind) == AttackKind.Heavy1 || Unroared(from.Kind) == AttackKind.Heavy1Charge))
             {
                 return Pick(AttackKind.Heavy2Charge, AttackKind.Heavy1Charge);
             }

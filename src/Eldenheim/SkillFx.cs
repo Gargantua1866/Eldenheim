@@ -14,7 +14,7 @@ namespace Eldenheim
     /// Phantom Slash's phantom. Runs for every player (from its sim, synced for others):
     /// sounds and visuals are made on each client; only the owner's shots and phantom strike.
     /// </summary>
-    public class SkillFx
+    public partial class SkillFx
     {
         private readonly Transform _body;
         private readonly GameObject _visual;
@@ -149,6 +149,586 @@ namespace Eldenheim
             ("Flame Spear", AttackKind.Skill1, 44f, -102763000, 2f), ("Flame Spear", AttackKind.Skill1, 51f, 440672, 2f), ("Flame Spear", AttackKind.Skill1, 52f, -102762000, 2f),
             ("Flame Spear", AttackKind.SkillRelease, 0f, 441149, 2f), ("Flame Spear", AttackKind.SkillRelease, 1f, -102763000, 2f), ("Flame Spear", AttackKind.SkillRelease, 8f, 440672, 2f),
             ("Flame Spear", AttackKind.SkillRelease, 9f, -102762000, 2f),
+            // Round 33's (generated from their TAE and FFX: their own effect sounds, then their character sounds).
+            ("Ancient Lightning Spear", AttackKind.Skill1, 32f, 450838, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 65f, 450831, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 92f, 450839, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 125f, 450836, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.SkillRelease, 28f, 450839, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.SkillRelease, 54f, 450836, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 0f, 441060, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 0f, 441062, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 0f, 441061, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 22f, 441062, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 45f, 441063, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 45f, 441062, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 67f, 441064, 2.5f),
+            ("Barbaric Roar", AttackKind.Skill1, 8f, 440150, 2.5f),
+            ("Beast's Roar", AttackKind.Skill1, 12f, 440150, 2.5f),
+            ("Beast's Roar", AttackKind.Skill1, 19f, 440421, 2.5f),
+            ("Braggart's Roar", AttackKind.Skill1, 39f, 440150, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill1, 2f, 523000, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill1, 9f, 450030, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill1, 14f, 523004, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill1, 30f, 450031, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill1, 50f, 450032, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill1, 81f, 450026, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill2, 0f, 523000, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill2, 9f, 450032, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill2, 30f, 450026, 2.5f),
+            ("Carian Sovereignty", AttackKind.SkillRelease, 0f, 523000, 2.5f),
+            ("Carian Sovereignty", AttackKind.SkillRelease, 14f, 450024, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 22f, 450323, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 23f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 34f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 43f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 51f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 59f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 67f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 75f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 83f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 91f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 101f, 450321, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 105f, 450322, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 0f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 0f, 450323, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 7f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 13f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 21f, 450320, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 31f, 450321, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 35f, 450322, 2.5f),
+            ("Divine Beast Frost Stomp", AttackKind.Skill1, 9f, 441090, 2.5f),
+            ("Divine Beast Frost Stomp", AttackKind.Skill1, 36f, 440150, 2.5f),
+            ("Divine Beast Frost Stomp", AttackKind.Skill1, 45f, 441098, 2.5f),
+            ("Divine Beast Frost Stomp", AttackKind.SkillRelease, 0f, 441090, 2.5f),
+            ("Divine Beast Frost Stomp", AttackKind.SkillRelease, 4f, 441098, 2.5f),
+            ("Dragonwound Slash", AttackKind.Skill1, 9f, 450960, 2.5f),
+            ("Dragonwound Slash", AttackKind.Skill1, 38f, 450962, 2.5f),
+            ("Dragonwound Slash", AttackKind.SkillRelease, 0f, 450960, 2.5f),
+            ("Dragonwound Slash", AttackKind.SkillRelease, 5f, 450962, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 9f, 450743, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 10f, 450744, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 18f, 450740, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 19f, 450740, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 0f, 450743, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 0f, 450740, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 0f, 450744, 2.5f),
+            ("Eruption", AttackKind.Skill1, 0f, 450010, 2.5f),
+            ("Eruption", AttackKind.Skill1, 34f, 524503, 2.5f),
+            ("Eruption", AttackKind.Skill1, 60f, 450001, 2.5f),
+            ("Eruption", AttackKind.Skill1, 60f, 524503, 2.5f),
+            ("Flare, O Serpent", AttackKind.Skill1, 10f, 524000, 2.5f),
+            ("Flower Dragonbolt", AttackKind.Skill1, 9f, 451220, 2.5f),
+            ("Flower Dragonbolt", AttackKind.Skill1, 39f, 451221, 2.5f),
+            ("Flower Dragonbolt", AttackKind.Skill1, 40f, 451223, 2.5f),
+            ("Flower Dragonbolt", AttackKind.SkillRelease, 0f, 451220, 2.5f),
+            ("Flower Dragonbolt", AttackKind.SkillRelease, 3f, 451223, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill1, 9f, 523000, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill1, 32f, 523001, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill1, 9f, 523000, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill1, 10f, 450195, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill1, 39f, 523064, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill1, 59f, 450194, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill2, 0f, 523000, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill2, 0f, 523064, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill2, 18f, 450193, 2.5f),
+            ("Glintstone Dart", AttackKind.SkillRelease, 0f, 523000, 2.5f),
+            ("Glintstone Dart", AttackKind.SkillRelease, 0f, 450195, 2.5f),
+            ("Glintstone Dart", AttackKind.SkillRelease, 19f, 523001, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 110f, 440150, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 113f, 440101, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 34f, 440150, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 37f, 440101, 2.5f),
+            ("Horn Calling", AttackKind.Skill1, 9f, 451330, 2.5f),
+            ("Horn Calling", AttackKind.Skill1, 28f, 451335, 2.5f),
+            ("Horn Calling", AttackKind.Skill1, 51f, 451335, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 41f, 440150, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 47f, 450370, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 70f, 440150, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 76f, 450370, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill2, 47f, 440150, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill2, 53f, 450370, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 23f, 450310, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 23f, 450316, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 24f, 450310, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 47f, 450315, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 16f, 451450, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 5f, 451432, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 5f, 451433, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 18f, 451431, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 29f, 451431, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillHeavy, 42f, 450461, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillHeavy, 42f, 450463, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 9f, 523760, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 9f, 526250, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 9f, 526254, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 45f, 526257, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 19f, 450923, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 20f, 450920, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 51f, 450920, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 51f, 450921, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 80f, 450920, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 80f, 450922, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 80f, 450921, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 81f, 450921, 2.5f),
+            ("Poison Moth Flight", AttackKind.Skill1, 19f, 440600, 2.5f),
+            ("Poison Moth Flight", AttackKind.Skill1, 20f, 440600, 2.5f),
+            ("Poison Moth Flight", AttackKind.Skill1, 54f, 440601, 2.5f),
+            ("Poison Moth Flight", AttackKind.Skill1, 56f, 440606, 2.5f),
+            ("Poison Moth Flight", AttackKind.Skill1, 57f, 440601, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill1, 19f, 440590, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill1, 34f, 440593, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill2, 0f, 440590, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill3, 0f, 440590, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill3, 19f, 440592, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill1, 20f, 441000, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill2, 9f, 441000, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill3, 13f, 441000, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 59f, 440891, 2.5f),
+            ("Rosus's Summons", AttackKind.Skill1, 12f, 450335, 2.5f),
+            ("Rosus's Summons", AttackKind.Skill1, 13f, 450335, 2.5f),
+            ("Ruinous Ghostflame", AttackKind.Skill1, 9f, 303120, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 0f, 451070, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 35f, 450001, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 60f, 451071, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 60f, 450001, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 61f, 451071, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 62f, 451071, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 14f, 451021, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 32f, 451022, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 0f, 441080, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 0f, 441081, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 0f, 441084, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 12f, 441083, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 39f, 441082, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 62f, 441085, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 74f, 441081, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 0f, 441080, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 0f, 441081, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 0f, 441083, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 5f, 441082, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 11f, 441084, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 27f, 441085, 2.5f),
+            ("Spinning Weapon", AttackKind.Skill1, 16f, 450412, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 19f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 22f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 22f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 25f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 25f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 28f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 28f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 31f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 31f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 34f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 34f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 37f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 37f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 40f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 40f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 43f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 43f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 46f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 46f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 49f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 49f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 52f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 52f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 55f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 55f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 58f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 58f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 61f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 61f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 64f, 450413, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 64f, 440450, 0.6f),
+            ("Spinning Weapon", AttackKind.Skill1, 67f, 450413, 0.6f),
+            ("Storm Kick", AttackKind.Skill1, 4f, 450721, 2.5f),
+            ("Storm Kick", AttackKind.Skill1, 21f, 450722, 2.5f),
+            ("Storm Kick", AttackKind.Skill1, 24f, 440182, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 9f, 450721, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 9f, 450724, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 10f, 450724, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 38f, 450725, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 41f, 450722, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 44f, 450726, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 44f, 450725, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 9f, 450721, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 9f, 450724, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 38f, 450725, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 41f, 450722, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 44f, 450725, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 44f, 450726, 2.5f),
+            ("Surge of Faith", AttackKind.Skill1, 24f, 450400, 2.5f),
+            ("Surge of Faith", AttackKind.Skill1, 61f, 450401, 2.5f),
+            ("Surge of Faith", AttackKind.Skill2, 0f, 450400, 2.5f),
+            ("Surge of Faith", AttackKind.Skill2, 23f, 450401, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 17f, 441040, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 40f, 441043, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 22f, 450750, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 29f, 450753, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 64f, 450753, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 89f, 450752, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 92f, 450751, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 0f, 450750, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 34f, 450752, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 34f, 450753, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 53f, 450752, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 54f, 450751, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 9f, 450580, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 9f, 450583, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 20f, 450584, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 42f, 450584, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 68f, 450584, 2.5f),
+            ("Thunderstorm", AttackKind.Skill2, 0f, 450583, 2.5f),
+            ("Thunderstorm", AttackKind.Skill2, 20f, 450584, 2.5f),
+            ("Thunderstorm", AttackKind.Skill2, 36f, 450584, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 0f, 450583, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 20f, 450584, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 35f, 450584, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 4f, 450870, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 15f, 450871, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 4f, 450870, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 10f, 450871, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill1, 9f, 523000, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill1, 10f, 523040, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill1, 32f, 523001, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill1, 33f, 523051, 2.5f),
+            ("Troll's Roar", AttackKind.Skill1, 29f, 440150, 2.5f),
+            ("Troll's Roar", AttackKind.Skill1, 36f, 440430, 2.5f),
+            ("War Cry", AttackKind.Skill1, 8f, 440150, 2.5f),
+            ("White Light Charge", AttackKind.Skill1, 4f, 451030, 2.5f),
+            ("White Light Charge", AttackKind.Skill1, 16f, 451031, 2.5f),
+            ("White Light Charge", AttackKind.Skill1, 27f, 451031, 2.5f),
+            ("White Light Charge", AttackKind.Skill2, 0f, 451030, 2.5f),
+            ("White Light Charge", AttackKind.Skill2, 0f, 451033, 2.5f),
+            ("White Light Charge", AttackKind.Skill2, 13f, 451034, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 0f, 450520, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 0f, 450525, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 21f, 450521, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 50f, 450521, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 54f, 450523, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 54f, 450521, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 73f, 450526, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 85f, 450522, 2.5f),
+            ("Zamor Ice Storm", AttackKind.Skill1, 4f, 523871, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 12f, -102363100, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 28f, -102660900, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 53f, -102660900, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 89f, -103763012, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 93f, -6800, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.SkillRelease, 0f, -102660900, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.SkillRelease, 25f, -103763012, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.SkillRelease, 29f, -6800, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 11f, -102763100, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 45f, -102763000, 2.5f),
+            ("Aspects of the Crucible: Wings", AttackKind.Skill1, 63f, -6800, 2.5f),
+            ("Barbaric Roar", AttackKind.Skill1, 14f, -6800, 2.5f),
+            ("Beast's Roar", AttackKind.Skill1, 19f, -6800, 2.5f),
+            ("Braggart's Roar", AttackKind.Skill1, 43f, -102660900, 2.5f),
+            ("Braggart's Roar", AttackKind.Skill1, 45f, -6800, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill1, 83f, -102361100, 2.5f),
+            ("Carian Sovereignty", AttackKind.Skill2, 33f, -102361100, 2.5f),
+            ("Carian Sovereignty", AttackKind.SkillRelease, 14f, -102361100, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 23f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 30f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 36f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 45f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 52f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 59f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 62f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 65f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 69f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 72f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 75f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 78f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 81f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 84f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 87f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 90f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 93f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 96f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 98f, -103560300, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 99f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 99f, -103560000, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 103f, -6800, 2.5f),
+            ("Devonia's Vortex", AttackKind.Skill1, 139f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 0f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 4f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 8f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 11f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 14f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 17f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 20f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 23f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 26f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 28f, -103560300, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 29f, -103560000, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 29f, -103560900, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 33f, -6800, 2.5f),
+            ("Devonia's Vortex", AttackKind.SkillRelease, 69f, -103560900, 2.5f),
+            ("Divine Beast Frost Stomp", AttackKind.Skill1, 45f, -6800, 2.5f),
+            ("Divine Beast Frost Stomp", AttackKind.SkillRelease, 4f, -6800, 2.5f),
+            ("Dragonwound Slash", AttackKind.Skill1, 25f, -102563100, 2.5f),
+            ("Dragonwound Slash", AttackKind.Skill1, 35f, -102563000, 2.5f),
+            ("Dragonwound Slash", AttackKind.Skill1, 38f, -102560300, 2.5f),
+            ("Dragonwound Slash", AttackKind.SkillRelease, 3f, -102560300, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill1, 0f, -102363100, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill1, 10f, -103960100, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill1, 42f, -102860900, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill2, 8f, -102363400, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill2, 9f, -102860900, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill2, 10f, -103961100, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill2, 13f, -103962000, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill2, 42f, -102860900, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill3, 9f, -102860900, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill3, 14f, -103960300, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill3, 15f, -103962000, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill3, 29f, -103961100, 2.5f),
+            ("Dynast's Finesse", AttackKind.Skill3, 42f, -102860900, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 3f, -102560900, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 45f, -102560300, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 46f, -102560000, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 99f, -102560300, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 100f, -102560000, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.Skill1, 132f, -102560900, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 10f, -102560300, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 11f, -102560000, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 57f, -102560300, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 58f, -102560000, 2.5f),
+            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 90f, -102560900, 2.5f),
+            ("Eruption", AttackKind.Skill1, 29f, -103563000, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill1, 7f, -102360900, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill1, 27f, -102360900, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill2, 8f, -102063100, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill2, 17f, -102363400, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill2, 17f, -102060200, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill2, 17f, -102363300, 2.5f),
+            ("Glintblade Phalanx", AttackKind.Skill2, 21f, -6800, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill2, 15f, -102063100, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill2, 18f, -102060200, 2.5f),
+            ("Glintstone Dart", AttackKind.Skill2, 25f, -6800, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 27f, -103560906, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 106f, -103563006, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 107f, -104260001, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 109f, -6800, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 30f, -103563006, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 34f, -104260001, 2.5f),
+            ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 37f, -6800, 2.5f),
+            ("Horn Calling", AttackKind.Skill1, 25f, -6800, 2.5f),
+            ("Horn Calling", AttackKind.Skill1, 25f, -104063300, 2.5f),
+            ("Horn Calling", AttackKind.Skill1, 48f, -104063200, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 13f, -103260900, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 33f, -103263100, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 44f, -103260000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 44f, -103263000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 47f, -103265000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 73f, -103260000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 73f, -103263000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 76f, -103265000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill1, 126f, -103260900, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill2, 13f, -103260900, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill2, 50f, -103260000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill2, 50f, -103263000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill2, 53f, -103265000, 2.5f),
+            ("I Command Thee, Kneel!", AttackKind.Skill2, 115f, -103260900, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 18f, -102960900, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 47f, -102960200, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 48f, -102960000, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 52f, -102965000, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 81f, -102960900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 1f, -102860900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 15f, -102860900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 15f, -102863100, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 21f, -102862000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 21f, -102860900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 21f, -102861000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 32f, -102860900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 32f, -102863100, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 40f, -102862000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 40f, -102861000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 40f, -102860900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 55f, -102861000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 55f, -102862000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 60f, -102861000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 60f, -102862000, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 5f, -102960900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 18f, -102360200, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 29f, -102360200, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillStance, 0f, -102960900, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillStanceEnd, 2f, -102960900, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillHeavy, 12f, -102360900, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillHeavy, 43f, -102360000, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillHeavy, 80f, -102360900, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 3f, -102360900, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 43f, -102360100, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillStance, 3f, -102360900, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillStanceEnd, 3f, -102360900, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 48f, -6800, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 48f, -104063300, 2.5f),
+            ("Onyx Lords' Repulsion", AttackKind.Skill1, 77f, -104063200, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill1, 34f, -103160000, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill1, 39f, -103167100, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill1, 39f, -103165000, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill2, 0f, -103167100, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill3, 0f, -103167100, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill3, 19f, -103160000, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill3, 19f, -103165000, 2.5f),
+            ("Prelate's Charge", AttackKind.Skill3, 80f, -103160900, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill1, 22f, -106261100, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill1, 23f, -106260100, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill2, 11f, -106261100, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill2, 12f, -106260100, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill3, 15f, -106261100, 2.5f),
+            ("Red Bear Hunt", AttackKind.Skill3, 16f, -106260100, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 0f, -103560900, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 11f, -6800, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 22f, -103560900, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 41f, -103560900, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 46f, -103560300, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 47f, -103560000, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 96f, -103560900, 2.5f),
+            ("Rosus's Summons", AttackKind.Skill1, 58f, -103061000, 2.5f),
+            ("Rosus's Summons", AttackKind.Skill1, 59f, -103060000, 2.5f),
+            ("Rosus's Summons", AttackKind.Skill1, 62f, -103065000, 2.5f),
+            ("Rosus's Summons", AttackKind.Skill1, 110f, -103060900, 2.5f),
+            ("Ruinous Ghostflame", AttackKind.Skill1, 20f, -102563100, 2.5f),
+            ("Ruinous Ghostflame", AttackKind.Skill1, 64f, -102560900, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 29f, -103563000, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 35f, -103565000, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 60f, -103565000, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 12f, -102960900, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 32f, -102560300, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 36f, -102565000, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 69f, -102960900, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill2, 1f, -102860900, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill2, 12f, -102863100, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill2, 30f, -104062000, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill2, 30f, -104060300, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill2, 74f, -102860900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 12f, -102363100, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 43f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 43f, -102363300, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 46f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 49f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 52f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 55f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 58f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 58f, -102363100, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 61f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 64f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 67f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 70f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill1, 73f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 11f, -102363300, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 14f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 17f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 20f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 23f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 26f, -103760900, 2.5f),
+            ("Spinning Gravity Thrust", AttackKind.Skill2, 30f, -6800, 2.5f),
+            ("Spinning Weapon", AttackKind.Skill1, 73f, -102360900, 2.5f),
+            ("Spinning Weapon", AttackKind.Skill1, 81f, -102360900, 2.5f),
+            ("Storm Kick", AttackKind.Skill1, 18f, -104261500, 2.5f),
+            ("Storm Kick", AttackKind.Skill1, 21f, -104260000, 2.5f),
+            ("Storm Kick", AttackKind.Skill1, 24f, -104265000, 2.5f),
+            ("Storm Kick", AttackKind.Skill1, 24f, -6800, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 14f, -102363100, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 38f, -104261500, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 41f, -104260000, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 43f, -6800, 2.5f),
+            ("Storm Kick", AttackKind.Skill2, 44f, -104265000, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 14f, -102363100, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 38f, -104261500, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 41f, -104260000, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 43f, -6800, 2.5f),
+            ("Storm Kick", AttackKind.Skill3, 44f, -104265000, 2.5f),
+            ("Surge of Faith", AttackKind.Skill1, 26f, -103565000, 2.5f),
+            ("Surge of Faith", AttackKind.Skill1, 142f, -102960900, 2.5f),
+            ("Surge of Faith", AttackKind.Skill2, 91f, -102960900, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 12f, -102763100, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 31f, -102361000, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 31f, -103760900, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 34f, -103760900, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 37f, -103760900, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 38f, -103962000, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 40f, -103965000, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 40f, -103760900, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 40f, -6800, 2.5f),
+            ("The Poison Flower Blooms Twice", AttackKind.Skill1, 43f, -103760900, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 72f, -102660900, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 86f, -102363300, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 92f, -102660100, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 93f, -102660000, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 96f, -102665000, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 152f, -102660900, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill1, 183f, -102660900, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 23f, -102667100, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 39f, -102660900, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 51f, -102363300, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 54f, -102660100, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 55f, -102660000, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 141f, -102660900, 2.5f),
+            ("The Queen's Black Flame", AttackKind.Skill2, 156f, -102660900, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 20f, -103061100, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 36f, -103060900, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 42f, -103061100, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 55f, -103060900, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 68f, -103061100, 2.5f),
+            ("Thunderstorm", AttackKind.Skill1, 68f, -103060000, 2.5f),
+            ("Thunderstorm", AttackKind.Skill2, 4f, -103060900, 2.5f),
+            ("Thunderstorm", AttackKind.Skill2, 21f, -103061100, 2.5f),
+            ("Thunderstorm", AttackKind.Skill2, 36f, -103061300, 2.5f),
+            ("Thunderstorm", AttackKind.Skill2, 37f, -103060000, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 4f, -103060900, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 21f, -103061100, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 22f, -103060000, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 35f, -103060000, 2.5f),
+            ("Thunderstorm", AttackKind.Skill3, 35f, -103061300, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 7f, -102950200, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 13f, -102963200, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 15f, -102960000, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 16f, -102962000, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 18f, -102965000, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 41f, -102960900, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 52f, -102960900, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 2f, -102950200, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 8f, -102963200, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 10f, -102960000, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 11f, -102962000, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 30f, -102960900, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 43f, -102960900, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillStance, 0f, -102960900, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillStance, 2f, -102950000, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillStance, 5f, -102950100, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillStanceEnd, 0f, -102950200, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillStanceEnd, 4f, -102960900, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill1, 7f, -102360900, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill1, 27f, -102360900, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill2, 8f, -102063100, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill2, 17f, -102363400, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill2, 17f, -102060200, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill2, 17f, -102363300, 2.5f),
+            ("Tremendous Phalanx", AttackKind.Skill2, 21f, -6800, 2.5f),
+            ("Troll's Roar", AttackKind.Skill1, 36f, -6800, 2.5f),
+            ("Troll's Roar", AttackKind.Skill2, 55f, -102361000, 2.5f),
+            ("Troll's Roar", AttackKind.Skill2, 60f, -102660000, 2.5f),
+            ("Troll's Roar", AttackKind.Skill2, 65f, -6800, 2.5f),
+            ("Troll's Roar", AttackKind.Skill2, 106f, -102660900, 2.5f),
+            ("Troll's Roar", AttackKind.Skill2, 123f, -102660900, 2.5f),
+            ("War Cry", AttackKind.Skill1, 15f, -6800, 2.5f),
+            ("White Light Charge", AttackKind.Skill1, 27f, -102763000, 2.5f),
+            ("White Light Charge", AttackKind.Skill1, 28f, -6800, 2.5f),
+            ("White Light Charge", AttackKind.Skill1, 30f, -102762000, 2.5f),
+            ("White Light Charge", AttackKind.Skill2, 12f, -102660200, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 19f, -102563100, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 42f, -102563000, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 50f, -102560300, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 54f, -102565000, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 85f, -102565000, 2.5f),
+            ("Wolf's Assault", AttackKind.Skill1, 85f, -102560300, 2.5f),
+            ("Zamor Ice Storm", AttackKind.Skill1, 25f, -104063300, 2.5f),
+            ("Zamor Ice Storm", AttackKind.Skill1, 25f, -6800, 2.5f),
+            ("Zamor Ice Storm", AttackKind.Skill1, 48f, -104063200, 2.5f),
         };
 
         /// <summary>
@@ -176,6 +756,11 @@ namespace Eldenheim
             _f = f;
 
             DamageTaken = 1f;
+            // Braggart's Roar: 10% less taken while it lasts.
+            if (p != null && p.RoarBrag && p.RoarLeft > 0f)
+            {
+                DamageTaken = 0.9f;
+            }
             string skill = acting ? SkillOf(p.Act.Id) : null;
             bool full = acting && SimPlayer.FullSkill(p.Act.Id);
             if (fresh && full && skill == "Stamp" && p.Act.Id.Kind == AttackKind.Skill1)
@@ -276,6 +861,12 @@ namespace Eldenheim
                 coat = skill == "Black Flame Tornado" ? Combat.Element.BlackFire : Combat.Element.Lightning;
                 coatItem = right.Item;
             }
+            Combat.Element coat33 = full ? Coat33(skill, p.Act.Id.Kind) : Combat.Element.None;
+            if (coat33 != Combat.Element.None && right?.Item != null)
+            {
+                coat = coat33;
+                coatItem = right.Item;
+            }
             // Scattershot Throw: the left hand's copy, till its throw. Blinkbolt: Twinaxe's follow-up: through it. (Not for a pair:
             // its left hand holds its own.)
             bool copying = false;
@@ -322,6 +913,10 @@ namespace Eldenheim
                 _rising.Move(right.A, Vector3.Lerp(right.A, right.B, Mathf.Max(charge, 0.08f)));
                 Glow(1f, _rising, null, WhiteGlow);
             }
+            else if (full && GlowTint33(skill) is Color tint33)
+            {
+                Glow(1f, right, left, tint33);
+            }
             else
             {
                 Glow(purple ? 1f : coated ? 0.15f : glow, right, left,
@@ -359,6 +954,7 @@ namespace Eldenheim
                 flaming = hits.Length > 0 && f >= hits[0].From - 4f && f <= hits[hits.Length - 1].To + 10f;
             }
             FlameHand(flaming, full && skill == "Flame Skewer" ? SkewerRate : FlameRate, f);
+            Update33(p, skill, full, f, from, right, shoot);
         }
 
         /// <summary>Every particle system under it white (its alpha kept): start colours and colour over lifetime.</summary>
@@ -960,6 +1556,27 @@ namespace Eldenheim
             return copy;
         }
 
+        /// <summary>As Solid (meshes kept), but left to whoever holds it (no timed end): a phalanx's blade, a shot's look.</summary>
+        public static GameObject Kept(string prefabName)
+        {
+            string key = prefabName + "|True||";
+            if (!Templates.TryGetValue(key, out GameObject template) || template == null)
+            {
+                template = Strip(prefabName, true, null, new string[0]);
+                if (template == null)
+                {
+                    return null;
+                }
+                Templates[key] = template;
+            }
+            GameObject copy = Object.Instantiate(template);
+            copy.name = "EldenheimKept";
+            return copy;
+        }
+
+        /// <summary>Himminafl's burst as one bolt at once (OneBolt), for the shots.</summary>
+        public static void BoltAt(GameObject burst) => OneBolt(burst);
+
         private static readonly Dictionary<string, GameObject> Templates = new Dictionary<string, GameObject>();
         private static GameObject _templateHolder;
 
@@ -1054,6 +1671,7 @@ namespace Eldenheim
             }
             string skill = SkillOf(id);
             Vector3 at = _body.position + Vector3.up;
+            Started33(id, skill);
             switch (skill)
             {
                 // The leaps (Lion's Claws, Giant Hunt): Valheim's heavy whooshes as they go.
@@ -1096,6 +1714,11 @@ namespace Eldenheim
         {
             Vector3 at = _body.position + Vector3.up;
             Hit h = hits[i];
+            if (Combat.Round33(skill))
+            {
+                Window33(p, skill, hits, i, shoot, right, aim);
+                return;
+            }
             if (h.Throw != 3)
             {
                 // A part's last blow: the leaps' landing (Savage Lion's Claw's third hit, its follow-up's second).
@@ -1279,6 +1902,9 @@ namespace Eldenheim
                     _fx = new GameObject("EldenheimCoat");
                     _fx.transform.SetParent(item, false);
                     Plugin.Trace($"skill fx: {coat} coat on {item.name}");
+                    // Ice Lightning Sword's coat is lightning's look made nearly white; Flare's, fire's made darker.
+                    Combat.Element shownAs = coat;
+                    coat = coat == Combat.Element.IceLightning ? Combat.Element.Lightning : coat == Combat.Element.DarkFire ? Combat.Element.Fire : coat;
                     // (On a hand, or a skinned pair with no mesh of its own to glow over: along the blade.)
                     // (Lightning's blue at half: it bathed the player.)
                     // (Frost: Frostner's mist alone, no blue glow.)
@@ -1286,8 +1912,8 @@ namespace Eldenheim
                     float glowAt = coat == Combat.Element.Lightning ? 0.5f : 1f;
                     // (On the body: no glow, the sparks alone.)
                     _glow = body || coat == Combat.Element.Frost || coat == Combat.Element.Poison ? null
-                        : Glow(item, Combat.ElementColour(coat), anchor != null ? _fx.transform : null, glowAt)
-                          ?? Glow(item, Combat.ElementColour(coat), _fx.transform, glowAt);
+                        : Glow(item, Combat.ElementColour(shownAs), anchor != null ? _fx.transform : null, glowAt)
+                          ?? Glow(item, Combat.ElementColour(shownAs), _fx.transform, glowAt);
                     string from = coat == Combat.Element.Fire || coat == Combat.Element.BlackFire ? "SwordDyrnwyn"
                         : coat == Combat.Element.Lightning ? "AtgeirHimminAfl" : coat == Combat.Element.Frost ? "MaceSilver"
                         : coat == Combat.Element.Poison ? "AxeJotunBane" : null;
@@ -1393,6 +2019,20 @@ namespace Eldenheim
                                     light.intensity *= 0.5f;
                                 }
                             }
+                        }
+                    }
+                    if (shownAs == Combat.Element.IceLightning)
+                    {
+                        Whiten(_fx);
+                        TintAll(_fx, PaleLightning);
+                    }
+                    if (shownAs == Combat.Element.DarkFire)
+                    {
+                        foreach (ParticleSystem ps in _fx.GetComponentsInChildren<ParticleSystem>(true))
+                        {
+                            ParticleSystem.MainModule m = ps.main;
+                            Color c = m.startColor.color;
+                            m.startColor = new Color(c.r * 0.9f, c.g * 0.6f, c.b * 0.4f, c.a);
                         }
                     }
                 }
@@ -2084,6 +2724,7 @@ namespace Eldenheim
         /// <summary>After the pose is written: the copy takes the player's pose, then its own swing's (ahead) where there's a retarget.</summary>
         public void LateUpdate()
         {
+            LateUpdate33();
             if (_phantom == null)
             {
                 return;
@@ -2760,7 +3401,7 @@ namespace Eldenheim
     /// A skill's shot (Storm Blade's wind ring, Vacuum Slice's crescent): flies straight, through
     /// creatures, striking each once (the owner's only), and ends at its range or on solid ground.
     /// </summary>
-    public class Shot : MonoBehaviour
+    public partial class Shot : MonoBehaviour
     {
         private Vector3 _dir;
         private float _speed, _range, _radius, _gone;
@@ -2881,9 +3522,9 @@ namespace Eldenheim
         /// <summary>Storm Blade's ring, half its width.</summary>
         public const float WindRadius = 0.3f;
 
-        public static void Wind(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike)
+        public static void Wind(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike, float speed = 16f, float range = 14f, float size = 1f)
         {
-            Shot s = Make("EldenheimStormBladeShot", at, dir, 16f, 14f, 0.8f, strike);
+            Shot s = Make("EldenheimStormBladeShot", at, dir, speed, range, 0.8f * size, strike);
             s._pierce = false;
             if (!_windLooked && ZNetScene.instance != null)
             {
@@ -2909,7 +3550,7 @@ namespace Eldenheim
                 // Centred on the shot: the prefab sits it off its own origin.
                 ring.transform.localPosition = Vector3.zero;
                 ring.transform.localRotation = Quaternion.identity;
-                ring.transform.localScale = Vector3.one * (WindRadius * 2f / 7f);
+                ring.transform.localScale = Vector3.one * (WindRadius * 2f / 7f * size);
                 foreach (ParticleSystem ps in ring.GetComponents<ParticleSystem>())
                 {
                     ParticleSystem.MainModule main = ps.main;
@@ -3068,7 +3709,7 @@ namespace Eldenheim
             RaycastHit wall = default;
             bool blocked = _age > 0.1f && Physics.Linecast(from, to, out wall, Solid, QueryTriggerInteraction.Ignore);
             transform.position = blocked ? wall.point : to;
-            _ribbon?.Add(transform.position - Vector3.up * _ribbonHalf, transform.position + Vector3.up * _ribbonHalf);
+            _ribbon?.Add(transform.position - _ribbonAxis * _ribbonHalf, transform.position + _ribbonAxis * _ribbonHalf);
             if (_range <= 0f || blocked)
             {
                 _onEnd?.Invoke(transform.position);
@@ -3078,6 +3719,8 @@ namespace Eldenheim
                 {
                     _gone = Mathf.Max(_gone, ps.main.startLifetime.constantMax * ps.main.startLifetimeMultiplier + 0.2f);
                 }
+                // (A prefab's look may keep a particle alive for ever: the lava rock's glow hung in the air.)
+                _gone = Mathf.Min(_gone, 3f);
                 _ribbon?.DieAfter(_ribbon.Life);
                 foreach (Renderer r in GetComponentsInChildren<Renderer>())
                 {
@@ -3155,8 +3798,11 @@ namespace Eldenheim
         /// A tornado: its column tall times the others' (Height), its puffs living this long (a short one's die quickly, so it is
         /// gone soon after it ends).
         /// </summary>
-        public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises, float tall = 1f, float puffs = Life)
+        public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises, float tall = 1f, float puffs = Life,
+                                Color? body = null, Color? glow = null)
         {
+            // (body, glow: another tornado's colours, its flame and its bright fire and embers: Moon-and-Fire's, Zamor's frost.)
+            Color dark = body ?? new Color(0.03f, 0.008f, 0.008f, 0.75f), bright = glow ?? new Color(1f, 1f, 1f, 0.6f);
             var go = new GameObject("EldenheimTornado");
             go.transform.position = at;
             Tornado t = go.AddComponent<Tornado>();
@@ -3166,10 +3812,10 @@ namespace Eldenheim
             // As Elden Ring's: tongues of black flame licking up a twisting column (dark, drawn over the scene: fire's own glow
             // can't be black), drawn out along their way; a white fire low in it, white embers whirled up its edge, a ring of white
             // fire round its foot; smoke.
-            Flames(Column(SkillFx.Particles(go.transform, "Black", new Color(0.03f, 0.008f, 0.008f, 0.75f), 0.5f, puffs, 0f, false), radius, 170f, tall));
-            Flames(Column(SkillFx.Particles(go.transform, "Black Small", new Color(0.09f, 0.015f, 0.01f, 0.7f), 0.3f, puffs, 0f, false), radius, 170f, 1.1f * tall));
+            Flames(Column(SkillFx.Particles(go.transform, "Black", dark, 0.5f, puffs, 0f, false), radius, 170f, tall));
+            Flames(Column(SkillFx.Particles(go.transform, "Black Small", body.HasValue ? new Color(dark.r * 1.4f, dark.g * 1.4f, dark.b * 1.4f, dark.a) : new Color(0.09f, 0.015f, 0.01f, 0.7f), 0.3f, puffs, 0f, false), radius, 170f, 1.1f * tall));
             Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.25f), 1f, puffs, 0f, false), radius * 1.1f, 35f, 0.8f * tall);
-            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", Color.white, 0.07f, puffs, 0f, false),
+            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", glow.HasValue ? new Color(bright.r, bright.g, bright.b, 1f) : Color.white, 0.07f, puffs, 0f, false),
                                            radius * 0.85f, 45f, 1.3f * tall);
             ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
             shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
@@ -3182,17 +3828,17 @@ namespace Eldenheim
                 ParticleSystem.MainModule main = fire.main;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Min(0.5f, puffs * 0.8f), Mathf.Min(0.7f, puffs));
                 SkillFx.Whiten(fire.gameObject);
-                main.startColor = new Color(1f, 1f, 1f, 0.6f);
+                main.startColor = bright;
                 // Low in the column: the fire's own life climbs a third of it.
                 Column(fire, radius * 0.9f, 60f, 0.8f * tall);
                 fire.Play(true);
             }
-            FireRing(go.transform, radius, puffs);
+            FireRing(go.transform, radius, puffs, bright);
             t._light = new GameObject("Light").AddComponent<Light>();
             t._light.transform.SetParent(go.transform, false);
             t._light.transform.localPosition = Vector3.up * 1.5f;
             t._light.type = LightType.Point;
-            t._light.color = new Color(1f, 0.95f, 0.9f);
+            t._light.color = glow.HasValue ? new Color(Mathf.Clamp01(bright.r), Mathf.Clamp01(bright.g), Mathf.Clamp01(bright.b)) : new Color(1f, 0.95f, 0.9f);
             t._light.range = radius * 3f;
             t._light.intensity = 1.5f;
         }
@@ -3202,7 +3848,7 @@ namespace Eldenheim
         /// than its lifetime's climb would make it, so the particles reach the top.
         /// </summary>
         /// <summary>FireRingLift above the ground the column stands on: a ring of white flame as wide as the column's foot.</summary>
-        private static void FireRing(Transform tornado, float radius, float puffs)
+        private static void FireRing(Transform tornado, float radius, float puffs, Color bright)
         {
             ParticleSystem ring = SkillFx.TorchFire("Ring");
             if (ring == null)
@@ -3214,6 +3860,7 @@ namespace Eldenheim
             ring.transform.localRotation = Quaternion.identity;
             SkillFx.Whiten(ring.gameObject);
             ParticleSystem.MainModule main = ring.main;
+            main.startColor = bright;
             // (Local: it goes with a tornado that follows the player.)
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.4f);
