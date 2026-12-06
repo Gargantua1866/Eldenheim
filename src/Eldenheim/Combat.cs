@@ -30,7 +30,7 @@ namespace Eldenheim
         // The trail runs to this frame of the swing that started it (-1: off).
         private float _trailUntil = -1f;
         private int _trailSerial;
-        private bool _terrainEffectDone, _impactDone;
+        private bool _terrainEffectDone;
 
         public string LastHit = "";
         public string SwingLog;
@@ -154,7 +154,7 @@ namespace Eldenheim
                 }
                 _owners.Clear();
                 _terrainEffectDone = false;
-                _impactDone = false;
+                _impacts.Clear();
                 _slammed.Clear();
             }
             // Every open window sweeps for its whole length: one contact (a bush,
@@ -368,6 +368,8 @@ namespace Eldenheim
                     left |= h.Throw == 2 || h.Throw == 3 && skill == "Scattershot Throw";
                 }
             }
+            // Spinning Weapon's turns in the air ahead (SkillFx draws it there).
+            right |= skill == "Spinning Weapon" && p.Act.F >= SkillFx.SpinFrom && p.Act.F < SkillFx.SpinTo;
             return (right, left);
         }
 
@@ -598,6 +600,11 @@ namespace Eldenheim
                 // A thrown weapon: the projectile does the hitting.
                 return false;
             }
+            _window = index;
+            if (SpinsAgain(p, ref hit))
+            {
+                struck.Clear();
+            }
             _hitThisWindow.Clear();
             _hitThisWindow.UnionWith(struck);
             _adrenalineMult = 0f;
@@ -608,8 +615,19 @@ namespace Eldenheim
             Radius = radius;
             ErCapsules.Add((Space.ToUnity(hit.SweepA[SimPlayer.SWEEP_STEPS - 1]), Space.ToUnity(hit.SweepB[SimPlayer.SWEEP_STEPS - 1])));
 
+            // Spinning Weapon: the disc the weapon spins in, not the hand's blade.
+            bool disc = SkillName(p) == "Spinning Weapon" && !p.AirAttackState.HasValue;
+            if (disc)
+            {
+                SpinDisc(vp.transform, Item(vp, main), out Vector3 centre, out float half);
+                int n = Physics.OverlapBoxNonAlloc(centre, new Vector3(half, half, SpinThick), _overlap, vp.transform.rotation, AttackMask, QueryTriggerInteraction.Ignore);
+                for (int c = 0; c < n; c++)
+                {
+                    landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], centre, 0f, log);
+                }
+            }
             // The sim's capsule (ER's weapon, on ER's skeleton)...
-            for (int i = 0; i < SimPlayer.SWEEP_STEPS; i++)
+            for (int i = 0; i < SimPlayer.SWEEP_STEPS && !disc; i++)
             {
                 Vector3 a = Space.ToUnity(hit.SweepA[i]), b = Space.ToUnity(hit.SweepB[i]);
                 Vector3 mid = (a + b) * 0.5f;
@@ -627,7 +645,7 @@ namespace Eldenheim
             // One item in both hands (claws, fists): either hand may land it.
             bool sameItem = hand == Swinging.Both && Item(vp, right) == Item(vp, left);
             // (Not a kick: the foot, the sim's capsule, strikes; the held item doesn't.)
-            foreach (Blade b in _kicking ? new Blade[0] : sameItem ? new[] { right, left } : new[] { main })
+            foreach (Blade b in _kicking || disc ? new Blade[0] : sameItem ? new[] { right, left } : GhostBlade != null && GhostBlade.Valid ? new[] { main, GhostBlade } : new[] { main })
             {
                 if (b == null || !b.Valid)
                 {
@@ -643,7 +661,7 @@ namespace Eldenheim
                     int n = Physics.OverlapCapsuleNonAlloc(a, e, r, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                     for (int c = 0; c < n; c++)
                     {
-                        landed |= Strike(vp, p, Item(vp, b), hit, _overlap[c], (a + e) * 0.5f, stop, log);
+                        landed |= Strike(vp, p, Item(vp, b == GhostBlade ? main : b), hit, _overlap[c], (a + e) * 0.5f, stop, log);
                     }
                 }
             }
@@ -658,7 +676,7 @@ namespace Eldenheim
                 Adrenaline(vp, p, mainItem);
             }
             struck.UnionWith(_hitThisWindow);
-            if (landed && Settings.HitStop.Value)
+            if (landed && Settings.HitStop.Value && !disc)
             {
                 p.HitStop = stop;
             }
@@ -800,10 +818,11 @@ namespace Eldenheim
             {
                 _slamAt = _slamAt ?? point;
             }
-            if (thrown == null && weapon.m_shared.m_attack?.m_attackType == Attack.AttackType.Area && !Slamming(p) && !_impactDone)
+            if (thrown == null && weapon.m_shared.m_attack?.m_attackType == Attack.AttackType.Area
+                && (!Slamming(p) || _slammed.Count > 0) && !slam && _impacts.Add(_window))
             {
-                // A sledge's hit sound is in its trigger list (its hit list is empty): a swing that doesn't slam still sounds it, once.
-                _impactDone = true;
+                // A sledge's hit sound is in its trigger list (its hit list is empty): a blow that doesn't slam still sounds it, once
+                // (a combo's later ones too: only its first slams).
                 foreach (EffectList list in new[] { weapon.m_shared.m_triggerEffect, AreaAttack(weapon).m_triggerEffect })
                 {
                     Impact(list)?.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID());
@@ -897,7 +916,7 @@ namespace Eldenheim
             }
             vp.GetSEMan().ModifyAttack(skill, ref data);
             Elemental(p, weapon, ref data, character);
-            Special33(p, ref data, character);
+            Special33(p, weapon, hit, ref data, character);
             if (pull.HasValue && character != null)
             {
                 // Valheim pushes along the hit's direction (flat) at force / mass x 2.5, losing 100 m/s a second:
@@ -1140,6 +1159,8 @@ namespace Eldenheim
             ("Black Flame Tornado", AttackKind.SkillRelease, QuickTornadoFrame, QuickTornadoFrame),
             // Round 33's: the roars and slams, the stances' finishes (Combat33).
             ("Troll's Roar", AttackKind.Skill1, 42f, 42f),
+            // The buff roars' wave: it shoves, and hurts nothing (SkillFx.RoarFrame).
+            ("War Cry", AttackKind.Skill1, 17f, 17f), ("Barbaric Roar", AttackKind.Skill1, 17f, 17f), ("Braggart's Roar", AttackKind.Skill1, 44f, 44f),
             // Hoarah Loux's shout (staggering what is near), then the slam's quake; the follow-up's smaller one.
             ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 25f, 25f), ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 113f, 113f),
             ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 38f, 38f),
@@ -1361,7 +1382,9 @@ namespace Eldenheim
                 var strike33 = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * damage, GuardDamage = hit.GuardDamage * stagger, Stop = hit.Stop, Radius = hit.Radius };
                 if (skill == "Divine Beast Frost Stomp")
                 {
-                    b = a + vp.transform.forward * (SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 ? 9f : 6f);
+                    // Everything as far as the ice goes, then those in its fan (below).
+                    radius = SkillFx.IceFirst + SkillFx.IceRow * SkillFx.FrostRows(p.Act.Id.Kind);
+                    b = a;
                 }
                 if (Bullet33(vp, p, skill, strike33, index, blade, ref a, ref b, ref radius, out pullOut, out one33, log))
                 {
@@ -1460,7 +1483,12 @@ namespace Eldenheim
                 {
                     Vector3 flat = Vector3.ProjectOnPlane(_overlap[c].bounds.center - vp.transform.position, Vector3.up);
                     float d = Mathf.Max(0f, Vector3.Dot(flat, vp.transform.forward));
-                    float wait = skill != "Flame of the Redmanes" ? Mathf.Max(0f, d - SkillFx.IceFirst) / SkillFx.IceRow * SkillFx.IceRowEvery + SkillFx.IceRise
+                    bool divine = skill == "Divine Beast Frost Stomp";
+                    if (divine && (d <= 0f || Mathf.Abs(Vector3.Dot(flat, vp.transform.right)) > SkillFx.FrostHalf((d - SkillFx.IceFirst) / SkillFx.IceRow) + 0.8f))
+                    {
+                        continue;
+                    }
+                    float wait = skill != "Flame of the Redmanes" ? Mathf.Max(0f, d - SkillFx.IceFirst) / SkillFx.IceRow * (divine ? SkillFx.FrostRowEvery : SkillFx.IceRowEvery) + SkillFx.IceRise
                                                              : Mathf.Max(0f, d - 0.5f) / SkillFx.RedmaneSpeed;
                     _reaching.Add((Time.time + wait, _overlap[c], strike, Item(vp, blade), skill, struck));
                 }
@@ -2377,6 +2405,7 @@ namespace Eldenheim
         private bool Slam(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, Vector3 at, float stop, List<string> log, Thrown thrown = null)
         {
             Attack attack = AreaAttack(weapon);
+            _impacts.Add(_window);
             // On the ground below where the head met something (a guard counter strikes high: its
             // first contact is the target's head, and the sphere around it missed short enemies).
             if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, SlamDrop + 0.5f, GroundMask, QueryTriggerInteraction.Ignore))
@@ -2552,14 +2581,16 @@ namespace Eldenheim
                 // No swing of the weapon's own: Storm Stomp's (a gust), Ground Slam's (a quake), Lightning Ram's (a roll).
                 string own_skill = own != null && act.Skill >= 0 ? ErData.Skills[act.Skill].Name : null;
                 // (Round 33's skills play Elden Ring's own whooshes: SkillFx.ErSkillSounds.)
-                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Lightning Ram" || Combat.Round33(own_skill);
+                bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Lightning Ram"
+                             // (Their weapon is a ghost's, or out of the hand: SkillFx draws their trails.)
+                             || own_skill == "Carian Sovereignty" || own_skill == "Spinning Weapon";
                 for (int i = 0; i < opens.Length; i++)
                 {
                     if (stomp || own != null && i < own.Length && own[i].Throw == 3)
                     {
                         continue;
                     }
-                    if (f < closes[i])
+                    if (f < closes[i] && !Round33(own_skill))
                     {
                         Blade early = second == null ? swing : EarlyOwner(p, air, act, i, swing, second);
                         SwingSounds(vp, Item(vp, early), i, opens[i], f, earliest, charged, remote, IsThrow(p, i));
@@ -2581,7 +2612,7 @@ namespace Eldenheim
                             // A skill's part paid in full draws brighter, its tip sharp.
                             Trails(by, true, !air && SimPlayer.FullSkill(act),
                                    !air && SimPlayer.FullSkill(act) && act.Skill >= 0 ? SkillTint(ErData.Skills[act.Skill].Name) : (Color?)null,
-                                   !air && SimPlayer.FullSkill(act) && SkillName(p) == "Blinkbolt: Twinaxe");
+                                   !air && SimPlayer.FullSkill(act) && (SkillName(p) == "Blinkbolt: Twinaxe" || Round33(own_skill)));
                             _trailed.Add(by);
                         }
                         // Held a few frames past the window, as the vanilla clips do.
@@ -2942,6 +2973,18 @@ namespace Eldenheim
                     if (charged && Sounding(e.m_prefab))
                     {
                         parts.Add(new SwingPart { Effect = e, Pitch = 0.5f, Volume = 1.6f });
+                    }
+                }
+            }
+            // Valheim's sledges have their whoosh in the start list alone (the trail list's is switched off): without it every swing
+            // but the slam was silent.
+            if (slams && !parts.Any(x => Sounding(x.Effect.m_prefab)) && weapon.m_shared.m_startEffect?.m_effectPrefabs != null)
+            {
+                foreach (EffectList.EffectData e in weapon.m_shared.m_startEffect.m_effectPrefabs)
+                {
+                    if (e != null && e.m_enabled && e.m_prefab != null && IsSwing(e) && Sounding(e.m_prefab))
+                    {
+                        parts.Add(new SwingPart { Effect = e, Pitch = charged ? 0.8f : 1f, Volume = charged ? 1.6f : 1f });
                     }
                 }
             }

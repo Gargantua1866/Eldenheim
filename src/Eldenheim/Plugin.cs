@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Eldenheim
 {
-    [BepInPlugin(Guid, "Eldenheim", "0.8.0")]
+    [BepInPlugin(Guid, "Eldenheim", "0.8.1")]
     // Loaded first when installed, so its dropdown style can be patched (InputDrawer.PatchDropdowns).
     [BepInDependency("_shudnal.ConfigurationManager", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -53,6 +53,7 @@ namespace Eldenheim
                 if (File.Exists(data))
                 {
                     Eldenheim.Sim.ErData.Load(data);
+                    Combat.Tune33();
                     // Other players' poses index this build's weapons and actions: only the same build can show them.
                     uint h = 2166136261;
                     foreach (byte b in File.ReadAllBytes(data))

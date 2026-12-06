@@ -70,6 +70,8 @@ namespace Eldenheim.Sim
         public uint Paid;
         /// <summary>A jump attack's landing whose strike is a blow of its own, not the air swing carried on (Land).</summary>
         public bool NewStrike;
+        /// <summary>Seconds Carian Sovereignty's sweep was held back (charged).</summary>
+        public float Held;
     }
 
     public struct Swap
@@ -389,8 +391,17 @@ namespace Eldenheim.Sim
             return null;
         }
 
+        /// <summary>Set by the host while the off hand's skill borrows both hands (the main hand has none of its own).</summary>
+        public bool SkillFromLeft;
+
         private ActionId? Pick(params AttackKind[] kinds)
         {
+            if (SkillFromLeft)
+            {
+                // An attack out of it is the main hand's again (it played the off hand's, two-handed, with the main hand's weapon).
+                SkillFromLeft = false;
+                Grip = Grip.OneHand;
+            }
             Moveset moveset = Moveset();
             foreach (AttackKind kind in kinds)
             {
@@ -408,9 +419,11 @@ namespace Eldenheim.Sim
             return null;
         }
 
-        /// <summary>A roar's buff (Eldenheim: War Cry, Braggart's Roar 1, Barbaric Roar 2; 0 none) and the seconds it has left.</summary>
+        /// <summary>A roar's buff (Eldenheim: Barbaric Roar's combos 1, War Cry's and Braggart's Roar's charging blows 2; 0 none) and the seconds it has left.</summary>
         public int RoarSet;
         public float RoarLeft;
+        /// <summary>Whether the weapon the heavies swing is the one that roared (the host's: not with the roar on the off hand's alone).</summary>
+        public bool RoarHeavies = true;
         /// <summary>The roar's damage (Elden Ring's: War Cry and Barbaric Roar +7.5%, Braggart's Roar +10%; without FP none) and whether it is Braggart's (10% less taken).</summary>
         public float RoarDamage = 1f;
         public bool RoarBrag;
@@ -418,7 +431,7 @@ namespace Eldenheim.Sim
         /// <summary>A heavy as the roar plays it (else itself).</summary>
         private AttackKind Roared(AttackKind kind)
         {
-            if (RoarSet == 0 || RoarLeft <= 0f || kind < AttackKind.Heavy1Charge || kind > AttackKind.Heavy2)
+            if (RoarSet == 0 || RoarLeft <= 0f || !RoarHeavies || kind < AttackKind.Heavy1Charge || kind > AttackKind.Heavy2)
             {
                 return kind;
             }
@@ -1064,6 +1077,19 @@ namespace Eldenheim.Sim
         /// <summary>The frame by which a tap skill (Palm Blast) still held charges instead (ER: held past its press). ESTIMATED.</summary>
         public const float HoldFrame = 4f;
 
+        /// <summary>
+        /// Carian Sovereignty's sweep charges (its text: either attack does; its data has no second clip): between these frames, at
+        /// this rate, for this long at most. ESTIMATED.
+        /// </summary>
+        public const float SweepHoldFrom = 12f, SweepHoldTo = 26f, SweepHoldRate = 0.3f, SweepHold = 0.9f;
+
+        /// <summary>The act's rate this tick beside its data's (a held sweep's), for the pose between ticks.</summary>
+        public float ActRate = 1f;
+
+        /// <summary>The skills walked through as a held stance is (Spinning Weapon: from its spin to its end).</summary>
+        public static bool Walks(ActionId id) =>
+            InStance(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Spinning Weapon";
+
         private bool DoAct(Act a, Input inp, ILevel level, Vec3? target)
         {
             ActionDef def = a.Id.Def();
@@ -1142,8 +1168,17 @@ namespace Eldenheim.Sim
                     return false;
                 }
             }
+            // Carian Sovereignty's sweep held: its wind-up hangs a while (Act.Held), then comes down harder (the host's).
+            float held = 1f;
+            if (inp.Skill.Held && a.Held < SweepHold && a.F >= SweepHoldFrom && a.F < SweepHoldTo && ChainPart(a.Id) == 2
+                && ErData.Skills[a.Id.Skill].Name == "Carian Sovereignty")
+            {
+                a.Held += Consts.DT;
+                held = SweepHoldRate;
+            }
             // The game's speed windows (TAE 608): faster through the animation's own frames.
-            a.F += Consts.DF * def.SpeedAt(a.F);
+            a.F += Consts.DF * def.SpeedAt(a.F) * held;
+            ActRate = held;
 
             for (int i = 0; i < def.Hits.Length; i++)
             {
@@ -1223,7 +1258,7 @@ namespace Eldenheim.Sim
             // Eldenheim: a held stance walks where the stick points (ER's stand), at a slow walk,
             // turning that way unless locked on.
             StanceWalk = Vec3.Zero;
-            if (InStance(a.Id) && hasWish)
+            if (Walks(a.Id) && hasWish)
             {
                 StanceWalk = wish * (ErData.WALK_SPEED * StanceWalkScale * F.Max(inp.Tilt(), 0.5f));
                 step += StanceWalk * Consts.DT;
@@ -1694,7 +1729,7 @@ namespace Eldenheim.Sim
                 string name = ErData.Skills[Skill].Name;
                 if (name == "War Cry" || name == "Braggart's Roar" || name == "Barbaric Roar")
                 {
-                    RoarSet = name == "Barbaric Roar" ? 2 : 1;
+                    RoarSet = name == "Barbaric Roar" ? 1 : 2;
                     RoarLeft = !FullSkill(id) ? 6f : name == "Braggart's Roar" ? 60f : 40f;
                     RoarDamage = !FullSkill(id) ? 1f : name == "Braggart's Roar" ? 1.1f : 1.075f;
                     RoarBrag = FullSkill(id) && name == "Braggart's Roar";
@@ -1997,6 +2032,15 @@ namespace Eldenheim.Sim
                 return null;
             }
             int part = from.Skill == Skill ? ChainPart(from) : 0;
+            // Carian Sovereignty let go early (uncharged) is its first part too.
+            if (from.Skill == Skill && (from.Kind == AttackKind.SkillRelease || from.Kind == AttackKind.SkillReleaseWeak) && ErData.Skills[Skill].Name == "Carian Sovereignty")
+            {
+                part = 1;
+            }
+            if (part == 1 && TrollFollowUp(from) is ActionId slam)
+            {
+                return slam;
+            }
             // Raptor of the Mists' escape comes from a blow landing on its crouch (Escape), not the button: pressed again, it crouches again.
             if (part == 1 && HasSkill(AttackKind.Skill2) && !HeavyFollows(from) && ErData.Skills[Skill].Name != "Raptor of the Mists")
             {
@@ -2066,8 +2110,17 @@ namespace Eldenheim.Sim
             return last >= 0f ? F.Min(last, def.CancelSkill) : def.CancelSkill;
         }
 
+        /// <summary>Troll's Roar's slam: paid for with the roar (in full after a full roar, weak after a weak one), on either button.</summary>
+        private ActionId? TrollFollowUp(ActionId from) =>
+            from.Skill == Skill && ChainPart(from) == 1 && ErData.Skills[Skill].Name == "Troll's Roar"
+                ? SkillId(FullSkill(from) ? AttackKind.Skill2 : AttackKind.Skill2Weak) : (ActionId?)null;
+
         private ActionId? NextHeavy(ActionId from, float f)
         {
+            if (TrollFollowUp(from) is ActionId slam)
+            {
+                return slam;
+            }
             if (HeavyFollows(from))
             {
                 return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);

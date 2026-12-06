@@ -383,7 +383,7 @@ namespace Eldenheim
                 }
                 case "stamina":
                     // stamina N: set the player's stamina (to test the low-stamina rules).
-                    vp.UseStamina(vp.GetStamina() - F(a[1]));
+                    Traverse.Create(vp).Field("m_stamina").SetValue(F(a[1]));
                     break;
                 case "hitdebug":
                     Combat.Debug = a[1] == "on";
@@ -927,6 +927,17 @@ namespace Eldenheim
                     // prefabs TEXT: ZNetScene prefabs and ObjectDB items whose name holds TEXT (up to 60).
                     Plugin.Report("prefabs: " + string.Join(", ", ZNetScene.instance.m_prefabs.Select(o => o.name)
                         .Where(n => n.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(60)));
+                    break;
+                case "sfx":
+                    // sfx TEXT: the sound prefabs whose name holds TEXT: their recordings (with lengths), pitch, volume, delay and how many may play at once.
+                    foreach (GameObject o in ZNetScene.instance.m_prefabs.Where(o => o != null && o.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        foreach (ZSFX z in o.GetComponentsInChildren<ZSFX>(true))
+                        {
+                            Plugin.Report($"sfx: {o.name}/{z.name} most {z.m_maxConcurrentSources} pitch {z.m_minPitch}-{z.m_maxPitch} vol {z.m_minVol}-{z.m_maxVol} delay {z.m_minDelay}-{z.m_maxDelay}: "
+                                          + string.Join(", ", z.m_audioClips.Where(c => c != null).Select(c => $"{c.name} {c.length:0.0}s")));
+                        }
+                    }
                     break;
                 case "inspect":
                     // inspect PREFAB: its attacks' effects and spawns (an item's, or a creature's items'), and its particle children.

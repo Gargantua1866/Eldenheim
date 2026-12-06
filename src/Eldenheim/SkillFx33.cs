@@ -35,6 +35,9 @@ namespace Eldenheim
                 case "Moonlight Greatsword": return MoonBlue;
                 case "Dragonwound Slash": return Pink;
                 case "Eochaid's Dancing Blade": return RedGlow;
+                case "Troll's Roar": return new Color(2.2f, 2.15f, 2f, 1f);
+                case "Aspects of the Crucible: Wings": return new Color(2.4f, 1.8f, 0.7f, 1f);
+                case "Spinning Gravity Thrust": return PurpleGlow;
                 default: return null;
             }
         }
@@ -54,7 +57,7 @@ namespace Eldenheim
         }
 
         /// <summary>The weapon's coat while the skill plays (Storm Kick's follow-up, the Queen's flame, the Prelate's fire).</summary>
-        private static Combat.Element Coat33(string skill, AttackKind kind)
+        private static Combat.Element Coat33(string skill, AttackKind kind, float f)
         {
             AttackKind part = SimPlayer.AsFirst(kind);
             switch (skill)
@@ -62,10 +65,16 @@ namespace Eldenheim
                 case "Storm Kick": return part != AttackKind.Skill1 ? Combat.Element.Lightning : Combat.Element.None;
                 case "The Queen's Black Flame": return Combat.Element.BlackFire;
                 case "Prelate's Charge": return Combat.Element.Fire;
+                // Till it comes up out of the ground, the lava with it.
+                case "Eruption": return f < EruptionUp ? Combat.Element.Fire : Combat.Element.None;
+                case "Poison Moth Flight": return Combat.Element.Poison;
                 case "Ancient Lightning Spear": return Combat.Element.Lightning;
                 default: return Combat.Element.None;
             }
         }
+
+        /// <summary>Eruption's weapon is in the ground by its first blow's end, and comes up out of it with its second.</summary>
+        private const float EruptionLands = 37f, EruptionUp = 64f;
 
         /// <summary>The buff roars' roar (their FFX's frame), with no blow: War Cry, Braggart's Roar, Barbaric Roar.</summary>
         private static float RoarFrame(string skill) =>
@@ -105,28 +114,29 @@ namespace Eldenheim
                     Shot.Wind(chest + _body.forward * 0.8f - Vector3.up * 0.3f, dir, strike, 14f, 5f, 1.8f);
                     break;
                 case "Beast's Roar" when bullet:
-                    RoarWave(chest + _body.forward * 0.5f, 2.2f);
-                    Shot.Wind(chest + _body.forward * 1f - Vector3.up * 0.2f, dir, strike, 30f, 22f, 2.6f);
+                    RoarWave(chest + _body.forward * 0.5f, 1.1f);
+                    Shot.Wind(chest + _body.forward * 1f - Vector3.up * 0.2f, dir, strike, 30f, 22f, 1.74f, pierce: true);
                     break;
-                case "Troll's Roar":
+                case "Troll's Roar" when bullet:
                     RoarWave(chest, 4f);
                     break;
-                case "Hoarah Loux's Earthshaker":
+                case "Hoarah Loux's Earthshaker" when bullet:
                     if (part == AttackKind.Skill1 && h.From < 60f)
                     {
                         RoarWave(chest + Vector3.up * 0.4f, 3f);
                     }
                     else
                     {
-                        Quake(tip, part == AttackKind.Skill2 ? 4f : 6f, new Color(1.6f, 1.3f, 0.9f, 0.25f));
+                        Quake(Combat.UnderTorso(_body) + Vector3.up * RingLift, part == AttackKind.Skill2 ? 4f : Combat.QuakeRadius, new Color(1.6f, 1.3f, 0.9f, 0.25f));
                     }
                     break;
                 case "Divine Beast Frost Stomp" when bullet:
-                    IceFan(part == AttackKind.Skill1 ? 7 : 5, grow: true);
+                    FrostFan(FrostRows(p.Act.Id.Kind));
                     break;
                 case "The Poison Flower Blooms Twice" when bullet:
-                    Fx(Combat.GroundAt(tip), "vfx_blob_attack", "sfx_blob_attack");
-                    RimSphere.Make(tip, 2.2f, new Color(0.6f, 2f, 0.3f, 0.8f));
+                    // Round the feet as they land.
+                    Fx(Combat.GroundAt(_body.position + Vector3.up), "vfx_blob_attack", "sfx_blob_attack");
+                    RimSphere.Make(_body.position + Vector3.up * 0.3f, 2.2f, new Color(0.6f, 2f, 0.3f, 0.8f));
                     break;
                 case "Carian Sovereignty" when bullet:
                 {
@@ -134,9 +144,8 @@ namespace Eldenheim
                     for (int k = 0; k < 4; k++)
                     {
                         Vector3 at = Combat.GroundAt(_body.position + _body.forward * (1.5f + k * 1.8f) + Vector3.up) + Vector3.up * RingLift;
-                        GroundRing.Make(at, 1.6f, MoonBlue, k * 0.05f, 0.6f, false, motes: true);
+                        GroundRing.Make(at, 1.3f, new Color(0.35f, 0.6f, 1.1f, 0.3f), k * 0.05f, 0.6f, false, motes: true);
                     }
-                    RimSphere.Make(tip, 2.2f, new Color(0.5f, 1.2f, 3f, 0.8f));
                     break;
                 }
                 case "Dragonwound Slash" when bullet:
@@ -187,13 +196,13 @@ namespace Eldenheim
                     break;
                 }
                 case "Glintblade Phalanx" when bullet && first:
-                    Phalanx.Make(_body, 4, 1f, shoot != null ? (System.Func<System.Func<Collider, Vector3, bool>>)(() => shoot(h, 1f)) : null);
+                    Phalanx.Make(_body, 4, 1f, () => shoot?.Invoke(h, 1f));
                     break;
                 case "Tremendous Phalanx" when bullet && first:
-                    Phalanx.Make(_body, 3, 2f, shoot != null ? (System.Func<System.Func<Collider, Vector3, bool>>)(() => shoot(h, 2.5f)) : null);
+                    Phalanx.Make(_body, 3, 2f, () => shoot?.Invoke(h, 2.5f));
                     break;
                 case "Eruption":
-                    if (h.From >= 60f)
+                    if (bullet)
                     {
                         LavaPool(Combat.GroundAt(tip));
                     }
@@ -216,9 +225,15 @@ namespace Eldenheim
                     break;
                 }
                 case "Poison Moth Flight" when !hits.Skip(i + 1).Any(o => o.Throw != 3):
-                    Fx(Combat.GroundAt(tip), "vfx_blob_attack");
-                    Moths(tip);
+                {
+                    // Out ahead off the weapon.
+                    // (Not at its tip: the window opens with the blade still behind.)
+                    float out1 = right != null && right.Valid ? (right.B - right.A).magnitude : 1f;
+                    Vector3 ahead = _body.position + Vector3.up * 0.9f + _body.forward * (1f + out1);
+                    Fx(ahead, "vfx_blob_attack");
+                    Moths(ahead);
                     break;
+                }
                 case "Wolf's Assault" when bullet:
                     Fx(Combat.GroundAt(tip), "vfx_blob_frost_attack");
                     RimSphere.Make(tip, 3f, new Color(1.6f, 2.2f, 2.8f, 0.8f));
@@ -303,10 +318,34 @@ namespace Eldenheim
             float roar = full ? RoarFrame(skill) : -1f;
             if (roar >= 0f && part == AttackKind.Skill1 && from < roar && f >= roar)
             {
-                RoarWave(_body.position + Vector3.up * 1.4f + _body.forward * 0.3f, 2.5f);
+                RoarWave(_body.position + Vector3.up * 1.4f + _body.forward * 0.3f, Combat.BuffRoar);
             }
-            WingsOn(full && skill == "Aspects of the Crucible: Wings");
-            KromGhost(full && skill == "Carian Sovereignty" ? p : null, f, right);
+            if (full)
+            {
+                Voice(skill, part, from, f);
+            }
+            WingsOn(full && skill == "Aspects of the Crucible: Wings" && f < WingsTo);
+            _wingsF = f;
+            bool gravity = full && skill == "Spinning Gravity Thrust";
+            GravityLift(gravity && part == AttackKind.Skill1 && f < 62f);
+            _swirling = gravity && f < (part == AttackKind.Skill1 ? 80f : 42f);
+            // (The blade is last frame's here: kept against the hand, for the looks placed after the pose.)
+            _held = right != null && right.Valid && _rightAttach != null;
+            if (_held)
+            {
+                _heldA = _rightAttach.InverseTransformPoint(right.A);
+                _heldB = _rightAttach.InverseTransformPoint(right.B);
+            }
+            string acted = p != null && p.State == StateKind.Act ? Combat.SkillName(p) : null;
+            SpinWeapon(acted == "Spinning Weapon" && f >= SpinFrom && f < SpinTo, right?.Item);
+            _needleOn = full && skill == "The Poison Flower Blooms Twice" && f >= NeedleFrom && f < NeedleTo;
+            _kromOf = full && skill == "Carian Sovereignty" ? p : null;
+            _kromF = f;
+            if (full && skill == "Eruption" && from < EruptionLands && f >= EruptionLands && right != null && right.Valid)
+            {
+                // The weapon into the ground: a small burst of fire.
+                Explosion(Combat.GroundAt(right.B + Vector3.up) + Vector3.up * 0.2f, 1.1f, new Color(2.8f, 0.9f, 0.2f, 1f), new Color(0.12f, 0.1f, 0.09f, 0.5f));
+            }
             PrelateTrail(full && skill == "Prelate's Charge" && part != AttackKind.Skill1);
             Skeletons(p, full && skill == "Rosus's Summons", f, from, right, shoot);
             // Ice Lightning Sword: as Lightning Slash's, a bolt onto the raised blade (nearly white) between its blows.
@@ -324,6 +363,9 @@ namespace Eldenheim
         {
             PoseSkeletons();
             FlapWings();
+            Swirl();
+            Needle();
+            KromGhost(_kromOf, _kromF);
         }
 
         // --- The roars --------------------------------------------------------------------------
@@ -447,7 +489,7 @@ namespace Eldenheim
             light.range = radius * 3f;
             light.intensity = 4f;
             Flare.Make(go.transform.GetChild(1).GetComponent<ParticleSystem>(), light, 0.1f, 2f);
-            Sound(at, 3f, "sfx_fireball_staff_explosion", "sfx_lavabomb_explode");
+            Sound(at, 3f, "fx_fireball_staff_explosion");
         }
 
         /// <summary>A short burst of flame (the Prelate's surge), its light.</summary>
@@ -598,15 +640,16 @@ namespace Eldenheim
         {
             // A small spout of it (Valheim's lava bomb burst was a house high): flame and embers thrown up.
             FlameBurst(at + Vector3.up * 0.2f, Vector3.up, 0.25f);
-            Sound(at, 2f, "sfx_lavabomb_explode", "sfx_fireball_staff_explosion");
+            Sound(at, 2f, "fx_fireball_staff_explosion");
             var go = new GameObject("EldenheimLavaPool");
             go.transform.position = at + Vector3.up * 0.04f;
-            GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.Destroy(disc.GetComponent<Collider>());
+            // A sheet laid over the ground's own shape, its edge thinning to nothing (a cylinder's rim drew a line round it).
+            GameObject disc = new GameObject("Lava");
             disc.transform.SetParent(go.transform, false);
-            disc.transform.localScale = new Vector3(Combat.PoolRadius33 * 2f, 0.01f, Combat.PoolRadius33 * 2f);
-            MeshRenderer r = disc.GetComponent<MeshRenderer>();
-            r.sharedMaterial = Unlit(new Color(2.6f, 0.75f, 0.12f, 0.85f), true);
+            disc.AddComponent<MeshFilter>().sharedMesh = LaidOnGround(at, Combat.PoolRadius33);
+            MeshRenderer r = disc.AddComponent<MeshRenderer>();
+            r.sharedMaterial = Unlit(new Color(2.6f, 0.75f, 0.12f, 0.9f), false);
+            r.sharedMaterial.mainTexture = Lava();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ParticleSystem embers = Particles(go.transform, "Embers", new Color(3f, 1.2f, 0.3f, 1f), 0.08f, 1f, 2f);
             ParticleSystem.ShapeModule shape = embers.shape;
@@ -633,39 +676,57 @@ namespace Eldenheim
             light.color = new Color(1f, 0.45f, 0.1f);
             light.range = 5f;
             light.intensity = 2.5f;
-            go.AddComponent<Fade>().Set(4.2f, true);
+            go.AddComponent<Fade>().Set(Combat.PoolLast);
         }
 
-        /// <summary>Prelate's Charge: fire left on the ground behind as it charges.</summary>
-        private ParticleSystem _prelateFire;
-
-        private void PrelateTrail(bool on)
+        /// <summary>A square sheet this far each way from a place, every point of it just over the ground there.</summary>
+        private static Mesh LaidOnGround(Vector3 at, float half)
         {
-            if (_prelateFire == null)
+            const int n = 15;
+            var v = new Vector3[n * n];
+            var uv = new Vector2[n * n];
+            var tri = new List<int>();
+            for (int i = 0; i < v.Length; i++)
             {
-                if (!on)
+                uv[i] = new Vector2(i % n / (n - 1f), i / n / (n - 1f));
+                Vector3 flat = new Vector3((uv[i].x * 2f - 1f) * half, 0f, (uv[i].y * 2f - 1f) * half);
+                v[i] = flat + Vector3.up * (Mathf.Clamp(Combat.GroundAt(at + flat + Vector3.up).y - at.y, -1f, 1f) + 0.05f);
+                if (i % n < n - 1 && i < n * (n - 1))
                 {
-                    return;
+                    tri.AddRange(new[] { i, i + n, i + 1, i + 1, i + n, i + n + 1 });
                 }
-                _prelateFire = TorchFire("EldenheimPrelateTrail");
-                if (_prelateFire == null)
-                {
-                    return;
-                }
-                _prelateFire.transform.SetParent(_body, false);
-                _prelateFire.transform.localPosition = new Vector3(0f, 0.1f, -0.4f);
-                _prelateFire.transform.localRotation = Quaternion.LookRotation(Vector3.up);
-                ParticleSystem.MainModule main = _prelateFire.main;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.6f);
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);
-                ParticleSystem.ShapeModule shape = _prelateFire.shape;
-                shape.shapeType = ParticleSystemShapeType.Box;
-                shape.scale = new Vector3(0.8f, 0.2f, 0.1f);
-                _prelateFire.Play(true);
             }
-            ParticleSystem.EmissionModule e = _prelateFire.emission;
-            e.rateOverTime = 0f;
-            e.rateOverDistance = on ? 60f : 0f;
+            var m = new Mesh { name = "EldenheimLava", vertices = v, uv = uv, triangles = tri.ToArray() };
+            m.RecalculateBounds();
+            // (A Unity mesh isn't collected with its object.)
+            Object.Destroy(m, Combat.PoolLast + 2f);
+            return m;
+        }
+
+        private static Texture2D _lava;
+
+        /// <summary>Lava from above: bright veins between dark crusts, its edge uneven and fading out.</summary>
+        private static Texture2D Lava()
+        {
+            if (_lava != null)
+            {
+                return _lava;
+            }
+            const int n = 128;
+            _lava = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                    float vein = 1f - Mathf.Abs(Mathf.PerlinNoise(u * 4f + 10f, v * 4f + 10f) * 2f - 1f);
+                    float heat = Mathf.Lerp(0.3f, 1f, Mathf.Pow(Mathf.Clamp01(vein), 2.5f));
+                    float edge = Mathf.Sqrt(u * u + v * v) + (Mathf.PerlinNoise(u * 3f + 30f, v * 3f + 30f) - 0.5f) * 0.25f;
+                    _lava.SetPixel(x, y, new Color(heat, heat * heat, heat * heat * heat, Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.62f, 0.88f, edge))));
+                }
+            }
+            _lava.Apply();
+            return _lava;
         }
 
         /// <summary>Poison Moth Flight: a flutter of pale violet moths off the blow.</summary>
@@ -835,23 +896,29 @@ namespace Eldenheim
 
         // --- Divine Beast Frost Stomp: Hoarfrost's ice, growing as it goes ------------------------------
 
-        private void IceFan(int rows, bool grow)
+        /// <summary>The stomp's rows (charged, let go), each this long after the last, and half the fan's width at a row. ESTIMATED.</summary>
+        public const float FrostRowEvery = 0.2f;
+        public static int FrostRows(AttackKind kind) => SimPlayer.AsFirst(kind) == AttackKind.Skill1 ? 7 : 5;
+        public static float FrostHalf(float row) => 0.5f + Mathf.Max(0f, row) * 0.65f;
+
+        private void FrostFan(int rows)
         {
             Vector3 ahead = Vector3.ProjectOnPlane(_body.forward, Vector3.up).normalized, side = Vector3.Cross(Vector3.up, ahead);
             for (int row = 0; row < rows; row++)
             {
-                float out1 = IceFirst + row * IceRow, half = 0.3f + row * 0.25f;
-                int count = 1 + row / 2;
+                float half = FrostHalf(row);
+                int count = 1 + row;
                 for (int k = 0; k < count; k++)
                 {
                     float x = count == 1 ? 0f : Mathf.Lerp(-half, half, k / (count - 1f)) + Random.Range(-0.15f, 0.15f);
+                    // (Bowed: the fan's ends no further out than its middle.)
+                    float out1 = IceFirst + row * IceRow - x * x * 0.06f;
                     Vector3 at = Combat.TerrainAt(_body.position + ahead * (out1 + Random.Range(-0.2f, 0.2f)) + side * x + Vector3.up);
                     if (Physics.CheckSphere(at + Vector3.up * 0.5f, 0.5f, Creatures, QueryTriggerInteraction.Ignore))
                     {
                         continue;
                     }
-                    float size = Random.Range(0.28f, 0.4f) * (grow ? 1f + row * 0.3f : 1f);
-                    IceCrystal.Make(at, row * IceRowEvery, size, k == count / 2);
+                    IceCrystal.Make(at, row * FrostRowEvery, Random.Range(0.28f, 0.4f) * (1f + row * 0.3f), k == count / 2);
                 }
             }
         }
@@ -864,7 +931,10 @@ namespace Eldenheim
         private Vector3 _flapAxis, _liftAxis;
         private float _wingsAt;
         /// <summary>The wings: this wide wrist to wrist, this far behind the back, flapping this far and this fast. ESTIMATED.</summary>
-        private const float WingSpan = 1.9f, WingBack = 0.18f, FlapDegrees = 14f, FlapSpeed = 7f, WingLift = 65f;
+        private const float WingSpan = 1.9f, WingBack = 0.18f, WingUp = 0.14f, FlapDegrees = 24f, FlapSpeed = 9f, WingLift = 65f;
+        /// <summary>Two great beats as the player rises (these frames), the wings swung this far; gone at the last.</summary>
+        private const float BeatFrom = 8f, BeatTo = 34f, BeatDegrees = 48f, WingsTo = 92f;
+        private float _wingsF;
 
         private void WingsOn(bool on)
         {
@@ -872,6 +942,7 @@ namespace Eldenheim
             {
                 if (_wings != null)
                 {
+                    WingBurst(_wings.transform.parent.position, _body.rotation);
                     Object.Destroy(_wings);
                     _wings = null;
                 }
@@ -937,30 +1008,53 @@ namespace Eldenheim
             root.localScale = Vector3.one * (span > 1e-3f ? WingSpan / span : 1f);
             Quaternion valk = Quaternion.LookRotation(headward, back);
             root.rotation = Quaternion.LookRotation(_body.up, -_body.forward) * Quaternion.Inverse(valk);
-            root.position += spine.position - _body.forward * WingBack - pelvis.position;
+            root.position += spine.position - _body.forward * WingBack + _body.up * WingUp - pelvis.position;
             root.SetParent(spine, true);
             Object.Destroy(holder);
             copy.name = "EldenheimWings";
             copy.SetActive(true);
             _wings = copy;
             _wingsAt = Time.time;
+            // Burst out in gold and feathers, and shedding them as they go.
+            WingBurst(spine.position, _body.rotation);
+            _shed = Feathers(spine, 9f);
+            if (_shed != null)
+            {
+                ParticleSystem.ShapeModule wide = _shed.shape;
+                wide.shapeType = ParticleSystemShapeType.Box;
+                wide.position = Vector3.zero;
+                wide.scale = new Vector3(1.8f, 0.6f, 0.3f);
+            }
             Plugin.Trace($"skill fx: wings on (span {span:0.00} at scale 1)");
         }
 
+        private ParticleSystem _shed;
+
         private void FlapWings()
         {
+            if (_wings == null && _shed != null)
+            {
+                _shed.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                _shed.transform.SetParent(null, true);
+                Object.Destroy(_shed.gameObject, 3f);
+                _shed = null;
+            }
             if (_wings == null || _wingL == null || _wingR == null)
             {
                 return;
             }
             // About the wings' own body axis (the player's up): back and forth a little.
             float a = Mathf.Sin((Time.time - _wingsAt) * FlapSpeed) * FlapDegrees;
+            // Rising: two full beats, up and down as much as back and forth.
+            float beat = _wingsF >= BeatFrom && _wingsF <= BeatTo ? Mathf.Sin((_wingsF - BeatFrom) / (BeatTo - BeatFrom) * Mathf.PI * 4f) * BeatDegrees : 0f;
+            float raise = WingLift + beat + (beat == 0f ? Mathf.Sin((Time.time - _wingsAt) * FlapSpeed * 0.7f) * 9f : 0f);
+            a += beat * 0.5f;
             _wingL.localRotation = _wingLRest;
             _wingR.localRotation = _wingRRest;
             // (As made they hang down and out: raised up and out from the shoulders, about the back's axis.)
             Vector3 axis = _wings.transform.TransformDirection(_flapAxis), lift = _wings.transform.TransformDirection(_liftAxis);
-            _wingL.rotation = Quaternion.AngleAxis(a, axis) * Quaternion.AngleAxis(WingLift, lift) * _wingL.rotation;
-            _wingR.rotation = Quaternion.AngleAxis(-a, axis) * Quaternion.AngleAxis(-WingLift, lift) * _wingR.rotation;
+            _wingL.rotation = Quaternion.AngleAxis(a, axis) * Quaternion.AngleAxis(raise, lift) * _wingL.rotation;
+            _wingR.rotation = Quaternion.AngleAxis(-a, axis) * Quaternion.AngleAxis(-raise, lift) * _wingR.rotation;
         }
 
         // --- Carian Sovereignty: Krom, blown up huge, blue and see-through, over the weapon --------------
@@ -968,17 +1062,28 @@ namespace Eldenheim
         private Transform _krom;
         private Material _kromMat;
         private Ribbon _kromTrail;
-        private float _kromRear;
-        /// <summary>Krom's ghost grows to this size (of the sword's), its rear this far above the hands. ESTIMATED.</summary>
-        private const float KromSize = 3.2f, KromLift = 0.15f;
+        private ParticleSystem _kromMotes;
+        private float _kromTip, _kromRoll;
+        /// <summary>Krom's ghost grows to this size (of the sword's): its hilt in the hands, its blade this thick to strike with. ESTIMATED.</summary>
+        private const float KromSize = 3.2f, KromThick = 0.3f;
+        private static readonly Color KromBlue = new Color(0.32f, 0.52f, 0.9f, 0.18f);
 
-        private void KromGhost(SimPlayer p, float f, Combat.Blade right)
+        /// <summary>The ghost's blade, hilt to tip (world), as drawn: struck with (Combat.GhostBlade).</summary>
+        public readonly Combat.Blade GhostBlade = new Combat.Blade { Radius = KromThick };
+
+        private SimPlayer _kromOf;
+        private float _kromF;
+
+        private void KromGhost(SimPlayer p, float f)
         {
-            bool on = p != null && right != null && right.Valid;
-            if (!on)
+            if (p == null || !_held)
             {
+                GhostBlade.Clear();
                 if (_krom != null)
                 {
+                    _kromMotes.transform.SetParent(null, true);
+                    _kromMotes.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                    Object.Destroy(_kromMotes.gameObject, 1.5f);
                     Object.Destroy(_krom.gameObject);
                     Object.Destroy(_kromMat);
                     _krom = null;
@@ -987,48 +1092,70 @@ namespace Eldenheim
                 }
                 return;
             }
+            AttackKind part = SimPlayer.AsFirst(p.Act.Id.Kind);
+            // The slams come down edge first, the sweep across edge first: a quarter turn between them.
+            float roll = part == AttackKind.Skill2 ? 0f : 90f;
             if (_krom == null)
             {
                 GameObject prefab = ZNetScene.instance?.GetPrefab("THSwordKrom");
                 _krom = new GameObject("EldenheimKromGhost").transform;
                 GameObject model = Combat.TipForward(prefab, _krom, out _, out Vector3 a, out Vector3 z);
-                if (model == null)
-                {
-                    Plugin.Report("skill fx: no Krom");
-                    return;
-                }
-                _kromMat = Unlit(new Color(0.45f, 1.1f, 2.8f, 0.35f), false);
-                foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
+                _kromMat = Unlit(KromBlue, false);
+                foreach (Renderer r in model != null ? model.GetComponentsInChildren<Renderer>(true) : new Renderer[0])
                 {
                     r.sharedMaterials = Enumerable.Repeat(_kromMat, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
-                // Its rear end (the pommel) a little above the hands, the blade on up from there.
-                Quaternion rot = model.transform.localRotation;
-                float rear = Mathf.Min((rot * a).z, (rot * z).z);
-                model.transform.localPosition = Vector3.forward * (-rear);
-                _kromRear = KromLift;
+                foreach (Component lit in model != null ? model.GetComponentsInChildren<Light>(true) : new Light[0])
+                {
+                    // (The sword's own: at this size it turned everything round blue.)
+                    Plugin.Trace("skill fx: Krom light " + lit.name);
+                    Object.Destroy(lit.gameObject);
+                }
+                foreach (ParticleSystem own in model != null ? model.GetComponentsInChildren<ParticleSystem>(true) : new ParticleSystem[0])
+                {
+                    Plugin.Trace("skill fx: Krom particles " + own.name);
+                    Object.Destroy(own.gameObject);
+                }
+                // (The model's own origin is its grip: that sits in the hands, the pommel below them, the blade above.)
+                Quaternion rot = model != null ? model.transform.localRotation : Quaternion.identity;
+                _kromTip = model != null ? Mathf.Max((rot * a).z, (rot * z).z) : 1.2f;
                 _kromTrail = new GameObject("EldenheimKromTrail").AddComponent<Ribbon>();
-                _kromTrail.Life = 0.35f;
-                _kromTrail.Alpha = 0.6f;
-                _kromTrail.Tint(new Color(0.4f, 1.1f, 3f, 1f));
-                _kromLength = Mathf.Abs((rot * a).z - (rot * z).z);
+                _kromTrail.Life = 0.3f;
+                _kromTrail.Alpha = 0.25f;
+                _kromTrail.Tint(new Color(0.45f, 0.7f, 1f, 1f));
+                // Sparkles all along the blade, left hanging where it swept (as Vacuum Slice's).
+                _kromMotes = Particles(_krom, "Sparkles", new Color(0.75f, 1.2f, 2f, 0.95f), 0.08f, 0.9f, 0.3f);
+                ParticleSystem.MainModule main = _kromMotes.main;
+                main.maxParticles = 2500;
+                main.scalingMode = ParticleSystemScalingMode.Shape;
+                ParticleSystem.ShapeModule shape = _kromMotes.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.position = new Vector3(0f, 0f, _kromTip * 0.55f);
+                shape.scale = new Vector3(0.2f, 0.2f, _kromTip * 0.9f);
+                _kromRoll = roll;
             }
             // Growing through the first part's charge, full size through its slam and the rest.
-            AttackKind part = SimPlayer.AsFirst(p.Act.Id.Kind);
             Hit[] hits = p.Act.Id.Def().Hits;
             float full = hits.Length > 0 ? hits[0].From : 60f;
             float grow = part == AttackKind.Skill1 ? Mathf.Clamp01(f / Mathf.Max(1f, full - 6f)) : 1f;
             float size = Mathf.Lerp(1f, KromSize, grow * grow * (3f - 2f * grow));
-            Vector3 along = (right.B - right.A).normalized;
-            _krom.SetPositionAndRotation(right.A + along * _kromRear, Quaternion.LookRotation(along, _body.up));
+            _kromRoll = Mathf.MoveTowards(_kromRoll, roll, 500f * Time.deltaTime);
+            Vector3 along = (_rightAttach.TransformPoint(_heldB) - _rightAttach.TransformPoint(_heldA)).normalized;
+            Vector3 hands = _rightAttach.position;
+            _krom.SetPositionAndRotation(hands, Quaternion.LookRotation(along, _body.up) * Quaternion.Euler(0f, 0f, _kromRoll));
             _krom.localScale = Vector3.one * size;
-            _kromMat.color = new Color(0.45f, 1.1f, 2.8f, 0.2f + 0.2f * grow);
-            Vector3 start = right.A + along * (_kromRear + _kromLength * size * 0.3f), end = right.A + along * (_kromRear + _kromLength * size);
-            _kromTrail?.Add(start, end);
+            _kromMat.color = new Color(KromBlue.r, KromBlue.g, KromBlue.b, KromBlue.a * (0.5f + 0.5f * grow));
+            Vector3 hilt = hands + along * (_kromTip * size * 0.2f), tip = hands + along * (_kromTip * size);
+            GhostBlade.Move(hilt, tip);
+            ParticleSystem.EmissionModule motes = _kromMotes.emission;
+            bool swinging = hits.Any(h => h.Throw == 0 && f >= h.From - 5f && f <= h.To + 4f);
+            motes.rateOverTime = swinging ? 1500f : 350f;
+            if (swinging)
+            {
+                _kromTrail?.Add(Vector3.Lerp(hilt, tip, 0.2f), tip);
+            }
         }
-
-        private float _kromLength = 1.5f;
 
         // --- Rosus's Summons: three skeletons, ghostly white, swinging with the player --------------------
 
@@ -1396,27 +1523,33 @@ namespace Eldenheim
     }
 
     /// <summary>
-    /// The Glintblade Phalanx: glintstone blades (the frost staff's shards) floating over the player's head, rolling slowly in
-    /// place; one at a time they fly at an enemy in front of the player (its front half) once one is near.
+    /// The Glintblade Phalanx: glintstone blades (the frost staff's shards) in an arch over the player's head, the outer ones lower. Each
+    /// watches for itself: once an enemy ahead of the player is near it, it flies; met by a wall or a lintel, it shatters.
     /// </summary>
     public class Phalanx : MonoBehaviour
     {
         private Transform _owner;
-        private readonly List<Transform> _blades = new List<Transform>();
-        private System.Func<System.Func<Collider, Vector3, bool>> _strike;
-        private float _end, _next, _scale;
-        /// <summary>They last this long, look this far for an enemy, fire this often. ESTIMATED.</summary>
-        private const float Life = 12f, Reach = 14f, Every = 0.35f;
+        private readonly List<(Transform Look, Vector3 Place, System.Func<Collider, Vector3, bool> Strike)> _blades =
+            new List<(Transform, Vector3, System.Func<Collider, Vector3, bool>)>();
+        private float _end, _armed, _scale;
+        /// <summary>They last this long, each looking this far from itself, pointing this far down. ESTIMATED.</summary>
+        private const float Life = 60f, Reach = 7f, Slope = 5f;
+        private static readonly int Walls = LayerMask.GetMask("terrain", "static_solid", "piece", "Default", "Default_small");
+        private static readonly Collider[] Met = new Collider[8];
 
+        /// <summary>Cast again, the new blades take the old ones' place: never more than one arch.</summary>
         public static void Make(Transform owner, int count, float scale, System.Func<System.Func<Collider, Vector3, bool>> strike)
         {
+            foreach (Phalanx old in FindObjectsByType<Phalanx>(FindObjectsSortMode.None).Where(o => o._owner == owner))
+            {
+                Destroy(old.gameObject);
+            }
             var go = new GameObject("EldenheimPhalanx");
             Phalanx p = go.AddComponent<Phalanx>();
             p._owner = owner;
-            p._strike = strike;
             p._scale = scale;
             p._end = Time.time + Life;
-            p._next = Time.time + 0.5f;
+            p._armed = Time.time + 0.5f;
             for (int i = 0; i < count; i++)
             {
                 GameObject look = SkillFx.Kept("staff_iceshard_projectile");
@@ -1426,50 +1559,65 @@ namespace Eldenheim
                 }
                 look.transform.SetParent(go.transform, false);
                 look.transform.localScale = Vector3.one * scale;
-                p._blades.Add(look.transform);
+                foreach (ParticleSystem ps in look.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    // (Its snow is meant for a shard in flight: hanging still it piled up white.)
+                    ParticleSystem.EmissionModule e = ps.emission;
+                    e.rateOverTimeMultiplier *= 0.2f;
+                }
+                float x = i - (count - 1) * 0.5f, outer = Mathf.Abs(x) < 1f ? 0f : 1f;
+                // (Its blow made as it is cast: by the time it flies the skill is long over, perhaps its weapon put away.)
+                p._blades.Add((look.transform, new Vector3(x * 0.6f * scale, -0.45f * scale * outer, 0f), strike()));
             }
             p.Update();
         }
 
         private void Update()
         {
-            if (_owner == null || Time.time > _end)
+            if (_owner == null || Time.time > _end || _blades.Count == 0)
             {
                 Destroy(gameObject);
                 return;
             }
-            // Over the head in a row across, rolling in place.
-            transform.SetPositionAndRotation(_owner.position + Vector3.up * (2.2f + 0.25f * _scale), _owner.rotation);
-            float gap = 0.55f * _scale;
-            for (int i = 0; i < _blades.Count; i++)
+            transform.SetPositionAndRotation(_owner.position + Vector3.up * (2.35f + 0.25f * _scale), _owner.rotation);
+            for (int i = _blades.Count - 1; i >= 0; i--)
             {
-                float x = (i - (_blades.Count - 1) * 0.5f) * gap;
-                _blades[i].localPosition = new Vector3(x, Mathf.Sin(Time.time * 2f + i) * 0.05f, 0f);
-                _blades[i].localRotation = Quaternion.AngleAxis(Time.time * 60f + i * 40f, Vector3.forward);
+                var b = _blades[i];
+                b.Look.localPosition = b.Place + Vector3.up * (Mathf.Sin(Time.time * 2f + i) * 0.04f);
+                b.Look.localRotation = Quaternion.Euler(Slope, 0f, 0f);
+                Vector3 at = b.Look.position;
+                if (Blocked(at))
+                {
+                    SkillFx.Fx(at, "fx_iceshard_hit");
+                    Destroy(b.Look.gameObject);
+                    _blades.RemoveAt(i);
+                    continue;
+                }
+                Character target = Time.time >= _armed ? Nearest(at) : null;
+                if (target != null)
+                {
+                    _blades.RemoveAt(i);
+                    Shot.Launch(b.Look.gameObject, at, (target.GetCenterPoint() - at).normalized, 28f, Reach + 5f, 0.4f * _scale, false, b.Strike, SkillFx.Glintstone);
+                }
             }
-            if (_blades.Count == 0)
-            {
-                Destroy(gameObject);
-                return;
-            }
-            if (Time.time < _next || _strike == null)
-            {
-                return;
-            }
-            Character target = Nearest();
-            if (target == null)
-            {
-                return;
-            }
-            _next = Time.time + Every;
-            Transform blade = _blades[_blades.Count - 1];
-            _blades.RemoveAt(_blades.Count - 1);
-            Vector3 from = blade.position;
-            Shot.Launch(blade.gameObject, from, (target.GetCenterPoint() - from).normalized, 28f, Reach + 4f, 0.4f * _scale, false, _strike(), SkillFx.Glintstone);
         }
 
-        /// <summary>The nearest enemy of the owner's within reach in front of it (its front half).</summary>
-        private Character Nearest()
+        /// <summary>Something solid where the blade is (not a creature: a training dummy is on the pieces' layer).</summary>
+        private bool Blocked(Vector3 at)
+        {
+            int n = Physics.OverlapSphereNonAlloc(at, 0.1f * _scale, Met, Walls, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                if (Met[i].GetComponentInParent<Character>() == null)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The nearest enemy of the owner's within reach of the blade, ahead of the owner (its front half).</summary>
+        private Character Nearest(Vector3 from)
         {
             Character me = _owner.GetComponent<Character>();
             Character best = null;
@@ -1481,7 +1629,7 @@ namespace Eldenheim
                     continue;
                 }
                 Vector3 to = c.GetCenterPoint() - _owner.position;
-                float d = to.sqrMagnitude;
+                float d = (c.GetCenterPoint() - from).sqrMagnitude;
                 if (d < bestD && Vector3.Dot(Vector3.ProjectOnPlane(to, Vector3.up), _owner.forward) > 0f)
                 {
                     bestD = d;

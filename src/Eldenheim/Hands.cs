@@ -25,6 +25,9 @@ namespace Eldenheim
         private static readonly AccessTools.FieldRef<Humanoid, ItemDrop.ItemData> LeftItem = AccessTools.FieldRefAccess<Humanoid, ItemDrop.ItemData>("m_leftItem");
         private static readonly AccessTools.FieldRef<Humanoid, ItemDrop.ItemData> HiddenLeft = AccessTools.FieldRefAccess<Humanoid, ItemDrop.ItemData>("m_hiddenLeftItem");
         private static readonly AccessTools.FieldRef<Humanoid, ItemDrop.ItemData> HiddenRight = AccessTools.FieldRefAccess<Humanoid, ItemDrop.ItemData>("m_hiddenRightItem");
+
+        /// <summary>Put away with the sheathe key (it comes back out to the same hand).</summary>
+        public static bool Sheathed(Humanoid h, ItemDrop.ItemData item) => item != null && (HiddenRight(h) == item || HiddenLeft(h) == item);
         private static readonly System.Reflection.MethodInfo ShowHandItems = AccessTools.Method(typeof(Humanoid), "ShowHandItems");
         private static readonly System.Reflection.MethodInfo SetupEquipment = AccessTools.Method(typeof(Humanoid), "SetupEquipment");
         private static readonly System.Reflection.MethodInfo TriggerEquipEffect = AccessTools.Method(typeof(Humanoid), "TriggerEquipEffect");

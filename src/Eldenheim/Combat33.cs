@@ -19,6 +19,9 @@ namespace Eldenheim
             length = 0f;
             switch (skill)
             {
+                case "War Cry":
+                case "Barbaric Roar":
+                case "Braggart's Roar": radius = BuffRoar; break;
                 case "Troll's Roar": radius = 4f; break;
                 case "Hoarah Loux's Earthshaker": radius = 6f; break;
                 case "Divine Beast Frost Stomp": radius = 1.8f; length = 7f; break;
@@ -57,6 +60,7 @@ namespace Eldenheim
                 case "Hoarah Loux's Earthshaker": damage = 0.8f; stagger = 8f; break;
                 case "Divine Beast Frost Stomp": damage = 2.5f; break;
                 case "Onyx Lords' Repulsion": damage = 0.6f; stagger = 3f; break;
+                case "Prelate's Charge": damage = 1.25f; break;
                 case "Storm Kick": stagger = 1.5f; break;
                 case "Thunderstorm": stagger = 1.5f; break;
                 case "Zamor Ice Storm": damage = 0.6f; break;
@@ -110,6 +114,10 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>How long a roar's buff lasts (Elden Ring's, as the sim's Start sets it; without its FP 6 s); 0 for any other skill.</summary>
+        public static float RoarSeconds(string skill, bool full = true) =>
+            skill != "War Cry" && skill != "Barbaric Roar" && skill != "Braggart's Roar" ? 0f : !full ? 6f : skill == "Braggart's Roar" ? 60f : 40f;
+
         /// <summary>The coat a round-33 buff puts on the weapon as it starts (None: none).</summary>
         public static Element StartCoat33(string skill) =>
             skill == "Flare, O Serpent" ? Element.DarkFire : skill == "Moonlight Greatsword" ? Element.Frost
@@ -117,13 +125,20 @@ namespace Eldenheim
             : skill == "Ice Lightning Sword" ? Element.IceLightning : Element.None;
 
         /// <summary>The Comet Azur beam's and the lava pool's pulses, and the frost storm's.</summary>
-        private const int BeamPulses = 4, PoolPulses = 5, StormPulses = 3;
+        private const int BeamPulses = 4, PoolPulses = 12, StormPulses = 3;
         private const float BeamEvery = 0.25f, PoolEvery = 0.8f, StormEvery = 0.5f;
         /// <summary>Eruption's pool: each pulse this share of the blow (Valheim's own lava burns for far too much), this wide.</summary>
-        private const float PoolShare = 0.12f, PoolRadius = 1.6f;
-        public const float PoolRadius33 = PoolRadius;
+        private const float PoolShare = 0.138f, PoolRadius = 2f;
+        public const float PoolRadius33 = PoolRadius, PoolLast = 10f;
+        /// <summary>The least fire a blow of Eruption's and a burn of its lava carry: enough to set alight (Valheim's burning ignores less).</summary>
+        private const float EruptionFire = 8f, LavaFire = 3f;
+
+        /// <summary>A burn of Eruption's lava (it always sets alight).</summary>
+        private sealed class LavaHit : ActiveHit
+        {
+        }
         /// <summary>Flower Dragonbolt's mark: lightning taken this much more (charged, uncharged) for this long (eldenring.wiki.gg).</summary>
-        private const float DragonboltCharged = 1.17f, DragonboltQuick = 1.12f, DragonboltFor = 20f;
+        public const float DragonboltCharged = 1.17f, DragonboltQuick = 1.12f, DragonboltFor = 20f;
         /// <summary>Poison Flower and Poison Moth Flight on a poisoned target: the poison spent at once, this much more of the blow.</summary>
         private const float PoisonBurst = 2.5f;
 
@@ -142,16 +157,27 @@ namespace Eldenheim
             Vector3 tip = GroundAt(blade != null && blade.Valid ? blade.B : t.position + t.forward * 1.5f) + Vector3.up * 0.5f;
             switch (skill)
             {
+                case "War Cry":
+                case "Barbaric Roar":
+                case "Braggart's Roar":
+                    Shove(vp, radius, log);
+                    return true;
                 case "Troll's Roar":
                     pullOut = 4f;
                     break;
                 case "Hoarah Loux's Earthshaker":
-                    // The shout: near and small; the slam's quake wide, the follow-up's smaller.
-                    radius = part == AttackKind.Skill2 ? 4f : p.Act.F < 60f ? 3f : 6f;
-                    a = b = (part == AttackKind.Skill1 && p.Act.F < 60f ? t.position + Vector3.up : tip);
-                    pullOut = 2f;
+                {
+                    // The shout: near and small, a lighter push; the slam's quake wide, the follow-up's smaller. All under the torso.
+                    bool shout = part == AttackKind.Skill1 && p.Act.F < 60f;
+                    radius = part == AttackKind.Skill2 ? 4f : shout ? 3f : QuakeRadius;
+                    a = b = shout ? t.position + Vector3.up : UnderTorso(t) + Vector3.up * 0.5f;
+                    pullOut = shout ? 1.33f : 2f;
                     break;
+                }
                 case "The Poison Flower Blooms Twice":
+                    // Round the feet as they land.
+                    a = b = GroundAt(t.position + Vector3.up) + Vector3.up * 0.5f;
+                    break;
                 case "White Light Charge":
                 case "Eruption":
                 case "Wolf's Assault":
@@ -165,7 +191,7 @@ namespace Eldenheim
                     if (skill == "Eruption")
                     {
                         // A pool of lava where the weapon came up, burning a few times (far less than Valheim's own lava).
-                        var pool = new ActiveHit { Attack = strike.Attack, Mv = strike.Mv * PoolShare, GuardDamage = 0.1f, Stop = 0f, Radius = strike.Radius };
+                        var pool = new LavaHit { Attack = strike.Attack, Mv = strike.Mv * PoolShare, GuardDamage = 0.1f, Stop = 0f, Radius = strike.Radius };
                         for (int k = 1; k <= PoolPulses; k++)
                         {
                             _pending.Add((Time.time + k * PoolEvery, a, PoolRadius, pool, item, Element.Fire));
@@ -244,6 +270,133 @@ namespace Eldenheim
 
         private const float length33Beam = 18f;
 
+        // Who a poison skill struck this act, and whether it was poisoned as it first did.
+        private readonly Dictionary<Character, bool> _burst = new Dictionary<Character, bool>();
+        private int _burstSerial = -1;
+
+        /// <summary>The armament that roared, and whether the roar is on both hands' (power stance). The controller's.</summary>
+        public ItemDrop.ItemData RoarItem;
+        public bool RoarBoth;
+
+        /// <summary>Carian Sovereignty's blade while it is out (SkillFx's ghost), struck with beside the weapon.</summary>
+        public Blade GhostBlade;
+
+        /// <summary>The buff roars' wave: this wide, shoving this far. Hoarah Loux's slam's quake, this wide. ESTIMATED.</summary>
+        public const float BuffRoar = 1.9f, QuakeRadius = 4.8f;
+        private const float BuffShove = 2f;
+        /// <summary>Carian Sovereignty's sweep held back all the way hits this much harder. ESTIMATED.</summary>
+        private const float SweepCharged = 0.35f;
+
+        private int _window;
+        private readonly HashSet<int> _impacts = new HashSet<int>();
+
+        /// <summary>A roar's wave with no blow in it: every enemy in it pushed straight away (a hit of no damage: its owner pushes it).</summary>
+        private void Shove(VPlayer vp, float radius, List<string> log)
+        {
+            int shoved = 0;
+            foreach (Character c in Character.GetAllCharacters())
+            {
+                if (c == null || c == vp || c.IsDead() || !BaseAI.IsEnemy(vp, c))
+                {
+                    continue;
+                }
+                Vector3 away = Vector3.ProjectOnPlane(c.transform.position - vp.transform.position, Vector3.up);
+                if (away.magnitude - c.GetRadius() > radius || Mathf.Abs(c.GetCenterPoint().y - vp.GetCenterPoint().y) > radius + 1f)
+                {
+                    continue;
+                }
+                // (As Strike's pull: the push that carries it that far.)
+                float mass = c.GetComponent<Rigidbody>()?.mass ?? 50f;
+                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = away.sqrMagnitude > 1e-4f ? away.normalized : vp.transform.forward,
+                                         m_pushForce = Mathf.Sqrt(200f * BuffShove) * mass / 2.5f, m_staggerMultiplier = 0f, m_blockable = false, m_dodgeable = false,
+                                         m_hitType = HitData.HitType.PlayerHit };
+                push.SetAttacker(vp);
+                c.Damage(push);
+                shoved++;
+            }
+            log.Add($"roar: {shoved} shoved");
+        }
+
+        /// <summary>The ground under the torso (bent far forward over a slam, it is not over the feet).</summary>
+        public static Vector3 UnderTorso(Transform body)
+        {
+            Animator animator = body.GetComponentInChildren<Animator>();
+            Transform spine = animator != null ? animator.GetBoneTransform(HumanBodyBones.Spine) : null;
+            return GroundAt(new Vector3(spine != null ? spine.position.x : body.position.x, body.position.y + 1f, spine != null ? spine.position.z : body.position.z));
+        }
+
+        // --- Spinning Weapon: the weapon spinning in the air ahead, striking again and again ------------------
+
+        /// <summary>The spin strikes what it touches again this often (frames), each blow this share of the data's; its disc this thick (half). ESTIMATED.</summary>
+        private const float SpinEvery33 = 6f, SpinBlow = 0.4f, SpinThick = 0.6f;
+        private int _spinTurn = -1, _spinAct = -1;
+
+        /// <summary>Spinning Weapon: its one long window struck anew every few frames; true as another turn of it begins.</summary>
+        private bool SpinsAgain(SimPlayer p, ref ActiveHit hit)
+        {
+            if (p.AirAttackState.HasValue || SkillName(p) != "Spinning Weapon")
+            {
+                return false;
+            }
+            hit = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * SpinBlow, GuardDamage = hit.GuardDamage * SpinBlow, Stop = 0f, Radius = hit.Radius, SweepA = hit.SweepA, SweepB = hit.SweepB };
+            int turn = (int)(p.Act.F / SpinEvery33);
+            bool again = turn != _spinTurn || _spinAct != _actSerial;
+            _spinTurn = turn;
+            _spinAct = _actSerial;
+            return again;
+        }
+
+        /// <summary>Where the weapon spins (its middle), upright across the player's front, and half its length.</summary>
+        public static void SpinDisc(Transform body, ItemDrop.ItemData item, out Vector3 centre, out float half)
+        {
+            half = Mathf.Max(0.5f, item != null ? ThrownReach(item) / ThrownReachShare * 0.5f : 0.5f);
+            centre = body.position + Vector3.up * 1.25f + body.forward * 0.95f;
+        }
+
+        /// <summary>
+        /// Elden Ring waits long after some first parts before their follow-up: it opens (and is heard) sooner here. Troll's Roar without its
+        /// FP costs no more stamina than with it (its data's 75 and 80 left none for the slam). ESTIMATED frames.
+        /// </summary>
+        public static void Tune33()
+        {
+            foreach ((string skill, AttackKind kind, float opens, float heard) in new[]
+            {
+                ("Spinning Gravity Thrust", AttackKind.Skill1, 76f, 44f),
+                ("Troll's Roar", AttackKind.Skill1, 54f, 36f), ("Troll's Roar", AttackKind.Skill1Weak, 54f, 36f),
+                ("Carian Sovereignty", AttackKind.Skill1, 98f, 80f), ("Carian Sovereignty", AttackKind.Skill1Weak, 98f, 80f),
+                ("Carian Sovereignty", AttackKind.SkillRelease, 30f, 12f), ("Carian Sovereignty", AttackKind.SkillReleaseWeak, 30f, 12f),
+            })
+            {
+                int index = ErData.SkillIndex(skill);
+                for (int w = 0; index >= 0 && w < ErData.Weapons.Length; w++)
+                {
+                    ActionDef def = ErData.Action(ActionId.SkillAction(w, index, kind));
+                    if (def == null)
+                    {
+                        continue;
+                    }
+                    def.CancelSkill = Mathf.Min(def.CancelSkill, opens);
+                    def.InputFrom = Mathf.Min(def.InputFrom, heard);
+                    if (skill == "Troll's Roar")
+                    {
+                        def.CancelHeavy = Mathf.Min(def.CancelHeavy, opens);
+                    }
+                }
+            }
+            int troll = ErData.SkillIndex("Troll's Roar");
+            for (int w = 0; troll >= 0 && w < ErData.Weapons.Length; w++)
+            {
+                foreach ((AttackKind full, AttackKind weak) in new[] { (AttackKind.Skill1, AttackKind.Skill1Weak), (AttackKind.Skill2, AttackKind.Skill2Weak) })
+                {
+                    Hit[] paid = ErData.Action(ActionId.SkillAction(w, troll, full))?.Hits, free = ErData.Action(ActionId.SkillAction(w, troll, weak))?.Hits;
+                    for (int i = 0; paid != null && free != null && i < paid.Length && i < free.Length; i++)
+                    {
+                        free[i].Stamina = Mathf.Min(free[i].Stamina, paid[i].Stamina);
+                    }
+                }
+            }
+        }
+
         // The Comet Azur beam's burns due: (when, from, to, hit, item).
         private readonly List<(float At, Vector3 From, Vector3 To, ActiveHit Hit, ItemDrop.ItemData Item)> _beams =
             new List<(float, Vector3, Vector3, ActiveHit, ItemDrop.ItemData)>();
@@ -281,13 +434,26 @@ namespace Eldenheim
         /// A blow's round-33 ways, its damage set: the roars' buff, poison burst (or poisoning), Flower Dragonbolt's mark and the
         /// marked's lightning, the black flame's burn.
         /// </summary>
-        private void Special33(SimPlayer p, ref HitData data, Character target)
+        private void Special33(SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, ref HitData data, Character target)
         {
-            if (p.RoarLeft > 0f && p.RoarDamage > 1f)
+            // (The roar's on the armament that roared; on both in power stance.)
+            if (p.RoarLeft > 0f && p.RoarDamage > 1f && (weapon == RoarItem || RoarBoth))
             {
                 data.m_damage.Modify(p.RoarDamage);
             }
             string skill = _asSkill ?? SkillName(p);
+            if (hit is LavaHit)
+            {
+                data.m_damage.m_fire = Mathf.Max(data.m_damage.m_fire, LavaFire);
+            }
+            else if (skill == "Eruption" && _pendingElement == Element.None && (_asSkill != null || SimPlayer.FullSkill(p.Act.Id)))
+            {
+                data.m_damage.m_fire = Mathf.Max(data.m_damage.m_fire, EruptionFire);
+            }
+            if (skill == "Carian Sovereignty" && p.State == StateKind.Act && p.Act.Held > 0f)
+            {
+                data.m_damage.Modify(1f + SweepCharged * Mathf.Clamp01(p.Act.Held / SimPlayer.SweepHold));
+            }
             if (target == null || target.IsDead())
             {
                 return;
@@ -306,12 +472,27 @@ namespace Eldenheim
                 case "The Poison Flower Blooms Twice":
                 case "Poison Moth Flight":
                 {
-                    // On a poisoned enemy the poison bursts: spent at once, the blow far harder. Else it poisons.
+                    // On an enemy already poisoned as the skill first strikes it, the poison bursts: spent, that blow far harder,
+                    // and nothing of this skill poisons it again. Else every blow of it poisons, and none bursts (its second
+                    // blow burst the poison its first had just put there, or put back what the first had burst).
                     SEMan seman = target.GetSEMan();
-                    if (seman != null && seman.HaveStatusEffect(SEMan.s_statusEffectPoison))
+                    if (_burstSerial != _actSerial)
+                    {
+                        _burstSerial = _actSerial;
+                        _burst.Clear();
+                    }
+                    bool first = !_burst.TryGetValue(target, out bool poisoned);
+                    if (first)
+                    {
+                        _burst[target] = poisoned = seman != null && seman.HaveStatusEffect(SEMan.s_statusEffectPoison);
+                    }
+                    if (poisoned)
                     {
                         seman.RemoveStatusEffect(SEMan.s_statusEffectPoison);
                         data.m_damage.m_poison = 0f;
+                    }
+                    if (poisoned && first)
+                    {
                         data.m_damage.Modify(PoisonBurst);
                         SkillFx.Visual("vfx_blob_attack", target.GetCenterPoint());
                         Plugin.Trace($"skill: {skill} bursts {target.name}'s poison");

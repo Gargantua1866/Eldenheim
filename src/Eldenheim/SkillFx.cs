@@ -165,7 +165,7 @@ namespace Eldenheim
             ("Aspects of the Crucible: Wings", AttackKind.Skill1, 67f, 441064, 2.5f),
             ("Barbaric Roar", AttackKind.Skill1, 8f, 440150, 2.5f),
             ("Beast's Roar", AttackKind.Skill1, 12f, 440150, 2.5f),
-            ("Beast's Roar", AttackKind.Skill1, 19f, 440421, 2.5f),
+            // (440421 left out: a squeal. A bear's roar instead, SkillFx34's Voices; so too for Troll's Roar's 440430.)
             ("Braggart's Roar", AttackKind.Skill1, 39f, 440150, 2.5f),
             ("Carian Sovereignty", AttackKind.Skill1, 2f, 523000, 2.5f),
             ("Carian Sovereignty", AttackKind.Skill1, 9f, 450030, 2.5f),
@@ -394,7 +394,6 @@ namespace Eldenheim
             ("Tremendous Phalanx", AttackKind.Skill1, 32f, 523001, 2.5f),
             ("Tremendous Phalanx", AttackKind.Skill1, 33f, 523051, 2.5f),
             ("Troll's Roar", AttackKind.Skill1, 29f, 440150, 2.5f),
-            ("Troll's Roar", AttackKind.Skill1, 36f, 440430, 2.5f),
             ("War Cry", AttackKind.Skill1, 8f, 440150, 2.5f),
             ("White Light Charge", AttackKind.Skill1, 4f, 451030, 2.5f),
             ("White Light Charge", AttackKind.Skill1, 16f, 451031, 2.5f),
@@ -861,7 +860,7 @@ namespace Eldenheim
                 coat = skill == "Black Flame Tornado" ? Combat.Element.BlackFire : Combat.Element.Lightning;
                 coatItem = right.Item;
             }
-            Combat.Element coat33 = full ? Coat33(skill, p.Act.Id.Kind) : Combat.Element.None;
+            Combat.Element coat33 = full ? Coat33(skill, p.Act.Id.Kind, f) : Combat.Element.None;
             if (coat33 != Combat.Element.None && right?.Item != null)
             {
                 coat = coat33;
@@ -2311,7 +2310,10 @@ namespace Eldenheim
         /// One of a Valheim sound prefab's recordings (its ZSFX's), played here only, as its own source
         /// plays them (mixer, volume, distance), faded out by maxSeconds. Every client plays its own.
         /// </summary>
-        public static void Sound(Vector3 at, float maxSeconds, params string[] names)
+        public static void Sound(Vector3 at, float maxSeconds, params string[] names) => SoundOf(at, maxSeconds, 0f, names);
+
+        /// <summary>As Sound, of the recordings at least this long (any, if none is).</summary>
+        public static void SoundOf(Vector3 at, float maxSeconds, float least, params string[] names)
         {
             foreach (string name in names)
             {
@@ -2341,7 +2343,9 @@ namespace Eldenheim
                 // A source made in code takes every reverb zone at full (reverbZoneMix 1): caves and houses echoed.
                 s.bypassReverbZones = true;
                 s.reverbZoneMix = 0f;
-                s.clip = sfx.m_audioClips[Random.Range(0, sfx.m_audioClips.Length)];
+                AudioClip[] clips = sfx.m_audioClips.Where(c => c != null && c.length >= least).ToArray();
+                clips = clips.Length > 0 ? clips : sfx.m_audioClips;
+                s.clip = clips[Random.Range(0, clips.Length)];
                 s.pitch = Random.Range(sfx.m_minPitch, sfx.m_maxPitch);
                 s.Play();
                 go.AddComponent<FadeOut>().Begin(s, Mathf.Min(maxSeconds, s.clip.length / Mathf.Max(s.pitch, 0.1f)));
@@ -2937,6 +2941,7 @@ namespace Eldenheim
             _coatRight.Clear();
             _coatLeft.Clear();
             BodyCoat(false);
+            End34();
         }
     }
 
@@ -3522,10 +3527,10 @@ namespace Eldenheim
         /// <summary>Storm Blade's ring, half its width.</summary>
         public const float WindRadius = 0.3f;
 
-        public static void Wind(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike, float speed = 16f, float range = 14f, float size = 1f)
+        public static void Wind(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike, float speed = 16f, float range = 14f, float size = 1f, bool pierce = false)
         {
             Shot s = Make("EldenheimStormBladeShot", at, dir, speed, range, 0.8f * size, strike);
-            s._pierce = false;
+            s._pierce = pierce;
             if (!_windLooked && ZNetScene.instance != null)
             {
                 _windLooked = true;

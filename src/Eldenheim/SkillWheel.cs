@@ -481,24 +481,39 @@ namespace Eldenheim
         private static string Buff(string skill)
         {
             string element;
+            if (Combat.RoarSeconds(skill) > 0f)
+            {
+                string roar = $"\n\n<color=orange>Buff:</color> for {Combat.RoarSeconds(skill):0} seconds, ";
+                return skill == "Braggart's Roar"
+                    ? roar + "the armament deals 10% more damage, its strong attacks change to charging attacks, damage taken is 10% less and stamina recovers 20% faster."
+                    : roar + "the armament deals 7.5% more damage and its strong attacks change.";
+            }
+            if (skill == "Flower Dragonbolt")
+            {
+                return $"\n\n<color=orange>Mark:</color> for {Combat.DragonboltFor:0} seconds, the enemy struck takes {(Combat.DragonboltQuick - 1f) * 100f:0}% more lightning damage " +
+                       $"({(Combat.DragonboltCharged - 1f) * 100f:0}% charged).";
+            }
             if (Combat.CoatSeconds(skill) <= 0f)
             {
                 return "";
             }
+            string extra = skill == "Flare, O Serpent" ? " The first strong attack explodes." : skill == "Moonlight Greatsword" ? " Strong attacks send out a wave of moonlight." : "";
             switch (Combat.SkillElement(skill))
             {
                 case Combat.Element.Fire: element = "fire"; break;
                 case Combat.Element.Lightning: element = "lightning"; break;
                 case Combat.Element.Poison: element = "poison"; break;
                 case Combat.Element.Frost: element = "frost"; break;
+                case Combat.Element.IceLightning: element = "frost and lightning"; break;
+                case Combat.Element.BlackFire: element = "fire"; break;
                 default: return "";
             }
-            if (Combat.SkillElement(skill) == Combat.Element.Fire)
+            if (element == "fire")
             {
                 return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the armament deals {Combat.FireAdd * 100f:0}% of its damage " +
-                       "as additional fire damage and sets enemies ablaze.";
+                       "as additional fire damage and sets enemies ablaze." + extra;
             }
-            return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the armament deals {Combat.ElementAdd * 100f:0}% of its damage as additional {element} damage.";
+            return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the armament deals {Combat.ElementAdd * 100f:0}% of its damage as additional {element} damage." + extra;
         }
 
         private static readonly System.Action<RadialMenuElement, string> SetName =
@@ -626,8 +641,9 @@ namespace Eldenheim
                     int skill = skillName != null ? Eldenheim.Sim.ErData.SkillIndex(skillName) : -1;
                     string label = c == Settings.ClassDefaultSkill ? "Class default" : c == Settings.NoSkill ? "No Skill" : c;
                     string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
+                    // (The buff first: the box cuts a long text short.)
                     string description = skill >= 0
-                        ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>\n\n{Text(skillName)}{Buff(skillName)}"
+                        ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>{Buff(skillName)}\n\n{Text(skillName)}"
                         : Text("No Skill") is string none && none.Length > 0 ? none
                         : "This armament has no skill.\nIf the armament in the other hand has a skill, that skill will be used instead.";
                     string pick = c;

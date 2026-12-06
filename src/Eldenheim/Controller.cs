@@ -1795,9 +1795,10 @@ namespace Eldenheim
                     // (The ring lies in its xy plane, its z up.)
                     _windLayers[i].localPosition = Vector3.forward * (WindLayers[i] / scale);
                     _windLayers[i].localScale = Vector3.one;
-                    // On the ground, offset sideways as far as the layers climb, at half the ring's width.
-                    _windSide[i].localPosition = Vector3.up * (WindLayers[i] / scale);
-                    _windSide[i].localScale = Vector3.one * 0.5f;
+                    // On the ground, as wide as the ring, spreading sideways half as far as the layers climb (at half the ring's size
+                    // they were lost inside it).
+                    _windSide[i].localPosition = Vector3.up * (WindLayers[i] * 0.5f / scale);
+                    _windSide[i].localScale = Vector3.one;
                 }
                 // The dust round the ring's edge, turning as the ring does (mirrored, the other way).
                 ParticleSystem.ShapeModule dustShape = _windDust.shape;
@@ -1859,7 +1860,7 @@ namespace Eldenheim
                     main.loop = true;
                     main.simulationSpace = ParticleSystemSimulationSpace.Local;
                     main.startLifetimeMultiplier *= 0.4f;
-                    main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.2f * (1f - WindLayers[i] / 1.25f));
+                    main.startColor = new Color(0.86f, 0.88f, 0.92f, 0.2f * (1f - WindLayers[i] / (what == "Side" ? 2f : 1.25f)));
                     layerPs.Add(ps);
                 }
             }
@@ -2277,6 +2278,7 @@ namespace Eldenheim
             SkillWheel.WarmUp();
             Sim.Skill = SkillFor(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             _combat.BoostHeld(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
+            RoarHeld();
             if (_playerController == null)
             {
                 _playerController = _vp.GetComponent<PlayerController>();
@@ -2763,6 +2765,7 @@ namespace Eldenheim
             Fx.Target = LockTarget;
             Fx.Coat = _combat.Coat;
             Fx.CoatItem = _combat.CoatItem;
+            _combat.GhostBlade = Fx.GhostBlade;
             Fx.Update(p, _rightBlade, _leftBlade, true,
                       (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting, _vp.GetLookDir());
             SkillHud();
@@ -2889,7 +2892,7 @@ namespace Eldenheim
             if (Sim.HeavyFollowUps.Count == 0)
             {
                 foreach (string heavy in new[] { "Flaming Strike", "Flame Skewer", "Raging Beast", "Dynastic Sickleplay", "Blinkbolt: Twinaxe",
-                                                 "Blinkbolt: Long-hafted Axe" })
+                                                 "Blinkbolt: Long-hafted Axe", "Glintblade Phalanx", "Tremendous Phalanx" })
                 {
                     Sim.HeavyFollowUps.Add(ErData.SkillIndex(heavy));
                 }
@@ -2934,13 +2937,13 @@ namespace Eldenheim
                 // hands for it, no swap, until the skill is done).
                 Sim.Grip = Grip.TwoHandLeft;
                 Sim.Skill = SkillFor(Left);
-                _skillFromLeft = true;
+                _skillFromLeft = Sim.SkillFromLeft = true;
                 _quietSheathUntil = Time.time + 0.3f;
             }
             Sim.Step(inp, _level, target, InCombat());
             if (_skillFromLeft && !(Sim.State == StateKind.Act && SimPlayer.IsSkill(Sim.Act.Id)) && Sim.Buffer != Req.Skill)
             {
-                _skillFromLeft = false;
+                _skillFromLeft = Sim.SkillFromLeft = false;
                 if (Sim.Grip == Grip.TwoHandLeft && !Sim.SwapState.HasValue)
                 {
                     Sim.Grip = Grip.OneHand;
@@ -3584,6 +3587,12 @@ namespace Eldenheim
             {
                 _combat.Buff33(skill, Sim.Grip == Grip.TwoHandLeft ? Left : Right);
             }
+            if (skill == "War Cry" || skill == "Barbaric Roar" || skill == "Braggart's Roar")
+            {
+                _roared = SkillItem;
+                _roarUntil = Time.time + Combat.RoarSeconds(skill, SimPlayer.FullSkill(id));
+                _roarKept = null;
+            }
             if ((skill == "Determination" || skill == "Royal Knight's Resolve") && SimPlayer.FullSkill(id))
             {
                 _combat.Boost(skill == "Determination" ? 1.5f : 1.8f, Sim.Grip == Grip.TwoHandLeft ? Left : Right);
@@ -3616,6 +3625,11 @@ namespace Eldenheim
             }
             // Raptor of the Mists: its crouch is free, its escape pays (Elden Ring's 6 "upon activation").
             if (ErData.Skills[id.Skill].Name == "Raptor of the Mists" && SimPlayer.ChainPart(id) == 1)
+            {
+                cost = 0f;
+            }
+            // Troll's Roar: its slam is paid for with the roar.
+            if (ErData.Skills[id.Skill].Name == "Troll's Roar" && SimPlayer.ChainPart(id) == 2)
             {
                 cost = 0f;
             }
@@ -3685,8 +3699,60 @@ namespace Eldenheim
 
         private bool _skillFromLeft;
 
+        // A roar's buff is the armament's that roared: (its set, damage and whether Braggart's, kept through a sheathe's new sim).
+        private ItemDrop.ItemData _roared;
+        private float _roarUntil;
+        private (int Set, float Damage, bool Brag)? _roarKept;
+
+        /// <summary>
+        /// Each frame: the roar lasts its time while the armament that roared is held, or sheathed (R); another in its hand, it put away, or
+        /// the other hand's held in both hands ends it. Its heavies are that armament's: not the main hand's for an off hand's roar, unless
+        /// in power stance (its damage: Combat.RoarItem).
+        /// </summary>
+        private void RoarHeld()
+        {
+            if (_roarUntil <= 0f)
+            {
+                return;
+            }
+            bool paired = Left != null && Right != null && Sim.Paired();
+            // (An off hand's skill holds it in both hands for a moment: that isn't putting the main hand's away.)
+            bool leftOnly = Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft, rightOnly = Sim.Grip == Grip.TwoHandRight && Left != Right;
+            bool held = _roared == Right && !leftOnly || _roared == Left && !rightOnly || _roared != null && Hands.Sheathed(_vp, _roared);
+            if (!held || Time.time >= _roarUntil)
+            {
+                Log.Add($"roar: over ({(held ? "its time" : "its armament no longer held")})");
+                _roarUntil = 0f;
+                _roared = null;
+                _roarKept = null;
+                Sim.RoarLeft = 0f;
+                Sim.RoarSet = 0;
+                Sim.RoarDamage = 1f;
+                Sim.RoarBrag = false;
+                Sim.RoarHeavies = true;
+                return;
+            }
+            if (Sim.RoarSet != 0)
+            {
+                _roarKept = (Sim.RoarSet, Sim.RoarDamage, Sim.RoarBrag);
+            }
+            else if (_roarKept is (int set, float damage, bool brag))
+            {
+                Sim.RoarSet = set;
+                Sim.RoarDamage = damage;
+                Sim.RoarBrag = brag;
+            }
+            Sim.RoarLeft = _roarUntil - Time.time;
+            Sim.RoarHeavies = paired || (Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft ? Left : Right) == _roared;
+            _combat.RoarItem = _roared;
+            _combat.RoarBoth = paired;
+        }
+
+        /// <summary>Braggart's Roar: stamina comes back 20% faster while it lasts (Elden Ring's +10 a second).</summary>
+        public float RoarRegen => _roarUntil > Time.time && Sim != null && Sim.RoarBrag ? 1.2f : 1f;
+
         /// <summary>Test harness: the skills each hand resolves to.</summary>
-        public string SkillDebug() => $"sim skill {Sim?.Skill} grip {Sim?.Grip}, right {SkillFor(Right)} (own {SkillFor(Right, true)}), left {SkillFor(Left, true)}";
+        public string SkillDebug() => $"sim skill {Sim?.Skill} grip {Sim?.Grip}, right {SkillFor(Right)} (own {SkillFor(Right, true)}), left {SkillFor(Left, true)}, roar {Sim?.RoarLeft:0} s set {Sim?.RoarSet} x{Sim?.RoarDamage:0.00} heavies {Sim?.RoarHeavies} regen x{RoarRegen:0.0}";
         private float _quietSheathUntil;
 
         /// <summary>A one-handed main weapon (or an empty main hand) without a skill of its own, beside an off-hand weapon (not a shield) with one.</summary>
@@ -4626,6 +4692,7 @@ namespace Eldenheim
             // Bare fists (and the hand-to-hand arts) have no handle to grip.
             // (Not in Spinning Strikes: the clip's own free left arm, not one dragged round to the handle as the spear whirls.)
             bool gripping = !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon) && skillNow != "Spinning Strikes"
+                            && skillNow != "Spinning Weapon"
                             && (p.Grip != Grip.OneHand || Chooser.GuardsTwoHanded(p));
             // Through a jump (take-off, the air, falls and the landing; not jump
             // attacks, which have their own grip) a two-handed weapon stays in
@@ -4657,6 +4724,7 @@ namespace Eldenheim
             {
                 _retarget.CloseLeftHand(_local, _grip);
             }
+            StillHand(p, skillNow, dt);
             for (int i = 0; i < _local.Length; i++)
             {
                 _pose.Set(i, _local[i]);
@@ -4677,6 +4745,38 @@ namespace Eldenheim
 
         private float _gripHold;
 
+        private int _stillForeArm = -2, _stillHand;
+        private Quaternion _heldForeArm, _heldHand;
+        private float _still;
+
+        /// <summary>Spinning Weapon: the right hand held out still behind the weapon (the clip's turns round with it, as if it held it).</summary>
+        private void StillHand(SimPlayer p, string skill, float dt)
+        {
+            bool on = skill == "Spinning Weapon" && p.Act.F >= SkillFx.SpinFrom && p.Act.F < SkillFx.SpinTo;
+            if (!on && _still <= 0f)
+            {
+                return;
+            }
+            if (_stillForeArm == -2)
+            {
+                _stillForeArm = _retarget.Bones.FindIndex(b => b != null && b.name == "RightForeArm");
+                _stillHand = _retarget.Bones.FindIndex(b => b != null && b.name == "RightHand");
+            }
+            if (_stillForeArm < 0 || _stillHand < 0)
+            {
+                return;
+            }
+            if (on && _still <= 0f)
+            {
+                _heldForeArm = _local[_stillForeArm];
+                _heldHand = _local[_stillHand];
+            }
+            // (At once as it lets go; eased back to the clip's as it takes it again.)
+            _still = on ? 1f : Mathf.MoveTowards(_still, 0f, dt / 0.15f);
+            _local[_stillForeArm] = Quaternion.Slerp(_local[_stillForeArm], _heldForeArm, _still);
+            _local[_stillHand] = Quaternion.Slerp(_local[_stillHand], _heldHand, _still);
+        }
+
         /// <summary>
         /// Paid in full, Storm Assault's leap and Wing Stance's heavy rise higher than ER's own (its root
         /// lift drawn again, about 1 m more: some 2 m at the top). The drawn body only: the sim stays grounded.
@@ -4690,6 +4790,7 @@ namespace Eldenheim
             string skill = ErData.Skills[p.Act.Id.Skill].Name;
             float more = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy
                          || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1 ? 1.1f
+                         : skill == "Spinning Gravity Thrust" || skill == "Aspects of the Crucible: Wings" ? 1.7f
                          : skill == "Raptor of the Mists" && p.Act.Id.Kind == AttackKind.Skill2 ? RaptorMore : 0f;
             if (more <= 0f)
             {
@@ -4712,7 +4813,8 @@ namespace Eldenheim
             }
             string skill = ErData.Skills[p.Act.Id.Skill].Name;
             bool leaps = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1
-                         || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy;
+                         || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy
+                         || skill == "Spinning Gravity Thrust" || skill == "Aspects of the Crucible: Wings";
             if (!leaps)
             {
                 return false;

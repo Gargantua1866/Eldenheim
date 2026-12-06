@@ -16,6 +16,15 @@ namespace Eldenheim
             return ctl != null && ctl.Active && (object)c == Player.m_localPlayer && c != null ? ctl : null;
         }
 
+        /// <summary>Braggart's Roar's stamina recovery.</summary>
+        private static void StaminaRegen(SEMan __instance, ref float __0)
+        {
+            if (Controller.Local != null && Controller.Local.RoarRegen > 1f && Player.m_localPlayer != null && Player.m_localPlayer.GetSEMan() == __instance)
+            {
+                __0 *= Controller.Local.RoarRegen;
+            }
+        }
+
         public static void Apply(Harmony h)
         {
             Try(h, typeof(Character), "UpdateMotion", prefix: nameof(UpdateMotion));
@@ -46,6 +55,7 @@ namespace Eldenheim
             Try(h, typeof(Attack), "AddHitPoint", prefix: nameof(AttackHitPoint));
             Try(h, typeof(MeleeWeaponTrail), nameof(MeleeWeaponTrail.CustomFixedUpdate), prefix: nameof(TrailStep));
             Try(h, typeof(Player), nameof(Player.GetMaxAdrenaline), postfix: nameof(MaxAdrenaline));
+            Try(h, typeof(SEMan), nameof(SEMan.ModifyStaminaRegen), postfix: nameof(StaminaRegen));
             Try(h, typeof(Hud), "UpdateAdrenaline", postfix: nameof(AdrenalineFlash));
             Try(h, typeof(Player), nameof(Player.AddAdrenaline), prefix: nameof(AdrenalineBefore), postfix: nameof(AdrenalineAfter));
             Try(h, typeof(Character), "UpdateGroundContact", prefix: nameof(GroundContact));
