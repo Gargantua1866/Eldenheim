@@ -18,10 +18,10 @@ namespace Eldenheim
         /// <summary>(Skill, frame, sound, its recordings at least this long: the bear's shorter ones are grunts, seconds kept.)</summary>
         private static readonly (string Skill, float Frame, string Sound, float Least, float Keep)[] Voices =
         {
-            ("Hoarah Loux's Earthshaker", 4f, "sfx_serpent_alerted", 0f, 3.9f),
+            ("Hoarah Loux's Earthshaker", 4f, "sfx_goblinking_taunt", 0f, 3f),
             ("War Cry", 8f, "sfx_bear_bite_attack", 1.8f, 3f), ("Barbaric Roar", 8f, "sfx_bear_bite_attack", 1.8f, 3f),
             ("Braggart's Roar", 34f, "sfx_unbjorn_claw_attack", 0f, 3.8f),
-            ("Beast's Roar", 11f, "sfx_bear_claw_attack", 1.9f, 3f),
+            ("Beast's Roar", 14f, "sfx_bear_claw_attack", 1.9f, 3f),
             ("Troll's Roar", 32f, "sfx_troll_alerted", 0f, 3f),
         };
 
@@ -34,6 +34,28 @@ namespace Eldenheim
                     SoundOf(_body.position + Vector3.up * 1.5f, v.Keep, v.Least, v.Sound);
                 }
             }
+        }
+
+        /// <summary>Moonlight Greatsword's wave leaving the blade (Transient Moonlight's).</summary>
+        public const int MoonWave = 450871;
+
+        /// <summary>Flare, O Serpent's explosion.</summary>
+        public static void FlareBurst(Vector3 at)
+        {
+            // The Explosive Payload's.
+            Fx(at, "fx_siegebomb_explosion");
+            Sound(at, 4f, "sfx_bombdynamite_explosion", "fx_fireball_staff_explosion");
+        }
+
+        /// <summary>Smithing Art's spears breaking out: a puff of sparks off the forge.</summary>
+        private static void ForgeSparks(Vector3 at)
+        {
+            ParticleSystem sparks = Particles(null, "EldenheimForgeSparks", new Color(3f, 1.1f, 0.25f, 1f), 0.07f, 0.9f, 7f);
+            sparks.transform.position = at;
+            ParticleSystem.MainModule main = sparks.main;
+            main.gravityModifier = 1.2f;
+            sparks.Emit(90);
+            Object.Destroy(sparks.gameObject, 1.5f);
         }
 
         // --- Spinning Gravity Thrust --------------------------------------------------------------
@@ -62,27 +84,32 @@ namespace Eldenheim
                 lines.lengthScale = 2f;
                 _liftStones = Particles(_body, "EldenheimGravityStones", Color.white, 0.1f, 1.4f, 0f);
                 Rising(_liftStones, 0.8f, 2.2f);
-                ParticleSystem.MainModule main = _liftStones.main;
-                main.startRotation3D = true;
-                main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 6.28f);
-                ParticleSystem.RotationOverLifetimeModule turn = _liftStones.rotationOverLifetime;
-                turn.enabled = true;
-                turn.z = new ParticleSystem.MinMaxCurve(-2f, 2f);
-                // A stone's own mesh, as Valheim's lie on the ground.
-                MeshFilter stone = ZNetScene.instance?.GetPrefab("Stone")?.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(m => m.sharedMesh != null);
-                if (stone != null)
-                {
-                    var r = _liftStones.GetComponent<ParticleSystemRenderer>();
-                    r.renderMode = ParticleSystemRenderMode.Mesh;
-                    r.mesh = stone.sharedMesh;
-                    r.sharedMaterial = stone.GetComponent<MeshRenderer>().sharedMaterial;
-                    float size = stone.sharedMesh.bounds.size.magnitude;
-                    main.startSize = new ParticleSystem.MinMaxCurve(0.06f / size, 0.2f / size);
-                }
+                Pebbles(_liftStones, 0.06f, 0.2f);
             }
             ParticleSystem.EmissionModule a = _liftLines.emission, b = _liftStones.emission;
             a.rateOverTime = on ? 90f : 0f;
             b.rateOverTime = on ? 28f : 0f;
+        }
+
+        /// <summary>A system's particles as tumbling stones: a stone's own mesh, as Valheim's lie on the ground, this big.</summary>
+        public static void Pebbles(ParticleSystem ps, float least, float most)
+        {
+            ParticleSystem.MainModule main = ps.main;
+            main.startRotation3D = true;
+            main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 6.28f);
+            ParticleSystem.RotationOverLifetimeModule turn = ps.rotationOverLifetime;
+            turn.enabled = true;
+            turn.z = new ParticleSystem.MinMaxCurve(-2f, 2f);
+            MeshFilter stone = ZNetScene.instance?.GetPrefab("Stone")?.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(m => m.sharedMesh != null);
+            if (stone != null)
+            {
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                r.renderMode = ParticleSystemRenderMode.Mesh;
+                r.mesh = stone.sharedMesh;
+                r.sharedMaterial = stone.GetComponent<MeshRenderer>().sharedMaterial;
+                float size = stone.sharedMesh.bounds.size.magnitude;
+                main.startSize = new ParticleSystem.MinMaxCurve(least / size, most / size);
+            }
         }
 
         /// <summary>Off the ground round the feet, straight up.</summary>
@@ -102,6 +129,8 @@ namespace Eldenheim
             v.y = new ParticleSystem.MinMaxCurve(slow, fast);
         }
 
+        private Transform _swirlHead;
+        private Transform[] _swirlFeet;
         private bool _swirling, _held;
         /// <summary>The right weapon's ends against its hand (Update33): true to the pose once that is written.</summary>
         private Vector3 _heldA, _heldB;
@@ -138,6 +167,20 @@ namespace Eldenheim
             }
             Vector3 hips = _hips != null ? _hips.position : _body.position + Vector3.up;
             Vector3 a = _held ? _rightAttach.TransformPoint(_heldA) : hips, b = _held ? _rightAttach.TransformPoint(_heldB) : hips;
+            // The body's own length, as it lies in the air: from between the feet to the head.
+            if (_swirlHead == null)
+            {
+                _swirlHead = PosedBone("Head");
+                _swirlFeet = new[] { PosedBone("LeftFoot"), PosedBone("RightFoot") };
+            }
+            Vector3 spine = Vector3.up;
+            if (_swirlHead != null && _swirlFeet[0] != null && _swirlFeet[1] != null)
+            {
+                Vector3 feet = (_swirlFeet[0].position + _swirlFeet[1].position) * 0.5f;
+                spine = (_swirlHead.position - feet).normalized;
+                hips = (_swirlHead.position + feet) * 0.5f;
+            }
+            Quaternion lie = Quaternion.FromToRotation(Vector3.up, spine);
             for (int i = 0; i < _swirl.Length; i++)
             {
                 bool body = i < BodySwirls;
@@ -145,8 +188,8 @@ namespace Eldenheim
                 int k = body ? i : i - BodySwirls, of = body ? BodySwirls : BladeSwirls;
                 // Each in its own place up the axis, its ring tipped a little its own way.
                 float place = (k + 0.5f) / of * 2f - 1f;
-                Vector3 axis = body ? Quaternion.Euler(14f * Mathf.Sin(k * 2.4f), 0f, 14f * Mathf.Cos(k * 2.4f)) * Vector3.up : (b - a).normalized;
-                Vector3 middle = body ? hips + Vector3.up * (place * 0.85f) : Vector3.Lerp(a, b, 0.5f + place * 0.45f);
+                Vector3 axis = body ? lie * Quaternion.Euler(14f * Mathf.Sin(k * 2.4f), 0f, 14f * Mathf.Cos(k * 2.4f)) * Vector3.up : (b - a).normalized;
+                Vector3 middle = body ? hips + spine * (place * 0.85f) : Vector3.Lerp(a, b, 0.5f + place * 0.45f);
                 float radius = body ? 0.5f + 0.12f * Mathf.Sin(k * 1.7f) : 0.13f, climb = body ? 0.3f : 0.35f;
                 Vector3 side = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
                 float turn = Time.time * SwirlSpeed * (body ? 1f : 1.4f) + k * 137f;
@@ -158,63 +201,13 @@ namespace Eldenheim
             }
         }
 
-        // --- Spinning Weapon: out of the hand, turning about its middle --------------------------------
-
-        private Transform _spinner;
-        private Ribbon[] _spinTrail;
-        private float _spinHalf;
-        /// <summary>The weapon is out of the hand through these frames, at this many degrees a second (Elden Ring's: about a turn in 9 frames).</summary>
-        public const float SpinFrom = 19f, SpinTo = 72f;
-        private const float SpinDegrees = 1200f;
-
-        private void SpinWeapon(bool on, ItemDrop.ItemData item)
-        {
-            if (!on || item?.m_dropPrefab == null)
-            {
-                if (_spinner != null)
-                {
-                    Object.Destroy(_spinner.gameObject);
-                    _spinner = null;
-                    foreach (Ribbon r in _spinTrail)
-                    {
-                        r.DieAfter(r.Life);
-                    }
-                }
-                return;
-            }
-            if (_spinner == null)
-            {
-                _spinner = new GameObject("EldenheimSpinningWeapon").transform;
-                GameObject model = Combat.TipForward(item.m_dropPrefab, _spinner, out _, out Vector3 a, out Vector3 z);
-                if (model != null)
-                {
-                    // About its middle.
-                    model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
-                }
-                _spinHalf = (a - z).magnitude * 0.5f;
-                _spinTrail = new Ribbon[2];
-                for (int i = 0; i < 2; i++)
-                {
-                    _spinTrail[i] = new GameObject("EldenheimSpinTrail").AddComponent<Ribbon>();
-                    _spinTrail[i].Life = 0.12f;
-                    _spinTrail[i].Alpha = 0.35f;
-                }
-            }
-            Combat.SpinDisc(_body, item, out Vector3 centre, out _);
-            // Upright across the front, its point going round.
-            Vector3 point = Quaternion.AngleAxis(Time.time * SpinDegrees, _body.forward) * _body.up;
-            _spinner.SetPositionAndRotation(centre, Quaternion.LookRotation(point, _body.forward));
-            _spinTrail[0].Add(centre + point * (_spinHalf * 0.45f), centre + point * _spinHalf);
-            _spinTrail[1].Add(centre - point * (_spinHalf * 0.45f), centre - point * _spinHalf);
-        }
-
         // --- The Poison Flower Blooms Twice: the needle under the feet ----------------------------------
 
         private Transform _needle;
         private Transform[] _feet;
         private bool _needleOn;
         /// <summary>It shows from the skill's first sound to its landing's burst, this long.</summary>
-        private const float NeedleFrom = 12f, NeedleTo = 41f, NeedleLength = 1.1f;
+        private const float NeedleFrom = 16f, NeedleLean = 35f, NeedleTo = 41f, NeedleLength = 1.1f;
 
         private void Needle()
         {
@@ -238,12 +231,12 @@ namespace Eldenheim
                     model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f)) + Vector3.forward * (length * 0.5f);
                     _needle.localScale = Vector3.one * (NeedleLength / Mathf.Max(0.05f, length));
                 }
-                _feet = (_visual != null ? _visual.transform : _body).GetComponentsInChildren<Transform>(true)
-                    .Where(t => t.name == "LeftFoot" || t.name == "RightFoot").ToArray();
+                _feet = new[] { PosedBone("LeftFoot"), PosedBone("RightFoot") };
             }
-            Vector3 feet = _feet != null && _feet.Length == 2 && _feet[0] != null && _feet[1] != null
+            Vector3 feet = _feet != null && _feet[0] != null && _feet[1] != null
                 ? (_feet[0].position + _feet[1].position) * 0.5f : _body.position;
-            _needle.SetPositionAndRotation(feet, Quaternion.LookRotation(Vector3.down, _body.forward));
+            // Its point down and ahead.
+            _needle.SetPositionAndRotation(feet, Quaternion.LookRotation(Quaternion.AngleAxis(-NeedleLean, _body.right) * Vector3.down, _body.forward));
         }
 
         // --- Prelate's Charge: the ground burning on behind ------------------------------------------
@@ -270,7 +263,10 @@ namespace Eldenheim
             _swirling = _needleOn = false;
             Swirl();
             Needle();
-            SpinWeapon(false, null);
+            SpinWeapon(Floating.None, null);
+            _bearOn = _bearSwing = false;
+            PoseBear();
+            HornCoat(false, null);
             KromGhost(_kromOf = null, 0f);
         }
 
@@ -314,7 +310,7 @@ namespace Eldenheim
             shape.shapeType = ParticleSystemShapeType.Box;
             shape.scale = new Vector3(2f, 0.8f, 0.3f);
             shape.randomDirectionAmount = 1f;
-            gold.Emit(110);
+            gold.Emit(280);
             ParticleSystem feathers = Feathers(go.transform, 0f);
             if (feathers != null)
             {
@@ -325,7 +321,7 @@ namespace Eldenheim
                 fs.randomDirectionAmount = 1f;
                 ParticleSystem.MainModule main = feathers.main;
                 main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 2.5f);
-                feathers.Emit(45);
+                feathers.Emit(120);
             }
             Object.Destroy(go, 3.5f);
         }
@@ -365,11 +361,32 @@ namespace Eldenheim
             if (_spots.Count == 0 || (at - _spots[_spots.Count - 1].At).sqrMagnitude > Gap * Gap)
             {
                 _spots.Add((at, Time.time + Burns));
+                if (_added++ % LightEvery == 0)
+                {
+                    Light light = new GameObject("EldenheimTrailLight").AddComponent<Light>();
+                    light.transform.position = at + Vector3.up * 0.7f;
+                    light.transform.SetParent(transform, true);
+                    light.type = LightType.Point;
+                    light.color = new Color(1f, 0.52f, 0.16f);
+                    light.range = 5.5f;
+                    light.intensity = 0f;
+                    _lights.Add((light, Time.time));
+                }
             }
         }
 
+        /// <summary>A light every so many spots, lit as long as they burn.</summary>
+        private const int LightEvery = 4;
+        private int _added;
+        private readonly List<(Light Light, float From)> _lights = new List<(Light, float)>();
+
         private void Update()
         {
+            foreach ((Light light, float lit) in _lights)
+            {
+                float age = Time.time - lit;
+                light.intensity = 1.9f * Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((Burns - age) / 1.5f) * (0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 6f, lit * 10f));
+            }
             _spots.RemoveAll(s => Time.time > s.Until);
             // (Gone once the last of it has burnt out: the next charge makes its own.)
             _idle = _spots.Count > 0 ? 0f : _idle + Time.deltaTime;

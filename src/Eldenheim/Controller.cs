@@ -1806,6 +1806,14 @@ namespace Eldenheim
                 ParticleSystem.VelocityOverLifetimeModule dustSpin = _windDust.velocityOverLifetime;
                 dustSpin.orbitalZ = new ParticleSystem.MinMaxCurve(_windSpin * (turn > 0f ? -1f : 1f));
                 Plugin.Trace($"skill wind: reach {reach:0.0}, scale {scale:0.00}, dust radius {dustShape.radius:0.0} spin {dustSpin.orbitalZMultiplier}");
+                // Storm Kick's round the weapon, not the player.
+                bool kick = p.Act.Id.Skill >= 0 && ErData.Skills[p.Act.Id.Skill].Name == "Storm Kick" && _rightBlade.Valid;
+                _wind.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+                if (kick)
+                {
+                    Vector3 middle = (_rightBlade.A + _rightBlade.B) * 0.5f;
+                    _wind.transform.position = new Vector3(middle.x, _wind.transform.position.y, middle.z);
+                }
                 LeaveWind();
             }
             foreach (ParticleSystem ps in _windPs ?? new ParticleSystem[0])
@@ -2277,7 +2285,7 @@ namespace Eldenheim
             SyncEquipment(force: false);
             SkillWheel.WarmUp();
             Sim.Skill = SkillFor(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
-            _combat.BoostHeld(Sim.Grip == Grip.TwoHandLeft ? Left : Right);
+            _combat.BoostHeld(InHands);
             RoarHeld();
             if (_playerController == null)
             {
@@ -2892,7 +2900,8 @@ namespace Eldenheim
             if (Sim.HeavyFollowUps.Count == 0)
             {
                 foreach (string heavy in new[] { "Flaming Strike", "Flame Skewer", "Raging Beast", "Dynastic Sickleplay", "Blinkbolt: Twinaxe",
-                                                 "Blinkbolt: Long-hafted Axe", "Glintblade Phalanx", "Tremendous Phalanx" })
+                                                 "Blinkbolt: Long-hafted Axe", "Glintblade Phalanx", "Tremendous Phalanx", "Glintstone Dart", "Solitary Moon Slash",
+                                                 "Storm Kick", "Dynast's Finesse" })
                 {
                     Sim.HeavyFollowUps.Add(ErData.SkillIndex(heavy));
                 }
@@ -3590,6 +3599,7 @@ namespace Eldenheim
             if (skill == "War Cry" || skill == "Barbaric Roar" || skill == "Braggart's Roar")
             {
                 _roared = SkillItem;
+                _combat.ClearBuffs(_roared);
                 _roarUntil = Time.time + Combat.RoarSeconds(skill, SimPlayer.FullSkill(id));
                 _roarKept = null;
             }
@@ -3613,6 +3623,11 @@ namespace Eldenheim
             }
             float[] fp = ErData.Skills[id.Skill].Fp;
             float cost;
+            // (Moon-and-Fire Stance's further lights cost what its first does.)
+            if (SimPlayer.ChainPart(id) > 1 && ErData.Skills[id.Skill].Name == "Moon-and-Fire Stance")
+            {
+                return Mathf.Max(fp[2], 0f) * Settings.AdrenalineCostScale.Value;
+            }
             switch (id.Kind)
             {
                 // (The Stamp's follow-ups are R2's.)
@@ -3716,12 +3731,12 @@ namespace Eldenheim
                 return;
             }
             bool paired = Left != null && Right != null && Sim.Paired();
-            // (An off hand's skill holds it in both hands for a moment: that isn't putting the main hand's away.)
-            bool leftOnly = Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft, rightOnly = Sim.Grip == Grip.TwoHandRight && Left != Right;
-            bool held = _roared == Right && !leftOnly || _roared == Left && !rightOnly || _roared != null && Hands.Sheathed(_vp, _roared);
-            if (!held || Time.time >= _roarUntil)
+            bool held = InHands(_roared) || _roared != null && Hands.Sheathed(_vp, _roared);
+            // One buff a weapon: another begun on it since ends the roar (the roar ended those before it as it began).
+            bool replaced = _combat.Buffed(_roared);
+            if (!held || replaced || Time.time >= _roarUntil)
             {
-                Log.Add($"roar: over ({(held ? "its time" : "its armament no longer held")})");
+                Log.Add($"roar: over ({(!held ? "its armament no longer held" : replaced ? "another buff on it" : "its time")})");
                 _roarUntil = 0f;
                 _roared = null;
                 _roarKept = null;
@@ -3747,6 +3762,10 @@ namespace Eldenheim
             _combat.RoarItem = _roared;
             _combat.RoarBoth = paired;
         }
+
+        /// <summary>In either hand. (An off hand's skill holds it in both hands for a moment: that isn't putting the main hand's away.)</summary>
+        private bool InHands(ItemDrop.ItemData item) =>
+            item != null && (item == Right && !(Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft) || item == Left && !(Sim.Grip == Grip.TwoHandRight && Left != Right));
 
         /// <summary>Braggart's Roar: stamina comes back 20% faster while it lasts (Elden Ring's +10 a second).</summary>
         public float RoarRegen => _roarUntil > Time.time && Sim != null && Sim.RoarBrag ? 1.2f : 1f;
@@ -4458,6 +4477,8 @@ namespace Eldenheim
         {
             bool ghost = LockTarget == null && Combat.SkillName(Sim)?.StartsWith("Blinkbolt") == true && SimPlayer.ChainPart(Sim.Act.Id) == 1 && Sim.Invincible();
             _level.Ghost = ghost;
+            // An attack's lunge is stopped by a creature as by a wall, not lifted onto a short one's back, over its blow (not one leaping).
+            _level.NoClimb = Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && !SkillAirborne();
             _body.excludeLayers = ghost ? GhostLayers : 0;
         }
 
@@ -4692,7 +4713,7 @@ namespace Eldenheim
             // Bare fists (and the hand-to-hand arts) have no handle to grip.
             // (Not in Spinning Strikes: the clip's own free left arm, not one dragged round to the handle as the spear whirls.)
             bool gripping = !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon) && skillNow != "Spinning Strikes"
-                            && skillNow != "Spinning Weapon"
+                            && SkillFx.Floats(p) == SkillFx.Floating.None
                             && (p.Grip != Grip.OneHand || Chooser.GuardsTwoHanded(p));
             // Through a jump (take-off, the air, falls and the landing; not jump
             // attacks, which have their own grip) a two-handed weapon stays in
@@ -4725,6 +4746,7 @@ namespace Eldenheim
                 _retarget.CloseLeftHand(_local, _grip);
             }
             StillHand(p, skillNow, dt);
+            GripApart(p, skillNow, dt);
             for (int i = 0; i < _local.Length; i++)
             {
                 _pose.Set(i, _local[i]);
@@ -4743,38 +4765,68 @@ namespace Eldenheim
             _pose.SetHipsLocal(_retarget.Hips.parent.InverseTransformPoint(world));
         }
 
-        private float _gripHold;
+        private float _gripHold, _apart;
 
-        private int _stillForeArm = -2, _stillHand;
-        private Quaternion _heldForeArm, _heldHand;
+        /// <summary>The lower foot's height (world), as posed, for the test commands.</summary>
+        public float LowestFoot() => _retarget.Bones.Where(t => t != null && (t.name == "LeftFoot" || t.name == "RightFoot")).Min(t => t.position.y);
+
+        private int _apartFore = -2, _apartHand;
+
+        /// <summary>
+        /// Thunderstorm whirls one weapon in both hands. Of a pair, the left hand is turned over, half in the forearm and half at the wrist: its
+        /// weapon points the other way, as a twinblade's. (The hand, not the attach point: Valheim's pairs are skinned to the hands.)
+        /// </summary>
+        private void GripApart(SimPlayer p, string skill, float dt)
+        {
+            bool on = skill == "Thunderstorm" && p.State == StateKind.Act && Hands.IsPair(Right);
+            _apart = Mathf.MoveTowards(_apart, on ? 1f : 0f, dt / 0.2f);
+            if (_apart <= 0f)
+            {
+                return;
+            }
+            if (_apartFore == -2)
+            {
+                _apartFore = _retarget.Bones.FindIndex(b => b != null && b.name == "LeftForeArm");
+                _apartHand = _retarget.Bones.FindIndex(b => b != null && b.name == "LeftHand");
+            }
+            if (_apartFore >= 0 && _apartHand >= 0)
+            {
+                Quaternion half = Quaternion.AngleAxis(90f * _apart, _retarget.Bones[_apartHand].localPosition.normalized);
+                _local[_apartFore] = _local[_apartFore] * half;
+                _local[_apartHand] = half * _local[_apartHand];
+            }
+        }
+
+        private int[] _stillBones;
+        private Quaternion[] _heldStill;
         private float _still;
 
-        /// <summary>Spinning Weapon: the right hand held out still behind the weapon (the clip's turns round with it, as if it held it).</summary>
+        /// <summary>
+        /// While the weapon floats out of the hand (Spinning Weapon, Devonia's Vortex, Eochaid's Dancing Blade) the whole right arm is held
+        /// still as it let go: the clips turn it round with the weapon, from the shoulder down.
+        /// </summary>
         private void StillHand(SimPlayer p, string skill, float dt)
         {
-            bool on = skill == "Spinning Weapon" && p.Act.F >= SkillFx.SpinFrom && p.Act.F < SkillFx.SpinTo;
+            bool on = SkillFx.Floats(p) != SkillFx.Floating.None;
             if (!on && _still <= 0f)
             {
                 return;
             }
-            if (_stillForeArm == -2)
+            if (_stillBones == null)
             {
-                _stillForeArm = _retarget.Bones.FindIndex(b => b != null && b.name == "RightForeArm");
-                _stillHand = _retarget.Bones.FindIndex(b => b != null && b.name == "RightHand");
-            }
-            if (_stillForeArm < 0 || _stillHand < 0)
-            {
-                return;
+                _stillBones = new[] { "RightShoulder", "RightArm", "RightForeArm", "RightHand" }
+                    .Select(n => _retarget.Bones.FindIndex(b => b != null && b.name == n)).Where(i => i >= 0).ToArray();
             }
             if (on && _still <= 0f)
             {
-                _heldForeArm = _local[_stillForeArm];
-                _heldHand = _local[_stillHand];
+                _heldStill = _stillBones.Select(i => _local[i]).ToArray();
             }
             // (At once as it lets go; eased back to the clip's as it takes it again.)
             _still = on ? 1f : Mathf.MoveTowards(_still, 0f, dt / 0.15f);
-            _local[_stillForeArm] = Quaternion.Slerp(_local[_stillForeArm], _heldForeArm, _still);
-            _local[_stillHand] = Quaternion.Slerp(_local[_stillHand], _heldHand, _still);
+            for (int i = 0; i < _stillBones.Length; i++)
+            {
+                _local[_stillBones[i]] = Quaternion.Slerp(_local[_stillBones[i]], _heldStill[i], _still);
+            }
         }
 
         /// <summary>
@@ -4792,6 +4844,13 @@ namespace Eldenheim
                          || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1 ? 1.1f
                          : skill == "Spinning Gravity Thrust" || skill == "Aspects of the Crucible: Wings" ? 1.7f
                          : skill == "Raptor of the Mists" && p.Act.Id.Kind == AttackKind.Skill2 ? RaptorMore : 0f;
+            if (skill == "Ancient Lightning Spear")
+            {
+                // It hangs in the air in the pose itself, its root on the ground: raised further while it does.
+                float f = _chooser.Frame;
+                return SpearRise * (SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 ? Mathf.SmoothStep(0f, 1f, (f - 12f) / 14f) * Mathf.SmoothStep(1f, 0f, (f - 72f) / 14f)
+                    : Mathf.SmoothStep(1f, 0f, (f - 10f) / 14f));
+            }
             if (more <= 0f)
             {
                 return 0f;
@@ -4804,6 +4863,8 @@ namespace Eldenheim
         /// Paid in full, the leaping skills (Storm Assault, Wing Stance's heavy, Loretta's Slash, Ground Slam's
         /// leap) carry the legs over low blows as a jump does, once the drawn body is that high (JUMP_CLEARANCE).
         /// </summary>
+        private const float SpearRise = 0.8f, WolfUp = 19f, WolfDown = 50f;
+
         private bool SkillAirborne()
         {
             SimPlayer p = Sim;
@@ -4815,6 +4876,11 @@ namespace Eldenheim
             bool leaps = skill == "Storm Assault" || skill == "Loretta's Slash" || skill == "Ground Slam" && p.Act.Id.Kind == AttackKind.Skill1
                          || skill == "Wing Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy
                          || skill == "Spinning Gravity Thrust" || skill == "Aspects of the Crucible: Wings";
+            // (Its somersault is in the pose, not the root: its feet over JUMP_CLEARANCE between these frames, measured.)
+            if (skill == "Wolf's Assault")
+            {
+                return _chooser.Frame >= WolfUp && _chooser.Frame < WolfDown;
+            }
             if (!leaps)
             {
                 return false;

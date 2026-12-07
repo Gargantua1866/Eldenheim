@@ -128,6 +128,7 @@ namespace Eldenheim
             Clouds(vp);
             Bleeding(vp);
             FrameBulletsDue(vp, p, right, log);
+            ShoulderBash(vp, p, right, log);
             ErCapsules.Clear();
             Swinging hand = Hand(p, right);
             Swings(vp, p, hand == Swinging.Left ? left : right, hand == Swinging.Both ? left : null);
@@ -368,8 +369,8 @@ namespace Eldenheim
                     left |= h.Throw == 2 || h.Throw == 3 && skill == "Scattershot Throw";
                 }
             }
-            // Spinning Weapon's turns in the air ahead (SkillFx draws it there).
-            right |= skill == "Spinning Weapon" && p.Act.F >= SkillFx.SpinFrom && p.Act.F < SkillFx.SpinTo;
+            // Spinning Weapon's, Devonia's and Eochaid's turn in the air (SkillFx draws them there).
+            right |= SkillFx.Floats(p) != SkillFx.Floating.None;
             return (right, left);
         }
 
@@ -581,10 +582,7 @@ namespace Eldenheim
                 {
                     SpecialTrigger(vp, p, hit, Item(vp, main), log);
                 }
-                if (index == 0 || index == 15)
-                {
-                    Window33(vp, p, hit, main, log);
-                }
+                Window33(vp, p, hit, main, log);
                 if (IsThrow(p, index) && Throw(vp, p, hit, Item(vp, main), log))
                 {
                     struck.Add(vp.gameObject);
@@ -627,7 +625,9 @@ namespace Eldenheim
                 }
             }
             // The sim's capsule (ER's weapon, on ER's skeleton)...
-            for (int i = 0; i < SimPlayer.SWEEP_STEPS && !disc; i++)
+            // (Not Eochaid's charged blade: Elden Ring's floats further out than it is drawn here; the drawn one strikes, GhostBlade.)
+            bool drawn = SkillFx.Floats(p) == SkillFx.Floating.Drill && p.Act.Id.Kind == AttackKind.Skill1 && GhostBlade != null && GhostBlade.Valid;
+            for (int i = 0; i < SimPlayer.SWEEP_STEPS && !disc && !drawn; i++)
             {
                 Vector3 a = Space.ToUnity(hit.SweepA[i]), b = Space.ToUnity(hit.SweepB[i]);
                 Vector3 mid = (a + b) * 0.5f;
@@ -689,9 +689,14 @@ namespace Eldenheim
 
         /// <summary>Bloody Slash, paid in full, cuts this far past the blade's tip (its blood blade, SkillFx's).</summary>
         public const float BloodReach = 1.5f;
+        /// <summary>The Queen's Black Flame's fire, past the blade's tip.</summary>
+        public const float QueenReach = 2f;
 
         private static float Beyond(SimPlayer p) =>
-            SkillName(p) == "Bloody Slash" && SimPlayer.FullSkill(p.Act.Id) ? BloodReach : 0f;
+            p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id) ? 0f : SkillName(p) == "Bloody Slash" ? BloodReach
+            : SkillName(p) == "The Queen's Black Flame" ? QueenReach
+            // (Moon-and-Fire's whirl of fire as wide as it is drawn.)
+            : SkillName(p) == "Moon-and-Fire Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy ? 0.7f : 0f;
 
         /// <summary>A hit window swept this tick, its radius and the sim's own capsules (ER's blade), for the HitboxDebug view.</summary>
         public bool Live;
@@ -961,6 +966,10 @@ namespace Eldenheim
                 CurrentSecondary(vp) = wasSecondary;
             }
             AfterStrike33(p, character, data);
+            if (character != null && thrown == null && _windowStrike)
+            {
+                FlareLands(p, weapon, hit, point, log);
+            }
             if (character != null && data.m_healthReturn > 0f)
             {
                 vp.Heal(data.m_healthReturn);
@@ -1116,7 +1125,7 @@ namespace Eldenheim
             var log = new List<string>();
             // Vacuum Slice loses some of its bite in each body it cuts through.
             string skill = SkillName(p);
-            float through = skill == "Vacuum Slice" || skill == "Piercing Throw" ? VacuumThrough : 1f;
+            float through = skill == "Vacuum Slice" || skill == "Dragonwound Slash" || skill == "Piercing Throw" ? VacuumThrough : 1f;
             return (collider, at) =>
             {
                 _hitThisWindow.Clear();
@@ -1164,10 +1173,10 @@ namespace Eldenheim
             // Hoarah Loux's shout (staggering what is near), then the slam's quake; the follow-up's smaller one.
             ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 25f, 25f), ("Hoarah Loux's Earthshaker", AttackKind.Skill1, 113f, 113f),
             ("Hoarah Loux's Earthshaker", AttackKind.Skill2, 38f, 38f),
-            ("Smithing Art Spears", AttackKind.Skill1, 36f, 36f),
-            ("Horn Calling", AttackKind.Skill1, 27f, 27f),
+            ("Smithing Art Spears", AttackKind.Skill1, SkillFx.SpearsUp, SkillFx.SpearsUp),
+            ("Horn Calling", AttackKind.Skill1, SkillFx.HornsUp, SkillFx.HornsUp),
             ("Eruption", AttackKind.Skill1, 61f, 61f),
-            ("Storm Kick", AttackKind.Skill1, 22f, 22f), ("Storm Kick", AttackKind.Skill2, 42f, 42f), ("Storm Kick", AttackKind.Skill3, 42f, 42f),
+            ("Storm Kick", AttackKind.Skill1, 22f, 22f), ("Storm Kick", AttackKind.Skill2, 47f, 43f), ("Storm Kick", AttackKind.Skill3, 47f, 43f),
             ("Night-and-Flame Stance", AttackKind.SkillLight, 44f, 44f), ("Night-and-Flame Stance", AttackKind.SkillHeavy, 44f, 44f),
             ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 58f, 58f),
             ("Ice Lightning Sword", AttackKind.Skill1, 52f, 50f),
@@ -1823,7 +1832,13 @@ namespace Eldenheim
         // while: its other blows add some of it. ESTIMATED shares and times throughout.
 
         /// <summary>(BlackFire: Black Flame Tornado's look alone, its damage fire.)</summary>
-        public enum Element { None, Fire, Lightning, Poison, Frost, Blood, BlackFire, IceLightning, DarkFire }
+        public enum Element
+        {
+            None, Fire, Lightning, Poison, Frost, Blood, BlackFire, IceLightning, DarkFire,
+            // Moonlight Greatsword's (its damage frost); then looks alone, never a blow's: Dragonwound's pink fire, the Ancient Lightning
+            // Spear's red lightning, glintstone's blue motes, Smithing Art's forge heat, Wolf's Assault's ice.
+            Moon, PinkFire, RedLightning, Glint, Forge, Rime,
+        }
 
         /// <summary>A skill's element, paid in full or not.</summary>
         /// <summary>A skill added in round 33 (Red Bear Hunt on, in Settings.SkillNames' order).</summary>
@@ -1931,6 +1946,8 @@ namespace Eldenheim
         /// <summary>Coats the weapon in an element (Flaming Strike's follow-up, the mists), CoatFor seconds unless said.</summary>
         public void CoatWith(Element element, ItemDrop.ItemData item, float seconds = CoatFor)
         {
+            ClearBuffs(item);
+            _flareUntil = _moonUntil = 0f;
             _coat = element;
             _coatItem = item;
             _coatUntil = Time.time + seconds;
@@ -1981,6 +1998,7 @@ namespace Eldenheim
                 case Element.IceLightning: data.m_damage.m_frost += amount * 0.5f; data.m_damage.m_lightning += amount * 0.5f; break;
                 case Element.Lightning: data.m_damage.m_lightning += amount; break;
                 case Element.Poison: data.m_damage.m_poison += amount; break;
+                case Element.Moon:
                 case Element.Frost: data.m_damage.m_frost += amount; break;
             }
         }
@@ -2024,6 +2042,7 @@ namespace Eldenheim
 
         public void Boost(float mult, ItemDrop.ItemData item = null)
         {
+            ClearBuffs(item);
             _boost = mult;
             _boostUntil = Time.time + 10f;
             _boostSerial = -1;
@@ -2033,15 +2052,34 @@ namespace Eldenheim
         // The weapon a buff was cast with: another in hand ends it (as ER's goes with its armament).
         private ItemDrop.ItemData _boostItem;
 
-        /// <summary>Each tick: a buff ends once its weapon is no longer the one held.</summary>
-        public void BoostHeld(ItemDrop.ItemData held)
+        /// <summary>A weapon carries one buff at a time: its coat (Flare's charge and Moonlight's waves with it) and its boost end.</summary>
+        public void ClearBuffs(ItemDrop.ItemData item)
         {
-            if (_boost > 1f && _boostItem != null && held != _boostItem)
+            if (_coatItem == item)
+            {
+                _coat = Element.None;
+                _coatItem = null;
+                _flareUntil = _moonUntil = 0f;
+            }
+            if (_boostItem == item)
             {
                 _boost = 1f;
                 _boostItem = null;
             }
-            if (_coat != Element.None && held != _coatItem)
+        }
+
+        /// <summary>The weapon has a coat or a boost on it.</summary>
+        public bool Buffed(ItemDrop.ItemData item) => item != null && (Coat != Element.None && _coatItem == item || Boosting > 0f && _boostItem == item);
+
+        /// <summary>Each tick: a buff ends once its weapon is no longer in a hand.</summary>
+        public void BoostHeld(System.Func<ItemDrop.ItemData, bool> held)
+        {
+            if (_boost > 1f && _boostItem != null && !held(_boostItem))
+            {
+                _boost = 1f;
+                _boostItem = null;
+            }
+            if (_coat != Element.None && !held(_coatItem))
             {
                 _coat = Element.None;
                 _coatItem = null;
@@ -2301,7 +2339,18 @@ namespace Eldenheim
         }
 
         private static bool Slamming(SimPlayer p) =>
-            SlamSkill(p) || Heavy(p) && (!Settings.SledgeAoeChargedOnly.Value || Charged(p) || p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Kind == AttackKind.GuardCounter);
+            SlamSkill(p) || Heavy(p) && RoarSlams(p) && (!Settings.SledgeAoeChargedOnly.Value || Charged(p) || p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Kind == AttackKind.GuardCounter);
+
+        /// <summary>Barbaric Roar's charged combo slams with its last blow, not its first.</summary>
+        private static bool RoarSlams(SimPlayer p)
+        {
+            if (p.State != StateKind.Act || p.Act.Id.Kind != AttackKind.RoarHeavy1Charge || p.AirAttackState.HasValue)
+            {
+                return true;
+            }
+            Hit[] hits = p.Act.Id.Def().Hits;
+            return hits.Length == 0 || p.Act.F >= hits[hits.Length - 1].From;
+        }
 
         private static bool Charged(SimPlayer p) =>
             p.State == StateKind.Act && p.Act.Id.IsAttack && (SimPlayer.Unroared(p.Act.Id.Kind) == AttackKind.Heavy1Charge || SimPlayer.Unroared(p.Act.Id.Kind) == AttackKind.Heavy2Charge);
@@ -2583,19 +2632,23 @@ namespace Eldenheim
                 // (Round 33's skills play Elden Ring's own whooshes: SkillFx.ErSkillSounds.)
                 bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Lightning Ram"
                              // (Their weapon is a ghost's, or out of the hand: SkillFx draws their trails.)
-                             || own_skill == "Carian Sovereignty" || own_skill == "Spinning Weapon";
+                             || own_skill == "Carian Sovereignty" || own_skill == "Spinning Weapon"
+                             // (Its first part is the roar.)
+                             || own_skill == "Troll's Roar" && SimPlayer.ChainPart(act) == 1;
+                // Without its FP none of Elden Ring's sounds play (a ghost's or a spun weapon's swing too): the weapon's own do.
+                bool unpaid = Round33(own_skill) && !SimPlayer.FullSkill(act);
                 for (int i = 0; i < opens.Length; i++)
                 {
-                    if (stomp || own != null && i < own.Length && own[i].Throw == 3)
+                    if (own != null && i < own.Length && own[i].Throw == 3 || stomp && !(unpaid && own_skill != "Troll's Roar"))
                     {
                         continue;
                     }
-                    if (f < closes[i] && !Round33(own_skill))
+                    if (f < closes[i] && (!Round33(own_skill) || unpaid || !SkillFx.Whooshes(own_skill, act.Kind, opens[i])))
                     {
                         Blade early = second == null ? swing : EarlyOwner(p, air, act, i, swing, second);
                         SwingSounds(vp, Item(vp, early), i, opens[i], f, earliest, charged, remote, IsThrow(p, i));
                     }
-                    if (from < opens[i] && f >= opens[i])
+                    if (!stomp && from < opens[i] && f >= opens[i])
                     {
                         // Both hands moving: the trail is the window's own
                         // weapon's (its owner, as for damage).
@@ -2607,11 +2660,13 @@ namespace Eldenheim
                         SwingLog = $"swing: {(air ? "air attack" : act.ToString())} at frame {f:0.0}, window {opens[i]:0.#}-{closes[i]:0.#} ({Item(vp, by)?.m_shared.m_name})";
                         // Once a swing: setting a trail's Emit again mid-swing restarts its point pool under its live points.
                         // Not on a throw: the weapon has left the hand, and the trail would draw from the one reforming there.
-                        if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i) && !Blinking(p))
+                        // (Red Bear Hunt's are SkillFx's.)
+                        if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i) && !Blinking(p) && !(own_skill == "Red Bear Hunt" && !unpaid))
                         {
                             // A skill's part paid in full draws brighter, its tip sharp.
                             Trails(by, true, !air && SimPlayer.FullSkill(act),
-                                   !air && SimPlayer.FullSkill(act) && act.Skill >= 0 ? SkillTint(ErData.Skills[act.Skill].Name) : (Color?)null,
+                                   !air && SimPlayer.FullSkill(act) && act.Skill >= 0
+                                       ? own_skill == "Moon-and-Fire Stance" && act.Kind == AttackKind.SkillHeavy ? ElementColour(Element.Fire) : SkillTint(ErData.Skills[act.Skill].Name) : (Color?)null,
                                    !air && SimPlayer.FullSkill(act) && (SkillName(p) == "Blinkbolt: Twinaxe" || Round33(own_skill)));
                             _trailed.Add(by);
                         }
@@ -2755,12 +2810,17 @@ namespace Eldenheim
                 // Ice Lightning Sword's nearly white blue; Flare, O Serpent's darker orange than Dyrnwyn's.
                 case Element.IceLightning: return new Color(1.7f, 2.2f, 2.9f, 1f);
                 case Element.DarkFire: return new Color(2.6f, 0.7f, 0.1f, 1f);
+                case Element.Moon: return new Color(0.7f, 1.6f, 3.2f, 1f);
+                case Element.PinkFire: return SkillFx.Pink;
+                case Element.RedLightning: return new Color(3f, 0.3f, 0.2f, 1f);
+                case Element.Glint: return new Color(0.5f, 1.3f, 3.2f, 1f);
+                case Element.Forge: return new Color(3f, 0.75f, 0.12f, 1f);
                 default: return Color.white;
             }
         }
 
-        /// <summary>A blade's swing trail in lightning blue, one added if it has none (Blinkbolt: Twinaxe's left-hand copy).</summary>
-        public static void LightningTrails(Blade b, bool on) => Trails(b, on, true, ElementColour(Element.Lightning), true);
+        /// <summary>A blade's swing trail in a colour, one added if it has none (the left hand's copies: Blinkbolt: Twinaxe's, Moon-and-Fire's).</summary>
+        public static void CopyTrails(Blade b, bool on, Color tint) => Trails(b, on, true, tint, true);
 
         private static void Trails(Blade b, bool on, bool bright = false, Color? tint = null, bool ensure = false)
         {

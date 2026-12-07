@@ -29,9 +29,11 @@ namespace Eldenheim
                 case "Carian Sovereignty": radius = 1.6f; length = 8f; break;
                 case "Devonia's Vortex": radius = 4f; break;
                 case "White Light Charge": radius = 3.5f; break;
-                case "Smithing Art Spears": radius = 1.4f; length = 5f; break;
+                // (Red Bear Hunt's wind round the fists, just ahead.)
+                case "Red Bear Hunt": radius = 1.2f; length = 1.1f; break;
+                case "Smithing Art Spears": radius = SpearsRadius; break;
                 case "Flower Dragonbolt": radius = 1.5f; break;
-                case "Horn Calling": radius = 1.6f; break;
+                case "Horn Calling": radius = HornsRadius; break;
                 case "Eruption": radius = 2f; break;
                 case "Prelate's Charge": radius = 2f; length = 2f; break;
                 case "Wolf's Assault": radius = 3f; break;
@@ -120,7 +122,7 @@ namespace Eldenheim
 
         /// <summary>The coat a round-33 buff puts on the weapon as it starts (None: none).</summary>
         public static Element StartCoat33(string skill) =>
-            skill == "Flare, O Serpent" ? Element.DarkFire : skill == "Moonlight Greatsword" ? Element.Frost
+            skill == "Flare, O Serpent" ? Element.DarkFire : skill == "Moonlight Greatsword" ? Element.Moon
             : skill == "Ruinous Ghostflame" ? Element.BlackFire : skill == "Thunderstorm" ? Element.Lightning
             : skill == "Ice Lightning Sword" ? Element.IceLightning : Element.None;
 
@@ -186,7 +188,12 @@ namespace Eldenheim
                     a = b = skill == "Devonia's Vortex" || skill == "White Light Charge" ? GroundAt(t.position + t.forward * 1.5f + Vector3.up) + Vector3.up * 0.5f : tip;
                     if (skill == "Devonia's Vortex")
                     {
+                        // Its whirl of gold strikes again and again as it spreads.
                         radius = part == AttackKind.Skill1 ? 4.5f : 3.5f;
+                        for (int k = 1; k < (part == AttackKind.Skill1 ? VortexPulses : VortexPulses - 1); k++)
+                        {
+                            _pending.Add((Time.time + k * VortexEvery, a, radius, strike, item, Element.None));
+                        }
                     }
                     if (skill == "Eruption")
                     {
@@ -200,8 +207,8 @@ namespace Eldenheim
                     break;
                 case "Flower Dragonbolt":
                 case "Horn Calling":
-                    // Onto the lock-on target (else ahead), as Thunderbolt's.
-                    a = b = ThunderboltAt(t) + Vector3.up * 0.5f;
+                    // Onto the lock-on target (else ahead, the horns close by), as Thunderbolt's.
+                    a = b = (skill == "Horn Calling" && AimAt == null ? GroundAt(t.position + t.forward * HornsAhead + Vector3.up) : ThunderboltAt(t)) + Vector3.up * 0.5f;
                     one = true;
                     break;
                 case "Thunderstorm":
@@ -217,6 +224,8 @@ namespace Eldenheim
                         log.Add($"bullet: {skill} bolt");
                         return true;
                     }
+                    // The first part's gust: round the weapon.
+                    a = b = blade != null && blade.Valid ? (blade.A + blade.B) * 0.5f : a;
                     break;
                 case "Ice Lightning Sword":
                     // As Lightning Slash's: a burst where the blade meets the ground, nearly white, frost and lightning.
@@ -235,7 +244,8 @@ namespace Eldenheim
                     if (part == AttackKind.SkillLight)
                     {
                         // The Comet Azur beam: a long line ahead, burning through a few times while it lasts.
-                        Vector3 from = t.position + Vector3.up * 1.3f, to = from + t.forward * length33Beam;
+                        // (From the weapon, as it is drawn.)
+                        Vector3 from = blade != null && blade.Valid ? blade.B : t.position + Vector3.up * 1.3f, to = from + t.forward * length33Beam;
                         var beam = new ActiveHit { Attack = strike.Attack, Mv = strike.Mv * 0.6f, GuardDamage = strike.GuardDamage, Stop = 0f, Radius = strike.Radius };
                         for (int k = 0; k < BeamPulses; k++)
                         {
@@ -260,6 +270,16 @@ namespace Eldenheim
                     pullOut = 5f;
                     break;
                 case "Smithing Art Spears":
+                    // Round where the weapon comes up out of the ground: struck as the spears do, and again while they stand there.
+                    a = b = tip;
+                    for (int k = 0; k < SpearsPulses; k++)
+                    {
+                        _pending.Add((Time.time + 0.1f + k * SpearsEvery, a, radius,
+                                      new ActiveHit { Attack = strike.Attack, Mv = strike.Mv * (k == 0 ? 1f : SpearsShare), GuardDamage = strike.GuardDamage * (k == 0 ? 1f : SpearsShare), Stop = 0f, Radius = strike.Radius },
+                                      item, Element.None));
+                    }
+                    log.Add($"bullet: {skill}, {radius:0.0} m at {a:F1}");
+                    return true;
                 case "Carian Sovereignty":
                     a = t.position + Vector3.up * 0.9f + t.forward * 1f;
                     b = a + t.forward * (radius > 1.5f ? 7f : 4f);
@@ -269,6 +289,14 @@ namespace Eldenheim
         }
 
         private const float length33Beam = 18f;
+        /// <summary>Smithing Art's spears: this wide, standing this long, striking this often, each after the first this share. ESTIMATED.</summary>
+        public const float SpearsRadius = 2.2f, SpearsLast = 2.4f, HornsRadius = 1.9f, HornsAhead = 2.4f;
+        private const int SpearsPulses = 5, VortexPulses = 5;
+        private const float SpearsEvery = 0.45f, SpearsShare = 0.4f, VortexEvery = 0.13f, VortexBlow = 1.8f;
+        /// <summary>Dragonwound Slash against dragonkind (Drakes, Moder).</summary>
+        private const float DragonBonus = 1.2f;
+
+        private static bool Dragonkind(Character c) => c.name.StartsWith("Hatchling") || c.name.StartsWith("Dragon") || c.name.StartsWith("Aspect_Dragon");
 
         // Who a poison skill struck this act, and whether it was poisoned as it first did.
         private readonly Dictionary<Character, bool> _burst = new Dictionary<Character, bool>();
@@ -317,6 +345,59 @@ namespace Eldenheim
             log.Add($"roar: {shoved} shoved");
         }
 
+        /// <summary>The shoulder's push: again this often (s), this much of the weapon's damage as stagger each time. ESTIMATED.</summary>
+        private const float BashEvery = 0.1f, BashStagger = 0.1f;
+        private float _bashNext;
+
+        /// <summary>
+        /// The run up to a charged heavy of War Cry's and Braggart's Roar's, and to Solitary Moon Slash's follow-up: the shoulder pushes along
+        /// whoever is in the way, with no damage but some stagger (Patches: its owner adds it).
+        /// </summary>
+        private void ShoulderBash(VPlayer vp, SimPlayer p, Blade right, List<string> log)
+        {
+            if (p.State != StateKind.Act || Time.time < _bashNext || p.AirAttackState.HasValue)
+            {
+                return;
+            }
+            AttackKind kind = p.Act.Id.Kind;
+            bool charge = p.Act.Id.IsAttack && (kind == AttackKind.BarbHeavy1Charge || kind == AttackKind.BarbHeavy2Charge);
+            if (!charge && !(SkillName(p) == "Solitary Moon Slash" && SimPlayer.ChainPart(p.Act.Id) == 2))
+            {
+                return;
+            }
+            ActionDef def = p.Act.Id.Def();
+            if (def.Hits.Length == 0 || p.Act.F >= def.Hits[0].To || charge && def.HasCharge && p.Act.F < def.ChargeTo)
+            {
+                return;
+            }
+            def.MotionAt(p.Act.F, out _, out _, out float now);
+            def.MotionAt(p.Act.F + 2f, out _, out _, out float then);
+            float speed = (then - now) * 15f;
+            if (speed < 2f)
+            {
+                return;
+            }
+            Vector3 ahead = vp.transform.forward, at = vp.transform.position + ahead * 0.5f;
+            float stagger = (Item(vp, right)?.GetDamage().GetTotalDamage() ?? 20f) * BashStagger;
+            foreach (Character c in Character.GetAllCharacters())
+            {
+                Vector3 to = c != null ? Vector3.ProjectOnPlane(c.transform.position - at, Vector3.up) : Vector3.zero;
+                if (c == null || c == vp || c.IsDead() || !BaseAI.IsEnemy(vp, c) || to.magnitude - c.GetRadius() > 0.7f || Vector3.Dot(to, ahead) < -0.2f
+                    || Mathf.Abs(c.transform.position.y - at.y) > 1.5f)
+                {
+                    continue;
+                }
+                // (Valheim's push dies off at 100 m/s each second: enough more to keep ahead of the run till the next.)
+                float mass = c.GetComponent<Rigidbody>()?.mass ?? 50f;
+                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = c.IsBoss() ? 0f : (speed + 100f * BashEvery * 0.5f) * mass / 2.5f,
+                                         m_staggerMultiplier = Mathf.Clamp(stagger, 1f, 99f), m_blockable = false, m_dodgeable = false, m_hitType = HitData.HitType.PlayerHit };
+                push.SetAttacker(vp);
+                c.Damage(push);
+                log.Add($"shoulder: {c.name} pushed at {speed:0.0} m/s, stagger {stagger:0.0} ({c.GetStaggerPercentage():P0})");
+                _bashNext = Time.time + BashEvery;
+            }
+        }
+
         /// <summary>The ground under the torso (bent far forward over a slam, it is not over the feet).</summary>
         public static Vector3 UnderTorso(Transform body)
         {
@@ -354,38 +435,21 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Elden Ring waits long after some first parts before their follow-up: it opens (and is heard) sooner here. Troll's Roar without its
-        /// FP costs no more stamina than with it (its data's 75 and 80 left none for the slam). ESTIMATED frames.
+        /// Troll's Roar without its FP costs no more stamina than with it (its data's 75 and 80 left none for the slam), and its slam is the
+        /// skill button's too, from the heavy's frame.
         /// </summary>
         public static void Tune33()
         {
-            foreach ((string skill, AttackKind kind, float opens, float heard) in new[]
-            {
-                ("Spinning Gravity Thrust", AttackKind.Skill1, 76f, 44f),
-                ("Troll's Roar", AttackKind.Skill1, 54f, 36f), ("Troll's Roar", AttackKind.Skill1Weak, 54f, 36f),
-                ("Carian Sovereignty", AttackKind.Skill1, 98f, 80f), ("Carian Sovereignty", AttackKind.Skill1Weak, 98f, 80f),
-                ("Carian Sovereignty", AttackKind.SkillRelease, 30f, 12f), ("Carian Sovereignty", AttackKind.SkillReleaseWeak, 30f, 12f),
-            })
-            {
-                int index = ErData.SkillIndex(skill);
-                for (int w = 0; index >= 0 && w < ErData.Weapons.Length; w++)
-                {
-                    ActionDef def = ErData.Action(ActionId.SkillAction(w, index, kind));
-                    if (def == null)
-                    {
-                        continue;
-                    }
-                    def.CancelSkill = Mathf.Min(def.CancelSkill, opens);
-                    def.InputFrom = Mathf.Min(def.InputFrom, heard);
-                    if (skill == "Troll's Roar")
-                    {
-                        def.CancelHeavy = Mathf.Min(def.CancelHeavy, opens);
-                    }
-                }
-            }
             int troll = ErData.SkillIndex("Troll's Roar");
             for (int w = 0; troll >= 0 && w < ErData.Weapons.Length; w++)
             {
+                foreach (AttackKind first in new[] { AttackKind.Skill1, AttackKind.Skill1Weak })
+                {
+                    if (ErData.Action(ActionId.SkillAction(w, troll, first)) is ActionDef roar)
+                    {
+                        roar.CancelSkill = Mathf.Min(roar.CancelSkill, roar.CancelHeavy);
+                    }
+                }
                 foreach ((AttackKind full, AttackKind weak) in new[] { (AttackKind.Skill1, AttackKind.Skill1Weak), (AttackKind.Skill2, AttackKind.Skill2Weak) })
                 {
                     Hit[] paid = ErData.Action(ActionId.SkillAction(w, troll, full))?.Hits, free = ErData.Action(ActionId.SkillAction(w, troll, weak))?.Hits;
@@ -467,6 +531,15 @@ namespace Eldenheim
             {
                 return;
             }
+            if (skill == "Dragonwound Slash" && Dragonkind(target))
+            {
+                data.m_damage.Modify(DragonBonus);
+            }
+            // (Its weapon's blow: its data's 0.65 alone was lighter than a light attack.)
+            if (skill == "Devonia's Vortex" && _windowStrike)
+            {
+                data.m_damage.Modify(VortexBlow);
+            }
             switch (skill)
             {
                 case "The Poison Flower Blooms Twice":
@@ -526,6 +599,11 @@ namespace Eldenheim
         /// <summary>A buff's start (Controller, as the skill begins): Flare's explosion readied, Moonlight's waves.</summary>
         public void Buff33(string skill, ItemDrop.ItemData item)
         {
+            Element coat = StartCoat33(skill);
+            if (coat != Element.None)
+            {
+                CoatWith(coat, item, CoatSeconds33(skill));
+            }
             if (skill == "Flare, O Serpent")
             {
                 _flareUntil = Time.time + CoatSeconds33(skill);
@@ -536,42 +614,56 @@ namespace Eldenheim
                 _moonUntil = Time.time + CoatSeconds33(skill);
                 _moonItem = item;
             }
-            Element coat = StartCoat33(skill);
-            if (coat != Element.None)
-            {
-                CoatWith(coat, item, CoatSeconds33(skill));
-            }
         }
 
         /// <summary>Flare's explosion: this wide, this much of the blow, as fire.</summary>
         private const float FlareRadius = 2.8f, FlareShare = 1.2f;
 
-        /// <summary>A heavy's (guard counter's, heavy jump attack's) first window opening: Flare explodes (spent), Moonlight flies.</summary>
+        /// <summary>Moonlight's wave, this much of the blow.</summary>
+        private const float MoonShare = 0.6f;
+        private float _moonShot;
+
+        /// <summary>
+        /// A heavy's (guard counter's, feint's, heavy jump attack's) window opening: Moonlight flies, off every swing of it. Flare explodes where
+        /// the blow lands (FlareLands).
+        /// </summary>
         private void Window33(VPlayer vp, SimPlayer p, ActiveHit hit, Blade main, List<string> log)
         {
-            if (!Heavy(p) || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
+            if (!HeavyOrFeint(p) || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
             {
                 return;
             }
             ItemDrop.ItemData item = Item(vp, main);
             Transform t = vp.transform;
-            if (Time.time < _flareUntil && item == _flareItem)
+            // (Both hands' blades in one swing: one wave.)
+            if (Time.time < _moonUntil && item == _moonItem && Time.time > _moonShot + 0.1f)
             {
-                _flareUntil = 0f;
-                Vector3 at = GroundAt(main != null && main.Valid ? main.B : t.position + t.forward * 1.5f) + Vector3.up * 0.5f;
-                SkillFx.Explosion(at, FlareRadius, new Color(3f, 0.9f, 0.15f, 1f), new Color(0.04f, 0.03f, 0.03f, 0.85f));
-                var blast = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * FlareShare, GuardDamage = hit.GuardDamage, Stop = hit.Stop, Radius = hit.Radius };
-                _pending.Add((Time.time, at, FlareRadius, blast, item, Element.Fire));
-                log.Add("flare: the serpent's explosion");
-            }
-            if (Time.time < _moonUntil && item == _moonItem)
-            {
+                _moonShot = Time.time;
                 // A wave of moonlight along the swing: flat, frosty.
                 Vector3 from = t.position + Vector3.up * 1.1f + t.forward * 0.6f;
-                Shot.Crescent(from, t.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv, GuardDamage = hit.GuardDamage, Stop = hit.Stop, Radius = hit.Radius }, 1f),
+                Shot.Crescent(from, t.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f),
                               SkillFx.MoonBlue, 26f, 12f, 1.6f, 0f, true, SkillFx.FrostTrail);
-                log.Add("moonlight: a wave off the heavy");
+                ErSounds.PlayEffect(vp, SkillFx.MoonWave, 0f, 2.5f);
+                log.Add($"moonlight: a wave off {p.Act.Id} at frame {p.Act.F:0}");
             }
+        }
+
+        private static bool HeavyOrFeint(SimPlayer p) =>
+            Heavy(p) || p.State == StateKind.Act && p.Act.Id.IsAttack && (p.Act.Id.Kind == AttackKind.Feint1 || p.Act.Id.Kind == AttackKind.Feint2);
+
+        /// <summary>A heavy's blow landing on an enemy: Flare's charge goes off there, and the buff with it.</summary>
+        private void FlareLands(SimPlayer p, ItemDrop.ItemData item, ActiveHit hit, Vector3 at, List<string> log)
+        {
+            if (Time.time >= _flareUntil || item != _flareItem || !HeavyOrFeint(p) || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
+            {
+                return;
+            }
+            ClearBuffs(item);
+            _flareUntil = 0f;
+            SkillFx.FlareBurst(at);
+            var blast = new ActiveHit { Attack = hit.Attack, Mv = hit.Mv * FlareShare, GuardDamage = hit.GuardDamage, Stop = 0f, Radius = hit.Radius };
+            _pending.Add((Time.time, at, FlareRadius, blast, item, Element.Fire));
+            log.Add($"flare: the serpent's explosion at {at:F1}");
         }
     }
 }

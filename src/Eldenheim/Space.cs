@@ -41,6 +41,12 @@ namespace Eldenheim
         public bool NoSlide;
         /// <summary>Passing through creatures (a Blinkbolt's dash): the casts meet the ground alone.</summary>
         public bool Ghost;
+        /// <summary>Attacking: creatures higher than the feet are walls, never ground to climb.</summary>
+        public bool NoClimb;
+        private float _feet = float.MaxValue;
+        private static readonly int CreatureMask = LayerMask.GetMask("character", "character_noenv");
+
+        private bool Creature(Collider c) => c != null && (CreatureMask & 1 << c.gameObject.layer) != 0;
         /// <summary>The moving body under the feet after the last move on foot (a creature, a ship), or null.</summary>
         public Rigidbody GroundBody;
         /// <summary>The ground under the feet after the last move on foot (Valheim's ground contact: footsteps, landings).</summary>
@@ -103,7 +109,8 @@ namespace Eldenheim
             for (int i = 0; i < n; i++)
             {
                 // Distance 0: the sphere started inside it (the player's own capsule, a creature it overlaps).
-                if (_hits[i].distance > 0f && (Self == null || _hits[i].rigidbody != Self) && (best < 0 || _hits[i].distance < _hits[best].distance))
+                if (_hits[i].distance > 0f && (Self == null || _hits[i].rigidbody != Self) && !(NoClimb && _hits[i].point.y > _feet + 0.02f && Creature(_hits[i].collider))
+                    && (best < 0 || _hits[i].distance < _hits[best].distance))
                 {
                     best = i;
                 }
@@ -157,6 +164,7 @@ namespace Eldenheim
         /// </summary>
         public void Slide(ref Vec3 pos, Vec3 delta)
         {
+            _feet = pos.Y;
             float underY = Ground(pos.X, pos.Z, out Vector3 underNormal, out Collider under);
             bool onFoot = pos.Y - underY <= 0.05f;
             Cast(pos.X, pos.Z, BodyRadius, out Vector3 ground, out _);
@@ -218,8 +226,30 @@ namespace Eldenheim
             }
         }
 
+        private static readonly Collider[] _walls = new Collider[16];
+
+        /// <summary>A creature in the way there (the body's capsule against it), nearer than now.</summary>
+        private bool Walled(Vec3 pos, float x, float z)
+        {
+            Vector3 at = Space.ToUnity(new Vec3(x, pos.Y, z)), was = Space.ToUnity(pos);
+            int n = Physics.OverlapCapsuleNonAlloc(at + Vector3.up * BodyRadius, at + Vector3.up * 1.3f, BodyRadius - 0.04f, _walls, CreatureMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 to = _walls[i].bounds.center;
+                if ((Self == null || _walls[i].attachedRigidbody != Self) && new Vector2(to.x - at.x, to.z - at.z).sqrMagnitude < new Vector2(to.x - was.x, to.z - was.z).sqrMagnitude)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private bool CanEnter(Vec3 pos, float x, float z, bool onFoot)
         {
+            if (NoClimb && !Ghost && Walled(pos, x, z))
+            {
+                return false;
+            }
             float rise = Ground(x, z, out _, out Collider hit) - pos.Y;
             if (!onFoot)
             {

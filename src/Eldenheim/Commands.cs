@@ -832,7 +832,7 @@ namespace Eldenheim
                     // shot NAME: the game's own screenshot, this frame, to shots/NAME.png beside the DLL.
                     Directory.CreateDirectory(Path.Combine(Plugin.Dir, "shots"));
                     ScreenCapture.CaptureScreenshot(Path.Combine(Plugin.Dir, "shots", a[1] + ".png"));
-                    Plugin.Report($"shot: {a[1]} | {c.Status()}");
+                    Plugin.Report($"shot: {a[1]} | lowest foot {c.LowestFoot() - vp.transform.position.y:0.00} | {c.Status()}");
                     break;
                 case "clear":
                     // clear PREFAB_PREFIX: remove creatures a test spawned (e.g. clear Greyling).
@@ -939,6 +939,13 @@ namespace Eldenheim
                         }
                     }
                     break;
+                case "mats":
+                    // mats TEXT: loaded materials whose name, texture or shader holds TEXT: their shader and textures.
+                    foreach (Material m in Resources.FindObjectsOfTypeAll<Material>().Where(m => m != null && (m.name + " " + m.shader?.name).IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(40))
+                    {
+                        Plugin.Report($"mats: {m.name} [{m.shader?.name}] q{m.renderQueue} " + string.Join(", ", m.GetTexturePropertyNames().Where(n => m.GetTexture(n) != null).Select(n => $"{n}={m.GetTexture(n).name} {m.GetTexture(n).width}")));
+                    }
+                    break;
                 case "inspect":
                     // inspect PREFAB: its attacks' effects and spawns (an item's, or a creature's items'), and its particle children.
                     Inspect(a[1]);
@@ -964,12 +971,13 @@ namespace Eldenheim
                         Plugin.Report($"tree: {a[1]} not found");
                         break;
                     }
+                    string Mat(Material m) => m == null ? "-" : $"{m.name}[{m.shader?.name}] " + string.Join(" ", new[] { "_Color", "_TintColor", "_EmissionColor" }.Where(m.HasProperty).Select(n => n + m.GetColor(n)));
                     void Walk(Transform t, int d, string path)
                     {
                         string what = string.Join(" ", t.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c =>
                             c is SkinnedMeshRenderer sr ? $"skinned({sr.sharedMesh?.name},{sr.sharedMaterial?.name})"
                             : c is MeshRenderer mr ? $"mesh({t.GetComponent<MeshFilter>()?.sharedMesh?.name},{mr.sharedMaterial?.name})"
-                            : c is ParticleSystem ps ? $"ps({ps.main.startColor.color},r{ps.emission.rateOverTimeMultiplier:0})"
+                            : c is ParticleSystem ps ? $"ps({ps.main.startColor.color},r{ps.emission.rateOverTimeMultiplier:0},size {ps.main.startSizeMultiplier:0.0},{Mat(ps.GetComponent<ParticleSystemRenderer>().sharedMaterial)}{(ps.trails.enabled ? $" trails inherit {ps.trails.inheritParticleColor} {Mat(ps.GetComponent<ParticleSystemRenderer>().trailMaterial)}" : "")})"
                             : c is Animator an ? $"animator({(an.runtimeAnimatorController != null ? string.Join("/", an.parameters.Select(x => x.name)) : "-")})"
                             : c.GetType().Name));
                         Plugin.Report($"tree: {path} {t.localPosition:F2} {t.localScale:F2} {what}");

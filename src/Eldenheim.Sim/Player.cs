@@ -1304,7 +1304,7 @@ namespace Eldenheim.Sim
                 {
                     // A skill part with light and heavy follow-ups (the Stamp) takes both from its heavy window.
                     case Req.Light: opens = ChainPart(a.Id) == 1 && HasSkill(AttackKind.SkillLight) ? def.CancelHeavy : def.CancelLight; break;
-                    case Req.Heavy: opens = HeavyFollows(a.Id) ? FollowUpOpens(def) : def.CancelHeavy; break;
+                    case Req.Heavy: opens = HeavyFollows(a.Id) && !ErFollowUps(a.Id.Skill) ? FollowUpOpens(def) : def.CancelHeavy; break;
                     case Req.Left: opens = def.CancelLeft; break;
                     case Req.Dodge: opens = def.CancelDodge; break;
                     case Req.Skill: opens = def.CancelSkill; break;
@@ -1855,6 +1855,18 @@ namespace Eldenheim.Sim
             {
                 return Pick(AttackKind.RollAttack, AttackKind.Light1);
             }
+            // Moon-and-Fire Stance's light goes on, light again, twice.
+            if (from.Skill == Skill && Skill >= 0 && ErData.Skills[Skill].Name == "Moon-and-Fire Stance")
+            {
+                if (from.Kind == AttackKind.SkillLight || from.Kind == AttackKind.SkillLightWeak)
+                {
+                    return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
+                }
+                if (ChainPart(from) == 2)
+                {
+                    return SkillAct(AttackKind.Skill3, AttackKind.Skill3Weak);
+                }
+            }
             if ((InStance(from) || ChainPart(from) == 1) && SkillAct(AttackKind.SkillLight, AttackKind.SkillLightWeak) is ActionId stanceLight)
             {
                 return stanceLight;
@@ -2031,6 +2043,11 @@ namespace Eldenheim.Sim
             {
                 return null;
             }
+            // (Moon-and-Fire Stance's further lights are the light button's: the skill's is the stance again.)
+            if (Stance)
+            {
+                return SkillStart();
+            }
             int part = from.Skill == Skill ? ChainPart(from) : 0;
             // Carian Sovereignty let go early (uncharged) is its first part too.
             if (from.Skill == Skill && (from.Kind == AttackKind.SkillRelease || from.Kind == AttackKind.SkillReleaseWeak) && ErData.Skills[Skill].Name == "Carian Sovereignty")
@@ -2046,7 +2063,7 @@ namespace Eldenheim.Sim
             {
                 return SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak);
             }
-            if (part == 2 && HasSkill(AttackKind.Skill3))
+            if (part == 2 && HasSkill(AttackKind.Skill3) && !(HeavyFollowUps.Contains(Skill) && ErFollowUps(Skill)))
             {
                 return SkillAct(AttackKind.Skill3, AttackKind.Skill3Weak);
             }
@@ -2098,7 +2115,11 @@ namespace Eldenheim.Sim
         }
 
         private bool HeavyFollows(ActionId from) =>
-            from.Skill == Skill && HeavyFollowUps.Contains(Skill) && ChainPart(from) == 1 && HasSkill(AttackKind.Skill2);
+            from.Skill == Skill && HeavyFollowUps.Contains(Skill) && HasSkill(AttackKind.Skill2)
+            && (ChainPart(from) == 1 || from.Kind == AttackKind.SkillRelease || from.Kind == AttackKind.SkillReleaseWeak);
+
+        /// <summary>A skill (Red Bear Hunt on) whose heavy follow-up opens on Elden Ring's own frame (the data's heavy window).</summary>
+        private static bool ErFollowUps(int skill) => skill >= ErData.SkillIndex("Red Bear Hunt");
 
         private static float FollowUpOpens(ActionDef def)
         {

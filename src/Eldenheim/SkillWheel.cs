@@ -503,6 +503,7 @@ namespace Eldenheim
                 case Combat.Element.Fire: element = "fire"; break;
                 case Combat.Element.Lightning: element = "lightning"; break;
                 case Combat.Element.Poison: element = "poison"; break;
+                case Combat.Element.Moon:
                 case Combat.Element.Frost: element = "frost"; break;
                 case Combat.Element.IceLightning: element = "frost and lightning"; break;
                 case Combat.Element.BlackFire: element = "fire"; break;

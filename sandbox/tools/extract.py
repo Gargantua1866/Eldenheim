@@ -260,7 +260,7 @@ SKILL_ROWS = [
     # Charged slam (held through 40000's charge window, let go: 40001), then its follow-up (40010).
     ("Carian Sovereignty", 4180, "chargechain"),
     ("Dragonwound Slash", 5000, "charge"),
-    ("Moon-and-Fire Stance", 5170, "stance"),
+    ("Moon-and-Fire Stance", 5170, "stancechain"),
     ("Devonia's Vortex", 5180, "charge"),
     ("White Light Charge", 5240, "chain"),
     ("Smithing Art Spears", 5280, "chain"),
@@ -311,6 +311,8 @@ STANCE_PARTS = [("SkillStance", 50), ("SkillLoop", 51), ("SkillLoopWeak", 56), (
 LAYOUTS = {
     "chain": CHAIN_PARTS,
     "stance": STANCE_PARTS,
+    # Moon-and-Fire Stance: its light's two further casts, light again (40010, 40020).
+    "stancechain": STANCE_PARTS + CHAIN_PARTS[2:],
     "charge": [("Skill1", 0), ("Skill1Weak", 5), ("SkillRelease", 1), ("SkillReleaseWeak", 6)],
     "tap": [("Skill1", 1), ("Skill1Weak", 6), ("SkillHeavy", 0), ("SkillHeavyWeak", 5)],
     "stamp": [("Skill1", 0), ("Skill1Weak", 5), ("SkillLight", 10), ("SkillLightWeak", 15)],
@@ -502,6 +504,9 @@ F_IN_COMMON, F_CANCEL_R1, F_CANCEL_R2, F_JUMP_FRAMES = 87, 115, 116, 132
 F_CANCEL_L1_PAIRED, F_CANCEL_LH = 117, 16
 # From when the skill button goes on to the skill's next part (Spinning Slash: 25 of 94).
 F_CANCEL_SKILL = 103
+# A skill's follow-up can open on 104 alone, ahead of 103 (Spinning Gravity Thrust, White Light
+# Charge, Carian Sovereignty), its press heard from 106 on, ahead of the common window's 87.
+F_FOLLOW_SKILL, F_IN_SKILL = 104, 106
 SP_CHARGING = 100280
 # Guarding through an attack (the Carian Knight's Sword's charging heavies).
 F_GUARD = 3
@@ -990,6 +995,8 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
     iframes = dodge[0] if dodge else (0.0, 0.0)
     common = first(anim, F_IN_COMMON)
     in_dodge = first(anim, F_IN_DODGE)
+    if skill_bullets:
+        common = min(common, first(anim, F_IN_SKILL))
     cancel = {
         "light": first(anim, F_CANCEL_R1, F_CANCEL_RH),
         "heavy": first(anim, F_CANCEL_R2, F_CANCEL_RH),
@@ -1105,7 +1112,8 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
         "cancel_left: %s" % fnum(cancel["left"]),
         # The skill button: a skill's own follow-up window (and, on its last
         # part, starting over), else wherever a light attack may cut in.
-        "cancel_skill: %s" % fnum(next((f for f in (first(anim, F_CANCEL_SKILL), first(anim, F_CANCEL_R2)) if f != NEVER), cancel["light"])),
+        "cancel_skill: %s" % fnum(min(first(anim, F_FOLLOW_SKILL) if skill_bullets else NEVER,
+                                      next((f for f in (first(anim, F_CANCEL_SKILL), first(anim, F_CANCEL_R2)) if f != NEVER), cancel["light"]))),
         "iframes: (%.1f, %.1f)" % iframes,
         "jump_frames: %s" % str(bool(windows(anim, F_JUMP_FRAMES))).lower(),
         "stamina: %.1f" % stamina,
@@ -1314,7 +1322,7 @@ def main():
     defaults = [rows.index(own(w)) if own(w) in rows and w["category"] not in NO_SKILLS else -1 for w in weapons]
     out += ["/// Weapon skills: name, held stance or not, Elden Ring's FP per button (L1, L2, R1, R2; -1 none).", "pub const SKILLS: &[SkillInfo] = &["]
     for name, row, layout in SKILL_ROWS:
-        out.append('    SkillInfo { name: "%s", stance: %s, fp: [%d, %d, %d, %d] },' % (name, str(layout == "stance").lower(), *struct.unpack_from("<4h", src.arts[row], 16)))
+        out.append('    SkillInfo { name: "%s", stance: %s, fp: [%d, %d, %d, %d] },' % (name, str(layout.startswith("stance")).lower(), *struct.unpack_from("<4h", src.arts[row], 16)))
     out += ["];", "/// Each weapon class's own skill (an index into SKILLS; -1: none).",
             "pub const DEFAULT_SKILLS: &[i8] = &[%s];" % ", ".join(str(d) for d in defaults), ""]
     out += [

@@ -1,0 +1,748 @@
+using System.Collections.Generic;
+using System.Linq;
+using Eldenheim.Sim;
+using UnityEngine;
+using SimPlayer = Eldenheim.Sim.Player;
+
+namespace Eldenheim
+{
+    /// <summary>
+    /// The looks from round 33's second play-test: the weapons that float out of the hand (Spinning Weapon, Devonia's Vortex, Eochaid's
+    /// Dancing Blade), Red Bear Hunt's wind round the forearms, Moon-and-Fire Stance's two weapons, the Moonlight blade, Horn Calling's
+    /// horn on the weapon, Ancient Lightning Spear's storm. ESTIMATED sizes, colours and times throughout.
+    /// </summary>
+    public partial class SkillFx
+    {
+        // --- Weapons out of the hand ------------------------------------------------------------
+
+        /// <summary>How a weapon floats: turning upright ahead, flat above the hand, or pointing ahead and spinning about its length.</summary>
+        public enum Floating { None, Disc, Overhead, Drill }
+
+        /// <summary>The skill has its weapon out of the hand at this frame (the hand held still: Controller.StillHand).</summary>
+        public static Floating Floats(string skill, AttackKind kind, float f)
+        {
+            bool release = kind == AttackKind.SkillRelease || kind == AttackKind.SkillReleaseWeak;
+            switch (skill)
+            {
+                case "Spinning Weapon": return f >= SpinFrom && f < SpinTo ? Floating.Disc : Floating.None;
+                // From the first of its whooshes till it is caught for the blow.
+                case "Devonia's Vortex": return (release ? f < 24f : f >= 23f && f < 94f) ? Floating.Overhead : Floating.None;
+                case "Eochaid's Dancing Blade": return (release ? f >= 11f && f < 47f : f >= 44f && f < 91f) ? Floating.Drill : Floating.None;
+                default: return Floating.None;
+            }
+        }
+
+        /// <summary>Out of the hand now.</summary>
+        public static Floating Floats(SimPlayer p) =>
+            p != null && p.State == StateKind.Act && !p.AirAttackState.HasValue ? Floats(Combat.SkillName(p), p.Act.Id.Kind, p.Act.F) : Floating.None;
+
+        private Floating _float;
+        private ItemDrop.ItemData _floatItem;
+        private Transform _spinner;
+        private Ribbon[] _spinTrail;
+        private ParticleSystem _spinMotes;
+        private float _spinHalf, _spinAngle, _spinAge;
+        /// <summary>Spinning Weapon's weapon is out of the hand through these frames, at this many degrees a second (Elden Ring's: about a turn in 9 frames).</summary>
+        public const float SpinFrom = 19f, SpinTo = 72f;
+        private const float SpinDegrees = 1200f, DrillDegrees = 2100f;
+        /// <summary>Eochaid's blade starts this far ahead of the body; Devonia's weapon turns this far above the hand.</summary>
+        private const float DrillAhead = 0.65f, VortexAbove = 0.3f;
+
+        /// <summary>After the pose (the hand where it is now): the floating weapon, its trails and motes.</summary>
+        private void SpinWeapon(Floating kind, ItemDrop.ItemData item)
+        {
+            if (kind == Floating.None || item?.m_dropPrefab == null)
+            {
+                if (_spinner != null)
+                {
+                    LetGo(_spinMotes, 1.5f);
+                    Object.Destroy(_spinner.gameObject);
+                    _spinner = null;
+                    foreach (Ribbon r in _spinTrail)
+                    {
+                        r.DieAfter(r.Life);
+                    }
+                }
+                return;
+            }
+            if (_spinner == null)
+            {
+                _spinAngle = _spinAge = 0f;
+                _spinner = new GameObject("EldenheimSpinningWeapon").transform;
+                GameObject model = Combat.TipForward(item.m_dropPrefab, _spinner, out _, out Vector3 a, out Vector3 z);
+                if (model != null)
+                {
+                    // About its middle.
+                    model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
+                }
+                _spinHalf = (a - z).magnitude * 0.5f;
+                _spinTrail = new Ribbon[kind == Floating.Drill ? 0 : 2];
+                for (int i = 0; i < _spinTrail.Length; i++)
+                {
+                    _spinTrail[i] = new GameObject("EldenheimSpinTrail").AddComponent<Ribbon>();
+                    _spinTrail[i].Life = kind == Floating.Overhead ? 0.2f : 0.12f;
+                    _spinTrail[i].Alpha = kind == Floating.Overhead ? 0.22f : 0.35f;
+                    if (kind == Floating.Overhead)
+                    {
+                        _spinTrail[i].Tint(new Color(2.4f, 1.7f, 0.6f, 1f));
+                    }
+                }
+                _spinMotes = kind == Floating.Disc ? null : Motes(kind, _spinHalf);
+            }
+            _spinAge += Time.deltaTime;
+            // (The vortex gathers speed over its first second.)
+            _spinAngle += Time.deltaTime * (kind == Floating.Drill ? DrillDegrees : kind == Floating.Disc ? SpinDegrees : Mathf.Lerp(500f, 1700f, _spinAge));
+            Vector3 centre, point;
+            if (kind == Floating.Drill)
+            {
+                // Level ahead of the chest, its point away: struck with as it is drawn (Combat.GhostBlade).
+                point = Vector3.ProjectOnPlane(_body.forward, Vector3.up).normalized;
+                Vector3 hilt = _body.position + Vector3.up * 1.2f + point * DrillAhead;
+                centre = hilt + point * _spinHalf;
+                _spinner.SetPositionAndRotation(centre, Quaternion.LookRotation(point, Vector3.up) * Quaternion.Euler(0f, 0f, _spinAngle));
+                GhostBlade.Move(hilt, hilt + point * (_spinHalf * 2f));
+            }
+            else
+            {
+                Vector3 axis = kind == Floating.Disc ? _body.forward : Vector3.up;
+                if (kind == Floating.Disc)
+                {
+                    // Upright across the front, its point going round.
+                    Combat.SpinDisc(_body, item, out centre, out _);
+                    point = Quaternion.AngleAxis(_spinAngle, axis) * _body.up;
+                }
+                else
+                {
+                    centre = (_rightAttach != null ? _rightAttach.position : _body.position + Vector3.up * 2f) + Vector3.up * VortexAbove;
+                    point = Quaternion.AngleAxis(_spinAngle, axis) * _body.forward;
+                }
+                _spinner.SetPositionAndRotation(centre, Quaternion.LookRotation(point, axis));
+                _spinTrail[0].Add(centre + point * (_spinHalf * 0.45f), centre + point * _spinHalf);
+                _spinTrail[1].Add(centre - point * (_spinHalf * 0.45f), centre - point * _spinHalf);
+            }
+            if (_spinMotes != null)
+            {
+                _spinMotes.transform.SetPositionAndRotation(centre, Quaternion.LookRotation(kind == Floating.Drill ? point : Vector3.up));
+                if (kind == Floating.Overhead)
+                {
+                    ParticleSystem.EmissionModule e = _spinMotes.emission;
+                    e.rateOverTime = Mathf.Lerp(450f, 1500f, _spinAge / 1.5f);
+                }
+            }
+        }
+
+        /// <summary>Round the floating weapon: gold drawn round and up (the vortex), red off the blade's outside (the dancing blade).</summary>
+        private static ParticleSystem Motes(Floating kind, float half)
+        {
+            bool gold = kind == Floating.Overhead;
+            ParticleSystem ps = Particles(null, "EldenheimFloatMotes", gold ? new Color(1f, 0.7f, 0.18f, 1f) : new Color(1f, 0.12f, 0.08f, 0.95f),
+                                          gold ? 0.14f : 0.08f, gold ? 0.8f : 0.45f, gold ? 0.6f : 0.8f, world: false);
+            ParticleSystem.MainModule main = ps.main;
+            main.maxParticles = 2000;
+            ParticleSystem.ShapeModule shape = ps.shape;
+            ParticleSystem.VelocityOverLifetimeModule v = ps.velocityOverLifetime;
+            v.enabled = true;
+            v.space = ParticleSystemSimulationSpace.Local;
+            v.x = v.y = v.z = 0f;
+            v.orbitalX = v.orbitalY = 0f;
+            if (gold)
+            {
+                shape.shapeType = ParticleSystemShapeType.Donut;
+                shape.radius = half * 0.9f;
+                shape.donutRadius = 0.4f;
+                v.orbitalZ = 9f;
+                v.radial = -0.8f;
+            }
+            else
+            {
+                // A sleeve round the blade, clear of it: within the blade itself they were lost.
+                shape.shapeType = ParticleSystemShapeType.ConeVolume;
+                shape.angle = 0f;
+                shape.radius = 0.17f;
+                shape.radiusThickness = 0f;
+                shape.length = half * 2f;
+                shape.position = Vector3.back * half;
+                v.orbitalZ = 14f;
+                v.radial = 0.4f;
+            }
+            ParticleSystem.EmissionModule e = ps.emission;
+            e.rateOverTime = gold ? 200f : 420f;
+            Glimmer(ps.transform, gold ? new Color(1f, 0.78f, 0.35f) : new Color(1f, 0.2f, 0.12f), gold ? 6f : 4f, 2f);
+            return ps;
+        }
+
+        private static Light Glimmer(Transform on, Color colour, float range, float intensity)
+        {
+            Light light = new GameObject("Light").AddComponent<Light>();
+            light.transform.SetParent(on, false);
+            light.type = LightType.Point;
+            light.color = colour;
+            light.range = range;
+            light.intensity = intensity;
+            return light;
+        }
+
+        /// <summary>Emits no more; what is in the air fades by itself.</summary>
+        private static void LetGo(ParticleSystem ps, float after)
+        {
+            if (ps == null)
+            {
+                return;
+            }
+            ps.transform.SetParent(null, true);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            foreach (Light l in ps.GetComponentsInChildren<Light>())
+            {
+                Object.Destroy(l.gameObject);
+            }
+            Object.Destroy(ps.gameObject, after);
+        }
+
+        // --- Red Bear Hunt: rings of wind turning round the forearms --------------------------------
+
+        private bool _bearOn, _bearSwing, _bearBoth;
+        private LineRenderer[] _bear;
+        private Material _bearMat;
+        private Transform[] _bearArms;
+        private ParticleSystem[] _bearWisps;
+        private readonly Ribbon[] _bearTrail = new Ribbon[2];
+        private readonly Vector3[] _bearTip = new Vector3[2];
+        private const int BearRings = 6, BearPoints = 28;
+
+        /// <summary>The left weapon's ends against its hand (the pair's left half, or the copy of the right one).</summary>
+        private bool _heldLeft;
+        private Vector3 _leftA, _leftB;
+
+        private void HeldLeft(Combat.Blade left, Combat.Blade right)
+        {
+            Combat.Blade b = _copyBlade.Valid ? _copyBlade : left;
+            _heldLeft = _leftAttach != null && b != null && b.Valid && (b == _copyBlade || b.Item != null || right != null && Hands.IsPair(right.Item));
+            if (_heldLeft)
+            {
+                _leftA = _leftAttach.InverseTransformPoint(b.A);
+                _leftB = _leftAttach.InverseTransformPoint(b.B);
+            }
+        }
+
+        private void RedBear(SimPlayer p, string skill, bool full, float f)
+        {
+            _bearOn = _bearSwing = false;
+            if (!full || skill != "Red Bear Hunt")
+            {
+                return;
+            }
+            foreach (Hit h in p.Act.Id.Def().Hits)
+            {
+                _bearOn |= f >= h.From - 9f && f <= h.To + 12f;
+                _bearSwing |= h.Throw != 3 && f >= h.From - 2f && f <= h.To + 2f;
+            }
+            _bearBoth = SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill3;
+        }
+
+        private void PoseBear()
+        {
+            BearTrails();
+            if (!_bearOn)
+            {
+                if (_bear != null)
+                {
+                    foreach (LineRenderer r in _bear)
+                    {
+                        Object.Destroy(r.gameObject);
+                    }
+                    Object.Destroy(_bearMat);
+                    _bear = null;
+                    foreach (ParticleSystem w in _bearWisps)
+                    {
+                        LetGo(w, 1f);
+                    }
+                }
+                return;
+            }
+            if (_bear == null)
+            {
+                _bearArms = new[] { "RightForeArm", "RightHand", "LeftForeArm", "LeftHand" }.Select(PosedBone).ToArray();
+                _bearMat = Unlit(new Color(1.9f, 1.95f, 2.05f, 1f), false);
+                _bear = new LineRenderer[BearRings * 2];
+                for (int i = 0; i < _bear.Length; i++)
+                {
+                    LineRenderer r = _bear[i] = new GameObject("EldenheimBearWind").AddComponent<LineRenderer>();
+                    r.sharedMaterial = _bearMat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.positionCount = BearPoints;
+                    r.widthCurve = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.7f, 1f), new Keyframe(1f, 0.1f));
+                    r.widthMultiplier = 0.05f;
+                    r.startColor = new Color(1f, 1f, 1f, 0f);
+                    r.endColor = new Color(1f, 1f, 1f, 0.8f);
+                }
+                _bearWisps = new ParticleSystem[2];
+                for (int i = 0; i < 2; i++)
+                {
+                    ParticleSystem w = _bearWisps[i] = Particles(null, "EldenheimBearWisps", new Color(1f, 1f, 1f, 0.35f), 0.28f, 0.45f, 0.5f);
+                    ParticleSystem.ShapeModule shape = w.shape;
+                    shape.shapeType = ParticleSystemShapeType.Circle;
+                    shape.radius = 0.4f;
+                    shape.radiusThickness = 0.1f;
+                    ParticleSystem.EmissionModule e = w.emission;
+                    e.rateOverTime = 70f;
+                }
+            }
+            for (int arm = 0; arm < 2; arm++)
+            {
+                Transform elbow = _bearArms[arm * 2], hand = _bearArms[arm * 2 + 1];
+                if (elbow == null || hand == null)
+                {
+                    continue;
+                }
+                Vector3 axis = (hand.position - elbow.position).normalized;
+                Vector3 side = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
+                _bearWisps[arm].transform.SetPositionAndRotation(hand.position, Quaternion.LookRotation(axis));
+                float way = arm == 0 ? 1f : -1f;
+                for (int k = 0; k < BearRings; k++)
+                {
+                    // Ribs side by side from the elbow out past the hand, the widest about the fist.
+                    float along = k / (BearRings - 1f);
+                    Vector3 middle = Vector3.LerpUnclamped(elbow.position, hand.position, 0.25f + along * 1.35f);
+                    float radius = 0.2f + 0.26f * Mathf.Sin(along * Mathf.PI * 0.75f);
+                    float turn = Time.time * 1500f + k * 24f;
+                    for (int n = 0; n < BearPoints; n++)
+                    {
+                        float u = n / (BearPoints - 1f);
+                        _bear[arm * BearRings + k].SetPosition(n, middle + axis * ((u - 0.5f) * 0.12f) + Quaternion.AngleAxis(way * (turn + u * 250f), axis) * side * radius);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Its swings' trails, drawn here: Valheim's is the item's (one for both fists of a pair, none for the left hand's copy). The hand
+        /// that swings (the faster), or both in its last part.
+        /// </summary>
+        private void BearTrails()
+        {
+            var speed = new float[2];
+            Vector3[] from = new Vector3[2], tip = new Vector3[2];
+            for (int hand = 0; hand < 2; hand++)
+            {
+                if (!_bearSwing)
+                {
+                    _bearTrail[hand]?.DieAfter(_bearTrail[hand].Life);
+                    _bearTrail[hand] = null;
+                }
+                if (!_bearOn || !(hand == 0 ? _held : _heldLeft))
+                {
+                    continue;
+                }
+                Transform at = hand == 0 ? _rightAttach : _leftAttach;
+                from[hand] = at.TransformPoint(hand == 0 ? _heldA : _leftA);
+                tip[hand] = at.TransformPoint(hand == 0 ? _heldB : _leftB);
+                Vector3 along = tip[hand] - from[hand];
+                if (along.magnitude < 0.5f)
+                {
+                    // Fists: the wind off them, as long as a short claw.
+                    tip[hand] = from[hand] + along.normalized * 0.55f;
+                }
+                speed[hand] = (tip[hand] - _bearTip[hand]).magnitude;
+                _bearTip[hand] = tip[hand];
+            }
+            for (int hand = 0; hand < 2; hand++)
+            {
+                if (!_bearSwing || !(hand == 0 ? _held : _heldLeft) || !_bearBoth && speed[hand] < speed[1 - hand])
+                {
+                    continue;
+                }
+                if (_bearTrail[hand] == null)
+                {
+                    _bearTrail[hand] = new GameObject("EldenheimBearTrail").AddComponent<Ribbon>();
+                    _bearTrail[hand].Life = 0.22f;
+                    _bearTrail[hand].Alpha = 0.3f;
+                }
+                _bearTrail[hand].Add(from[hand], tip[hand]);
+            }
+        }
+
+        // --- Moon-and-Fire Stance: a weapon in each hand, one of moonlight, one of fire ------------------
+
+        /// <summary>A copy of the right hand's weapon in the left (a pair holds its own).</summary>
+        private static bool Doubles(string skill) => skill == "Red Bear Hunt" || skill == "Moon-and-Fire Stance";
+
+        /// <summary>Its coats: both held in the stance; the lights keep the moonlight (right), the heavy the fire (left); without FP none.</summary>
+        private static void MoonFire(AttackKind k, out Combat.Element right, out Combat.Element left)
+        {
+            bool weak = k == AttackKind.SkillLightWeak || k == AttackKind.SkillHeavyWeak || k == AttackKind.SkillLoopWeak || k == AttackKind.Skill2Weak || k == AttackKind.Skill3Weak;
+            bool light = k == AttackKind.SkillLight || k == AttackKind.Skill2 || k == AttackKind.Skill3;
+            right = weak || k == AttackKind.SkillHeavy ? Combat.Element.None : Combat.Element.Glint;
+            left = weak || light ? Combat.Element.None : Combat.Element.Fire;
+        }
+
+        // --- Horn Calling: the weapon grown over with horn -----------------------------------------
+
+        private GameObject _hornCoat;
+
+        /// <summary>An antler along each side of the weapon as the skill starts.</summary>
+        private void HornCoat(bool on, Combat.Blade right)
+        {
+            if (!on || right == null || !right.Valid || right.Instance == null)
+            {
+                if (_hornCoat != null)
+                {
+                    Object.Destroy(_hornCoat);
+                    _hornCoat = null;
+                }
+                return;
+            }
+            if (_hornCoat == null)
+            {
+                _hornCoat = new GameObject("EldenheimHornCoat");
+                _hornCoat.transform.SetParent(right.Instance.transform, false);
+                for (int i = 0; i < 2; i++)
+                {
+                    Transform side = new GameObject("Horn").transform;
+                    side.SetParent(_hornCoat.transform, false);
+                    side.localRotation = Quaternion.Euler(0f, 0f, i * 180f);
+                    Horn(side, (right.B - right.A).magnitude);
+                    // (Drawn in against the blade.)
+                    side.localScale = new Vector3(0.45f, 0.45f, 1f);
+                }
+            }
+            _hornCoat.transform.SetPositionAndRotation(right.A, Quaternion.LookRotation(right.B - right.A, _body.up));
+        }
+
+        /// <summary>A hard antler's own mesh (none of the dropped item's sparkle), its root at the parent, this long along its z.</summary>
+        private static GameObject Horn(Transform parent, float length)
+        {
+            MeshFilter source = ObjectDB.instance?.GetItemPrefab("HardAntler")?.GetComponentInChildren<MeshFilter>(true);
+            if (source == null)
+            {
+                Plugin.Report("skill fx: no antler");
+                return null;
+            }
+            var go = new GameObject("Antler");
+            go.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = source.GetComponent<MeshRenderer>().sharedMaterial;
+            go.transform.SetParent(parent, false);
+            Bounds b = source.sharedMesh.bounds;
+            Vector3 e = b.size;
+            if (_hornAxis == Vector3.zero)
+            {
+                // Its root is the end with one stem, its tines the end spread wide.
+                _hornAxis = e.x >= e.y && e.x >= e.z ? Vector3.right : e.y >= e.z ? Vector3.up : Vector3.forward;
+                _hornRoot = b.center - _hornAxis * (Mathf.Max(e.x, e.y, e.z) * 0.5f);
+                Mesh read = Readable(source.sharedMesh);
+                if (read != null)
+                {
+                    float half = Vector3.Dot(e, _hornAxis) * 0.5f;
+                    (Vector3 Middle, float Spread) End(float way)
+                    {
+                        Vector3[] v = read.vertices.Where(x => Vector3.Dot(x - b.center, _hornAxis) * way > half * 0.75f).ToArray();
+                        Vector3 m = v.Aggregate(Vector3.zero, (s, x) => s + x) / Mathf.Max(1, v.Length);
+                        return (m, v.Length > 0 ? v.Max(x => Vector3.ProjectOnPlane(x - m, _hornAxis).magnitude) : 0f);
+                    }
+                    var low = End(-1f);
+                    var high = End(1f);
+                    bool flip = high.Spread < low.Spread;
+                    _hornRoot = flip ? high.Middle : low.Middle;
+                    _hornAxis *= flip ? -1f : 1f;
+                }
+            }
+            Quaternion turn = Quaternion.FromToRotation(_hornAxis, Vector3.forward);
+            float scale = length / Mathf.Max(1e-3f, Mathf.Max(e.x, e.y, e.z));
+            go.transform.localScale = Vector3.one * scale;
+            go.transform.localRotation = turn;
+            go.transform.localPosition = turn * (-_hornRoot * scale);
+            return go;
+        }
+
+        private static Vector3 _hornAxis, _hornRoot;
+
+        // --- Ancient Lightning Spear -------------------------------------------------------------
+
+        /// <summary>A bolt out of the sky onto the weapon with its first thunder; held on, it goes on crackling from here till it is thrown.</summary>
+        private const float SpearBolt = 32f, SpearStorm = 41f, SpearThrown = 94f, SpearEvery = 5f;
+
+        private void LightningSpear(AttackKind part, float from, float f)
+        {
+            if (part != AttackKind.Skill1)
+            {
+                return;
+            }
+            Vector3 tip = _held ? _rightAttach.TransformPoint(_heldB) : _body.position + Vector3.up * 2.5f;
+            if (from < SpearBolt && f >= SpearBolt)
+            {
+                TintAll(SkyBolt(tip), RedLightning);
+            }
+            int beat = (int)(f / SpearEvery);
+            if (f < SpearStorm || f >= SpearThrown || beat == (int)(from / SpearEvery))
+            {
+                return;
+            }
+            // Red arcs off the weapon, and small bolts round the player every other time.
+            Copy("fx_redlightning_burst", Vector3.Lerp(tip, _body.position + Vector3.up * 1.5f, Random.value * 0.6f), false, null, "smoke", "sfx");
+            if (beat % 2 == 0)
+            {
+                Vector3 at = Combat.GroundAt(_body.position + Quaternion.AngleAxis(Random.Range(0f, 360f), Vector3.up) * Vector3.forward * Random.Range(1.2f, 2.2f) + Vector3.up);
+                GameObject bolt = Copy("fx_himminafl_aoe", at, false, null, "sfx_shockwave (1)", "poff_ring");
+                TintAll(bolt, RedLightning);
+                OneBolt(bolt);
+                GroundRing.Make(Combat.GroundAt(_body.position + Vector3.up) + Vector3.up * RingLift, 1.6f + (f - SpearStorm) * 0.02f, new Color(2.6f, 0.3f, 0.2f, 0.3f), 0f, 0.5f, false, motes: true);
+            }
+        }
+
+        // --- The Moonlight blade ------------------------------------------------------------------
+
+        /// <summary>A mesh that can be read (Valheim's weapons mostly can't: copied back off the graphics card), or null.</summary>
+        private static Mesh Readable(Mesh m)
+        {
+            if (m.isReadable)
+            {
+                return m;
+            }
+            try
+            {
+                var copy = new Mesh { indexFormat = m.indexFormat };
+                copy.SetVertexBufferParams(m.vertexCount, m.GetVertexAttributes());
+                for (int stream = 0; stream < m.vertexBufferCount; stream++)
+                {
+                    using (GraphicsBuffer vb = m.GetVertexBuffer(stream))
+                    {
+                        var data = new byte[vb.stride * vb.count];
+                        vb.GetData(data);
+                        copy.SetVertexBufferData(data, 0, 0, data.Length, stream);
+                    }
+                }
+                using (GraphicsBuffer ib = m.GetIndexBuffer())
+                {
+                    var data = new byte[ib.stride * ib.count];
+                    ib.GetData(data);
+                    copy.SetIndexBufferParams(ib.count, m.indexFormat);
+                    copy.SetIndexBufferData(data, 0, 0, data.Length);
+                }
+                copy.subMeshCount = m.subMeshCount;
+                for (int i = 0; i < m.subMeshCount; i++)
+                {
+                    copy.SetSubMesh(i, m.GetSubMesh(i));
+                }
+                return copy;
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Report($"skill fx: {m.name} can't be read ({e.Message})");
+                return null;
+            }
+        }
+
+        private static readonly Dictionary<Mesh, Mesh> Crystals = new Dictionary<Mesh, Mesh>();
+        private static Material _crystal;
+
+        /// <summary>
+        /// The blade (not the hilt) of a weapon as glowing blue crystal, laid over its own mesh: deep blue and violet in its flats, its edges
+        /// bright. Null for a weapon whose mesh can't be read (or a skinned pair's). a, b: the blade's ends (world).
+        /// </summary>
+        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool ice)
+        {
+            MeshFilter mf = item.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null && m.GetComponent<MeshRenderer>() != null && !m.name.StartsWith("Eldenheim"))
+                .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
+            if (mf == null)
+            {
+                return null;
+            }
+            if (!Crystals.TryGetValue(mf.sharedMesh, out Mesh crystal) || crystal == null)
+            {
+                Mesh read = Readable(mf.sharedMesh);
+                if (read == null)
+                {
+                    return null;
+                }
+                Vector3 from = mf.transform.InverseTransformPoint(a), to = mf.transform.InverseTransformPoint(b), axis = (to - from).normalized;
+                float length = Mathf.Max(1e-4f, (to - from).magnitude);
+                Vector3[] v = read.vertices, n = read.normals;
+                int[] old = read.triangles;
+                // Across the blade: the way it is widest.
+                Vector3 one = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized, two = Vector3.Cross(axis, one), across = one;
+                float Along(Vector3 x) => Vector3.Dot(x - from, axis) / length;
+                Vector3[] blade = v.Where(x => Along(x) > BladeFrom).ToArray();
+                if (blade.Length == 0)
+                {
+                    return null;
+                }
+                float widest = 0f;
+                for (int k = 0; k < 12; k++)
+                {
+                    Vector3 way = one * Mathf.Cos(k * Mathf.PI / 12f) + two * Mathf.Sin(k * Mathf.PI / 12f);
+                    float w = blade.Max(x => Vector3.Dot(x - from, way)) - blade.Min(x => Vector3.Dot(x - from, way));
+                    if (w > widest)
+                    {
+                        widest = w;
+                        across = way;
+                    }
+                }
+                float left = blade.Min(x => Vector3.Dot(x - from, across));
+                // Cut into slices along and strips across (a blade may be one long face, with nowhere for the colours to change).
+                const int slices = 14, strips = 8;
+                float skin = 0.006f / Mathf.Max(1e-4f, mf.transform.lossyScale.x), end = Mathf.Max(1f, blade.Max(Along)) + 0.01f;
+                var points = new List<Vector3>();
+                var colours = new List<Color>();
+                var tri = new List<int>();
+                for (int s = 0; s < slices; s++)
+                {
+                    float low = Mathf.Lerp(BladeFrom, end, s / (float)slices), high = Mathf.Lerp(BladeFrom, end, (s + 1f) / slices);
+                    var cut = new List<List<Vector3>>();
+                    for (int i = 0; i + 2 < old.Length; i += 3)
+                    {
+                        Vector3 Out(int k) => v[k] + (n.Length == v.Length ? n[k].normalized * skin : Vector3.zero);
+                        var face = new List<Vector3> { Out(old[i]), Out(old[i + 1]), Out(old[i + 2]) };
+                        face = Clip(Clip(face, x => Along(x) - low), x => high - Along(x));
+                        if (face.Count > 2)
+                        {
+                            cut.Add(face);
+                        }
+                    }
+                    if (cut.Count == 0)
+                    {
+                        continue;
+                    }
+                    float here = Mathf.Max(1e-5f, cut.Max(face => face.Max(x => Mathf.Abs(Vector3.Dot(x - from, across) - left - widest * 0.5f))));
+                    for (int k = 0; k < strips; k++)
+                    {
+                        float near = left + widest * k / strips - (k == 0 ? 1f : 0f), far = left + widest * (k + 1f) / strips + (k == strips - 1 ? 1f : 0f);
+                        foreach (List<Vector3> face in cut)
+                        {
+                            List<Vector3> piece = Clip(Clip(face, x => Vector3.Dot(x - from, across) - near), x => far - Vector3.Dot(x - from, across));
+                            for (int i = 2; i < piece.Count; i++)
+                            {
+                                tri.Add(points.Count);
+                                tri.Add(points.Count + i - 1);
+                                tri.Add(points.Count + i);
+                            }
+                            foreach (Vector3 x in piece)
+                            {
+                                points.Add(x);
+                            }
+                            foreach (Vector3 x in piece)
+                            {
+                                float edge = Mathf.Pow(Mathf.Clamp01(Mathf.Abs(Vector3.Dot(x - from, across) - left - widest * 0.5f) / here), 4f), violet = Mathf.PerlinNoise(Along(x) * 6f, 3.1f);
+                                Color flat = Color.Lerp(new Color(0.08f, 0.3f, 1f, 0.78f), new Color(0.4f, 0.2f, 1f, 0.78f), violet * 0.8f);
+                                colours.Add(Color.Lerp(flat, new Color(0.5f, 0.95f, 1f, 0.95f), edge));
+                            }
+                        }
+                    }
+                }
+                if (tri.Count == 0)
+                {
+                    return null;
+                }
+                crystal = new Mesh { name = "EldenheimCrystal", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, vertices = points.ToArray(), colors = colours.ToArray() };
+                crystal.SetTriangles(tri, 0);
+                crystal.RecalculateBounds();
+                Crystals[mf.sharedMesh] = crystal;
+                Plugin.Trace($"skill fx: crystal blade for {mf.sharedMesh.name}: {crystal.vertexCount} points off {mf.sharedMesh.vertexCount}");
+            }
+            var go = new GameObject("EldenheimCrystal");
+            go.transform.SetParent(mf.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = crystal;
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
+            // (HDR through the material: vertex colours stop at 1.)
+            // (Ice: the same, washed pale and thinner.)
+            r.sharedMaterial = ice ? _iced ? _iced : (_iced = Unlit(new Color(5f, 2.6f, 1.1f, 0.7f), false)) : _crystal ? _crystal : (_crystal = Unlit(new Color(1.5f, 1.9f, 2.4f, 1f), false));
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
+
+        private static Material _iced;
+        private const float BladeFrom = 0.16f;
+
+        /// <summary>The part of a convex face where the measure isn't negative.</summary>
+        private static List<Vector3> Clip(List<Vector3> face, System.Func<Vector3, float> inside)
+        {
+            var kept = new List<Vector3>();
+            for (int i = 0; i < face.Count; i++)
+            {
+                Vector3 p = face[i], q = face[(i + 1) % face.Count];
+                float a = inside(p), b = inside(q);
+                if (a >= 0f)
+                {
+                    kept.Add(p);
+                }
+                if (a >= 0f != b >= 0f)
+                {
+                    kept.Add(Vector3.Lerp(p, q, a / (a - b)));
+                }
+            }
+            return kept;
+        }
+    }
+
+    /// <summary>The black flames' burn on an enemy: while it lasts, Valheim's own burning on it is white and black too.</summary>
+    public class BlackBurning : MonoBehaviour
+    {
+        private Character _on;
+        private float _next;
+        private readonly HashSet<GameObject> _done = new HashSet<GameObject>();
+
+        public static void On(GameObject look, Character target) => look.AddComponent<BlackBurning>()._on = target;
+
+        private void Update()
+        {
+            if (_on == null || Time.time < _next)
+            {
+                return;
+            }
+            _next = Time.time + 0.05f;
+            foreach (ParticleSystem ps in _on.GetComponentsInChildren<ParticleSystem>())
+            {
+                Transform t = ps.transform;
+                while (t != null && t != _on.transform && !t.name.StartsWith("vfx_Burning"))
+                {
+                    t = t.parent;
+                }
+                if (t != null && t != _on.transform && _done.Add(t.gameObject))
+                {
+                    Darken(t);
+                }
+            }
+        }
+
+        private static void Darken(Transform burning)
+        {
+            SkillFx.Whiten(burning.gameObject);
+            foreach (ParticleSystem ps in burning.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                if (ps.name.StartsWith("flames"))
+                {
+                    // Its flames half black, half white.
+                    SkillFx.HalfBlack(ps);
+                }
+            }
+            foreach (Light l in burning.GetComponentsInChildren<Light>(true))
+            {
+                l.color = new Color(0.85f, 0.88f, 1f);
+            }
+            Plugin.Trace($"skill fx: {burning.name} burns black");
+        }
+    }
+
+    /// <summary>The Comet Azur beam: out of the weapon as it moves, swelling and thinning while it lasts.</summary>
+    public class BeamPulse : MonoBehaviour
+    {
+        private System.Func<Vector3> _from;
+        private Transform[] _shafts;
+        private Vector3[] _size;
+
+        public void Set(System.Func<Vector3> from, Transform[] shafts)
+        {
+            _from = from;
+            _shafts = shafts;
+            _size = shafts.Select(s => s.localScale).ToArray();
+        }
+
+        private void LateUpdate()
+        {
+            transform.position = _from();
+            for (int i = 0; i < _shafts.Length; i++)
+            {
+                float w = 1f + 0.35f * Mathf.Sin(Time.time * 26f + i * 1.3f) + 0.12f * Mathf.Sin(Time.time * 61f);
+                _shafts[i].localScale = new Vector3(_size[i].x * w, _size[i].y, _size[i].z * w);
+            }
+        }
+    }
+}

@@ -35,6 +35,9 @@ namespace Eldenheim
         private Transform _rightAttach, _leftAttach, _hips;
         private PoseAt _pose;
 
+        /// <summary>The posed bone of that name (by name alone under the visual there may be others: skinned items bring bones of their own).</summary>
+        private Transform PosedBone(string name) => _poseBones?.FirstOrDefault(t => t != null && t.name == name);
+
         /// <summary>The owner's retarget, once it has one: what the phantom is posed with.</summary>
         public void Bind(List<Transform> bones, Transform rightAttach, Transform leftAttach, Transform hips, PoseAt pose)
         {
@@ -60,6 +63,16 @@ namespace Eldenheim
         /// FFX and bullets), at their frames in a part paid in full: (skill, part, frame, sound id, seconds kept).
         /// Kept short where the game's is a loop its effect stops.
         /// </summary>
+        /// <summary>One of Elden Ring's own whooshes plays with this blow (the weapon's own swing sound plays else).</summary>
+        public static bool Whooshes(string skill, AttackKind kind, float opens)
+        {
+            // (Red Bear Hunt's claws' are too faint to hear as a weapon's.)
+            AttackKind part = SimPlayer.AsFirst(kind);
+            return skill != "Red Bear Hunt" && System.Array.Exists(ErSkillSounds, s => s.Id < -100000000 && s.Skill == skill && s.Part == part
+                // (x900: the weapon handled; x5000: the ground struck.)
+                && -s.Id % 1000 / 100 != 9 && -s.Id % 10000 != 5000 && Mathf.Abs(s.Frame - opens) <= 8f);
+        }
+
         private static readonly (string Skill, AttackKind Part, float Frame, int Id, float Keep)[] ErSkillSounds =
         {
             // (Determination: its effect's own, which holds 440001 too; with 440001 at frame 7 as well it sounded twice.)
@@ -250,7 +263,6 @@ namespace Eldenheim
             ("I Command Thee, Kneel!", AttackKind.Skill2, 53f, 450370, 2.5f),
             ("Ice Lightning Sword", AttackKind.Skill1, 23f, 450310, 2.5f),
             ("Ice Lightning Sword", AttackKind.Skill1, 23f, 450316, 2.5f),
-            ("Ice Lightning Sword", AttackKind.Skill1, 24f, 450310, 2.5f),
             ("Ice Lightning Sword", AttackKind.Skill1, 47f, 450315, 2.5f),
             ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 16f, 451450, 2.5f),
             ("Moon-and-Fire Stance", AttackKind.SkillLight, 5f, 451432, 2.5f),
@@ -284,16 +296,12 @@ namespace Eldenheim
             ("Red Bear Hunt", AttackKind.Skill1, 20f, 441000, 2.5f),
             ("Red Bear Hunt", AttackKind.Skill2, 9f, 441000, 2.5f),
             ("Red Bear Hunt", AttackKind.Skill3, 13f, 441000, 2.5f),
-            ("Regal Beastclaw", AttackKind.Skill1, 59f, 440891, 2.5f),
             ("Rosus's Summons", AttackKind.Skill1, 12f, 450335, 2.5f),
-            ("Rosus's Summons", AttackKind.Skill1, 13f, 450335, 2.5f),
             ("Ruinous Ghostflame", AttackKind.Skill1, 9f, 303120, 2.5f),
             ("Smithing Art Spears", AttackKind.Skill1, 0f, 451070, 2.5f),
             ("Smithing Art Spears", AttackKind.Skill1, 35f, 450001, 2.5f),
             ("Smithing Art Spears", AttackKind.Skill1, 60f, 451071, 2.5f),
             ("Smithing Art Spears", AttackKind.Skill1, 60f, 450001, 2.5f),
-            ("Smithing Art Spears", AttackKind.Skill1, 61f, 451071, 2.5f),
-            ("Smithing Art Spears", AttackKind.Skill1, 62f, 451071, 2.5f),
             ("Solitary Moon Slash", AttackKind.Skill1, 14f, 451021, 2.5f),
             ("Solitary Moon Slash", AttackKind.Skill1, 32f, 451022, 2.5f),
             ("Spinning Gravity Thrust", AttackKind.Skill1, 0f, 441080, 2.5f),
@@ -347,7 +355,6 @@ namespace Eldenheim
             ("Storm Kick", AttackKind.Skill1, 24f, 440182, 2.5f),
             ("Storm Kick", AttackKind.Skill2, 9f, 450721, 2.5f),
             ("Storm Kick", AttackKind.Skill2, 9f, 450724, 2.5f),
-            ("Storm Kick", AttackKind.Skill2, 10f, 450724, 2.5f),
             ("Storm Kick", AttackKind.Skill2, 38f, 450725, 2.5f),
             ("Storm Kick", AttackKind.Skill2, 41f, 450722, 2.5f),
             ("Storm Kick", AttackKind.Skill2, 44f, 450726, 2.5f),
@@ -389,9 +396,7 @@ namespace Eldenheim
             ("Transient Moonlight", AttackKind.SkillHeavy, 15f, 450871, 2.5f),
             ("Transient Moonlight", AttackKind.SkillLight, 4f, 450870, 2.5f),
             ("Transient Moonlight", AttackKind.SkillLight, 10f, 450871, 2.5f),
-            ("Tremendous Phalanx", AttackKind.Skill1, 9f, 523000, 2.5f),
             ("Tremendous Phalanx", AttackKind.Skill1, 10f, 523040, 2.5f),
-            ("Tremendous Phalanx", AttackKind.Skill1, 32f, 523001, 2.5f),
             ("Tremendous Phalanx", AttackKind.Skill1, 33f, 523051, 2.5f),
             ("Troll's Roar", AttackKind.Skill1, 29f, 440150, 2.5f),
             ("War Cry", AttackKind.Skill1, 8f, 440150, 2.5f),
@@ -410,6 +415,44 @@ namespace Eldenheim
             ("Wolf's Assault", AttackKind.Skill1, 73f, 450526, 2.5f),
             ("Wolf's Assault", AttackKind.Skill1, 85f, 450522, 2.5f),
             ("Zamor Ice Storm", AttackKind.Skill1, 4f, 523871, 2.5f),
+            // (Held in their effects and bullets, not the animations.)
+            ("Moonlight Greatsword", AttackKind.Skill1, 35f, 450066, 2.5f),
+            ("Zamor Ice Storm", AttackKind.Skill1, 45f, 523877, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 15f, 450891, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 15f, 450892, 2.5f),
+            ("Regal Beastclaw", AttackKind.Skill1, 53f, 450890, 2.5f),
+            ("Horn Calling", AttackKind.Skill1, 51f, 451332, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 20f, 440560, 2.5f),
+            ("Solitary Moon Slash", AttackKind.Skill1, 34f, 451020, 2.5f),
+            ("White Light Charge", AttackKind.Skill1, 17f, 451032, 2.5f),
+            ("Smithing Art Spears", AttackKind.Skill1, 60f, 451072, 2.5f),
+            ("Ice Lightning Sword", AttackKind.Skill1, 59f, 450313, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 30f, 450830, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.Skill1, 94f, 450833, 2.5f),
+            ("Ancient Lightning Spear", AttackKind.SkillRelease, 30f, 450832, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillLight, 49f, 450472, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillHeavy, 5f, 450460, 2.5f),
+            ("Night-and-Flame Stance", AttackKind.SkillHeavy, 46f, 450462, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillLight, 13f, 450872, 2.5f),
+            ("Transient Moonlight", AttackKind.SkillHeavy, 16f, 450873, 2.5f),
+            ("Dragonwound Slash", AttackKind.Skill1, 42f, 450968, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillStance, 10f, 451440, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillStance, 10f, 451441, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLoop, 0f, 451440, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLoop, 0f, 451441, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 0f, 451440, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 19f, 451430, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillLight, 30f, 451430, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill2, 0f, 451433, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill2, 11f, 451431, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill2, 12f, 451430, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill2, 25f, 451431, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill2, 27f, 451430, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill3, 0f, 451433, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill3, 20f, 451431, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.Skill3, 22f, 451430, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 5f, 451441, 2.5f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 17f, 451455, 2.5f),
             ("Ancient Lightning Spear", AttackKind.Skill1, 12f, -102363100, 2.5f),
             ("Ancient Lightning Spear", AttackKind.Skill1, 28f, -102660900, 2.5f),
             ("Ancient Lightning Spear", AttackKind.Skill1, 53f, -102660900, 2.5f),
@@ -825,6 +868,11 @@ namespace Eldenheim
                 {
                     SkyBolt(right.B);
                 }
+            }
+            // (A stance's own moves cost nothing: never "paid in full", but as loud.)
+            bool stance = acting && (p.Act.Id.Kind == AttackKind.SkillStance || p.Act.Id.Kind == AttackKind.SkillStanceEnd);
+            if (full || stance)
+            {
                 Character who = _body.GetComponent<Character>();
                 foreach (var s in ErSkillSounds)
                 {
@@ -860,7 +908,12 @@ namespace Eldenheim
                 coat = skill == "Black Flame Tornado" ? Combat.Element.BlackFire : Combat.Element.Lightning;
                 coatItem = right.Item;
             }
-            Combat.Element coat33 = full ? Coat33(skill, p.Act.Id.Kind, f) : Combat.Element.None;
+            Combat.Element coat33 = full || stance ? Coat33(skill, p.Act.Id.Kind, f) : Combat.Element.None;
+            // Ruinous Ghostflame's fire takes as the weapon starts to swing, not as the skill begins.
+            if (skill == "Ruinous Ghostflame" && SimPlayer.ChainPart(p.Act.Id) == 1 && f < GhostflameFrom)
+            {
+                coat = Combat.Element.None;
+            }
             if (coat33 != Combat.Element.None && right?.Item != null)
             {
                 coat = coat33;
@@ -876,22 +929,44 @@ namespace Eldenheim
                 copying = throwAt >= 0 && f < hits[throwAt].From;
             }
             bool twinCopy = full && skill == "Blinkbolt: Twinaxe" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill2;
-            copying = (copying || twinCopy) && !Hands.IsPair(right?.Item);
+            copying = (copying || twinCopy || Doubles(skill)) && !Hands.IsPair(right?.Item);
             LeftCopy(copying ? right?.Item : null);
-            CopyBlade(right, twinCopy);
+            bool moonFire = skill == "Moon-and-Fire Stance", copySwings = twinCopy;
+            if (moonFire && full)
+            {
+                copySwings = p.Act.Id.Def().Hits.Any(h => h.Throw == 0 && f >= h.From && f <= h.To + 4f);
+            }
+            CopyBlade(right, copySwings, Combat.ElementColour(twinCopy ? Combat.Element.Lightning : moonFire && p.Act.Id.Kind == AttackKind.SkillHeavy ? Combat.Element.Fire : Combat.Element.Glint));
+            Combat.Element coatCopy = coat;
+            if (moonFire)
+            {
+                // The right hand's weapon in moonlight, the left's in fire.
+                MoonFire(p.Act.Id.Kind, out coat, out coatCopy);
+                coatItem = right?.Item;
+            }
+            HeldLeft(left, right);
             bool rightHand = right != null && right.Item != null && right.Instance == null;
-            bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, right, rightHand ? _rightAttach : null);
+            Combat.Blade coated1 = right;
+            if (full && skill == "The Queen's Black Flame" && right != null && right.Valid)
+            {
+                // Its flame reaches as far past the blade as it cuts.
+                coated1 = _longBlade;
+                _longBlade.Item = right.Item;
+                _longBlade.Instance = right.Instance;
+                _longBlade.Move(right.A, right.B + (right.B - right.A).normalized * Combat.QueenReach);
+            }
+            bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, coated1, rightHand ? _rightAttach : null);
             // (A pair's left blade may carry no item: the pair's, the right's.)
             ItemDrop.ItemData leftItem = left?.Item ?? (right != null && Hands.IsPair(right.Item) ? right.Item : null);
             bool leftHand = left != null && leftItem != null && (left.Instance == null || left.Instance == right?.Instance);
             if (_copyBlade.Valid)
             {
                 // The left hand's copy wears the right's coat.
-                _coatLeft.Show(right.Item == coatItem ? coat : Combat.Element.None, _copyBlade);
+                _coatLeft.Show(right.Item == coatItem ? coatCopy : Combat.Element.None, _copyBlade);
             }
             else
             {
-                _coatLeft.Show(left != null && leftItem != null && leftItem == coatItem ? coat : Combat.Element.None, left, leftHand ? _leftAttach : null);
+                _coatLeft.Show(left != null && leftItem != null && leftItem == coatItem ? coatCopy : Combat.Element.None, left, leftHand ? _leftAttach : null);
             }
             bool purple = Time.time < _purpleUntil, coated = !purple && glow <= 0f && coat != Combat.Element.None && coat != Combat.Element.Frost && !worn;
             // (A coat's glow faint: at the buffs' strength the poison's green bloomed into a cloud round the blade.)
@@ -904,6 +979,12 @@ namespace Eldenheim
                 Hit[] hits = p.Act.Id.Def().Hits;
                 float fire = hits.Length > 0 ? hits[0].From : 45f;
                 charge = f >= VacuumChargeFrom && f < fire ? Mathf.InverseLerp(VacuumChargeFrom, fire, f) : -1f;
+            }
+            if (full && skill == "Solitary Moon Slash" && p.Act.Id.Kind == AttackKind.Skill1 && right != null && right.Valid)
+            {
+                // As Vacuum Slice's.
+                float fire = p.Act.Id.Def().Hits[0].From;
+                charge = f >= SolitaryFrom && f < fire ? Mathf.InverseLerp(SolitaryFrom, fire, f) : -1f;
             }
             if (charge >= 0f)
             {
@@ -979,6 +1060,16 @@ namespace Eldenheim
                     r.sharedMaterial = Grey(r.sharedMaterial);
                 }
             }
+        }
+
+        /// <summary>A whitened fire's flames: each wholly black or wholly white, the black more.</summary>
+        public static void HalfBlack(ParticleSystem ps)
+        {
+            var g = new Gradient { mode = GradientMode.Fixed };
+            g.SetKeys(new[] { new GradientColorKey(new Color(0.015f, 0.008f, 0.01f), 0.6f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+            ParticleSystem.MainModule m = ps.main;
+            m.startColor = new ParticleSystem.MinMaxGradient(g) { mode = ParticleSystemGradientMode.RandomColor };
         }
 
         private static readonly Dictionary<Material, Material> Greys = new Dictionary<Material, Material>();
@@ -1057,7 +1148,7 @@ namespace Eldenheim
         private bool _copyTrailed;
 
         /// <summary>Measures the copy's blade; Blinkbolt: Twinaxe's (trails) draws its lightning-blue trail all through.</summary>
-        private void CopyBlade(Combat.Blade right, bool trails)
+        private void CopyBlade(Combat.Blade right, bool trails, Color tint)
         {
             if (_leftCopy == null || right == null || !right.Valid || right.Instance == null)
             {
@@ -1069,14 +1160,15 @@ namespace Eldenheim
             _copyBlade.Item = right.Item;
             _copyBlade.Instance = _leftCopy;
             _copyBlade.Move(to.TransformPoint(from.InverseTransformPoint(right.A)), to.TransformPoint(from.InverseTransformPoint(right.B)));
-            if (trails && !_copyTrailed)
+            if (trails != _copyTrailed)
             {
-                _copyTrailed = true;
-                Combat.LightningTrails(_copyBlade, true);
+                _copyTrailed = trails;
+                Combat.CopyTrails(_copyBlade, trails, tint);
             }
         }
 
-        private const float BlackFlameFrom = 33f;
+        private const float BlackFlameFrom = 33f, GhostflameFrom = 19f, SolitaryFrom = 10f;
+        private readonly Combat.Blade _longBlade = new Combat.Blade();
         private readonly List<Renderer> _hidden = new List<Renderer>();
         private readonly List<Behaviour> _hiddenLights = new List<Behaviour>();
         /// <summary>Whether the owner (Controller) keeps this hidden itself: a Blinkbolt's end leaves it so.</summary>
@@ -1513,7 +1605,7 @@ namespace Eldenheim
         /// A bolt onto a point in the air (the raised blade's tip): Himminafl's own bolt (OneBolt) with its light and
         /// crackle, without its ground dust and rings (the point is in the air), its blast stripped.
         /// </summary>
-        private static void SkyBolt(Vector3 at)
+        private static GameObject SkyBolt(Vector3 at)
         {
             GameObject bolt = Visual("fx_himminafl_aoe", at, "lightning", "Point light (1)", "sfx_shockwave (1)");
             OneBolt(bolt);
@@ -1522,6 +1614,7 @@ namespace Eldenheim
             {
                 Object.Destroy(bolt, 6f);
             }
+            return bolt;
         }
 
         /// <summary>
@@ -1875,7 +1968,9 @@ namespace Eldenheim
         /// </summary>
         private class CoatLook
         {
-            private GameObject _fx, _glow, _on;
+            private GameObject _fx, _glow, _on, _crystal;
+            /// <summary>A second coat worn with it (Frostner's cold with the ice lightning and the moonlight).</summary>
+            private CoatLook _also;
             private Combat.Element _shown;
 
             /// <summary>
@@ -1894,6 +1989,10 @@ namespace Eldenheim
                 {
                     return false;
                 }
+                if (coat == Combat.Element.IceLightning || coat == Combat.Element.Moon || coat == Combat.Element.Rime)
+                {
+                    (_also = _also ?? new CoatLook()).Show(Combat.Element.Frost, b, anchor, width, body);
+                }
                 if (_fx == null)
                 {
                     _shown = coat;
@@ -1903,14 +2002,15 @@ namespace Eldenheim
                     Plugin.Trace($"skill fx: {coat} coat on {item.name}");
                     // Ice Lightning Sword's coat is lightning's look made nearly white; Flare's, fire's made darker.
                     Combat.Element shownAs = coat;
-                    coat = coat == Combat.Element.IceLightning ? Combat.Element.Lightning : coat == Combat.Element.DarkFire ? Combat.Element.Fire : coat;
+                    coat = coat == Combat.Element.IceLightning || coat == Combat.Element.RedLightning ? Combat.Element.Lightning
+                        : coat == Combat.Element.DarkFire || coat == Combat.Element.PinkFire ? Combat.Element.Fire : coat;
                     // (On a hand, or a skinned pair with no mesh of its own to glow over: along the blade.)
                     // (Lightning's blue at half: it bathed the player.)
                     // (Frost: Frostner's mist alone, no blue glow.)
                     // (Poison: Jotun Bane's drips and glow alone, no green glow.)
                     float glowAt = coat == Combat.Element.Lightning ? 0.5f : 1f;
                     // (On the body: no glow, the sparks alone.)
-                    _glow = body || coat == Combat.Element.Frost || coat == Combat.Element.Poison ? null
+                    _glow = body || coat == Combat.Element.Frost || coat == Combat.Element.Rime || coat == Combat.Element.Poison ? null
                         : Glow(item, Combat.ElementColour(shownAs), anchor != null ? _fx.transform : null, glowAt)
                           ?? Glow(item, Combat.ElementColour(shownAs), _fx.transform, glowAt);
                     string from = coat == Combat.Element.Fire || coat == Combat.Element.BlackFire ? "SwordDyrnwyn"
@@ -1973,16 +2073,12 @@ namespace Eldenheim
                             }
                             if (coat == Combat.Element.BlackFire)
                             {
-                                // Dyrnwyn's flames white, with black flame drawn over them.
+                                // Dyrnwyn's flames, some white, more of them black.
                                 Whiten(copy);
-                                ParticleSystem black = Particles(_fx.transform, "Black", new Color(0.03f, 0.01f, 0.01f, 0.9f), 0.22f, 0.5f, 0.4f);
-                                ParticleSystem.ShapeModule bs = black.shape;
-                                bs.shapeType = ParticleSystemShapeType.Box;
-                                bs.scale = new Vector3(0.06f, 0.06f, 1f);
-                                ParticleSystem.MainModule bm = black.main;
-                                bm.gravityModifier = -0.4f;
-                                ParticleSystem.EmissionModule be = black.emission;
-                                be.rateOverTime = 70f;
+                                foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
+                                {
+                                    HalfBlack(ps);
+                                }
                             }
                             if (coat == Combat.Element.Lightning)
                             {
@@ -2025,6 +2121,31 @@ namespace Eldenheim
                         Whiten(_fx);
                         TintAll(_fx, PaleLightning);
                     }
+                    if (shownAs == Combat.Element.PinkFire || shownAs == Combat.Element.RedLightning)
+                    {
+                        Whiten(_fx);
+                        TintAll(_fx, shownAs == Combat.Element.PinkFire ? new Color(1f, 0.28f, 0.75f, 1f) : RedLightning);
+                    }
+                    if (shownAs == Combat.Element.Glint || shownAs == Combat.Element.Moon || shownAs == Combat.Element.Forge || shownAs == Combat.Element.Rime)
+                    {
+                        // (A particle's colour is held to 1: brighter only washes it out.)
+                        // Motes off the whole blade, left hanging where it swept: glintstone's, the moonlight's few and bright, the forge's embers.
+                        bool rime = shownAs == Combat.Element.Rime, moon = shownAs == Combat.Element.Moon || rime, forge = shownAs == Combat.Element.Forge;
+                        ParticleSystem motes = Particles(_fx.transform, "Motes", forge ? new Color(1f, 0.45f, 0.1f, 1f) : rime ? new Color(0.85f, 0.95f, 1f, 1f) : moon ? new Color(0.55f, 0.85f, 1f, 1f) : new Color(0.35f, 0.65f, 1f, 0.95f),
+                                                         moon ? 0.055f : 0.07f, moon ? 1.1f : 0.8f, moon ? 0.5f : 0.3f);
+                        ParticleSystem.MainModule mm = motes.main;
+                        mm.gravityModifier = forge ? -0.15f : moon ? -0.02f : 0f;
+                        ParticleSystem.ShapeModule ms = motes.shape;
+                        ms.shapeType = ParticleSystemShapeType.Box;
+                        ms.scale = new Vector3(0.14f, 0.14f, 1f);
+                        ParticleSystem.EmissionModule me = motes.emission;
+                        me.rateOverTime = rime ? 160f : moon ? 38f : 130f;
+                        Glimmer(motes.transform, forge ? new Color(1f, 0.4f, 0.1f) : new Color(0.4f, 0.7f, 1f), 4.5f, moon ? 1.4f : 1.8f);
+                        if (moon && anchor == null)
+                        {
+                            _crystal = CrystalBlade(item, b.A, b.B, rime);
+                        }
+                    }
                     if (shownAs == Combat.Element.DarkFire)
                     {
                         foreach (ParticleSystem ps in _fx.GetComponentsInChildren<ParticleSystem>(true))
@@ -2048,6 +2169,7 @@ namespace Eldenheim
                     switch (t.name)
                     {
                         case "effects":
+                        case "Motes":
                         case "Black":
                             t.localPosition = Vector3.zero;
                             t.localRotation = Quaternion.identity;
@@ -2114,7 +2236,12 @@ namespace Eldenheim
                 {
                     Object.Destroy(_glow);
                 }
-                _fx = _glow = null;
+                if (_crystal != null)
+                {
+                    Object.Destroy(_crystal);
+                }
+                _fx = _glow = _crystal = null;
+                _also?.Clear();
             }
 
             /// <summary>
@@ -3439,6 +3566,8 @@ namespace Eldenheim
             return s;
         }
 
+        private float _gravity;
+
         /// <summary>Where it ends (struck, met a wall, or flew its range): Ice Spear's burst.</summary>
         private System.Action<Vector3> _onEnd;
 
@@ -3687,8 +3816,16 @@ namespace Eldenheim
                 }
                 return;
             }
+            if (_gravity > 0f)
+            {
+                // Lobbed: falling as it goes (its range is then its time, s).
+                Vector3 v = _dir * _speed + Vector3.down * _gravity * dt;
+                _speed = v.magnitude;
+                _dir = v / Mathf.Max(1e-3f, _speed);
+            }
             Vector3 from = transform.position, to = from + _dir * _speed * dt;
-            if (_strike != null)
+            // (Lobbed: only as it comes down.)
+            if (_strike != null && !(_gravity > 0f && _dir.y > 0f))
             {
                 int n = _tall > 0f
                     ? Physics.OverlapBoxNonAlloc((from + to) * 0.5f, new Vector3(_radius, _tall, (to - from).magnitude * 0.5f + _radius), Overlap,
@@ -3709,7 +3846,7 @@ namespace Eldenheim
                     }
                 }
             }
-            _range -= _speed * dt;
+            _range -= _gravity > 0f ? dt : _speed * dt;
             // (Not in its first 0.1 s: it starts by the player's own body and gear.)
             RaycastHit wall = default;
             bool blocked = _age > 0.1f && Physics.Linecast(from, to, out wall, Solid, QueryTriggerInteraction.Ignore);
@@ -3846,6 +3983,50 @@ namespace Eldenheim
             t._light.color = glow.HasValue ? new Color(Mathf.Clamp01(bright.r), Mathf.Clamp01(bright.g), Mathf.Clamp01(bright.b)) : new Color(1f, 0.95f, 0.9f);
             t._light.range = radius * 3f;
             t._light.intensity = 1.5f;
+        }
+
+        /// <summary>
+        /// A whirl of true fire (Moon-and-Fire Stance's): Valheim's own flames, their own colours, climbing and turning in a widening
+        /// column, thick at its foot, sparks thrown round it.
+        /// </summary>
+        public static void Fire(Vector3 at, Transform follow, float radius, float life)
+        {
+            var go = new GameObject("EldenheimFireWhirl");
+            go.transform.position = at;
+            Tornado t = go.AddComponent<Tornado>();
+            t._follow = follow;
+            t._end = Time.time + life;
+            foreach ((float wide, float rate, float tall, float size, float last) in new[] { (0.95f, 130f, 0.35f, 2.1f, 0.55f), (0.8f, 110f, 0.6f, 1.8f, 0.7f), (0.55f, 60f, 0.85f, 1.5f, 0.8f) })
+            {
+                ParticleSystem fire = SkillFx.TorchFire("Fire");
+                if (fire == null)
+                {
+                    break;
+                }
+                fire.transform.SetParent(go.transform, false);
+                fire.transform.localPosition = Vector3.zero;
+                ParticleSystem.MainModule main = fire.main;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(last * 0.75f, last);
+                main.startSizeMultiplier *= size;
+                // (The flames' own colours over their life kept: they are their shape.)
+                ParticleSystem.ColorOverLifetimeModule own = fire.colorOverLifetime;
+                bool had = own.enabled;
+                ParticleSystem.MinMaxGradient colours = own.color;
+                Column(fire, radius * wide, rate, tall);
+                own.enabled = had;
+                own.color = colours;
+                fire.Play(true);
+            }
+            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", new Color(1f, 0.6f, 0.15f, 1f), 0.07f, 1.1f, 0f, false), radius, 90f, 0.9f);
+            ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
+            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+            t._light = new GameObject("Light").AddComponent<Light>();
+            t._light.transform.SetParent(go.transform, false);
+            t._light.transform.localPosition = Vector3.up * 1.5f;
+            t._light.type = LightType.Point;
+            t._light.color = new Color(1f, 0.5f, 0.15f);
+            t._light.range = radius * 4f;
+            t._light.intensity = 3f;
         }
 
         /// <summary>

@@ -333,9 +333,17 @@ namespace Eldenheim
             return ctl == null || ctl.Incoming(hit);
         }
 
+        private static readonly System.Reflection.MethodInfo AddStagger = AccessTools.Method(typeof(Character), "AddStaggerDamage");
+
         // After Valheim's own damage (armour, block, i-frames), so a knockdown's i-frames never cancel the blow that caused it.
-        private static void RpcDamaged(Character __instance, float __state)
+        private static void RpcDamaged(Character __instance, HitData hit, float __state)
         {
+            // Combat.ShoulderBash: a push with no damage (Valheim adds no stagger for one), its stagger in its multiplier.
+            if (hit != null && !hit.m_blockable && !hit.m_dodgeable && hit.m_pushForce >= 0f && hit.m_staggerMultiplier >= 1f && hit.m_hitType == HitData.HitType.PlayerHit
+                && hit.GetTotalDamage() <= 0f && !__instance.IsPlayer() && !__instance.IsDead() && __instance.IsOwner() && hit.GetAttacker() is Player)
+            {
+                AddStagger.Invoke(__instance, new object[] { hit.m_staggerMultiplier, hit.m_dir, hit });
+            }
             Owning(__instance)?.Damaged(__state - __instance.GetHealth());
         }
 

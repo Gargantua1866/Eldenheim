@@ -165,6 +165,9 @@ no special effects, weaker audio.
 With Eldenheim on, the adrenaline bar shows and holds up to 50 units without a
 trinket. Trinkets keep their own maximum and effect.
 
+**Weapon buffs:** one at a time on each weapon: a new one replaces the old.
+A roar on the left hand's weapon works together with a buff on the right's.
+
 ### Attacks list for players new to Elden Ring
 
 - **Light attack combo:** press light attack again as each swing ends to go
