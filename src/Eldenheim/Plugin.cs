@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Eldenheim
 {
-    [BepInPlugin(Guid, "Eldenheim", "0.8.2")]
+    [BepInPlugin(Guid, "Eldenheim", "0.8.3")]
     // Loaded first when installed, so its dropdown style can be patched (InputDrawer.PatchDropdowns).
     [BepInDependency("_shudnal.ConfigurationManager", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -32,6 +32,7 @@ namespace Eldenheim
             Dir = Path.GetDirectoryName(Info.Location);
             _results = Path.Combine(Dir, "results.log");
             Settings.Bind(Config);
+            _configRead = File.GetLastWriteTimeUtc(Config.ConfigFilePath);
             Application.runInBackground = true;
             LoadData();
             var harmony = new Harmony(Guid);
@@ -114,9 +115,38 @@ namespace Eldenheim
             {
                 _nextPoll = Time.unscaledTime + 0.25f;
                 Commands.Poll(Path.Combine(Dir, "commands.txt"));
+                ReadEditedConfig();
             }
             Commands.Tick();
             Bindings.TrackModifier();
+        }
+
+        private DateTime _configRead;
+
+        /// <summary>The config file saved by something else (a mod manager's editor, Notepad) counts at once, without the Configuration Manager or a restart.</summary>
+        private void ReadEditedConfig()
+        {
+            DateTime written = File.GetLastWriteTimeUtc(Config.ConfigFilePath);
+            if (written == _configRead || BalanceSync.Synced || !File.Exists(Config.ConfigFilePath))
+            {
+                return;
+            }
+            bool save = Config.SaveOnConfigSet;
+            // (Not saved meanwhile: each value read would write the file again.)
+            Config.SaveOnConfigSet = false;
+            try
+            {
+                Config.Reload();
+                _configRead = written;
+            }
+            catch (IOException)
+            {
+                // Still being written: the next poll reads it.
+            }
+            finally
+            {
+                Config.SaveOnConfigSet = save;
+            }
         }
 
         private void LateUpdate()

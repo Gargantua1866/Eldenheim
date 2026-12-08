@@ -29,11 +29,17 @@ Showcase video
 ## Required mods
 
 - BepInEx, to load the plugin.
-- ConfigurationManager and ConditionalConfigSync, both by shudnal, to change
-  the mod's settings in game (F1).
 - Jotunn, for multiplayer.
 
-The NoWeaponDust mod by Azumatt is highly recommended.
+Optional:
+
+- ConfigurationManager by shudnal (and ConditionalConfigSync, which it needs), to
+  change the settings in a menu in game (F1). Without it, use your mod manager's
+  config editor or edit `BepInEx\config\com.gargantua.eldenheim.cfg`: a saved change
+  counts at once, even while playing. The file is made the first time the game runs
+  with Eldenheim. Where this README says F1, the setting has the same section and
+  name there.
+- NoWeaponDust by Azumatt, highly recommended.
 
 ## Easy install (EldenheimSetup.exe)
 
@@ -211,6 +217,8 @@ More settings under F1 → 2 - Controls:
   jumping and animations take over (as with a tool or a bow).
 - `GuardTowardCamera`: while guarding unlocked, the player faces the crosshair
   and moves sideways and back as when locked on.
+- `AttackTowardCamera`: attacking unlocked, attacks and weapon skills turn to the
+  crosshair instead of the way the player faces or the stick points.
 - `CameraAutoRotation` (on, as in Elden Ring): with a gamepad and no lock-on,
   the camera gently turns to follow the way you move; off, only the right stick
   turns it.
@@ -218,7 +226,9 @@ More settings under F1 → 2 - Controls:
   camera looks by up to this many degrees. 0 turns it off.
 
 And under 6 - Combat (server), `WeaponKnockbackScale` scales how far hits push what
-they strike (1 = Valheim's weapon knockback, 0 = none).
+they strike (1 = Valheim's weapon knockback, 0 = none), and `FeintIframes` makes feints
+invincible for their first 7 frames. Under 8 - Visuals, `ShowSkillName` off hides the
+skill's name at the bottom left.
 
 ## Controls
 

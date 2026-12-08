@@ -208,6 +208,26 @@ namespace Eldenheim.Sim
         public readonly System.Collections.Generic.HashSet<int> HeavyFollowUps = new System.Collections.Generic.HashSet<int>();
         /// <summary>Rolls and backsteps are invincible from their start for this many frames instead of ER's own windows (0: ER's).</summary>
         public float DodgeIframes;
+        /// <summary>Eldenheim: feints are invincible from their start for this many frames (0: ER's, none).</summary>
+        public float FeintIframes;
+        /// <summary>
+        /// Eldenheim: an attack with no target turns the camera's way instead of the stick's: at once until its first
+        /// hit, then as far as it can turn until its last.
+        /// </summary>
+        public bool AttacksFaceCamera;
+        /// <summary>The way a jump goes on while its attack turns the body to the camera.</summary>
+        private float? _jumpYaw;
+
+        /// <summary>Eldenheim: the skill played in both hands is done but for its way out (its last blow struck, free to move).</summary>
+        public bool SkillOver()
+        {
+            if (State != StateKind.Act || Grip == Grip.OneHand || SkillFromLeft || !IsSkill(Act.Id))
+            {
+                return false;
+            }
+            ActionDef def = Act.Id.Def();
+            return Act.F >= def.CancelMove && Act.F >= def.LastHitEnd;
+        }
         /// <summary>
         /// Eldenheim (ValheimIframes): the least time (s) from one roll or backstep to the next, as
         /// Valheim's own dodge can't start again until its clip is over; a press sooner waits for it.
@@ -471,6 +491,10 @@ namespace Eldenheim.Sim
                     if (DodgeIframes > 0f && (Act.Id.Tag == ActionTag.Roll || Act.Id.Tag == ActionTag.CrouchRoll || Act.Id.Tag == ActionTag.Backstep))
                     {
                         return Act.F < DodgeIframes;
+                    }
+                    if (Act.Id.IsAttack && (Act.Id.Kind == AttackKind.Feint1 || Act.Id.Kind == AttackKind.Feint2) && Act.F < FeintIframes)
+                    {
+                        return true;
                     }
                     ActionDef d = Act.Id.Def();
                     // Eldenheim: a Blinkbolt played without its FP dashes unprotected (Elden Ring's; its data keeps the window).
@@ -1228,14 +1252,26 @@ namespace Eldenheim.Sim
                 return false;
             }
 
-            bool fixedFacing = target.HasValue && (a.Id.IsRollLike || a.Id.Tag == ActionTag.Backstep);
+            bool airAimed = AttacksFaceCamera && !target.HasValue && a.Id.Tag == ActionTag.Jump && AirAttackState.HasValue;
+            if (airAimed)
+            {
+                _jumpYaw = _jumpYaw ?? Yaw;
+                Yaw = SimMath.TurnToward(Yaw, inp.CamYaw, F.ToRadians(Consts.TURN_RUN) * Consts.DT);
+            }
+            // (With no blow of its own, a stance or a buff, until it can be left.)
+            bool aimed = AttacksFaceCamera && !target.HasValue && a.Id.IsAttack && a.F < (def.Hits.Length > 0 ? def.LastHitEnd : def.CancelMove);
+            if (aimed && a.F < (def.FirstHit?.From ?? def.CancelMove))
+            {
+                Yaw = SimMath.TurnToward(Yaw, inp.CamYaw, F.ToRadians(Consts.TURN_RUN) * Consts.DT);
+            }
+            bool fixedFacing = airAimed || target.HasValue && (a.Id.IsRollLike || a.Id.Tag == ActionTag.Backstep);
             if (a.Id.Tag == ActionTag.Jump && a.F <= JumpTurnFrames && hasWish && !target.HasValue)
             {
                 Yaw = SimMath.YawOf(wish);
             }
             if (def.CanTurn(a.F) && !fixedFacing)
             {
-                float? goal = target.HasValue ? YawTo(target.Value) : hasWish ? SimMath.YawOf(wish) : (float?)null;
+                float? goal = target.HasValue ? YawTo(target.Value) : aimed ? inp.CamYaw : hasWish ? SimMath.YawOf(wish) : (float?)null;
                 if (goal.HasValue)
                 {
                     Yaw = SimMath.TurnToward(Yaw, goal.Value, F.ToRadians(def.TurnRate(a.F)) * Consts.DT);
@@ -1246,7 +1282,7 @@ namespace Eldenheim.Sim
             {
                 Yaw = SimMath.YawOf(wish);
             }
-            if (BackstepAttackTurn > 0f && a.Id.IsAttack && a.Id.Kind == AttackKind.BackstepAttack && hasWish && !target.HasValue
+            if (BackstepAttackTurn > 0f && a.Id.IsAttack && a.Id.Kind == AttackKind.BackstepAttack && hasWish && !target.HasValue && !aimed
                 && a.F < (def.FirstHit?.From ?? 0f))
             {
                 Yaw = SimMath.TurnToward(Yaw, SimMath.YawOf(wish), F.ToRadians(BackstepAttackTurn) * Consts.DT);
@@ -1254,7 +1290,10 @@ namespace Eldenheim.Sim
 
             def.MotionAt(prev, out float l0, out _, out float f0);
             def.MotionAt(a.F, out float l1, out _, out float f1);
+            float turned = Yaw;
+            Yaw = a.Id.Tag == ActionTag.Jump ? _jumpYaw ?? Yaw : Yaw;
             Vec3 step = Facing() * (f1 - f0) + LeftDir() * (l1 - l0);
+            Yaw = turned;
             // Eldenheim: a held stance walks where the stick points (ER's stand), at a slow walk,
             // turning that way unless locked on.
             StanceWalk = Vec3.Zero;
@@ -1262,7 +1301,7 @@ namespace Eldenheim.Sim
             {
                 StanceWalk = wish * (ErData.WALK_SPEED * StanceWalkScale * F.Max(inp.Tilt(), 0.5f));
                 step += StanceWalk * Consts.DT;
-                if (!target.HasValue)
+                if (!target.HasValue && !aimed)
                 {
                     Yaw = SimMath.TurnToward(Yaw, SimMath.YawOf(wish), F.ToRadians(StanceTurnRate) * Consts.DT);
                 }
@@ -1432,8 +1471,15 @@ namespace Eldenheim.Sim
                 Vec3 change = (goal - flat).ClampLengthMax(AirAccel * Consts.DT);
                 a.Vel.X += change.X;
                 a.Vel.Z += change.Z;
-                float yaw = SimMath.YawOf(steer);
-                Yaw = SimMath.TurnToward(Yaw, yaw, F.ToRadians(Consts.TURN_RUN) * Consts.DT);
+                if (!(AttacksFaceCamera && !locked && AirAttackState.HasValue))
+                {
+                    float yaw = SimMath.YawOf(steer);
+                    Yaw = SimMath.TurnToward(Yaw, yaw, F.ToRadians(Consts.TURN_RUN) * Consts.DT);
+                }
+            }
+            if (AttacksFaceCamera && !locked && AirAttackState.HasValue)
+            {
+                Yaw = SimMath.TurnToward(Yaw, inp.CamYaw, F.ToRadians(Consts.TURN_RUN) * Consts.DT);
             }
             level.Slide(ref Pos, new Vec3(a.Vel.X, 0f, a.Vel.Z) * Consts.DT);
             Pos.Y += a.Vel.Y * Consts.DT;
@@ -1716,6 +1762,7 @@ namespace Eldenheim.Sim
         private void Start(ActionId id)
         {
             _leapRelease = null;
+            _jumpYaw = null;
             if (id.IsAttack && CanAfford != null && !CanAfford(id))
             {
                 // The host's stamina can't pay for it: nothing starts.

@@ -201,6 +201,20 @@ namespace Eldenheim.Sim
 
         public Hit FirstHit => Hits.Length > 0 ? Hits[0] : null;
 
+        /// <summary>The frame its last blow is over (0: it has none).</summary>
+        public float LastHitEnd
+        {
+            get
+            {
+                float end = 0f;
+                foreach (Hit h in Hits)
+                {
+                    end = F.Max(end, h.To);
+                }
+                return end;
+            }
+        }
+
         public bool CanTurn(float frame)
         {
             foreach (float[] w in NoTurn)

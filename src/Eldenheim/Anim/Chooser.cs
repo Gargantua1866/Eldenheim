@@ -304,6 +304,10 @@ namespace Eldenheim.Anim
                     frame = time * Consts.ANIM_FPS;
                     looped = true;
                     return;
+                // Skills' clips are one-handed: held in both hands, their way out (half a second to two) left the weapon in one.
+                // The two-handed stance shows from where the skill can be left; its follow-ups still open as before.
+                case StateKind.Act when p.SkillOver():
+                    break;
                 case StateKind.Act:
                     name = p.Act.Id.Def().Source;
                     if (ShieldGuards(p))
@@ -401,7 +405,7 @@ namespace Eldenheim.Anim
                 // A quick skill held on into its charged part (Palm Blast) carries on mid-way in another clip,
                 // whose own blend is for starting from rest: too short there, the pose jumped.
                 if (_hasShown && p.State == StateKind.Act && p.Act.F > 2f
-                    && (p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak))
+                    && (p.Act.Id.Kind == AttackKind.SkillHeavy || p.Act.Id.Kind == AttackKind.SkillHeavyWeak || p.SkillOver()))
                 {
                     _fadeLen = Mathf.Max(_fadeLen, CarryBlend);
                 }
@@ -449,7 +453,7 @@ namespace Eldenheim.Anim
             Overlay(ClipName(stance, IDLE), null, time, _leftArm, _rightArm, _jumpHold);
             // Spinning Strikes: ER's left hand holds a twinblade's far end through the spin, stiff out in front with
             // anything else in hand; halfway to the idle's left arm, loose.
-            bool loose = p.State == StateKind.Act && p.Act.Id.Skill >= 0 && p.Act.Id.Skill < ErData.Skills.Length
+            bool loose = p.State == StateKind.Act && !p.SkillOver() && p.Act.Id.Skill >= 0 && p.Act.Id.Skill < ErData.Skills.Length
                          && ErData.Skills[p.Act.Id.Skill].Name == "Spinning Strikes";
             _looseLeft = Mathf.Clamp01(_looseLeft + (loose ? step : -step));
             Overlay(ClipName(stance, IDLE), null, time, _leftArm, null, _looseLeft * LooseLeft);

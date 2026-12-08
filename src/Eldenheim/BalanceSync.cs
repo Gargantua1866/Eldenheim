@@ -21,6 +21,9 @@ namespace Eldenheim
         private static Dictionary<ConfigEntryBase, string> _own;
         private static bool _savedBefore, _applying;
 
+        /// <summary>The server's values are in use: the config file isn't to be read over them.</summary>
+        public static bool Synced => _own != null;
+
         private static IEnumerable<ConfigEntryBase> Entries() =>
             _config.Keys.Where(k => Server(k.Section)).Select(k => _config[k]).OrderBy(e => e.Definition.Key);
 

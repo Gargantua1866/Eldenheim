@@ -2116,7 +2116,7 @@ namespace Eldenheim
                 Plugin.Report($"skill hud: label under {hud.m_gpRoot.parent.name}, font {_skillLabel.fontSize}, icon {(_skillIcon.sprite != null ? _skillIcon.sprite.name : "none")}");
             }
             string name = Sim != null && Sim.Skill >= 0 && Sim.Skill < ErData.Skills.Length ? ErData.Skills[Sim.Skill].Name : null;
-            bool show = name != null && Active && !Hud.IsUserHidden();
+            bool show = name != null && Active && Settings.ShowSkillName.Value && !Hud.IsUserHidden();
             _skillLabel.gameObject.SetActive(show);
             _skillIcon.gameObject.SetActive(show && _skillIcon.sprite != null);
             if (!show)
@@ -2908,6 +2908,8 @@ namespace Eldenheim
             }
             Sim.HeavyDebounce = 1f;
             Sim.DodgeIframes = Settings.ValheimIframes.Value ? ValheimDodgeIframes * Consts.ANIM_FPS : 0f;
+            Sim.FeintIframes = Settings.FeintIframes.Value ? 7f : 0f;
+            Sim.AttacksFaceCamera = Settings.AttackTowardCamera.Value;
             Sim.DodgeRecovery = Settings.ValheimIframes.Value ? ValheimDodgeGap : 0f;
             if (Picking)
             {
@@ -2928,7 +2930,7 @@ namespace Eldenheim
             }
             AirAndSkills(inp);
             Character aim = LockTarget != null ? LockTarget : AutoTarget(inp);
-            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : ThrowFacing() ?? GuardFacing(inp);
+            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value ? null : ThrowFacing()) ?? GuardFacing(inp);
             Sim.AimPitch = FreeAim(aim);
             bool wasActing = Sim.State == StateKind.Act;
             ActionId wasAct = Sim.Act.Id;
@@ -3260,7 +3262,8 @@ namespace Eldenheim
         /// The gear's movement modifier (negative slows), as Valheim sums it,
         /// except that a weapon in the left hand counts none (Valheim never
         /// expects two: a power stance of battleaxes would pay twice). With
-        /// GearPenalties off, only the items' bonuses count (Fenris armour).
+        /// GearPenalties off, only the items' bonuses count (Fenris armour), and with
+        /// WeaponPenalties the held weapons' penalties.
         /// </summary>
         private float GearMovement()
         {
@@ -3275,7 +3278,7 @@ namespace Eldenheim
             {
                 if (!(skipLeft && item == left))
                 {
-                    bonus += Mathf.Max(item.m_shared.m_movementModifier, 0f);
+                    bonus += Settings.WeaponPenalties.Value && item.IsWeapon() ? item.m_shared.m_movementModifier : Mathf.Max(item.m_shared.m_movementModifier, 0f);
                 }
             }
             return bonus;
@@ -3934,7 +3937,8 @@ namespace Eldenheim
             }
             ActionDef d = Sim.Act.Id.Def();
             bool dodge = Sim.Act.Id.Tag == ActionTag.Roll || Sim.Act.Id.Tag == ActionTag.CrouchRoll || Sim.Act.Id.Tag == ActionTag.Backstep;
-            string window = dodge && Sim.DodgeIframes > 0f ? $"0-{Sim.DodgeIframes:0.#} (Valheim's)" : d.IframesTo > d.IframesFrom ? $"{d.IframesFrom:0}-{d.IframesTo:0} (Elden Ring's)" : "none";
+            bool feint = Sim.Act.Id.IsAttack && (Sim.Act.Id.Kind == AttackKind.Feint1 || Sim.Act.Id.Kind == AttackKind.Feint2);
+            string window = feint && Sim.FeintIframes > 0f ? $"0-{Sim.FeintIframes:0} (FeintIframes)" : dodge && Sim.DodgeIframes > 0f ? $"0-{Sim.DodgeIframes:0.#} (Valheim's)" : d.IframesTo > d.IframesFrom ? $"{d.IframesFrom:0}-{d.IframesTo:0} (Elden Ring's)" : "none";
             return $"{d.Name} frame {Sim.Act.F:0} of {d.Total:0}, i-frames {window}{(Sim.Invincible() ? "  INVINCIBLE" : "")}";
         }
 
@@ -4689,7 +4693,7 @@ namespace Eldenheim
             hips.y += _bodyY - bodyY;
             float flatSpeed = new Vector2(_tickTo.x - _tickFrom.x, _tickTo.z - _tickFrom.z).magnitude / Consts.DT;
             _retarget.LiftReach = Mathf.Lerp(0.5f, 0.15f, Mathf.InverseLerp(0.5f, 3f, flatSpeed));
-            string skillNow = p.State == StateKind.Act ? Combat.SkillName(p) : null;
+            string skillNow = p.State == StateKind.Act && !p.SkillOver() ? Combat.SkillName(p) : null;
             _retarget.HoppingFeet = skillNow == "Wild Strikes" || skillNow == "Spinning Strikes";
             _retarget.PlaceFeet(_local, ref hips, charPoint =>
             {
@@ -4732,7 +4736,7 @@ namespace Eldenheim
             // Not on guard: the hand stays on the weapon where ER's guard holds it.
             // (Nor through Spinning Strikes: the spin passes the arms over the head and round the body as ER's
             // twinblade spin does, and pushing the left one out of the torso each frame made it jump.)
-            bool spinning = p.State == StateKind.Act && Combat.SkillName(p) == "Spinning Strikes";
+            bool spinning = skillNow == "Spinning Strikes";
             if (Settings.ArmsOutOfTorso && !(guarding && _grip > 0f) && !spinning)
             {
                 _armOut = _retarget.KeepArmOut(1, _local, hips);
@@ -4835,7 +4839,8 @@ namespace Eldenheim
         /// </summary>
         private float SkillLift(SimPlayer p)
         {
-            if (p == null || p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id) || _chooser == null)
+            // (Over: the chooser's frame is the stance's, not the skill's.)
+            if (p == null || p.State != StateKind.Act || p.SkillOver() || !SimPlayer.FullSkill(p.Act.Id) || _chooser == null)
             {
                 return 0f;
             }
@@ -4868,7 +4873,7 @@ namespace Eldenheim
         private bool SkillAirborne()
         {
             SimPlayer p = Sim;
-            if (p == null || p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id) || _chooser == null)
+            if (p == null || p.State != StateKind.Act || p.SkillOver() || !SimPlayer.FullSkill(p.Act.Id) || _chooser == null)
             {
                 return false;
             }

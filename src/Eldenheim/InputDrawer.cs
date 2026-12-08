@@ -66,6 +66,11 @@ namespace Eldenheim
         /// </summary>
         public static void PatchDropdowns(HarmonyLib.Harmony harmony)
         {
+            // The Configuration Manager is optional.
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("_shudnal.ConfigurationManager"))
+            {
+                return;
+            }
             var original = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("ConfigurationManager.ConfigurationManagerStyles"), "GetComboBoxStyle");
             if (original == null)
             {

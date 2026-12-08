@@ -22,6 +22,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> EmptyHandGuard;
         public static ConfigEntry<bool> ValheimEmptyHanded;
         public static ConfigEntry<bool> GuardTowardCamera;
+        public static ConfigEntry<bool> AttackTowardCamera;
         public static ConfigEntry<int> FreeAimVertical;
         public static ConfigEntry<bool> BetterJumping;
         public static ConfigEntry<bool> LeftJoystickInventory;
@@ -39,6 +40,9 @@ namespace Eldenheim
         public static ConfigEntry<bool> HitStop;
         public static ConfigEntry<int> KnockdownPercent;
         public static ConfigEntry<bool> GearPenalties;
+        public static ConfigEntry<bool> WeaponPenalties;
+        public static ConfigEntry<bool> FeintIframes;
+        public static ConfigEntry<bool> ShowSkillName;
         public static ConfigEntry<int> GuardBlowPercent;
 
         public static ConfigEntry<bool> ValheimIframes;
@@ -87,14 +91,18 @@ namespace Eldenheim
             new System.Collections.Generic.Dictionary<string, ConfigEntry<string>>();
 
         /// <summary>The skill chosen for a Valheim weapon type (a Movesets key).</summary>
-        public static string SkillChoice(string key) => Skills.TryGetValue(key, out ConfigEntry<string> e) ? e.Value : ClassDefaultSkill;
+        public static string SkillChoice(string key) =>
+            Skills.TryGetValue(key, out ConfigEntry<string> e) ? SkillNames.FirstOrDefault(n => Commaless(n) == e.Value) ?? e.Value : ClassDefaultSkill;
+
+        /// <summary>A skill's name as the config file has it: mod managers' editors split a setting's choices at commas ("Flare, O Serpent").</summary>
+        private static string Commaless(string skill) => skill.Replace(",", "");
 
         /// <summary>Test harness: a weapon type's Weapon Skills choice.</summary>
         public static void SetSkill(string key, string value)
         {
             if (Skills.TryGetValue(key, out ConfigEntry<string> e))
             {
-                e.Value = value;
+                e.Value = Commaless(value);
             }
         }
         public static ConfigEntry<string> RadialWheelButton;
@@ -190,6 +198,16 @@ namespace Eldenheim
             ErClassGroups.SelectMany(g => g.Skip(1).Prepend("<b><color=#6EC6FF>---" + g[0] + "---</color></b>")).ToArray();
 
         private static bool IsDivider(string value) => value != null && value.Contains("---");
+
+        /// <summary>MovesetChoices, with the dividers left out of the config file's list: mod managers' editors read that, and show their tags.</summary>
+        private sealed class MovesetList : AcceptableValueList<string>
+        {
+            public MovesetList() : base(MovesetChoices)
+            {
+            }
+
+            public override string ToDescriptionString() => "# Acceptable values: " + string.Join(", ", AcceptableValues.Where(v => !IsDivider(v)));
+        }
 
         // Setting key, default class, what it covers and the notable choices. Listed in this order.
         private static readonly string[][] Movesets =
@@ -354,7 +372,9 @@ namespace Eldenheim
             }
 
             Enabled = Bind(c, GENERAL, "Enabled", true, "Master switch. Off, Valheim's own combat is untouched.", "General");
-            ToggleKey = Bind(c, GENERAL, "ToggleKey", new BepInEx.Configuration.KeyboardShortcut(), "Optional key that flips Enabled. Unbound by default.", "General");
+            // (Empty, not new(): reading the type's static field is what teaches BepInEx to save it. Without that, and with no mod
+            // loaded before that had done so (the Configuration Manager does), this threw and nothing of Eldenheim loaded.)
+            ToggleKey = Bind(c, GENERAL, "ToggleKey", BepInEx.Configuration.KeyboardShortcut.Empty, "Optional key that flips Enabled. Unbound by default.", "General");
 
             // Listed in this order (F1 sorts by name otherwise).
             int order = 100;
@@ -374,6 +394,9 @@ namespace Eldenheim
             GuardTowardCamera = Bind(c, CONTROLS, "GuardTowardCamera", false, Controls(
                 "Off (Elden Ring): guarding unlocked, the player turns the way it moves. On (Valheim-like): while guarding it faces the " +
                 "crosshair (the camera's way) and moves sideways and back as when locked on. Also for EmptyHandGuard's guard."));
+            AttackTowardCamera = Bind(c, CONTROLS, "AttackTowardCamera", false, Controls(
+                "Off (Elden Ring): attacking unlocked, the player strikes the way it faces or the stick points. On (Valheim-like): attacks and " +
+                "weapon skills turn to the crosshair (the camera's way). Lock-on and UnlockedAimAssist's target come first."));
             FreeAimVertical = Bind(c, CONTROLS, "FreeAimVertical", 10, Controls(
                 "Unlocked, attacks aim up or down the way the camera looks, as in Elden Ring, by up to this many degrees either way " +
                 "(the swing's reach and the upper body tilt about the hips). 0 = off.", new AcceptableValueRange<int>(0, 30)));
@@ -445,7 +468,7 @@ namespace Eldenheim
                 }
                 // In Elden Ring's order (renamed saved values are mapped above).
                 ConfigEntry<string> entry = Bind(c, MOVESETS, m[0], m[1],
-                    new ConfigDescription(m[2] + " Any Elden Ring class can be picked.", new AcceptableValueList<string>(MovesetChoices),
+                    new ConfigDescription(m[2] + " Any Elden Ring class can be picked.", new MovesetList(),
                         new ConfigurationManagerAttributes { Order = movesetOrder-- }), weapons);
                 // A divider line in the dropdown is no moveset: picking one keeps the last.
                 string kept = IsDivider(entry.Value) ? m[1] : entry.Value;
@@ -466,10 +489,16 @@ namespace Eldenheim
                 Moveset[m[0]] = entry;
             }
             int skillOrder = Movesets.Length;
-            var skillChoices = new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames).ToArray();
+            var skillChoices = new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames.Select(Commaless)).ToArray();
             // Bare hands: their own short list (below).
             foreach (string[] m in Movesets.Where(m => m[0] != "BareHands"))
             {
+                // Saved before the commas were dropped.
+                var def = new ConfigDefinition(SKILLS, m[0]);
+                if (_orphans != null && _orphans.TryGetValue(def, out string old))
+                {
+                    _orphans[def] = Commaless(old);
+                }
                 Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
                     "The weapon skill (Skill button) for these weapons. Class default: the one its Elden Ring class has in Elden Ring " +
                     "(Curved Swords: Spinning Slash; Straight Swords: Square Off; Thrusting Swords: Impaling Thrust; Katanas: Unsheathe; " +
@@ -514,6 +543,9 @@ namespace Eldenheim
                     AdrenalineCostScale.Value = tenths;
                 }
             };
+            FeintIframes = Bind(c, COMBAT, "FeintIframes", false,
+                Combat("On: feints (dodge pressed while charging a heavy, on the classes that have them) are invincible for their first 7 frames " +
+                       "at 30 per second (0.23 s), as the backstep is. Off (Elden Ring): none."));
             GuardBlowPercent = Bind(c, COMBAT, "GuardBlowPercent", 85,
                 Combat("A blocked blow that alone fills at least this percent of Valheim's block meter, without filling it, throws the " +
                        "player back in Elden Ring's back roll. A full meter is a guard break instead, so 100 = never.",
@@ -569,8 +601,12 @@ namespace Eldenheim
                 "Valheim's movement penalties from gear (heavy armour, tower shields, big weapons): on, walking and running pay the items' " +
                 "movement modifier, sprinting 1.5 times it, and running and jumping cost more stamina, as in Valheim. Off: gear never slows the " +
                 "player or adds to those costs; its bonuses (Fenris armour) still count.", balance);
+            WeaponPenalties = Bind(c, STAMINA, "WeaponPenalties", false,
+                "As GearPenalties, but only the weapons in your hands slow the player and add to those costs; armour and shields don't. " +
+                "With a weapon in each hand, only the right one's counts. Does nothing with GearPenalties on, which counts everything.");
 
             LockOnDot = Bind(c, VISUALS, "LockOnDot", true, "A dot on the locked-on target, as in Elden Ring.", visuals);
+            ShowSkillName = Bind(c, VISUALS, "ShowSkillName", true, "The held weapon's skill, its name and symbol, at the bottom left beside the Forsaken power.");
             SwingTrails = Bind(c, VISUALS, "SwingTrails", true, "The weapon's white swing trail over each hit's active frames.", visuals);
             // Was a share (0-1) named SprintLean: carried over as a percent.
             if (_orphans != null && _orphans.TryGetValue(new ConfigDefinition(VISUALS, "SprintLean"), out string lean)
