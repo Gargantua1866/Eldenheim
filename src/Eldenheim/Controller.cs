@@ -4609,6 +4609,11 @@ namespace Eldenheim
                 Log.Add($"heavy landing: fall took {lost:0} of {_vp.GetMaxHealth():0}");
                 return;
             }
+            if (Hyperarmor.On(Sim))
+            {
+                Log.Add($"hyperarmor: no knockdown, lost {lost:0} of {_vp.GetMaxHealth():0} in {Sim.Act.Id} at frame {Sim.Act.F:0}");
+                return;
+            }
             Sim.Knockdown(_hitFrom);
             Log.Add($"knockdown: lost {lost:0} of {_vp.GetMaxHealth():0}");
         }

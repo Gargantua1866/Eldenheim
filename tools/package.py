@@ -39,7 +39,7 @@ if subprocess.run(cmd).returncode != 0:
     sys.exit("build failed")
 
 need = ["manifest.json", "icon.png", "README.md", "Eldenheim.dll", "Eldenheim.Sim.dll",
-        "eldenheim_data.bin", "eldenheim_anims_all.bin"]
+        "eldenheim_data.bin", "eldenheim_anims_all.bin", "hyperarmor.txt"]
 missing = [n for n in need if not (stage / n).exists()]
 if missing:
     sys.exit(f"missing from the build: {missing} (see README, Setup)")

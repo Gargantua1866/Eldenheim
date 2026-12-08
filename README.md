@@ -171,6 +171,9 @@ no special effects, weaker audio.
 With Eldenheim on, the adrenaline bar shows and holds up to 50 units without a
 trinket. Trinkets keep their own maximum and effect.
 
+**Hyperarmor:** the skills that have it in Elden Ring have it here, for the same frames: a hard hit
+still hurts, but doesn't knock you down, whatever `KnockdownPercent` is.
+
 **Weapon buffs:** one at a time on each weapon: a new one replaces the old.
 A roar on the left hand's weapon works together with a buff on the right's.
 
@@ -457,6 +460,13 @@ below.
 
    (The skills' descriptions for the radial wheel, from the game's English
    item texts: `build/skill_text.txt`.)
+
+   ```bash
+   python tools/hyperarmor.py
+   ```
+
+   (The frames each skill holds hyperarmor, from the game's animation events:
+   `build/hyperarmor.txt`. Without it, a hard blow knocks you down in any skill.)
 
    ```bash
    python tools/skill_icons.py
