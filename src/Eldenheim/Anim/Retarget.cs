@@ -487,6 +487,47 @@ namespace Eldenheim.Anim
                 local[arm[k]] = Quaternion.Slerp(local[arm[k]], Quaternion.Inverse(parent) * turn * _restModel[bone], weight);
                 parent = _model[bone] = parent * local[arm[k]];
             }
+            // The fingers open, as at rest: the clip turns them round the weapon it has let go.
+            for (int i = 0; i < Bones.Count; i++)
+            {
+                Transform bone = Bones[i];
+                if (bone.name.StartsWith("RightHand") && i != arm[2] && _restModel.TryGetValue(bone.parent, out Quaternion above))
+                {
+                    local[i] = Quaternion.Slerp(local[i], Quaternion.Inverse(above) * _restModel[bone], weight);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Each thigh swung no further than this from its rest (degrees, against the hips), keeping the way it goes, and twisted about itself
+        /// no more than that: what is over goes to the calf, which stays as it was turned.
+        /// </summary>
+        public void LimitThigh(Quaternion[] local, float swing, float twist)
+        {
+            foreach (string side in new[] { "Left", "Right" })
+            {
+                int up = Bones.FindIndex(b => b.name == side + "UpLeg"), knee = Bones.FindIndex(b => b.name == side + "Leg");
+                if (up < 0 || knee < 0)
+                {
+                    continue;
+                }
+                Quaternion above = _restModel[Hips], rest = Quaternion.Inverse(above) * _restModel[Bones[up]], calf = local[up] * local[knee];
+                Vector3 down = Quaternion.Inverse(above) * (_restPos[Bones[knee]] - _restPos[Bones[up]]).normalized;
+                // (From rest, in the hips' own frame.)
+                Quaternion turned = local[up] * Quaternion.Inverse(rest);
+                Vector3 now = turned * down;
+                float angle = Vector3.Angle(down, now);
+                Quaternion swung = Quaternion.FromToRotation(down, now);
+                (Quaternion.Inverse(swung) * turned).ToAngleAxis(out float about, out Vector3 axis);
+                about = Mathf.DeltaAngle(0f, about) * Mathf.Sign(Vector3.Dot(axis, down));
+                if (angle <= swing && Mathf.Abs(about) <= twist)
+                {
+                    continue;
+                }
+                Vector3 way = angle > swing ? Vector3.Slerp(down, now, swing / angle) : now;
+                local[up] = Quaternion.FromToRotation(down, way) * Quaternion.AngleAxis(Mathf.Clamp(about, -twist, twist), down) * rest;
+                local[knee] = Quaternion.Inverse(local[up]) * Quaternion.FromToRotation(now, way) * calf;
+            }
         }
 
         /// <summary>How far p is inside the torso oval (0: outside), and where it would sit on its surface.</summary>

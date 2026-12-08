@@ -55,6 +55,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> ParrySound;
         public static ConfigEntry<int> ParryVolume;
         public static ConfigEntry<bool> IframeDebug;
+        public static ConfigEntry<bool> HyperarmorDebug;
         public static ConfigEntry<bool> SkillsFree;
         public static ConfigEntry<bool> NoDamageRoll;
 
@@ -662,6 +663,8 @@ namespace Eldenheim
             IframeDebug = Bind(c, DEBUG, "IframeDebug", false,
                 "Shows when you are invincible, with a pale blue capsule around you. The top of the screen shows the current action's frame " +
                 "and which of its frames are invincible.");
+            HyperarmorDebug = Bind(c, DEBUG, "HyperarmorDebug", false,
+                "Shows when you have hyperarmor (no blow can knock you down), with a red bubble around you.");
             SkillsFree = Bind(c, DEBUG, "SkillsFree", false,
                 "For testing. Weapon skills cost no adrenaline and always play at full strength.");
             NoDamageRoll = Bind(c, DEBUG, "NoDamageRoll", false,

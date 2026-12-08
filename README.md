@@ -539,6 +539,8 @@ dotnet run --project tests/Eldenheim.Sim.Replay -c Release -- build/eldenheim_da
   damage dealt, with totals.
 - **F1 → Debug → IframeDebug:** a pale blue capsule round the player while
   invincible, and the action's frame and i-frame window on screen.
+- **F1 → Debug → HyperarmorDebug:** a red bubble round the player while
+  hyperarmor holds (no blow knocks them down).
 
 ## License
 

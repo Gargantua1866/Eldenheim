@@ -1192,6 +1192,7 @@ namespace Eldenheim
                         case "HitboxDebug": Settings.HitboxDebug.Value = bool.Parse(a[2]); break;
                         case "ValheimIframes": Settings.ValheimIframes.Value = bool.Parse(a[2]); break;
                         case "IframeDebug": Settings.IframeDebug.Value = bool.Parse(a[2]); break;
+                        case "HyperarmorDebug": Settings.HyperarmorDebug.Value = bool.Parse(a[2]); break;
                         case "Enabled": Settings.Enabled.Value = bool.Parse(a[2]); break;
                         case "Moveset": Settings.Moveset[a[2]].Value = string.Join(" ", a.Skip(3)); break;
                         case "ValheimEmptyHanded": Settings.ValheimEmptyHanded.Value = bool.Parse(a[2]); break;

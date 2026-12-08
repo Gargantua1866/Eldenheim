@@ -38,10 +38,11 @@ namespace Eldenheim
                 case "Prelate's Charge": radius = 2f; length = 2f; break;
                 case "Wolf's Assault": radius = 3f; break;
                 case "Thunderstorm": radius = 2.5f; break;
-                case "Storm Kick": radius = 2.5f; break;
+                case "Storm Kick": radius = KickRadius; break;
+                case "Surge of Faith": radius = SurgeRadius; break;
                 case "Zamor Ice Storm": radius = 3.5f; break;
                 case "Onyx Lords' Repulsion": radius = 6f; break;
-                case "I Command Thee, Kneel!": radius = 3f; break;
+                case "I Command Thee, Kneel!": radius = CommandRadius; break;
                 case "Night-and-Flame Stance": radius = 1f; length = 18f; break;
                 case "Moon-and-Fire Stance": radius = 3.5f; break;
                 case "Ice Lightning Sword": radius = 2f; break;
@@ -127,11 +128,11 @@ namespace Eldenheim
             : skill == "Ice Lightning Sword" ? Element.IceLightning : Element.None;
 
         /// <summary>The Comet Azur beam's and the lava pool's pulses, and the frost storm's.</summary>
-        private const int BeamPulses = 4, PoolPulses = 12, StormPulses = 3;
+        private const int BeamPulses = 4, PoolPulses = 18, StormPulses = 3;
         private const float BeamEvery = 0.25f, PoolEvery = 0.8f, StormEvery = 0.5f;
         /// <summary>Eruption's pool: each pulse this share of the blow (Valheim's own lava burns for far too much), this wide.</summary>
         private const float PoolShare = 0.138f, PoolRadius = 2f;
-        public const float PoolRadius33 = PoolRadius, PoolLast = 10f;
+        public const float PoolRadius33 = PoolRadius, PoolLast = 15f;
         /// <summary>The least fire a blow of Eruption's and a burn of its lava carry: enough to set alight (Valheim's burning ignores less).</summary>
         private const float EruptionFire = 8f, LavaFire = 3f;
 
@@ -209,7 +210,14 @@ namespace Eldenheim
                 case "Horn Calling":
                     // Onto the lock-on target (else ahead, the horns close by), as Thunderbolt's.
                     a = b = (skill == "Horn Calling" && AimAt == null ? GroundAt(t.position + t.forward * HornsAhead + Vector3.up) : ThunderboltAt(t)) + Vector3.up * 0.5f;
-                    one = true;
+                    one = skill == "Flower Dragonbolt";
+                    break;
+                case "Surge of Faith":
+                    // Its blast over the weapon reaches all round the player (its first bullet; the rest are the fire raining down: SkillFx's).
+                    if (System.Array.FindIndex(p.Act.Id.Def().Hits, h => h.Throw == 3) != index)
+                    {
+                        return true;
+                    }
                     break;
                 case "Thunderstorm":
                     // The storm round the player, crackling: lightning.
@@ -224,8 +232,8 @@ namespace Eldenheim
                         log.Add($"bullet: {skill} bolt");
                         return true;
                     }
-                    // The first part's gust: round the weapon.
-                    a = b = blade != null && blade.Valid ? (blade.A + blade.B) * 0.5f : a;
+                    // The first part's gust: round the weapon, as its ring is drawn.
+                    a = b = KickAt(t, blade) + Vector3.up * 0.9f;
                     break;
                 case "Ice Lightning Sword":
                     // As Lightning Slash's: a burst where the blade meets the ground, nearly white, frost and lightning.
@@ -258,9 +266,14 @@ namespace Eldenheim
                     _pending.Add((Time.time + 0.15f, t.position + t.forward * 3f + Vector3.up, 3.5f, strike, item, Element.Fire));
                     return true;
                 case "Moon-and-Fire Stance":
-                    // The pillars of fire round the player.
-                    _pending.Add((Time.time, t.position + Vector3.up, radius, strike, item, Element.Fire));
+                {
+                    // The whirl of fire round the player, then the pillars. (Its data has only the weapon's light blows: shares of its own.)
+                    bool pillars = p.Act.F >= PillarsUp;
+                    _pending.Add((Time.time, t.position + Vector3.up, pillars ? radius + 0.5f : radius,
+                                  new ActiveHit { Attack = strike.Attack, Mv = pillars ? PillarsBlow : WhirlBurn, GuardDamage = pillars ? 3f : 0.5f, Stop = 0f, Radius = strike.Radius }, item, Element.Fire));
+                    log.Add($"bullet: {skill} {(pillars ? "pillars" : "whirl")}, {radius:0.0} m");
                     return true;
+                }
                 case "Onyx Lords' Repulsion":
                     if (System.Array.FindIndex(p.Act.Id.Def().Hits, h => h.Throw == 3) != index)
                     {
@@ -289,6 +302,20 @@ namespace Eldenheim
         }
 
         private const float length33Beam = 18f;
+        /// <summary>Moon-and-Fire Stance's heavy: its pillars' frame, their blow, each of the whirl's five burns. ESTIMATED.</summary>
+        public const float PillarsUp = 58f;
+        private const float PillarsBlow = 1.4f, WhirlBurn = 0.3f;
+        /// <summary>Surge of Faith's blast round the player; I Command Thee, Kneel!'s quake. ESTIMATED.</summary>
+        public const float SurgeRadius = 3.5f, CommandRadius = 4f;
+        /// <summary>Storm Kick's gust: its frame and size, for the ring and the blow alike.</summary>
+        public const float KickRing = 24f, KickRadius = 2.5f;
+
+        /// <summary>Storm Kick's gust's middle: under the blade's, at the player's feet.</summary>
+        public static Vector3 KickAt(Transform body, Blade blade)
+        {
+            Vector3 middle = blade != null && blade.Valid ? (blade.A + blade.B) * 0.5f : body.position;
+            return new Vector3(middle.x, body.position.y, middle.z);
+        }
         /// <summary>Smithing Art's spears: this wide, standing this long, striking this often, each after the first this share. ESTIMATED.</summary>
         public const float SpearsRadius = 2.2f, SpearsLast = 2.4f, HornsRadius = 1.9f, HornsAhead = 2.4f;
         private const int SpearsPulses = 5, VortexPulses = 5;
@@ -389,8 +416,14 @@ namespace Eldenheim
                 }
                 // (Valheim's push dies off at 100 m/s each second: enough more to keep ahead of the run till the next.)
                 float mass = c.GetComponent<Rigidbody>()?.mass ?? 50f;
+                if (!charge)
+                {
+                    // (A skill's: no adrenaline for staggering with it.)
+                    LastSkillBlow = Time.time;
+                }
+                // (One already staggering isn't staggered again and again: each paid Valheim's adrenaline.)
                 var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = c.IsBoss() ? 0f : (speed + 100f * BashEvery * 0.5f) * (charge ? 1f : SolitaryBash) * mass / 2.5f,
-                                         m_staggerMultiplier = Mathf.Clamp(stagger, 1f, 99f), m_blockable = false, m_dodgeable = false, m_hitType = HitData.HitType.PlayerHit };
+                                         m_staggerMultiplier = c.IsStaggering() ? 0f : Mathf.Clamp(stagger, 1f, 99f), m_blockable = false, m_dodgeable = false, m_hitType = HitData.HitType.PlayerHit };
                 push.SetAttacker(vp);
                 c.Damage(push);
                 log.Add($"shoulder: {c.name} pushed at {speed:0.0} m/s, stagger {stagger:0.0} ({c.GetStaggerPercentage():P0})");
@@ -563,7 +596,15 @@ namespace Eldenheim
                     if (poisoned && first)
                     {
                         data.m_damage.Modify(PoisonBurst);
-                        SkillFx.Visual("vfx_blob_attack", target.GetCenterPoint());
+                        if (skill == "The Poison Flower Blooms Twice")
+                        {
+                            // Its second bloom, far the greater.
+                            SkillFx.Bloom(target.transform.position, 3.4f);
+                        }
+                        else
+                        {
+                            SkillFx.Visual("vfx_blob_attack", target.GetCenterPoint());
+                        }
                         Plugin.Trace($"skill: {skill} bursts {target.name}'s poison");
                     }
                     break;
@@ -637,9 +678,11 @@ namespace Eldenheim
                 _moonShot = Time.time;
                 // A wave of moonlight along the swing: flat, frosty.
                 // (From close in, stopping at the first it meets: one right in front isn't passed over.)
+                // (Locked on, at the target.)
                 Vector3 from = t.position + Vector3.up * 1.1f + t.forward * 0.3f;
-                Shot.Crescent(from, t.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f),
-                              SkillFx.MoonBlue, 26f, 8f, 1.6f, 0f, false, SkillFx.FrostTrail);
+                Shot.Cut(from, AimAt.HasValue ? (AimAt.Value - from).normalized : t.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f),
+                         26f, 8f, SkillFx.MoonlightCut, false, SkillFx.FrostTrail);
+                SoftFlash.Make(from + t.forward * 0.7f, new Vector2(3f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);
                 ErSounds.PlayEffect(vp, SkillFx.MoonWave, 0f, 2.5f);
                 log.Add($"moonlight: a wave off {p.Act.Id} at frame {p.Act.F:0}");
             }

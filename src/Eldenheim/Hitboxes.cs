@@ -13,6 +13,7 @@ namespace Eldenheim
         public static readonly Color Live = new Color(1f, 0.15f, 0.1f, 0.55f);
         public static readonly Color ErBlade = new Color(1f, 0.85f, 0.1f, 0.55f);
         public static readonly Color Iframes = new Color(0.3f, 0.8f, 1f, 0.3f);
+        public static readonly Color Armored = new Color(1f, 0.1f, 0.05f, 0.25f);
 
         private static readonly List<LineRenderer> Lines = new List<LineRenderer>();
         private static Material _material;

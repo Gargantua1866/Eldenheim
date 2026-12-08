@@ -305,18 +305,22 @@ namespace Eldenheim
 
         // --- On the weapon as posed: Flower Dragonbolt's red lightning, Poison Moth Flight's fumes ---------------
 
-        private bool _arcsOn, _fumesOn;
+        private bool _arcsOn, _spearOn, _pinkOn;
+        private JaggedBolt _spear;
+        private ParticleSystem _shards;
+        /// <summary>The bolt held to be thrown, this long.</summary>
+        private const float SpearLong = 3.5f;
+        public static readonly Color BoltRed = new Color(2.4f, 0.22f, 0.14f, 0.75f);
         private LineRenderer[] _arcs;
         private const int Arcs = 6, ArcPoints = 12;
         private readonly (float Along, Vector3 Off)[,] _arcPoints = new (float, Vector3)[Arcs, ArcPoints];
         private Material _arcMat;
         private Light _arcLight;
         private float _arcsNext;
-        private ParticleSystem _fumes;
 
         private void PoseOnBlade()
         {
-            bool arcs = _arcsOn && _held, fumes = _fumesOn && _held;
+            bool arcs = _arcsOn && _held;
             Vector3 a = _held ? _rightAttach.TransformPoint(_heldA) : Vector3.zero, b = _held ? _rightAttach.TransformPoint(_heldB) : Vector3.zero;
             if (!arcs && _arcs != null)
             {
@@ -370,23 +374,40 @@ namespace Eldenheim
                     }
                 }
             }
-            if (!fumes)
+            // Ancient Lightning Spear's bolt in the hand, along the weapon.
+            bool spear = _spearOn && _held;
+            if (!spear && _spear != null)
             {
-                LetGo(_fumes, 1.2f);
-                _fumes = null;
+                Object.Destroy(_spear.gameObject);
+                _spear = null;
+            }
+            if (spear)
+            {
+                _spear = _spear != null ? _spear : JaggedBolt.Make(null, SpearLong, BoltRed);
+                _spear.transform.SetPositionAndRotation(Vector3.Lerp(a, b, 0.3f), Quaternion.LookRotation(b - a));
+            }
+            // Dragonwound's shards of pink fire streaming down off the blade.
+            bool pink = _pinkOn && _held;
+            if (!pink)
+            {
+                LetGo(_shards, 1.2f);
+                _shards = null;
                 return;
             }
-            if (_fumes == null)
+            if (_shards == null)
             {
-                _fumes = Particles(null, "EldenheimMothFumes", new Color(0.55f, 1f, 0.12f, 0.85f), 0.26f, 0.7f, 0.3f);
-                ParticleSystem.ShapeModule shape = _fumes.shape;
+                _shards = Particles(null, "EldenheimPinkShards", new Color(1f, 0.3f, 0.48f, 0.95f), 0.11f, 0.75f, 0.7f);
+                ParticleSystem.ShapeModule shape = _shards.shape;
                 shape.shapeType = ParticleSystemShapeType.Box;
-                shape.scale = new Vector3(0.08f, 0.08f, (b - a).magnitude);
-                ParticleSystem.EmissionModule e = _fumes.emission;
-                e.rateOverTime = 240f;
-                Glimmer(_fumes.transform, new Color(0.5f, 1f, 0.25f), 4f, 2.5f);
+                shape.scale = new Vector3(0.12f, 0.12f, (b - a).magnitude);
+                ParticleSystem.MainModule main = _shards.main;
+                main.gravityModifier = 0.8f;
+                Streaks(_shards, 2.2f, 0.07f);
+                ParticleSystem.EmissionModule e = _shards.emission;
+                e.rateOverTime = 170f;
+                Glimmer(_shards.transform, new Color(1f, 0.35f, 0.5f), 5f, 2.5f);
             }
-            _fumes.transform.SetPositionAndRotation((a + b) * 0.5f, Quaternion.LookRotation(b - a));
+            _shards.transform.SetPositionAndRotation((a + b) * 0.5f, Quaternion.LookRotation(b - a));
         }
 
         /// <summary>Rosus's first cue: a ring of white and black ghost flame whirling out round the raised weapon.</summary>

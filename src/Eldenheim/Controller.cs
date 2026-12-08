@@ -1731,10 +1731,10 @@ namespace Eldenheim
                     bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f
                                  && skill != "Gravitas" && skill != "Waves of Darkness"
                                  && (Combat.SkillElement(skill) == Combat.Element.None && !Combat.Round33(skill) || skill == "Thunderstorm");
-                    if (skill == "Storm Kick" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 && p.Act.F >= 24f && p.Act.F <= 40f)
+                    if (skill == "Storm Kick" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 && p.Act.F >= Combat.KickRing && p.Act.F <= 40f)
                     {
                         hit = i;
-                        ring = 2.5f;
+                        ring = Combat.KickRadius;
                     }
                     if ((skill == "Spinning Slash" || blast) && p.Act.F >= hits[i].From - 4f && p.Act.F <= hits[i].To + (blast ? 8f : 0f))
                     {
@@ -1809,10 +1809,13 @@ namespace Eldenheim
                 // Storm Kick's round the weapon, not the player.
                 bool kick = p.Act.Id.Skill >= 0 && ErData.Skills[p.Act.Id.Skill].Name == "Storm Kick" && _rightBlade.Valid;
                 _wind.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+                _windDust.transform.localPosition = new Vector3(0f, 0.1f, 0f);
                 if (kick)
                 {
-                    Vector3 middle = (_rightBlade.A + _rightBlade.B) * 0.5f;
+                    // (Where Combat strikes.)
+                    Vector3 middle = Combat.KickAt(transform, _rightBlade);
                     _wind.transform.position = new Vector3(middle.x, _wind.transform.position.y, middle.z);
+                    _windDust.transform.position = new Vector3(middle.x, _windDust.transform.position.y, middle.z);
                 }
                 LeaveWind();
             }
@@ -2870,6 +2873,10 @@ namespace Eldenheim
             {
                 // Only the legs, in a jump: blows below the hips pass under.
                 Hitboxes.Capsule(transform.position + Vector3.up * 0.15f, _retarget.Hips.position, 0.25f, Hitboxes.Iframes);
+            }
+            if (Settings.HyperarmorDebug.Value && Active && Hyperarmor.On(Sim))
+            {
+                Hitboxes.Capsule(transform.position + Vector3.up * 0.65f, transform.position + Vector3.up * 1.25f, 0.65f, Hitboxes.Armored);
             }
             Hitboxes.End();
         }
@@ -4775,6 +4782,10 @@ namespace Eldenheim
             }
             StillHand(p, skillNow, dt);
             GripApart(p, skillNow, dt);
+            if (skillNow == "Divine Beast Frost Stomp")
+            {
+                _retarget.LimitThigh(_local, ThighMost, ThighTwist);
+            }
             for (int i = 0; i < _local.Length; i++)
             {
                 _pose.Set(i, _local[i]);
@@ -4825,6 +4836,12 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>
+        /// Divine Beast Frost Stomp throws its leg up past the shoulder: no further than this from its rest, nor twisted more than this about
+        /// itself at the hip (degrees; the clip's some 130 drew Valheim's skin there to a thread).
+        /// </summary>
+        private const float ThighMost = 95f, ThighTwist = 30f;
+
         private int[] _stillBones;
         private Quaternion[] _heldStill;
         private float _still, _drive;
@@ -4850,8 +4867,9 @@ namespace Eldenheim
             }
             if (_stillBones == null)
             {
-                _stillBones = new[] { "RightShoulder", "RightArm", "RightForeArm", "RightHand" }
-                    .Select(n => _retarget.Bones.FindIndex(b => b != null && b.name == n)).Where(i => i >= 0).ToArray();
+                // (The fingers too: the clips turn them round the weapon.)
+                _stillBones = Enumerable.Range(0, _retarget.Bones.Count).Where(i => _retarget.Bones[i] is Transform b
+                    && (b.name == "RightShoulder" || b.name == "RightArm" || b.name == "RightForeArm" || b.name.StartsWith("RightHand"))).ToArray();
             }
             if (on && _still <= 0f)
             {

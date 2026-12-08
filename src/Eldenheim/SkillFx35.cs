@@ -81,10 +81,10 @@ namespace Eldenheim
                 {
                     _spinTrail[i] = new GameObject("EldenheimSpinTrail").AddComponent<Ribbon>();
                     _spinTrail[i].Life = kind == Floating.Overhead ? 0.2f : 0.12f;
-                    _spinTrail[i].Alpha = kind == Floating.Overhead ? 0.22f : 0.35f;
+                    _spinTrail[i].Alpha = kind == Floating.Overhead ? 0.5f : 0.35f;
                     if (kind == Floating.Overhead)
                     {
-                        _spinTrail[i].Tint(new Color(2.4f, 1.7f, 0.6f, 1f));
+                        _spinTrail[i].Tint(new Color(2.2f, 1.85f, 1.1f, 1f));
                     }
                 }
                 _spinMotes = kind == Floating.Disc ? null : Motes(kind, _spinHalf);
@@ -189,7 +189,10 @@ namespace Eldenheim
             {
                 return;
             }
+            // (Its own scale kept: off a bone, whose armature is drawn at 100x, it became 100x itself and what was in the air a huge cloud.)
+            Vector3 scale = ps.transform.localScale;
             ps.transform.SetParent(null, true);
+            ps.transform.localScale = scale;
             ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             foreach (Light l in ps.GetComponentsInChildren<Light>())
             {
@@ -205,6 +208,7 @@ namespace Eldenheim
         private Material _bearMat;
         private Transform[] _bearArms;
         private ParticleSystem[] _bearWisps;
+        private ParticleSystem _bearSmoke;
         private readonly Ribbon[] _bearTrail = new Ribbon[2];
         private readonly Vector3[] _bearTip = new Vector3[2];
         private const int BearRings = 6, BearPoints = 28;
@@ -256,6 +260,8 @@ namespace Eldenheim
                     {
                         LetGo(w, 1f);
                     }
+                    LetGo(_bearSmoke, 1f);
+                    _bearSmoke = null;
                 }
                 return;
             }
@@ -354,8 +360,27 @@ namespace Eldenheim
                 if (_bearTrail[hand] == null)
                 {
                     _bearTrail[hand] = new GameObject("EldenheimBearTrail").AddComponent<Ribbon>();
-                    _bearTrail[hand].Life = 0.22f;
-                    _bearTrail[hand].Alpha = 0.3f;
+                    // A thick band of wind, smoke curling off it.
+                    _bearTrail[hand].Life = 0.32f;
+                    _bearTrail[hand].Alpha = 0.9f;
+                    _bearTrail[hand].Smooth = true;
+                    _bearTrail[hand].Wind = true;
+                    _bearTrail[hand].Tint(new Color(1.25f, 1.28f, 1.35f, 1f));
+                }
+                if (_bearSmoke == null)
+                {
+                    _bearSmoke = Particles(null, "EldenheimBearSmoke", new Color(0.95f, 0.96f, 1f, 0.4f), 0.5f, 0.55f, 0.8f);
+                    ParticleSystem.SizeOverLifetimeModule grow = _bearSmoke.sizeOverLifetime;
+                    grow.enabled = true;
+                    grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.4f, 1f, 1.3f));
+                    ParticleSystem.NoiseModule curl = _bearSmoke.noise;
+                    curl.enabled = true;
+                    curl.strength = 1.2f;
+                    curl.frequency = 1.5f;
+                }
+                for (int k = 0; k < 4; k++)
+                {
+                    _bearSmoke.Emit(new ParticleSystem.EmitParams { position = Vector3.Lerp(from[hand], tip[hand], Random.Range(0.4f, 1.1f)) + Random.insideUnitSphere * 0.08f }, 1);
                 }
                 _bearTrail[hand].Add(from[hand], tip[hand]);
             }
@@ -451,6 +476,7 @@ namespace Eldenheim
             if (from < SpearBolt && f >= SpearBolt)
             {
                 TintAll(SkyBolt(tip), RedLightning);
+                StarBurst(tip, 1.5f, new Color(2.6f, 0.45f, 0.3f));
             }
             int beat = (int)(f / SpearEvery);
             if (f < SpearStorm || f >= SpearThrown || beat == (int)(from / SpearEvery))
@@ -519,7 +545,7 @@ namespace Eldenheim
         /// The blade (not the hilt) of a weapon as glowing blue crystal, laid over its own mesh: deep blue and violet in its flats, its edges
         /// bright. Null for a weapon whose mesh can't be read (or a skinned pair's). a, b: the blade's ends (world).
         /// </summary>
-        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool ice, bool sword)
+        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool sword)
         {
             MeshFilter mf = item.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null && m.GetComponent<MeshRenderer>() != null && !m.name.StartsWith("Eldenheim"))
                 .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
@@ -631,7 +657,7 @@ namespace Eldenheim
             MeshRenderer r = go.AddComponent<MeshRenderer>();
             // (HDR through the material: vertex colours stop at 1.)
             // (Ice: the same, washed pale and thinner.)
-            r.sharedMaterial = ice ? _iced ? _iced : (_iced = Unlit(new Color(5f, 2.6f, 1.1f, 0.7f), false)) : _crystal ? _crystal : (_crystal = Unlit(new Color(1.5f, 1.9f, 2.4f, 1f), false));
+            r.sharedMaterial = _crystal ? _crystal : (_crystal = Unlit(new Color(1.5f, 1.9f, 2.4f, 1f), false));
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
         }
@@ -651,7 +677,6 @@ namespace Eldenheim
             return start;
         }
 
-        private static Material _iced;
         private const float BladeFrom = 0.16f;
 
         /// <summary>The part of a convex face where the measure isn't negative.</summary>

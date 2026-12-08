@@ -18,7 +18,7 @@ namespace Eldenheim
         /// <summary>(Skill, frame, sound, its recordings at least this long: the bear's shorter ones are grunts, seconds kept.)</summary>
         private static readonly (string Skill, float Frame, string Sound, float Least, float Keep)[] Voices =
         {
-            ("Hoarah Loux's Earthshaker", 4f, "sfx_goblinking_taunt", 0f, 3f),
+            ("Hoarah Loux's Earthshaker", 9f, "sfx_goblinking_taunt", 0f, 3f),
             ("War Cry", 8f, "sfx_bear_bite_attack", 1.8f, 3f), ("Barbaric Roar", 8f, "sfx_bear_bite_attack", 1.8f, 3f),
             ("Braggart's Roar", 34f, "sfx_unbjorn_claw_attack", 0f, 3.8f),
             ("Beast's Roar", 14f, "sfx_bear_claw_attack", 1.9f, 3f),
@@ -39,11 +39,28 @@ namespace Eldenheim
         /// <summary>Moonlight Greatsword's wave leaving the blade (Transient Moonlight's).</summary>
         public const int MoonWave = 450871;
 
-        /// <summary>Flare, O Serpent's explosion.</summary>
-        public static void FlareBurst(Vector3 at)
+        /// <summary>Flare, O Serpent's explosion (of: its size, drawn here alone, for a skill every client plays).</summary>
+        public static void FlareBurst(Vector3 at, float of = 1f)
         {
             // The Explosive Payload's.
-            Fx(at, "fx_siegebomb_explosion");
+            if (of == 1f)
+            {
+                Fx(at, "fx_siegebomb_explosion");
+            }
+            else if (Copy("fx_siegebomb_explosion", at, false, null) is GameObject small)
+            {
+                foreach (ParticleSystem ps in small.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    ParticleSystem.MainModule main = ps.main;
+                    main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                }
+                foreach (Light light in small.GetComponentsInChildren<Light>(true))
+                {
+                    light.range *= of;
+                    light.gameObject.AddComponent<Dying>().Set(0.5f);
+                }
+                small.transform.localScale *= of;
+            }
             Sound(at, 4f, "sfx_bombdynamite_explosion", "fx_fireball_staff_explosion");
         }
 
@@ -298,7 +315,9 @@ namespace Eldenheim
                 Object.Destroy(child.gameObject);
             }
             ParticleSystem ps = copy.GetComponent<ParticleSystem>();
+            GoldFeathers(ps.GetComponent<ParticleSystemRenderer>());
             ParticleSystem.MainModule main = ps.main;
+            main.startColor = new Color(1f, 0.78f, 0.35f, 1f);
             main.maxParticles = 400;
             main.scalingMode = ParticleSystemScalingMode.Shape;
             ParticleSystem.EmissionModule e = ps.emission;

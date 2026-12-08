@@ -17,8 +17,25 @@ namespace Eldenheim
         /// <summary>The moonlight's blue (Moonlight Greatsword's waves) and frost's pale trail; glintstone's cyan.</summary>
         public static readonly Color MoonBlue = new Color(0.9f, 1.8f, 3.2f, 1f), FrostTrail = new Color(1.6f, 2.2f, 2.8f, 1f),
                                      Glintstone = new Color(0.35f, 1.6f, 3.2f, 1f), Pink = new Color(2.8f, 0.6f, 1.2f, 0.95f),
-                                     RedGlow = new Color(2.8f, 0.25f, 0.15f, 0.95f), Gold = new Color(2.8f, 2f, 0.6f, 0.3f),
+                                     RedGlow = new Color(2.8f, 0.25f, 0.15f, 0.95f),
                                      RedLightning = new Color(1f, 0.12f, 0.08f, 1f), PaleLightning = new Color(0.85f, 0.94f, 1f, 1f);
+
+        /// <summary>The flying slashes, each after its GIF.</summary>
+        private static readonly Slash
+            // A tall curtain of wind, its streaks upright with it.
+            VacuumCut = new Slash { Size = 2.3f, Deep = 1.5f, Spread = 0.3f, Roll = 90f, Edge = new Color(1.9f, 1.95f, 2.1f, 0.9f), EdgeWidth = 0.07f, Sheet = new Color(1.2f, 1.22f, 1.3f, 0.6f) },
+            // A jagged blade of light, narrow, low.
+            SolitaryCut = new Slash { Size = 2f, Deep = 0.7f, Spread = 0.3f, Roll = 90f, Edge = new Color(2.4f, 2.5f, 2.7f, 1f), EdgeWidth = 0.13f, Sheet = new Color(1.5f, 1.55f, 1.7f, 0.75f), Feather = true, Jagged = 0.22f },
+            // A thin line of light, very wide; upright, a thin edge with a blue mist behind it.
+            TransientLight = new Slash { Size = 4.4f, Deep = 0.7f, Spread = 0.2f, Roll = 0f, Edge = new Color(1.1f, 2.1f, 3.4f, 1f), EdgeWidth = 0.06f, Sheet = new Color(0.5f, 1f, 1.9f, 0.4f), Feather = true },
+            TransientHeavy = new Slash { Size = 2.5f, Deep = 1.5f, Spread = 0.3f, Roll = 90f, Edge = new Color(1.1f, 2.1f, 3.4f, 1f), EdgeWidth = 0.07f, Sheet = new Color(0.45f, 0.9f, 1.7f, 0.5f) },
+            // Bright arcs, feathered back.
+            MoonfireCut = new Slash { Size = 2.2f, Deep = 1.2f, Spread = 0.25f, Edge = new Color(1.5f, 2.3f, 3.4f, 1f), EdgeWidth = 0.1f, Sheet = new Color(0.8f, 1.4f, 2.3f, 0.65f), Feather = true },
+            DragonCut = new Slash { Size = 2.1f, Deep = 1f, Spread = 0.28f, Roll = 90f, Edge = new Color(2.9f, 0.8f, 1.2f, 1f), EdgeWidth = 0.07f, Sheet = new Color(1.9f, 0.4f, 0.7f, 0.55f), Feather = true },
+            ClawCut = new Slash { Size = 1.9f, Deep = 0.45f, Spread = 0.3f, Roll = 90f, Edge = new Color(1.9f, 1.9f, 1.95f, 0.9f), EdgeWidth = 0.08f, Sheet = new Color(1.3f, 1.28f, 1.22f, 0.6f) };
+
+        /// <summary>Moonlight Greatsword's wave: a wide, pale sheet, see-through.</summary>
+        public static readonly Slash MoonlightCut = new Slash { Size = 2.2f, Deep = 1.6f, Spread = 0.3f, Edge = new Color(1.3f, 2f, 3f, 0.9f), EdgeWidth = 0.05f, Sheet = new Color(0.7f, 1.2f, 1.9f, 0.55f) };
 
         /// <summary>A round-33 skill's swing trail colour (HDR), null for its element's or the weapon's.</summary>
         public static Color? Tint33(string skill)
@@ -34,6 +51,7 @@ namespace Eldenheim
                 case "Moon-and-Fire Stance":
                 case "Moonlight Greatsword": return MoonBlue;
                 case "Dragonwound Slash": return Pink;
+                case "Devonia's Vortex": return new Color(2.6f, 2.1f, 1f, 1f);
                 case "Eochaid's Dancing Blade": return RedGlow;
                 case "Troll's Roar": return new Color(2.2f, 2.15f, 2f, 1f);
                 case "Aspects of the Crucible: Wings": return new Color(2.4f, 1.8f, 0.7f, 1f);
@@ -60,6 +78,8 @@ namespace Eldenheim
             AttackKind part = SimPlayer.AsFirst(kind);
             switch (skill)
             {
+                // (As the bolt strikes the raised blade; Combat's own coat carries on from the ground's strike.)
+                case "Lightning Slash": return kind == AttackKind.Skill1 && f >= RaiseBolt ? Combat.Element.Lightning : Combat.Element.None;
                 case "Storm Kick": return part != AttackKind.Skill1 ? Combat.Element.Lightning : Combat.Element.None;
                 case "The Queen's Black Flame": return Combat.Element.BlackFire;
                 case "Prelate's Charge": return Combat.Element.Fire;
@@ -88,6 +108,8 @@ namespace Eldenheim
 
         /// <summary>Eruption's weapon is in the ground by its first blow's end, and comes up out of it with its second.</summary>
         private const float EruptionLands = 37f, EruptionUp = 64f;
+        /// <summary>Its explosion there, of Flare's size.</summary>
+        private const float EruptionBurst = 0.45f;
 
         /// <summary>Smithing Art's spears come up as the weapon is pulled out of the ground; Horn Calling's horns as it is pushed in the second time.</summary>
         public const float SpearsUp = 60f, HornsUp = 51f;
@@ -101,8 +123,8 @@ namespace Eldenheim
             switch (skill)
             {
                 case "Moon-and-Fire Stance" when id.Kind == AttackKind.SkillHeavy:
-                    // A tornado of red and orange flame round the player as it spins.
-                    Tornado.Fire(Combat.GroundAt(_body.position + Vector3.up), _body, 2.93f, 2f);
+                    // Red and orange flame whirling round the player as it spins.
+                    Tornado.Fire(Combat.GroundAt(_body.position + Vector3.up), _body, 3.2f, 1.9f);
                     break;
                 case "Rosus's Summons":
                     StartSkeletons();
@@ -118,7 +140,7 @@ namespace Eldenheim
             bool bullet = h.Throw == 3;
             AttackKind part = SimPlayer.AsFirst(p.Act.Id.Kind);
             Vector3 chest = _body.position + Vector3.up * 1.2f;
-            Vector3 dir = Aimed(aim);
+            Vector3 dir = AimFrom(chest, aim);
             Vector3 tip = Tip(right) + Vector3.up * RingLift;
             System.Func<Collider, Vector3, bool> strike = shoot?.Invoke(h, 1f);
             bool first = System.Array.FindIndex(hits, o => o.Throw == 3) == i;
@@ -126,7 +148,7 @@ namespace Eldenheim
             {
                 case "Beast's Roar" when bullet:
                     RoarWave(chest + _body.forward * 0.5f, 1.1f);
-                    Shot.Wind(chest + _body.forward * 1f - Vector3.up * 0.2f, dir, strike, 30f, 22f, 1.74f, pierce: true);
+                    Shot.Howl(chest + _body.forward * 1f - Vector3.up * 0.2f, dir, strike, 30f, 22f, 1.4f);
                     break;
                 case "Troll's Roar" when bullet:
                     RoarWave(chest, 4f);
@@ -146,27 +168,32 @@ namespace Eldenheim
                     break;
                 case "The Poison Flower Blooms Twice" when bullet:
                     // Round the feet as they land.
-                    Fx(Combat.GroundAt(_body.position + Vector3.up), "vfx_blob_attack", "sfx_blob_attack");
-                    RimSphere.Make(_body.position + Vector3.up * 0.3f, 2.2f, new Color(0.6f, 2f, 0.3f, 0.8f));
+                    Bloom(_body.position, 2.2f);
+                    Sound(_body.position, 2f, "sfx_blob_attack");
                     break;
                 case "Carian Sovereignty" when bullet:
                     MagicWave();
                     break;
                 case "Dragonwound Slash" when bullet:
-                    Shot.Crescent(chest, dir, strike, Pink, 30f, 14f, 2f, 90f, true, Pink);
+                    Shot.Cut(chest, dir, strike, 30f, 14f, DragonCut, true, Pink);
+                    PinkTrail(_body.position + Vector3.up, dir, 13f);
                     break;
                 case "Moon-and-Fire Stance" when part != AttackKind.SkillHeavy && h.Throw == 0:
                     // Glintstone waves off each swing, short, stopping at the first they strike: the first two rolled to the left, the next
                     // two flat, the last upright.
-                    Shot.Crescent(chest - Vector3.up * 0.1f, dir, strike, MoonBlue, 26f, 8f, 1.8f, part == AttackKind.SkillLight ? 30f : part == AttackKind.Skill2 ? 0f : 90f, false, Glintstone);
+                {
+                    Slash wave = MoonfireCut;
+                    wave.Roll = part == AttackKind.SkillLight ? 30f : part == AttackKind.Skill2 ? 0f : 90f;
+                    Shot.Cut(chest - Vector3.up * 0.1f, dir, strike, 26f, 8f, wave, false, Glintstone);
+                    SoftFlash.Make(chest + _body.forward * 0.8f, new Vector2(3.2f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);
                     break;
-                case "Moon-and-Fire Stance" when part == AttackKind.SkillHeavy && bullet:
+                }
+                case "Moon-and-Fire Stance" when part == AttackKind.SkillHeavy && bullet && h.From >= Combat.PillarsUp:
                     FirePillars(_body.position, 3f, 7);
                     break;
                 case "Devonia's Vortex" when bullet:
                 {
-                    Vector3 at = Combat.GroundAt(_body.position + _body.forward * 1.5f + Vector3.up) + Vector3.up * RingLift;
-                    Quake(at, part == AttackKind.Skill1 ? 4.5f : 3.5f, Gold);
+                    GoldBurst(_body.position + _body.forward * 1.5f, part == AttackKind.Skill1 ? 4.5f : 3.5f);
                     break;
                 }
                 case "White Light Charge" when bullet:
@@ -192,7 +219,8 @@ namespace Eldenheim
                                              : _body.position + _body.forward * Combat.ThunderboltAhead + Vector3.up), part == AttackKind.Skill1 ? 5 : 3);
                     break;
                 case "Solitary Moon Slash" when bullet:
-                    Shot.Crescent(chest, dir, strike, new Color(2.6f, 2.7f, 2.9f, 1f), 32f, 9f, 1.8f, 90f, true, null);
+                    Shot.Cut(chest - Vector3.up * 0.2f, dir, strike, 32f, 9f, SolitaryCut, true, null);
+                    StarBurst(right != null && right.Valid ? Vector3.Lerp(right.A, right.B, 0.6f) : chest + _body.forward, 1.3f, new Color(1.7f, 1.75f, 1.9f));
                     break;
                 case "Glintstone Dart" when bullet:
                 {
@@ -220,20 +248,32 @@ namespace Eldenheim
                     break;
                 case "Surge of Faith" when bullet:
                 {
-                    // Out of the top of the weapon: a burst of flame, and fireballs and burning rocks thrown up that come down all round.
+                    // Out of the top of the weapon: a great blast (Combat strikes all round the player with it), then fire thrown up that rains down.
                     Vector3 from = right != null && right.Valid ? (right.B.y > right.A.y ? right.B : right.A) : chest + Vector3.up;
-                    if (first || hits[i - 1].From < h.From)
+                    if (first)
                     {
-                        FlameBurst(from, Vector3.up, 0.3f);
+                        SurgeBlast(from);
+                        break;
+                    }
+                    if (hits[i - 1].From < h.From)
+                    {
+                        FlameBurst(from, Vector3.up, 0.15f);
                         Sound(from, 1.5f, "sfx_firestaff_launch");
                     }
-                    // (Two for each of Elden Ring's, its blow shared between them.)
+                    // (Two for each of Elden Ring's, its blow shared between them: one onto an enemy near, one anywhere round.)
                     var half = new Hit { From = h.From, To = h.To, Mv = h.Mv * 0.5f, GuardDamage = h.GuardDamage * 0.5f, Stop = h.Stop, Radius = h.Radius, Throw = h.Throw };
                     for (int k = 0; k < 2; k++)
                     {
-                        Vector3 way = Quaternion.AngleAxis(Random.Range(0f, 360f), Vector3.up) * Vector3.forward * Random.Range(1.2f, 3.6f);
+                        Vector3 down = _body.position + Quaternion.AngleAxis(Random.Range(0f, 360f), Vector3.up) * Vector3.forward * Random.Range(1.2f, Combat.SurgeRadius);
+                        if (k == 0 && Near(6f) is Character near)
+                        {
+                            down = near.transform.position;
+                        }
+                        // So as to come down there this long after.
+                        float fall = Random.Range(0.9f, 1.25f);
+                        Vector3 way = (down - from) / fall + Vector3.up * (4.9f * fall);
                         bool rock = Random.value < 0.4f;
-                        Shot.Lobbed(rock ? "projectile_lavaRock" : "staff_fireball_projectile", from, way + Vector3.up * Random.Range(5f, 8f), rock ? 0.35f : 0.7f, shoot?.Invoke(half, 1f));
+                        Shot.Lobbed(rock ? "projectile_lavaRock" : "staff_fireball_projectile", from, way, rock ? 0.35f : 0.7f, shoot?.Invoke(half, 1f));
                     }
                     break;
                 }
@@ -271,7 +311,8 @@ namespace Eldenheim
                 {
                     // Light: a wide, flat arc; heavy: an upright one, further.
                     bool heavy = part == AttackKind.SkillHeavy;
-                    Shot.Crescent(chest - Vector3.up * 0.15f, dir, strike, MoonBlue, 30f, heavy ? 13f : 7f, heavy ? 2.2f : 4f, heavy ? 90f : 0f, true, Glintstone);
+                    Shot.Cut(chest - Vector3.up * 0.15f, dir, strike, 30f, heavy ? 13f : 7f, heavy ? TransientHeavy : TransientLight, true, Glintstone);
+                    SoftFlash.Make(chest + _body.forward * 0.8f, new Vector2(heavy ? 2.5f : 4.5f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);
                     break;
                 }
                 case "Zamor Ice Storm" when bullet:
@@ -283,16 +324,24 @@ namespace Eldenheim
                 {
                     Vector3 from = chest + _body.forward * 0.8f + Vector3.up * 0.2f;
                     Shot.Bolt(from, AimFrom(from, aim), part == AttackKind.Skill1 ? 30f : 20f, strike, part == AttackKind.Skill1 ? 2.2f : 1.5f);
+                    StarBurst(from, part == AttackKind.Skill1 ? 1.4f : 1f, new Color(2.6f, 0.5f, 0.35f));
                     break;
                 }
                 case "Regal Beastclaw" when bullet:
-                    // Five claws in a fan, low along the ground, tearing it up.
-                    for (int k = -2; k <= 2; k++)
+                    // Claw marks in a wide fan, tall and curved, tearing the ground up. (Five strike; those between are only drawn.)
+                    for (int k = -5; k <= 5; k++)
                     {
-                        Vector3 way = Quaternion.AngleAxis(k * 12f, Vector3.up) * Vector3.ProjectOnPlane(dir, Vector3.up).normalized;
-                        Shot claw = Shot.Crescent(Combat.GroundAt(_body.position + way * 0.8f + Vector3.up) + Vector3.up * 0.5f, way, shoot?.Invoke(h, 1f),
-                                                  new Color(2.4f, 1.9f, 1.4f, 1f), 18f, 10f, 1.2f, 90f, true, new Color(0.6f, 0.5f, 0.4f, 1f));
-                        claw.TearsGround();
+                        Vector3 way = Quaternion.AngleAxis(k * 6f, Vector3.up) * Vector3.ProjectOnPlane(dir, Vector3.up).normalized;
+                        bool strikes = k % 2 == 0;
+                        Slash mark = ClawCut;
+                        mark.Size *= Random.Range(0.85f, 1.15f) * (strikes ? 1f : 0.75f);
+                        mark.Roll = 90f + k * 3f;
+                        Shot claw = Shot.Cut(Combat.GroundAt(_body.position + way * (0.8f + (strikes ? 0f : 0.4f)) + Vector3.up) + Vector3.up * 0.8f, way, strikes ? shoot?.Invoke(h, 1f) : null,
+                                             18f, 10f, mark, true, null);
+                        if (strikes)
+                        {
+                            claw.TearsGround();
+                        }
                     }
                     break;
                 case "Onyx Lords' Repulsion" when bullet && first:
@@ -300,7 +349,7 @@ namespace Eldenheim
                     RimSphere.Make(tip, 3f, new Color(1.3f, 0.45f, 2.1f, 0.8f));
                     break;
                 case "I Command Thee, Kneel!" when bullet:
-                    Crumble(tip, 3f, part == AttackKind.Skill2);
+                    Crumble(tip, Combat.CommandRadius, part == AttackKind.Skill2);
                     break;
                 case "Night-and-Flame Stance":
                     if (part == AttackKind.SkillLight)
@@ -352,7 +401,6 @@ namespace Eldenheim
             // (The blade is last frame's here: kept against the hand, for the looks placed after the pose.)
             _held = right != null && right.Valid && _rightAttach != null;
             _arcsOn = full && skill == "Flower Dragonbolt" && Coat33(skill, p.Act.Id.Kind, f) == Combat.Element.RedLightning;
-            _fumesOn = full && skill == "Poison Moth Flight" && f >= MothFrom;
             if (_held)
             {
                 // (Its ends are last frame's, the hand already this one's: measured against each other they came out beside the blade.)
@@ -375,13 +423,16 @@ namespace Eldenheim
             {
                 LightningSpear(part, from, f);
             }
+            Hit thrown = full && skill == "Ancient Lightning Spear" ? p.Act.Id.Def().Hits.FirstOrDefault(h => h.Throw == 3) : null;
+            _spearOn = thrown != null && f >= (part == AttackKind.Skill1 ? SpearStorm : 2f) && f < thrown.From;
+            _pinkOn = full && skill == "Dragonwound Slash" && Coat33(skill, p.Act.Id.Kind, f) == Combat.Element.PinkFire;
             _needleOn = full && skill == "The Poison Flower Blooms Twice" && f >= NeedleFrom && f < NeedleTo;
             _kromOf = full && skill == "Carian Sovereignty" ? p : null;
             _kromF = f;
             if (full && skill == "Eruption" && from < EruptionLands && f >= EruptionLands && right != null && right.Valid)
             {
-                // The weapon into the ground: a small burst of fire.
-                Explosion(Combat.GroundAt(right.B + Vector3.up) + Vector3.up * 0.2f, 1.1f, new Color(2.8f, 0.9f, 0.2f, 1f), new Color(0.12f, 0.1f, 0.09f, 0.5f));
+                // The weapon into the ground: Flare, O Serpent's explosion, smaller.
+                FlareBurst(Combat.GroundAt(right.B + Vector3.up), EruptionBurst);
             }
             PrelateTrail(full && skill == "Prelate's Charge" && part != AttackKind.Skill1);
             Skeletons(p, full && skill == "Rosus's Summons", f, from, right, shoot);
@@ -413,27 +464,6 @@ namespace Eldenheim
         }
 
         // --- The roars --------------------------------------------------------------------------
-
-        /// <summary>
-        /// A roar's wave: the Fader's roar's own distortion ring, a pale sphere swelling out, a ring of dust racing over the
-        /// ground and dust thrown up off it.
-        /// </summary>
-        public static void RoarWave(Vector3 at, float radius)
-        {
-            RimSphere.Make(at, radius, new Color(1.5f, 1.45f, 1.35f, 0.6f));
-            Vector3 ground = Combat.GroundAt(at) + Vector3.up * 0.05f;
-            GroundRing.Make(ground, radius * 1.1f, new Color(0.9f, 0.85f, 0.75f, 0.3f), 0f, 0.6f, false, motes: true);
-            Dust(ground, radius, 50);
-        }
-
-        /// <summary>A slam's quake: a ring racing out, a low sphere, dust and rock thrown up round it.</summary>
-        public static void Quake(Vector3 at, float radius, Color color)
-        {
-            GroundRing.Make(at, radius, new Color(color.r, color.g, color.b, 0.35f), 0f, 0.7f, false, motes: true);
-            RimSphere.Make(at, radius * 0.6f, new Color(color.r, color.g, color.b, 0.9f));
-            Dust(Combat.GroundAt(at) + Vector3.up * 0.05f, radius, 80);
-            Sound(at, 3f, "sfx_seeker_brute_groundslam_impact", "sfx_sledge_iron_hit");
-        }
 
         private static void Dust(Vector3 at, float radius, int count)
         {
@@ -575,8 +605,8 @@ namespace Eldenheim
                     return;
                 }
                 ParticleSystem.MainModule main = fire.main;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(8f, 11f);
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.5f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(9f, 13f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.55f);
                 ParticleSystem.ShapeModule shape = fire.shape;
                 shape.angle = 4f;
                 shape.radius = 0.35f;
@@ -594,7 +624,7 @@ namespace Eldenheim
                     light.intensity = 2.5f;
                 }
                 fire.Play(true);
-                Flare.Make(fire, light, 3.6f, 4.4f);
+                Flare.Make(fire, light, 0.9f, 1.7f);
             }
         }
 
@@ -1074,6 +1104,7 @@ namespace Eldenheim
             {
                 smr.updateWhenOffscreen = true;
                 smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                smr.sharedMaterial = GoldWings(smr.sharedMaterial);
             }
             // Head to the player's up, its back to the player's back: on the player's upper back, following the torso.
             root.localScale = Vector3.one * (span > 1e-3f ? WingSpan / span : 1f);
@@ -1122,9 +1153,7 @@ namespace Eldenheim
             }
             if (_wings == null && _shed != null)
             {
-                _shed.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-                _shed.transform.SetParent(null, true);
-                Object.Destroy(_shed.gameObject, 3f);
+                LetGo(_shed, 3f);
                 _shed = null;
             }
             if (_wings == null || _wingL == null || _wingR == null)
@@ -1354,7 +1383,7 @@ namespace Eldenheim
                     weapon.transform.localRotation = held.transform.localRotation;
                     weapon.transform.localScale = held.transform.localScale * ratio;
                 }
-                Material mat = Unlit(new Color(1.05f, 1.1f, 1.2f, 0f), false);
+                Material mat = Ghostly();
                 foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
                 {
                     r.sharedMaterials = Enumerable.Repeat(mat, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
@@ -1374,18 +1403,18 @@ namespace Eldenheim
                 copy.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-way));
                 // Out of white ghost fire, and burning with it.
                 GhostFlare(at, 0.8f);
-                ParticleSystem fire = WhiteFire(at + Vector3.up, new Vector3(0.45f, 1.5f, 0.45f), 80f, 1f);
+                ParticleSystem fire = WhiteFire(at + Vector3.up, new Vector3(0.45f, 1.5f, 0.45f), 35f, 0.8f);
                 Ribbon trail = new GameObject("EldenheimSkeletonTrail").AddComponent<Ribbon>();
                 trail.Life = 0.4f;
                 trail.Smooth = true;
-                trail.Alpha = 1f;
-                trail.Tint(new Color(2.2f, 2.2f, 2.3f, 1f));
+                trail.Alpha = 0.14f;
+                trail.Tint(new Color(1.3f, 1.35f, 1.45f, 1f));
                 _skeletons.Add((copy, bones, theirs.FirstOrDefault(t => t != null && t.name == "Hips"), mat, hand, trail, fire));
             }
             // (The player's own: the swing is under way well before its blow's window, where the weapon's trail starts.)
             _summonTrail = new GameObject("EldenheimSummonTrail").AddComponent<Ribbon>();
             _summonTrail.Life = 0.3f;
-            _summonTrail.Alpha = 0.4f;
+            _summonTrail.Alpha = 0.1f;
             _summonTrail.Smooth = true;
             _skeletonsAt = Time.time;
             _swingFrom = float.MaxValue;
@@ -1427,7 +1456,7 @@ namespace Eldenheim
             float alpha = Mathf.Clamp01((Time.time - _skeletonsAt) / 0.3f) * Mathf.Clamp01((def.Total - 6f - f) / 10f);
             foreach (var s in _skeletons)
             {
-                s.Mat.color = new Color(1.05f, 1.1f, 1.2f, 0.35f * alpha);
+                s.Mat.color = GhostColour(alpha);
             }
             if (from < SkeletonCue && f >= SkeletonCue && right != null && right.Valid)
             {
@@ -1851,60 +1880,58 @@ namespace Eldenheim
         private Vector3 _ribbonAxis = Vector3.up;
 
         /// <summary>
-        /// A crescent as Vacuum Slice's, in a colour, this fast, far and big, rolled (90: upright, 0: flat; 180 flat, flipped),
-        /// through what it meets or not, its sparkling trail in a colour (null: white, faint).
+        /// A flying slash (TornSheet's look), this fast and far, through what it meets or not, motes left along its way (null: a few pale ones).
+        /// Struck as tall (or, flat, as wide) as it is drawn and little more across.
         /// </summary>
-        public static Shot Crescent(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike, Color colour, float speed, float range,
-                                    float size, float roll, bool pierce, Color? sparkle)
+        public static Shot Cut(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike, float speed, float range, Slash look, bool pierce, Color? sparkle)
         {
-            bool upright = Mathf.Abs(Mathf.DeltaAngle(roll, 90f)) < 45f || Mathf.Abs(Mathf.DeltaAngle(roll, -90f)) < 45f;
-            Shot s = Make("EldenheimCrescentShot", at, dir, speed, range, upright ? 0.45f : size * 0.55f, strike);
+            bool upright = Mathf.Abs(Mathf.DeltaAngle(look.Roll, 90f)) < 45f;
+            Shot s = Make("EldenheimSlashShot", at, dir, speed, range, upright ? 0.45f : look.Size * 0.5f, strike);
             s._pierce = pierce;
-            s._tall = upright ? size * 0.55f : 0.45f;
+            s._tall = upright ? look.Size * 0.5f : 0.45f;
+            TornSheet.Make(s.transform, look, range / speed);
             var turn = new GameObject("Roll").transform;
             turn.SetParent(s.transform, false);
-            turn.localRotation = Quaternion.Euler(0f, 0f, roll);
-            turn.localScale = Vector3.one * size;
-            var blade = new GameObject("Crescent");
-            blade.transform.SetParent(turn, false);
-            blade.AddComponent<MeshFilter>().sharedMesh = CrescentMesh();
-            MeshRenderer r = blade.AddComponent<MeshRenderer>();
-            r.sharedMaterial = SkillFx.Unlit(colour, false);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            s._ribbon = new GameObject("EldenheimCrescentTrail").AddComponent<Ribbon>();
-            s._ribbon.Even = true;
-            s._ribbon.Life = 0.22f;
-            s._ribbon.Alpha = sparkle.HasValue ? 0.18f : 0.15f;
-            if (sparkle.HasValue)
-            {
-                // (Its colour at no more than 1: in HDR the faint trail drew as a solid sheet.)
-                Color c = sparkle.Value;
-                s._ribbon.Tint(new Color(c.r, c.g, c.b) / Mathf.Max(1f, Mathf.Max(c.r, c.g, c.b)));
-            }
-            // (A flat one's across its middle only: as wide as the crescent, it trailed a sheet.)
-            s._ribbonHalf = upright ? size * 0.5f : size * 0.12f;
-            s._ribbonAxis = upright ? Vector3.up : Vector3.Cross(Vector3.up, dir).normalized;
-            Color mote = sparkle ?? new Color(1f, 1f, 1f, 0.8f);
-            s._wake = SkillFx.Particles(turn, "Wake", new Color(mote.r, mote.g, mote.b, 0.9f), 0.06f, sparkle.HasValue ? 0.6f : 0.3f, 0.1f);
+            turn.localRotation = Quaternion.Euler(0f, 0f, look.Roll);
+            Color mote = sparkle ?? Color.white;
+            float most = Mathf.Max(1f, mote.r, mote.g, mote.b);
+            s._wake = SkillFx.Particles(turn, "Wake", new Color(mote.r / most, mote.g / most, mote.b / most, 0.9f), 0.06f, sparkle.HasValue ? 0.7f : 0.35f, 0.3f);
             ParticleSystem.ShapeModule shape = s._wake.shape;
             shape.shapeType = ParticleSystemShapeType.SingleSidedEdge;
-            shape.radius = 0.5f;
+            shape.radius = look.Size * 0.45f;
             ParticleSystem.EmissionModule emission = s._wake.emission;
-            emission.rateOverDistance = sparkle.HasValue ? 40f : 18f;
+            emission.rateOverDistance = sparkle.HasValue ? 22f : 8f;
             Light glow = new GameObject("Light").AddComponent<Light>();
             glow.transform.SetParent(s.transform, false);
             glow.type = LightType.Point;
-            glow.color = new Color(colour.r, colour.g, colour.b) / Mathf.Max(colour.r, colour.g, colour.b);
-            glow.range = 3f;
-            glow.intensity = 1.5f;
+            glow.color = new Color(look.Edge.r, look.Edge.g, look.Edge.b) / Mathf.Max(look.Edge.r, look.Edge.g, look.Edge.b);
+            glow.range = sparkle.HasValue ? 6f : 3.5f;
+            glow.intensity = sparkle.HasValue ? 2.5f : 1.2f;
             return s;
+        }
+
+        /// <summary>Beast's Roar: rings of wind strokes whirling about its way, through what they meet, this wide (half).</summary>
+        public static void Howl(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike, float speed, float range, float radius)
+        {
+            Shot s = Make("EldenheimHowlShot", at, dir, speed, range, radius, strike);
+            for (int k = 0; k < 3; k++)
+            {
+                WindShell.Ring(s.transform, Vector3.back * (k * 0.5f), radius * (1f - 0.2f * k), new Color(1.2f, 1.22f, 1.3f, 0.85f - 0.2f * k), 12, range / speed + 0.1f, 1100f - k * 250f);
+            }
+            s._wake = SkillFx.Particles(s.transform, "Wake", new Color(0.95f, 0.96f, 1f, 0.2f), 0.5f, 0.35f, 0.5f);
+            ParticleSystem.ShapeModule shape = s._wake.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = radius * 0.8f;
+            shape.radiusThickness = 0.2f;
+            ParticleSystem.EmissionModule e = s._wake.emission;
+            e.rateOverDistance = 5f;
         }
 
         /// <summary>Regal Beastclaw's claws: tearing the ground up as they go (dust, and bits of rock thrown up).</summary>
         public void TearsGround()
         {
             ParticleSystem dust = SkillFx.Particles(transform, "Dust", new Color(0.42f, 0.36f, 0.28f, 0.5f), 0.5f, 1f, 0.6f);
-            dust.transform.localPosition = Vector3.down * 0.45f;
+            dust.transform.localPosition = Vector3.down * 0.75f;
             ParticleSystem.EmissionModule de = dust.emission;
             de.rateOverDistance = 22f;
             ParticleSystem.MainModule dm = dust.main;
@@ -1913,7 +1940,7 @@ namespace Eldenheim
             {
                 // Pebbles (Valheim's stones, small) and clods of earth thrown up off the furrow, tumbling down.
                 ParticleSystem rocks = SkillFx.Particles(transform, stones ? "Pebbles" : "Clods", stones ? Color.white : new Color(0.16f, 0.12f, 0.08f, 1f), 0.1f, 1.2f, 5.5f);
-                rocks.transform.localPosition = Vector3.down * 0.45f;
+                rocks.transform.localPosition = Vector3.down * 0.75f;
                 rocks.transform.localRotation = Quaternion.LookRotation(Vector3.up);
                 ParticleSystem.ShapeModule rs = rocks.shape;
                 rs.shapeType = ParticleSystemShapeType.Cone;
@@ -2001,19 +2028,12 @@ namespace Eldenheim
             return s;
         }
 
-        /// <summary>Ancient Lightning Spear: a spear of lightning (a bright red shaft, crackling sparks) flying fast and straight.</summary>
+        /// <summary>Ancient Lightning Spear: a great jagged bolt of red lightning, crackling, flying fast and straight.</summary>
         public static void Bolt(Vector3 at, Vector3 dir, float range, System.Func<Collider, Vector3, bool> strike, float size)
         {
             Shot s = Make("EldenheimLightningSpearShot", at, dir, 45f, range, 0.4f + 0.2f * size, strike);
             Color red = Combat.ElementColour(Combat.Element.RedLightning);
-            GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            Object.Destroy(shaft.GetComponent<Collider>());
-            shaft.transform.SetParent(s.transform, false);
-            shaft.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            shaft.transform.localScale = new Vector3(0.12f * size, 0.9f * size, 0.12f * size);
-            MeshRenderer r = shaft.GetComponent<MeshRenderer>();
-            r.sharedMaterial = SkillFx.Unlit(new Color(3.4f, 0.9f, 0.7f, 1f), false);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            JaggedBolt.Make(s.transform, 1.5f * size, SkillFx.BoltRed);
             s._wake = SkillFx.Particles(s.transform, "Sparks", red, 0.07f * size, 0.45f, 2.5f);
             ParticleSystem.EmissionModule e = s._wake.emission;
             e.rateOverDistance = 45f;
@@ -2024,12 +2044,6 @@ namespace Eldenheim
             s._ribbon.Tint(red);
             s._ribbonHalf = 0.1f * size;
             s._ribbonAxis = Vector3.Cross(Vector3.up, dir).normalized;
-            Light glow = new GameObject("Light").AddComponent<Light>();
-            glow.transform.SetParent(s.transform, false);
-            glow.type = LightType.Point;
-            glow.color = new Color(1f, 0.25f, 0.15f);
-            glow.range = 4f * size;
-            glow.intensity = 3f;
             s._onEnd = end =>
             {
                 GameObject burst = SkillFx.Copy("fx_himminafl_aoe", Combat.GroundAt(end + Vector3.up), false, null);

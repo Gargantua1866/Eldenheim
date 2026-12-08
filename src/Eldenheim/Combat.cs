@@ -1115,7 +1115,7 @@ namespace Eldenheim
         /// <summary>Blinkbolt: Twinaxe's spinning follow-up's blows, of its data's.</summary>
         private const float TwinaxeSpin = 0.9f;
 
-        /// <summary>Vacuum Slice's damage after each enemy it passes through, of what it was.</summary>
+        /// <summary>Vacuum Slice's (and Beast's Roar's, Dragonwound Slash's, Piercing Throw's) damage after each enemy it passes through, of what it was.</summary>
         private const float VacuumThrough = 0.7f;
 
         /// <summary>
@@ -1134,7 +1134,7 @@ namespace Eldenheim
             var log = new List<string>();
             // Vacuum Slice loses some of its bite in each body it cuts through.
             string skill = SkillName(p);
-            float through = skill == "Vacuum Slice" || skill == "Dragonwound Slash" || skill == "Piercing Throw" ? VacuumThrough : 1f;
+            float through = skill == "Vacuum Slice" || skill == "Beast's Roar" || skill == "Dragonwound Slash" || skill == "Piercing Throw" ? VacuumThrough : 1f;
             return (collider, at) =>
             {
                 _hitThisWindow.Clear();
@@ -1185,9 +1185,12 @@ namespace Eldenheim
             ("Smithing Art Spears", AttackKind.Skill1, SkillFx.SpearsUp, SkillFx.SpearsUp),
             ("Horn Calling", AttackKind.Skill1, SkillFx.HornsUp, SkillFx.HornsUp),
             ("Eruption", AttackKind.Skill1, 61f, 61f),
-            ("Storm Kick", AttackKind.Skill1, 22f, 22f), ("Storm Kick", AttackKind.Skill2, 47f, 43f), ("Storm Kick", AttackKind.Skill3, 47f, 43f),
+            ("Storm Kick", AttackKind.Skill1, KickRing, KickRing), ("Storm Kick", AttackKind.Skill2, 47f, 43f), ("Storm Kick", AttackKind.Skill3, 47f, 43f),
             ("Night-and-Flame Stance", AttackKind.SkillLight, 44f, 44f), ("Night-and-Flame Stance", AttackKind.SkillHeavy, 44f, 44f),
-            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 58f, 58f),
+            // Its whirl of fire, burning again and again as it spins; then the pillars.
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 16f, 16f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 24f, 24f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 32f, 32f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 40f, 40f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 48f, 48f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, PillarsUp, PillarsUp),
             ("Ice Lightning Sword", AttackKind.Skill1, 52f, 50f),
         };
 
@@ -1697,7 +1700,25 @@ namespace Eldenheim
         /// <summary>The ground under a point (or the point).</summary>
         public static Vector3 GroundAt(Vector3 at)
         {
-            return Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 8f, GroundMask, QueryTriggerInteraction.Ignore) ? ground.point : at;
+            if (!Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 8f, GroundMask, QueryTriggerInteraction.Ignore))
+            {
+                return at;
+            }
+            if (ground.collider.GetComponentInParent<Character>() == null)
+            {
+                return ground.point;
+            }
+            // (A training dummy is a creature built as a piece: not onto its head.)
+            float best = float.MaxValue;
+            foreach (RaycastHit hit in Physics.RaycastAll(at + Vector3.up * 1f, Vector3.down, 8f, GroundMask, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.distance < best && hit.collider.GetComponentInParent<Character>() == null)
+                {
+                    best = hit.distance;
+                    ground = hit;
+                }
+            }
+            return best < float.MaxValue ? ground.point : at;
         }
 
         /// <summary>The ground where a weapon reaches: looked for from no lower than the feet (a long one's tip can be deep in the ground).</summary>
@@ -2255,6 +2276,11 @@ namespace Eldenheim
             {
                 Object.Destroy(c);
             }
+            // (The forge's upgrade glow, blue, which the held item's own script turns down to the item's level: full on a bare copy.)
+            foreach (Transform glow in model.GetComponentsInChildren<Transform>(true).Where(t => t.name == "UpgraderGlow").ToArray())
+            {
+                Object.DestroyImmediate(glow.gameObject);
+            }
             longest = model.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null)
                 .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
             if (longest == null)
@@ -2675,8 +2701,8 @@ namespace Eldenheim
                         SwingLog = $"swing: {(air ? "air attack" : act.ToString())} at frame {f:0.0}, window {opens[i]:0.#}-{closes[i]:0.#} ({Item(vp, by)?.m_shared.m_name})";
                         // Once a swing: setting a trail's Emit again mid-swing restarts its point pool under its live points.
                         // Not on a throw: the weapon has left the hand, and the trail would draw from the one reforming there.
-                        // (Red Bear Hunt's are SkillFx's.)
-                        if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i) && !Blinking(p) && !(own_skill == "Red Bear Hunt" && !unpaid))
+                        // (Red Bear Hunt's and Rosus's Summons' are SkillFx's.)
+                        if (Settings.SwingTrails.Value && by != null && !_trailed.Contains(by) && !IsThrow(p, i) && !Blinking(p) && !((own_skill == "Red Bear Hunt" || own_skill == "Rosus's Summons") && !unpaid))
                         {
                             // A skill's part paid in full draws brighter, its tip sharp.
                             Trails(by, true, !air && SimPlayer.FullSkill(act),
