@@ -222,7 +222,6 @@ namespace Eldenheim
             ("Eochaid's Dancing Blade", AttackKind.Skill1, 9f, 450743, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.Skill1, 10f, 450744, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.Skill1, 18f, 450740, 2.5f),
-            ("Eochaid's Dancing Blade", AttackKind.Skill1, 19f, 450740, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 0f, 450743, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 0f, 450740, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 0f, 450744, 2.5f),
@@ -528,13 +527,9 @@ namespace Eldenheim
             ("Dynast's Finesse", AttackKind.Skill3, 29f, -103961100, 2.5f),
             ("Dynast's Finesse", AttackKind.Skill3, 42f, -102860900, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.Skill1, 3f, -102560900, 2.5f),
-            ("Eochaid's Dancing Blade", AttackKind.Skill1, 45f, -102560300, 2.5f),
-            ("Eochaid's Dancing Blade", AttackKind.Skill1, 46f, -102560000, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.Skill1, 99f, -102560300, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.Skill1, 100f, -102560000, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.Skill1, 132f, -102560900, 2.5f),
-            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 10f, -102560300, 2.5f),
-            ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 11f, -102560000, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 57f, -102560300, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 58f, -102560000, 2.5f),
             ("Eochaid's Dancing Blade", AttackKind.SkillRelease, 90f, -102560900, 2.5f),
@@ -773,6 +768,8 @@ namespace Eldenheim
             ("Zamor Ice Storm", AttackKind.Skill1, 48f, -104063200, 2.5f),
         };
 
+        private readonly Dictionary<int, (AttackKind Part, float Frame, float At)> _heard = new Dictionary<int, (AttackKind, float, float)>();
+
         /// <summary>
         /// Each frame, after the sim ticked. shoot makes strikes for the owner (null for others); boost is the
         /// owner's pending damage boost (null for others: then from the sim, a buff's part till the next attack);
@@ -886,7 +883,17 @@ namespace Eldenheim
                     }
                     if (s.Skill == skill && s.Part == SimPlayer.AsFirst(p.Act.Id.Kind) && from < s.Frame && f >= s.Frame)
                     {
-                        ErSounds.PlayEffect(who, s.Id, 0f, s.Keep);
+                        // Once: Elden Ring's data names some twice a frame or two apart (the animation and its effect), and a charge let go starts
+                        // its release with the sounds its wind-up has just played.
+                        bool release = s.Part == AttackKind.SkillRelease && s.Frame <= 3f;
+                        bool doubled = _heard.TryGetValue(s.Id, out var last)
+                                       && (last.Part == s.Part ? s.Frame >= last.Frame && s.Frame - last.Frame <= 2f && Time.time - last.At < 0.5f : release && Time.time - last.At < 1.5f);
+                        if (!doubled)
+                        {
+                            _heard[s.Id] = (s.Part, s.Frame, Time.time);
+                            ErSounds.PlayEffect(who, s.Id, 0f, s.Keep);
+                            Plugin.Trace($"skill sound: {s.Id} at {s.Part} {f:0.0}");
+                        }
                     }
                 }
             }
@@ -2074,6 +2081,12 @@ namespace Eldenheim
                             if (coat == Combat.Element.BlackFire)
                             {
                                 // Dyrnwyn's flames, some white, more of them black.
+                                // (Not its flare: a wide faint glow, which the colours below made a solid white or black blot.)
+                                Transform flare = copy.transform.Find("flare");
+                                if (flare != null)
+                                {
+                                    Object.DestroyImmediate(flare.gameObject);
+                                }
                                 Whiten(copy);
                                 foreach (ParticleSystem ps in copy.GetComponentsInChildren<ParticleSystem>(true))
                                 {
@@ -2143,7 +2156,8 @@ namespace Eldenheim
                         Glimmer(motes.transform, forge ? new Color(1f, 0.4f, 0.1f) : new Color(0.4f, 0.7f, 1f), 4.5f, moon ? 1.4f : 1.8f);
                         if (moon && anchor == null)
                         {
-                            _crystal = CrystalBlade(item, b.A, b.B, rime);
+                            Skills.SkillType type = b.Item != null ? b.Item.m_shared.m_skillType : Skills.SkillType.None;
+                            _crystal = CrystalBlade(item, b.A, b.B, rime, type == Skills.SkillType.Swords || type == Skills.SkillType.Knives);
                         }
                     }
                     if (shownAs == Combat.Element.DarkFire)
@@ -2353,7 +2367,7 @@ namespace Eldenheim
         private const float RingLift = 0.5f;
 
         /// <summary>The ground under the weapon's tip (or 1.5 m ahead).</summary>
-        private Vector3 Tip(Combat.Blade right) => Combat.GroundAt(right != null && right.Valid ? right.B : _body.position + _body.forward * 1.5f);
+        private Vector3 Tip(Combat.Blade right) => Combat.GroundAt(right != null && right.Valid ? right.B : _body.position + _body.forward * 1.5f, _body);
 
         /// <summary>Gravitas' and Waves of Darkness' glow: violet, over 1 for the bloom.</summary>
         private static readonly Color Purple = new Color(0.8f, 0.3f, 1.25f, 0.85f);
@@ -2900,6 +2914,10 @@ namespace Eldenheim
             {
                 // The player's hips placed as the pose puts them, then carried over to the copy (same hierarchy).
                 h.localPosition = _hips.parent.InverseTransformPoint(_body.TransformPoint(hips));
+                if (_phantomFire != null)
+                {
+                    _phantomFire.transform.position = h.position;
+                }
             }
         }
 
@@ -3021,13 +3039,21 @@ namespace Eldenheim
             ParticleSystem.EmissionModule wakeRate = wake.emission;
             wakeRate.rateOverDistance = 30f;
             wakeRate.rateOverTime = 20f;
+            // Out of a burst of white fire, and wrapped in it.
+            GhostFlare(_phantomPos, 1f);
+            _phantomFire = WhiteFire(_phantomPos + Vector3.up * 0.95f, new Vector3(0.5f, 1.5f, 0.4f), 130f, 1.1f);
             LateUpdate();
         }
 
+        private ParticleSystem _phantomFire;
+
         private void EndPhantom()
         {
+            LetGo(_phantomFire, 1f);
+            _phantomFire = null;
             if (_phantom != null)
             {
+                GhostFlare(_phantomPos, 0.35f);
                 Object.Destroy(_phantom);
                 Object.Destroy(_phantomMat);
             }
@@ -3151,6 +3177,8 @@ namespace Eldenheim
         public bool Even;
         /// <summary>How opaque at its brightest.</summary>
         public float Alpha = 0.55f;
+        /// <summary>Drawn as a curve through its points (a fast swing's are far apart).</summary>
+        public bool Smooth;
         private readonly List<(Vector3 A, Vector3 B, float At)> _points = new List<(Vector3, Vector3, float)>();
         private Mesh _mesh;
         private Material _mat;
@@ -3179,6 +3207,27 @@ namespace Eldenheim
         /// <summary>Its colour (HDR for the bloom).</summary>
         public void Tint(Color c) => _mat.color = c;
 
+        /// <summary>The points with others between them, on a Catmull-Rom curve through them.</summary>
+        private List<(Vector3 A, Vector3 B, float At)> Curved()
+        {
+            const int between = 6;
+            var all = new List<(Vector3, Vector3, float)> { _points[0] };
+            for (int i = 1; i < _points.Count; i++)
+            {
+                var p0 = _points[Mathf.Max(0, i - 2)];
+                var p1 = _points[i - 1];
+                var p2 = _points[i];
+                var p3 = _points[Mathf.Min(_points.Count - 1, i + 1)];
+                for (int k = 1; k <= between; k++)
+                {
+                    float t = k / (float)between;
+                    Vector3 On(Vector3 a, Vector3 b, Vector3 c, Vector3 d) => 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));
+                    all.Add((On(p0.A, p1.A, p2.A, p3.A), On(p0.B, p1.B, p2.B, p3.B), Mathf.Lerp(p1.At, p2.At, t)));
+                }
+            }
+            return all;
+        }
+
         private void LateUpdate()
         {
             _points.RemoveAll(q => Time.time - q.At > Life);
@@ -3197,11 +3246,12 @@ namespace Eldenheim
             var v = new List<Vector3>();
             var col = new List<Color>();
             var tri = new List<int>();
-            for (int i = 0; i < _points.Count; i++)
+            List<(Vector3 A, Vector3 B, float At)> points = Smooth ? Curved() : _points;
+            for (int i = 0; i < points.Count; i++)
             {
-                float a = 1f - (Time.time - _points[i].At) / Life;
-                v.Add(_points[i].A);
-                v.Add(_points[i].B);
+                float a = 1f - (Time.time - points[i].At) / Life;
+                v.Add(points[i].A);
+                v.Add(points[i].B);
                 col.Add(new Color(1f, 1f, 1f, Even ? a * Alpha : 0f));
                 col.Add(new Color(1f, 1f, 1f, a * Alpha));
                 if (i > 0)

@@ -1731,7 +1731,7 @@ namespace Eldenheim
                     bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f
                                  && skill != "Gravitas" && skill != "Waves of Darkness"
                                  && (Combat.SkillElement(skill) == Combat.Element.None && !Combat.Round33(skill) || skill == "Thunderstorm");
-                    if (skill == "Storm Kick" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 && p.Act.F >= 18f && p.Act.F <= 34f)
+                    if (skill == "Storm Kick" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 && p.Act.F >= 24f && p.Act.F <= 40f)
                     {
                         hit = i;
                         ring = 2.5f;
@@ -2209,6 +2209,7 @@ namespace Eldenheim
             }
             Vector3 dir = (k.position - w.position).normalized;
             Vector3 from = w.parent != null ? w.parent.position : w.position;
+            b.Attach = null;
             b.Move(from, k.position + dir * FIST_REACH);
             b.Radius = 0f;
         }
@@ -2223,7 +2224,10 @@ namespace Eldenheim
                 b.Clear();
                 return;
             }
-            b.Move(attach.TransformPoint(offset + axis * range.x), attach.TransformPoint(offset + axis * range.y));
+            b.Attach = attach;
+            b.HeldA = offset + axis * range.x;
+            b.HeldB = offset + axis * range.y;
+            b.Move(attach.TransformPoint(b.HeldA), attach.TransformPoint(b.HeldB));
         }
 
         // --- Every frame ---------------------------------------------------------
@@ -4794,12 +4798,12 @@ namespace Eldenheim
         /// <summary>The lower foot's height (world), as posed, for the test commands.</summary>
         public float LowestFoot() => _retarget.Bones.Where(t => t != null && (t.name == "LeftFoot" || t.name == "RightFoot")).Min(t => t.position.y);
 
-        private int _apartFore = -2, _apartHand;
+        private int _apartHand = -2;
+        private Vector3 _apartAxis;
+        /// <summary>The left weapon leans this far out from the right one (degrees), so the two heads don't run together. ESTIMATED.</summary>
+        private const float ApartLean = 40f;
 
-        /// <summary>
-        /// Thunderstorm whirls one weapon in both hands. Of a pair, the left hand is turned over, half in the forearm and half at the wrist: its
-        /// weapon points the other way, as a twinblade's. (The hand, not the attach point: Valheim's pairs are skinned to the hands.)
-        /// </summary>
+        /// <summary>Thunderstorm whirls one weapon in both hands. Of a pair, the left hand leans its own out at the wrist: both heads up, side by side.</summary>
         private void GripApart(SimPlayer p, string skill, float dt)
         {
             bool on = skill == "Thunderstorm" && p.State == StateKind.Act && Hands.IsPair(Right);
@@ -4808,30 +4812,38 @@ namespace Eldenheim
             {
                 return;
             }
-            if (_apartFore == -2)
+            if (_apartHand == -2)
             {
-                _apartFore = _retarget.Bones.FindIndex(b => b != null && b.name == "LeftForeArm");
                 _apartHand = _retarget.Bones.FindIndex(b => b != null && b.name == "LeftHand");
+                Transform hand = _apartHand >= 0 ? _retarget.Bones[_apartHand] : null, finger = hand != null ? hand.Find("LeftHandMiddle1") : null, thumb = hand != null ? hand.Find("LeftHandThumb1") : null;
+                // (Across the palm: the axis a wrist tips a weapon forward and back on.)
+                _apartAxis = finger != null && thumb != null ? Vector3.Cross(finger.localPosition.normalized, thumb.localPosition.normalized).normalized : Vector3.zero;
             }
-            if (_apartFore >= 0 && _apartHand >= 0)
+            if (_apartHand >= 0 && _apartAxis != Vector3.zero)
             {
-                Quaternion half = Quaternion.AngleAxis(90f * _apart, _retarget.Bones[_apartHand].localPosition.normalized);
-                _local[_apartFore] = _local[_apartFore] * half;
-                _local[_apartHand] = half * _local[_apartHand];
+                _local[_apartHand] = _local[_apartHand] * Quaternion.AngleAxis(-ApartLean * _apart, _apartAxis);
             }
         }
 
         private int[] _stillBones;
         private Quaternion[] _heldStill;
-        private float _still;
+        private float _still, _drive;
 
         /// <summary>
-        /// While the weapon floats out of the hand (Spinning Weapon, Devonia's Vortex, Eochaid's Dancing Blade) the whole right arm is held
+        /// While the weapon floats out of the hand (Spinning Weapon, Devonia's Vortex) the whole right arm is held
         /// still as it let go: the clips turn it round with the weapon, from the shoulder down.
         /// </summary>
         private void StillHand(SimPlayer p, string skill, float dt)
         {
-            bool on = SkillFx.Floats(p) != SkillFx.Floating.None;
+            SkillFx.Floating floats = SkillFx.Floats(p);
+            // Eochaid's: the arm held out at the blade it drives.
+            bool drives = floats == SkillFx.Floating.Drill;
+            _drive = Mathf.MoveTowards(_drive, drives ? 1f : 0f, dt / (drives ? 0.12f : 0.2f));
+            if (_drive > 0f)
+            {
+                _retarget.PointRightArm(_local, Mathf.SmoothStep(0f, 1f, _drive));
+            }
+            bool on = floats != SkillFx.Floating.None && !drives;
             if (!on && _still <= 0f)
             {
                 return;

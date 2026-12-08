@@ -26,7 +26,7 @@ namespace Eldenheim
                 case "Hoarah Loux's Earthshaker": radius = 6f; break;
                 case "Divine Beast Frost Stomp": radius = 1.8f; length = 7f; break;
                 case "The Poison Flower Blooms Twice": radius = 2.2f; break;
-                case "Carian Sovereignty": radius = 1.6f; length = 8f; break;
+                case "Carian Sovereignty": radius = 2.5f; length = 8f; break;
                 case "Devonia's Vortex": radius = 4f; break;
                 case "White Light Charge": radius = 3.5f; break;
                 // (Red Bear Hunt's wind round the fists, just ahead.)
@@ -156,7 +156,7 @@ namespace Eldenheim
             Transform t = vp.transform;
             ItemDrop.ItemData item = Item(vp, blade);
             AttackKind part = SimPlayer.AsFirst(p.Act.Id.Kind);
-            Vector3 tip = GroundAt(blade != null && blade.Valid ? blade.B : t.position + t.forward * 1.5f) + Vector3.up * 0.5f;
+            Vector3 tip = GroundAt(blade != null && blade.Valid ? blade.B : t.position + t.forward * 1.5f, t) + Vector3.up * 0.5f;
             switch (skill)
             {
                 case "War Cry":
@@ -255,7 +255,7 @@ namespace Eldenheim
                         return true;
                     }
                     // The flame sweep: a wide fan of fire ahead.
-                    _pending.Add((Time.time + 0.15f, t.position + t.forward * 2.5f + Vector3.up, 3f, strike, item, Element.Fire));
+                    _pending.Add((Time.time + 0.15f, t.position + t.forward * 3f + Vector3.up, 3.5f, strike, item, Element.Fire));
                     return true;
                 case "Moon-and-Fire Stance":
                     // The pillars of fire round the player.
@@ -312,8 +312,6 @@ namespace Eldenheim
         /// <summary>The buff roars' wave: this wide, shoving this far. Hoarah Loux's slam's quake, this wide. ESTIMATED.</summary>
         public const float BuffRoar = 1.9f, QuakeRadius = 4.8f;
         private const float BuffShove = 2f;
-        /// <summary>Carian Sovereignty's sweep held back all the way hits this much harder. ESTIMATED.</summary>
-        private const float SweepCharged = 0.35f;
 
         private int _window;
         private readonly HashSet<int> _impacts = new HashSet<int>();
@@ -347,6 +345,8 @@ namespace Eldenheim
 
         /// <summary>The shoulder's push: again this often (s), this much of the weapon's damage as stagger each time. ESTIMATED.</summary>
         private const float BashEvery = 0.1f, BashStagger = 0.1f;
+        /// <summary>Solitary Moon Slash's, gentler: whoever it pushes stays within a short weapon's reach of the slash after. ESTIMATED.</summary>
+        private const float SolitaryBash = 0.45f;
         private float _bashNext;
 
         /// <summary>
@@ -389,7 +389,7 @@ namespace Eldenheim
                 }
                 // (Valheim's push dies off at 100 m/s each second: enough more to keep ahead of the run till the next.)
                 float mass = c.GetComponent<Rigidbody>()?.mass ?? 50f;
-                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = c.IsBoss() ? 0f : (speed + 100f * BashEvery * 0.5f) * mass / 2.5f,
+                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = c.IsBoss() ? 0f : (speed + 100f * BashEvery * 0.5f) * (charge ? 1f : SolitaryBash) * mass / 2.5f,
                                          m_staggerMultiplier = Mathf.Clamp(stagger, 1f, 99f), m_blockable = false, m_dodgeable = false, m_hitType = HitData.HitType.PlayerHit };
                 push.SetAttacker(vp);
                 c.Damage(push);
@@ -514,10 +514,6 @@ namespace Eldenheim
             {
                 data.m_damage.m_fire = Mathf.Max(data.m_damage.m_fire, EruptionFire);
             }
-            if (skill == "Carian Sovereignty" && p.State == StateKind.Act && p.Act.Held > 0f)
-            {
-                data.m_damage.Modify(1f + SweepCharged * Mathf.Clamp01(p.Act.Held / SimPlayer.SweepHold));
-            }
             if (target == null || target.IsDead())
             {
                 return;
@@ -624,12 +620,12 @@ namespace Eldenheim
         private float _moonShot;
 
         /// <summary>
-        /// A heavy's (guard counter's, feint's, heavy jump attack's) window opening: Moonlight flies, off every swing of it. Flare explodes where
-        /// the blow lands (FlareLands).
+        /// A charged heavy's, feint's or guard counter's window opening: Moonlight flies, off every swing of it. Flare explodes where the blow
+        /// lands (FlareLands).
         /// </summary>
         private void Window33(VPlayer vp, SimPlayer p, ActiveHit hit, Blade main, List<string> log)
         {
-            if (!HeavyOrFeint(p) || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))
+            if (p.AirAttackState.HasValue || !Charged(p) && !Feint(p) && !(p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Kind == AttackKind.GuardCounter))
             {
                 return;
             }
@@ -640,18 +636,34 @@ namespace Eldenheim
             {
                 _moonShot = Time.time;
                 // A wave of moonlight along the swing: flat, frosty.
-                Vector3 from = t.position + Vector3.up * 1.1f + t.forward * 0.6f;
+                // (From close in, stopping at the first it meets: one right in front isn't passed over.)
+                Vector3 from = t.position + Vector3.up * 1.1f + t.forward * 0.3f;
                 Shot.Crescent(from, t.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f),
-                              SkillFx.MoonBlue, 26f, 12f, 1.6f, 0f, true, SkillFx.FrostTrail);
+                              SkillFx.MoonBlue, 26f, 8f, 1.6f, 0f, false, SkillFx.FrostTrail);
                 ErSounds.PlayEffect(vp, SkillFx.MoonWave, 0f, 2.5f);
                 log.Add($"moonlight: a wave off {p.Act.Id} at frame {p.Act.F:0}");
             }
         }
 
         private static bool HeavyOrFeint(SimPlayer p) =>
-            Heavy(p) || p.State == StateKind.Act && p.Act.Id.IsAttack && (p.Act.Id.Kind == AttackKind.Feint1 || p.Act.Id.Kind == AttackKind.Feint2);
+            Heavy(p) || Feint(p);
 
-        /// <summary>A heavy's blow landing on an enemy: Flare's charge goes off there, and the buff with it.</summary>
+        private static bool Feint(SimPlayer p) =>
+            p.State == StateKind.Act && p.Act.Id.IsAttack && (p.Act.Id.Kind == AttackKind.Feint1 || p.Act.Id.Kind == AttackKind.Feint2);
+
+        /// <summary>A heavy that met nothing in its windows comes down on the ground just after them (as GroundSlam): Flare goes off there.</summary>
+        private void FlareGround(VPlayer vp, SimPlayer p, Hit[] hits, Blade blade, List<string> log)
+        {
+            if (Time.time >= _flareUntil || hits.Length == 0 || blade == null || !blade.Valid || Throws(p) || p.Act.F < hits[0].From || p.Act.F > hits[hits.Length - 1].To + 8f
+                || !Physics.CheckCapsule(Vector3.Lerp(blade.A, blade.B, 0.5f), blade.B, Mathf.Max(blade.Radius, 0.05f) + 0.05f, GroundMask, QueryTriggerInteraction.Ignore))
+            {
+                return;
+            }
+            Hit last = hits[hits.Length - 1];
+            FlareLands(p, Item(vp, blade), new ActiveHit { Attack = p.Act.Id.Moveset.Info.Attack, Mv = last.Mv, GuardDamage = last.GuardDamage, Radius = last.Radius }, GroundAt(blade.B, vp.transform), log);
+        }
+
+        /// <summary>A heavy's blow landing (an enemy, the ground, an object): Flare's charge goes off there, and the buff with it.</summary>
         private void FlareLands(SimPlayer p, ItemDrop.ItemData item, ActiveHit hit, Vector3 at, List<string> log)
         {
             if (Time.time >= _flareUntil || item != _flareItem || !HeavyOrFeint(p) || p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id))

@@ -464,6 +464,31 @@ namespace Eldenheim.Anim
             return moved.magnitude;
         }
 
+        /// <summary>
+        /// The right arm held out straight ahead, its palm to the front, however the clip turns it: built up from the rest pose (from the clip's
+        /// own arm it would keep the clip's twist), as much as weight.
+        /// </summary>
+        public void PointRightArm(Quaternion[] local, float weight)
+        {
+            Vector3[] ways = { new Vector3(0.22f, -0.1f, 1f), new Vector3(0.02f, 0.12f, 1f), new Vector3(0f, 0.9f, 0.6f) };
+            int[] arm = new[] { "RightArm", "RightForeArm", "RightHand" }.Select(n => Bones.FindIndex(b => b.name == n)).ToArray();
+            if (arm.Any(i => i < 0))
+            {
+                return;
+            }
+            Quaternion parent = ParentModel(Bones[arm[0]]);
+            for (int k = 0; k < 3; k++)
+            {
+                Transform bone = Bones[arm[k]];
+                // (The hand's rest way is the forearm's.)
+                Vector3 rest = k < 2 ? _restPos[Bones[arm[k + 1]]] - _restPos[bone] : _restPos[bone] - _restPos[Bones[arm[1]]];
+                // By way of straight ahead: the palm, down at rest, stays down till the wrist turns it to the front.
+                Quaternion turn = Quaternion.FromToRotation(Vector3.forward, ways[k]) * Quaternion.FromToRotation(rest, Vector3.forward);
+                local[arm[k]] = Quaternion.Slerp(local[arm[k]], Quaternion.Inverse(parent) * turn * _restModel[bone], weight);
+                parent = _model[bone] = parent * local[arm[k]];
+            }
+        }
+
         /// <summary>How far p is inside the torso oval (0: outside), and where it would sit on its surface.</summary>
         private static float OutOfTorso(Vector3 p, Vector3 low, Vector3 high, Quaternion chest, float pad, out Vector3 surface)
         {

@@ -129,7 +129,7 @@ namespace Eldenheim
             v.y = new ParticleSystem.MinMaxCurve(slow, fast);
         }
 
-        private Transform _swirlHead;
+        private Transform _swirlHead, _swirlLight;
         private Transform[] _swirlFeet;
         private bool _swirling, _held;
         /// <summary>The right weapon's ends against its hand (Update33): true to the pose once that is written.</summary>
@@ -144,6 +144,10 @@ namespace Eldenheim
                 {
                     Object.Destroy(r.gameObject);
                 }
+                if (_swirlLight != null)
+                {
+                    Object.Destroy(_swirlLight.gameObject);
+                }
                 Object.Destroy(_swirlMat);
                 _swirl = null;
                 return;
@@ -152,6 +156,8 @@ namespace Eldenheim
             {
                 _swirl = new LineRenderer[BodySwirls + BladeSwirls];
                 _swirlMat = Unlit(new Color(0.75f, 0.3f, 1.8f, 1f), false);
+                _swirlLight = new GameObject("EldenheimSwirlLight").transform;
+                Glimmer(_swirlLight, new Color(0.62f, 0.28f, 1f), 8f, 3f);
                 for (int i = 0; i < _swirl.Length; i++)
                 {
                     LineRenderer r = _swirl[i] = new GameObject("EldenheimSwirl").AddComponent<LineRenderer>();
@@ -180,6 +186,8 @@ namespace Eldenheim
                 spine = (_swirlHead.position - feet).normalized;
                 hips = (_swirlHead.position + feet) * 0.5f;
             }
+            // (Purple light off them, on the body and the ground round it.)
+            _swirlLight.position = hips + Vector3.up * 0.3f - _body.forward * 0.6f;
             Quaternion lie = Quaternion.FromToRotation(Vector3.up, spine);
             for (int i = 0; i < _swirl.Length; i++)
             {

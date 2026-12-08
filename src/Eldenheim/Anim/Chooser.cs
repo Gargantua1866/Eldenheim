@@ -315,7 +315,7 @@ namespace Eldenheim.Anim
                         name = ShieldClip(name, ShieldStyle);
                     }
                     // Inside the game's speed windows the frame runs ahead faster too.
-                    frame = p.Act.F + ahead * p.Act.Id.Def().SpeedAt(p.Act.F) * p.ActRate;
+                    frame = p.Act.F + ahead * p.Act.Id.Def().SpeedAt(p.Act.F);
                     return;
             }
             looped = true;

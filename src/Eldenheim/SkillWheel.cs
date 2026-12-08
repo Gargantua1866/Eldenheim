@@ -497,7 +497,7 @@ namespace Eldenheim
             {
                 return "";
             }
-            string extra = skill == "Flare, O Serpent" ? " The first strong attack explodes." : skill == "Moonlight Greatsword" ? " Strong attacks send out a wave of moonlight." : "";
+            string extra = skill == "Flare, O Serpent" ? " The first strong attack explodes." : skill == "Moonlight Greatsword" ? " Charged strong attacks, feints and guard counters send out a wave of moonlight." : "";
             switch (Combat.SkillElement(skill))
             {
                 case Combat.Element.Fire: element = "fire"; break;

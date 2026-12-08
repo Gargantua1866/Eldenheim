@@ -46,7 +46,7 @@ namespace Eldenheim
         public const float SpinFrom = 19f, SpinTo = 72f;
         private const float SpinDegrees = 1200f, DrillDegrees = 2100f;
         /// <summary>Eochaid's blade starts this far ahead of the body; Devonia's weapon turns this far above the hand.</summary>
-        private const float DrillAhead = 0.65f, VortexAbove = 0.3f;
+        private const float DrillAhead = 1.4f, VortexAbove = 0.3f;
 
         /// <summary>After the pose (the hand where it is now): the floating weapon, its trails and motes.</summary>
         private void SpinWeapon(Floating kind, ItemDrop.ItemData item)
@@ -421,39 +421,20 @@ namespace Eldenheim
             go.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = source.GetComponent<MeshRenderer>().sharedMaterial;
             go.transform.SetParent(parent, false);
-            Bounds b = source.sharedMesh.bounds;
-            Vector3 e = b.size;
-            if (_hornAxis == Vector3.zero)
-            {
-                // Its root is the end with one stem, its tines the end spread wide.
-                _hornAxis = e.x >= e.y && e.x >= e.z ? Vector3.right : e.y >= e.z ? Vector3.up : Vector3.forward;
-                _hornRoot = b.center - _hornAxis * (Mathf.Max(e.x, e.y, e.z) * 0.5f);
-                Mesh read = Readable(source.sharedMesh);
-                if (read != null)
-                {
-                    float half = Vector3.Dot(e, _hornAxis) * 0.5f;
-                    (Vector3 Middle, float Spread) End(float way)
-                    {
-                        Vector3[] v = read.vertices.Where(x => Vector3.Dot(x - b.center, _hornAxis) * way > half * 0.75f).ToArray();
-                        Vector3 m = v.Aggregate(Vector3.zero, (s, x) => s + x) / Mathf.Max(1, v.Length);
-                        return (m, v.Length > 0 ? v.Max(x => Vector3.ProjectOnPlane(x - m, _hornAxis).magnitude) : 0f);
-                    }
-                    var low = End(-1f);
-                    var high = End(1f);
-                    bool flip = high.Spread < low.Spread;
-                    _hornRoot = flip ? high.Middle : low.Middle;
-                    _hornAxis *= flip ? -1f : 1f;
-                }
-            }
-            Quaternion turn = Quaternion.FromToRotation(_hornAxis, Vector3.forward);
-            float scale = length / Mathf.Max(1e-3f, Mathf.Max(e.x, e.y, e.z));
+            Quaternion turn = Quaternion.FromToRotation(HornAxis, Vector3.forward);
+            float scale = length / HornLong;
             go.transform.localScale = Vector3.one * scale;
             go.transform.localRotation = turn;
-            go.transform.localPosition = turn * (-_hornRoot * scale);
+            go.transform.localPosition = turn * (-HornRoot * scale);
             return go;
         }
 
-        private static Vector3 _hornAxis, _hornRoot;
+        /// <summary>
+        /// The antler's mesh lies bent, its stem along -x, two tines up its y, one on along the stem, one off its -z: the way all four point
+        /// up the most, the cut end of its stem, and how far its highest point is from that.
+        /// </summary>
+        private static readonly Vector3 HornAxis = new Vector3(-1f, 1f, -0.6f).normalized, HornRoot = new Vector3(0.21f, 0.02f, 0.08f);
+        private const float HornLong = 0.44f;
 
         // --- Ancient Lightning Spear -------------------------------------------------------------
 
@@ -538,7 +519,7 @@ namespace Eldenheim
         /// The blade (not the hilt) of a weapon as glowing blue crystal, laid over its own mesh: deep blue and violet in its flats, its edges
         /// bright. Null for a weapon whose mesh can't be read (or a skinned pair's). a, b: the blade's ends (world).
         /// </summary>
-        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool ice)
+        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool ice, bool sword)
         {
             MeshFilter mf = item.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null && m.GetComponent<MeshRenderer>() != null && !m.name.StartsWith("Eldenheim"))
                 .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
@@ -560,7 +541,8 @@ namespace Eldenheim
                 // Across the blade: the way it is widest.
                 Vector3 one = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized, two = Vector3.Cross(axis, one), across = one;
                 float Along(Vector3 x) => Vector3.Dot(x - from, axis) / length;
-                Vector3[] blade = v.Where(x => Along(x) > BladeFrom).ToArray();
+                float start = BladeFrom;
+                Vector3[] blade = v.Where(x => Along(x) > start).ToArray();
                 if (blade.Length == 0)
                 {
                     return null;
@@ -576,6 +558,12 @@ namespace Eldenheim
                         across = way;
                     }
                 }
+                if (sword)
+                {
+                    start = AboveGuard(v, Along, x => Vector3.Dot(x - from, across));
+                    blade = v.Where(x => Along(x) > start).ToArray();
+                    widest = blade.Max(x => Vector3.Dot(x - from, across)) - blade.Min(x => Vector3.Dot(x - from, across));
+                }
                 float left = blade.Min(x => Vector3.Dot(x - from, across));
                 // Cut into slices along and strips across (a blade may be one long face, with nowhere for the colours to change).
                 const int slices = 14, strips = 8;
@@ -585,7 +573,7 @@ namespace Eldenheim
                 var tri = new List<int>();
                 for (int s = 0; s < slices; s++)
                 {
-                    float low = Mathf.Lerp(BladeFrom, end, s / (float)slices), high = Mathf.Lerp(BladeFrom, end, (s + 1f) / slices);
+                    float low = Mathf.Lerp(start, end, s / (float)slices), high = Mathf.Lerp(start, end, (s + 1f) / slices);
                     var cut = new List<List<Vector3>>();
                     for (int i = 0; i + 2 < old.Length; i += 3)
                     {
@@ -646,6 +634,21 @@ namespace Eldenheim
             r.sharedMaterial = ice ? _iced ? _iced : (_iced = Unlit(new Color(5f, 2.6f, 1.1f, 0.7f), false)) : _crystal ? _crystal : (_crystal = Unlit(new Color(1.5f, 1.9f, 2.4f, 1f), false));
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
+        }
+
+        /// <summary>Where a sword's blade begins (of its length): just over its crossguard, the widest place below its middle; without one, over the hand.</summary>
+        private static float AboveGuard(Vector3[] v, System.Func<Vector3, float> along, System.Func<Vector3, float> across)
+        {
+            Vector3[] upper = v.Where(x => along(x) > 0.4f).ToArray(), lower = v.Where(x => along(x) > -0.05f && along(x) <= 0.4f).ToArray();
+            if (upper.Length == 0 || lower.Length == 0)
+            {
+                return BladeFrom;
+            }
+            float most = upper.Max(across), least = upper.Min(across), middle = (most + least) * 0.5f, half = (most - least) * 0.5f;
+            float guard = lower.Max(x => Mathf.Abs(across(x) - middle));
+            float start = guard > half * 1.25f ? lower.Where(x => Mathf.Abs(across(x) - middle) > half + (guard - half) * 0.35f).Max(along) : 0.05f;
+            Plugin.Trace($"skill fx: blade from {start:0.00} (guard {guard:0.00}, blade {half:0.00})");
+            return start;
         }
 
         private static Material _iced;
@@ -721,12 +724,13 @@ namespace Eldenheim
         }
     }
 
-    /// <summary>The Comet Azur beam: out of the weapon as it moves, swelling and thinning while it lasts.</summary>
+    /// <summary>The Comet Azur beam: out of the weapon as it moves, opening to its width at once, then steady.</summary>
     public class BeamPulse : MonoBehaviour
     {
         private System.Func<Vector3> _from;
         private Transform[] _shafts;
         private Vector3[] _size;
+        private float _age;
 
         public void Set(System.Func<Vector3> from, Transform[] shafts)
         {
@@ -738,9 +742,10 @@ namespace Eldenheim
         private void LateUpdate()
         {
             transform.position = _from();
+            _age += Time.deltaTime;
+            float w = Mathf.SmoothStep(0.15f, 1f, _age / 0.12f);
             for (int i = 0; i < _shafts.Length; i++)
             {
-                float w = 1f + 0.35f * Mathf.Sin(Time.time * 26f + i * 1.3f) + 0.12f * Mathf.Sin(Time.time * 61f);
                 _shafts[i].localScale = new Vector3(_size[i].x * w, _size[i].y, _size[i].z * w);
             }
         }

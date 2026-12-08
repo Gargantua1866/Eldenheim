@@ -70,8 +70,6 @@ namespace Eldenheim.Sim
         public uint Paid;
         /// <summary>A jump attack's landing whose strike is a blow of its own, not the air swing carried on (Land).</summary>
         public bool NewStrike;
-        /// <summary>Seconds Carian Sovereignty's sweep was held back (charged).</summary>
-        public float Held;
     }
 
     public struct Swap
@@ -1118,15 +1116,6 @@ namespace Eldenheim.Sim
         /// <summary>The frame by which a tap skill (Palm Blast) still held charges instead (ER: held past its press). ESTIMATED.</summary>
         public const float HoldFrame = 4f;
 
-        /// <summary>
-        /// Carian Sovereignty's sweep charges (its text: either attack does; its data has no second clip): between these frames, at
-        /// this rate, for this long at most. ESTIMATED.
-        /// </summary>
-        public const float SweepHoldFrom = 12f, SweepHoldTo = 26f, SweepHoldRate = 0.3f, SweepHold = 0.9f;
-
-        /// <summary>The act's rate this tick beside its data's (a held sweep's), for the pose between ticks.</summary>
-        public float ActRate = 1f;
-
         /// <summary>The skills walked through as a held stance is (Spinning Weapon: from its spin to its end).</summary>
         public static bool Walks(ActionId id) =>
             InStance(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Spinning Weapon";
@@ -1209,17 +1198,8 @@ namespace Eldenheim.Sim
                     return false;
                 }
             }
-            // Carian Sovereignty's sweep held: its wind-up hangs a while (Act.Held), then comes down harder (the host's).
-            float held = 1f;
-            if (inp.Skill.Held && a.Held < SweepHold && a.F >= SweepHoldFrom && a.F < SweepHoldTo && ChainPart(a.Id) == 2
-                && ErData.Skills[a.Id.Skill].Name == "Carian Sovereignty")
-            {
-                a.Held += Consts.DT;
-                held = SweepHoldRate;
-            }
             // The game's speed windows (TAE 608): faster through the animation's own frames.
-            a.F += Consts.DF * def.SpeedAt(a.F) * held;
-            ActRate = held;
+            a.F += Consts.DF * def.SpeedAt(a.F);
 
             for (int i = 0; i < def.Hits.Length; i++)
             {

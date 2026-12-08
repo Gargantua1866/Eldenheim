@@ -45,6 +45,9 @@ namespace Eldenheim
             public GameObject Instance;
             public Vector3 A, B, PrevA, PrevB;
             public bool Valid, PrevValid;
+            /// <summary>What it is held by, and its ends against that (null for a fist's: along the forearm).</summary>
+            public Transform Attach;
+            public Vector3 HeldA, HeldB;
             /// <summary>The capsule's radius: just over the half-width of the item's head (0 for a fist: the hit's own).</summary>
             public float Radius;
 
@@ -254,6 +257,7 @@ namespace Eldenheim
             }
             SpecialStart(vp, p, hand == Swinging.Left ? left : right, log);
             GroundSlam(vp, p, hits, hand == Swinging.Left ? left : right, log);
+            FlareGround(vp, p, hits, hand == Swinging.Left ? left : right, log);
         }
 
         /// <summary>
@@ -822,6 +826,11 @@ namespace Eldenheim
             if (thrown == null && _windowStrike && (!(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)) || SlamSkill(p)))
             {
                 _slamAt = _slamAt ?? point;
+            }
+            if (character == null && thrown == null && _windowStrike)
+            {
+                // The ground and whatever else it meets set Flare off too.
+                FlareLands(p, weapon, hit, go.GetComponent<Heightmap>() != null ? GroundAt(point, vp.transform) : point, log);
             }
             if (thrown == null && weapon.m_shared.m_attack?.m_attackType == Attack.AttackType.Area
                 && (!Slamming(p) || _slammed.Count > 0) && !slam && _impacts.Add(_window))
@@ -1691,6 +1700,9 @@ namespace Eldenheim
             return Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 8f, GroundMask, QueryTriggerInteraction.Ignore) ? ground.point : at;
         }
 
+        /// <summary>The ground where a weapon reaches: looked for from no lower than the feet (a long one's tip can be deep in the ground).</summary>
+        public static Vector3 GroundAt(Vector3 at, Transform body) => GroundAt(new Vector3(at.x, Mathf.Max(at.y, body.position.y), at.z));
+
         /// <summary>Earthshaker paid in full: its slam's last blow (its second; the follow-up has none) shakes the ground; Ground Slam's landing.</summary>
         private static bool Quake(SimPlayer p, Hit[] hits, int i) =>
             i == hits.Length - 1 && SimPlayer.FullSkill(p.Act.Id)
@@ -1788,7 +1800,8 @@ namespace Eldenheim
         {
             string skill = SkillName(p);
             if (character == null || character.IsPlayer()
-                || !force && (!SimPlayer.FullSkill(p.Act.Id) || !(skill == "Giant Hunt" || skill == "Stamp" && p.Act.Id.Kind == AttackKind.SkillHeavy)))
+                || !force && (!SimPlayer.FullSkill(p.Act.Id) || !(skill == "Giant Hunt" || skill == "Stamp" && p.Act.Id.Kind == AttackKind.SkillHeavy
+                                                                  || skill == "I Command Thee, Kneel!" && SimPlayer.ChainPart(p.Act.Id) == 2)))
             {
                 return;
             }
@@ -2081,8 +2094,8 @@ namespace Eldenheim
             }
             if (_coat != Element.None && !held(_coatItem))
             {
-                _coat = Element.None;
-                _coatItem = null;
+                // (Flare's charge and Moonlight's waves with it: put away and drawn again, the weapon still exploded.)
+                ClearBuffs(_coatItem);
             }
         }
 
@@ -2639,7 +2652,9 @@ namespace Eldenheim
                 bool unpaid = Round33(own_skill) && !SimPlayer.FullSkill(act);
                 for (int i = 0; i < opens.Length; i++)
                 {
-                    if (own != null && i < own.Length && own[i].Throw == 3 || stomp && !(unpaid && own_skill != "Troll's Roar"))
+                    if (own != null && i < own.Length && own[i].Throw == 3
+                        // (Out of the hand, Eochaid's blade: no swing of the arm's, nor a trail off the empty hand.)
+                        || !air && SkillFx.Floats(own_skill, act.Kind, opens[i]) != SkillFx.Floating.None || stomp && !(unpaid && own_skill != "Troll's Roar"))
                     {
                         continue;
                     }

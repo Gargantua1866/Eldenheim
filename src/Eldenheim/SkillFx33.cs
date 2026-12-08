@@ -65,7 +65,11 @@ namespace Eldenheim
                 case "Prelate's Charge": return Combat.Element.Fire;
                 // Till it comes up out of the ground, the lava with it.
                 case "Eruption": return f < EruptionUp ? Combat.Element.Fire : Combat.Element.None;
-                case "Poison Moth Flight": return Combat.Element.Poison;
+                // (From just after its sound.)
+                case "Poison Moth Flight": return f >= MothFrom ? Combat.Element.Poison : Combat.Element.None;
+                // Red lightning on the raised weapon through the wind-up, gone before the bolt comes down.
+                case "Flower Dragonbolt":
+                    return (part == AttackKind.Skill1 ? f >= 9f && f < 46f : part == AttackKind.SkillRelease && f < 10f) ? Combat.Element.RedLightning : Combat.Element.None;
                 case "Ancient Lightning Spear": return Combat.Element.RedLightning;
                 // Its pink fire while it winds up.
                 case "Dragonwound Slash": return f < (part == AttackKind.Skill1 ? 45f : 12f) ? Combat.Element.PinkFire : Combat.Element.None;
@@ -79,6 +83,8 @@ namespace Eldenheim
                 default: return Combat.Element.None;
             }
         }
+
+        private const float MothFrom = 20f;
 
         /// <summary>Eruption's weapon is in the ground by its first blow's end, and comes up out of it with its second.</summary>
         private const float EruptionLands = 37f, EruptionUp = 64f;
@@ -132,7 +138,7 @@ namespace Eldenheim
                     }
                     else
                     {
-                        Quake(Combat.UnderTorso(_body) + Vector3.up * RingLift, part == AttackKind.Skill2 ? 4f : Combat.QuakeRadius, new Color(1.6f, 1.3f, 0.9f, 0.25f));
+                        EarthBurst(Combat.UnderTorso(_body) + Vector3.up * RingLift, part == AttackKind.Skill2 ? 4f : Combat.QuakeRadius);
                     }
                     break;
                 case "Divine Beast Frost Stomp" when bullet:
@@ -144,15 +150,8 @@ namespace Eldenheim
                     RimSphere.Make(_body.position + Vector3.up * 0.3f, 2.2f, new Color(0.6f, 2f, 0.3f, 0.8f));
                     break;
                 case "Carian Sovereignty" when bullet:
-                {
-                    // The ghost blade's slam: a line of blue bursts ahead.
-                    for (int k = 0; k < 4; k++)
-                    {
-                        Vector3 at = Combat.GroundAt(_body.position + _body.forward * (1.5f + k * 1.8f) + Vector3.up) + Vector3.up * RingLift;
-                        GroundRing.Make(at, 1.3f, new Color(0.35f, 0.6f, 1.1f, 0.3f), k * 0.05f, 0.6f, false, motes: true);
-                    }
+                    MagicWave();
                     break;
-                }
                 case "Dragonwound Slash" when bullet:
                     Shot.Crescent(chest, dir, strike, Pink, 30f, 14f, 2f, 90f, true, Pink);
                     break;
@@ -301,7 +300,7 @@ namespace Eldenheim
                     RimSphere.Make(tip, 3f, new Color(1.3f, 0.45f, 2.1f, 0.8f));
                     break;
                 case "I Command Thee, Kneel!" when bullet:
-                    Quake(tip, 3f, new Color(2.8f, 1.2f, 0.4f, 0.3f));
+                    Crumble(tip, 3f, part == AttackKind.Skill2);
                     break;
                 case "Night-and-Flame Stance":
                     if (part == AttackKind.SkillLight)
@@ -343,6 +342,7 @@ namespace Eldenheim
             {
                 Voice(skill, part, from, f);
             }
+            ShoutHaze(full && skill == "Hoarah Loux's Earthshaker" && part == AttackKind.Skill1 && f >= 8f && f < 40f);
             WingsOn(full && skill == "Aspects of the Crucible: Wings" && f < WingsTo);
             _wingsF = f;
             bool gravity = full && skill == "Spinning Gravity Thrust";
@@ -351,16 +351,26 @@ namespace Eldenheim
             _swirling = gravity && f < (part == AttackKind.Skill1 ? 80f : 42f);
             // (The blade is last frame's here: kept against the hand, for the looks placed after the pose.)
             _held = right != null && right.Valid && _rightAttach != null;
+            _arcsOn = full && skill == "Flower Dragonbolt" && Coat33(skill, p.Act.Id.Kind, f) == Combat.Element.RedLightning;
+            _fumesOn = full && skill == "Poison Moth Flight" && f >= MothFrom;
             if (_held)
             {
-                _heldA = _rightAttach.InverseTransformPoint(right.A);
-                _heldB = _rightAttach.InverseTransformPoint(right.B);
+                // (Its ends are last frame's, the hand already this one's: measured against each other they came out beside the blade.)
+                bool rigid = right.Attach == _rightAttach;
+                _heldA = rigid ? right.HeldA : _rightAttach.InverseTransformPoint(right.A);
+                _heldB = rigid ? right.HeldB : _rightAttach.InverseTransformPoint(right.B);
             }
             string acted = p != null && p.State == StateKind.Act ? Combat.SkillName(p) : null;
             _float = acted != null ? Floats(p) : Floating.None;
             _floatItem = right?.Item;
             RedBear(p, skill, full, f);
             HornCoat(full && skill == "Horn Calling" && f >= 4f && f < 92f, right);
+            float flare = part == AttackKind.Skill1 ? 40f : 3f;
+            if (full && skill == "Flower Dragonbolt" && from < flare && f >= flare && right != null && right.Valid)
+            {
+                // The lightning on the weapon flares up as it is thrust skyward.
+                Copy("fx_redlightning_burst", Vector3.Lerp(right.A, right.B, 0.7f), false, null, "smoke", "sfx");
+            }
             if (full && skill == "Ancient Lightning Spear")
             {
                 LightningSpear(part, from, f);
@@ -399,6 +409,7 @@ namespace Eldenheim
             // (After Krom's ghost: its blade is this one's too.)
             SpinWeapon(_float, _floatItem);
             PoseBear();
+            PoseOnBlade();
         }
 
         // --- The roars --------------------------------------------------------------------------
@@ -937,6 +948,8 @@ namespace Eldenheim
                         continue;
                     }
                     float length = Random.Range(1.3f, 2f) * (1.15f - ring * 0.15f);
+                    // (Drawn in: its points up the steeper.)
+                    pivot.localScale = new Vector3(0.6f, 0.6f, 1f);
                     if (Horn(pivot, length) == null)
                     {
                         return;
@@ -1143,9 +1156,11 @@ namespace Eldenheim
         private Material _kromMat;
         private Ribbon _kromTrail;
         private ParticleSystem _kromMotes;
-        private float _kromTip, _kromRoll;
-        /// <summary>Krom's ghost grows to this size (of the sword's): its hilt in the hands, its blade this thick to strike with. ESTIMATED.</summary>
-        private const float KromSize = 3.2f, KromThick = 0.3f;
+        private float _kromTip, _kromRoll, _kromWas;
+        /// <summary>Krom's ghost at its full size and as it first forms (of the sword's): its hilt in the hands, its blade this thick to strike with. ESTIMATED.</summary>
+        private const float KromSize = 3.2f, KromFirst = 2.2f, KromThick = 0.3f;
+        /// <summary>It forms with one sound and springs to its full size with another (frames), each over this many.</summary>
+        private const float KromForms = 9f, KromFull = 50f, KromOver = 5f;
         private static readonly Color KromBlue = new Color(0.4f, 0.75f, 1.45f, 0.3f);
 
         /// <summary>The ghost's blade, hilt to tip (world), as drawn: struck with (Combat.GhostBlade).</summary>
@@ -1167,6 +1182,7 @@ namespace Eldenheim
                     Object.Destroy(_krom.gameObject);
                     Object.Destroy(_kromMat);
                     _krom = null;
+                    _kromWas = 0f;
                     _kromTrail?.DieAfter(_kromTrail.Life);
                     _kromTrail = null;
                 }
@@ -1221,19 +1237,38 @@ namespace Eldenheim
                     light.transform.localPosition = Vector3.forward * (_kromTip * (0.35f + 0.5f * i));
                 }
             }
-            // Growing through the first part's charge, full size through its slam and the rest.
+            // It forms in a small burst, and charged springs to its full size in a greater one; let go before that, it strikes as it first
+            // formed. The follow-up's forms anew, at its full size.
             Hit[] hits = p.Act.Id.Def().Hits;
-            float full = hits.Length > 0 ? hits[0].From : 60f;
-            float grow = part == AttackKind.Skill1 ? Mathf.Clamp01(f / Mathf.Max(1f, full - 6f)) : 1f;
-            float size = Mathf.Lerp(1f, KromSize, grow * grow * (3f - 2f * grow));
+            bool let = part == AttackKind.SkillRelease;
+            float Spring(float at) => Mathf.SmoothStep(0f, 1f, (f - at) / KromOver);
+            float forms = let ? 1f : Spring(KromForms);
+            float size = part == AttackKind.Skill2 ? KromSize * forms : Mathf.Lerp(KromFirst * forms, KromSize, let ? 0f : Spring(KromFull));
+            _krom.gameObject.SetActive(size > 0.05f);
+            if (size <= 0.05f)
+            {
+                GhostBlade.Clear();
+                _kromWas = 0f;
+                return;
+            }
             _kromRoll = Mathf.MoveTowards(_kromRoll, roll, 500f * Time.deltaTime);
             Vector3 along = (_rightAttach.TransformPoint(_heldB) - _rightAttach.TransformPoint(_heldA)).normalized;
             Vector3 hands = _rightAttach.position;
             _krom.SetPositionAndRotation(hands, Quaternion.LookRotation(along, _body.up) * Quaternion.Euler(0f, 0f, _kromRoll));
             _krom.localScale = Vector3.one * size;
-            _kromMat.color = new Color(KromBlue.r, KromBlue.g, KromBlue.b, KromBlue.a * (0.5f + 0.5f * grow));
             Vector3 hilt = hands + along * (_kromTip * size * 0.2f), tip = hands + along * (_kromTip * size);
             GhostBlade.Move(hilt, tip);
+            if (_kromWas <= 0f && !let)
+            {
+                MagicBurst(hands + along * (_kromTip * KromFirst * 0.4f), part == AttackKind.Skill2 ? 1.8f : 1.2f);
+            }
+            else if (part == AttackKind.Skill1 && _kromWas <= KromFirst + 0.01f && size > KromFirst + 0.01f)
+            {
+                MagicBurst(hands + along * (_kromTip * KromSize * 0.45f), 2.2f);
+            }
+            _kromWas = size;
+            // (The follow-up's sweep hangs in the air a while.)
+            _kromTrail.Life = part == AttackKind.Skill2 ? 1.3f : 0.3f;
             ParticleSystem.EmissionModule motes = _kromMotes.emission;
             bool swinging = hits.Any(h => h.Throw == 0 && f >= h.From - 5f && f <= h.To + 4f);
             motes.rateOverTime = swinging ? 1500f : 350f;
@@ -1245,11 +1280,15 @@ namespace Eldenheim
 
         // --- Rosus's Summons: three skeletons, ghostly white, swinging with the player --------------------
 
-        private readonly List<(GameObject Root, Transform[] Bones, Transform Hips, Material Mat)> _skeletons = new List<(GameObject, Transform[], Transform, Material)>();
+        private readonly List<(GameObject Root, Transform[] Bones, Transform Hips, Material Mat, Transform Hand, Ribbon Trail, ParticleSystem Fire)> _skeletons =
+            new List<(GameObject, Transform[], Transform, Material, Transform, Ribbon, ParticleSystem)>();
         // The player's pose lately, each bone's, for the skeletons to follow a moment behind.
         private Transform[] _posed;
         private readonly List<(float At, Quaternion[] Pose, Vector3 Hips)> _poses = new List<(float, Quaternion[], Vector3)>();
-        private float _skeletonsAt;
+        private Ribbon _summonTrail;
+        private float _skeletonsAt, _swingFrom = float.MaxValue, _swingTo;
+        /// <summary>The skill's first sound (the ghost fire's burst on the weapon), and how long before a blow its swing is under way (frames).</summary>
+        private const float SkeletonCue = 12f, SwingLead = 12f;
         // Their blows to come: whose, when, and with what.
         private readonly List<(int Who, float At, System.Func<Collider, Vector3, bool> Strike)> _skeletonBlows = new List<(int, float, System.Func<Collider, Vector3, bool>)>();
         /// <summary>
@@ -1333,10 +1372,23 @@ namespace Eldenheim
                 Vector3 way = Quaternion.AngleAxis(turn, Vector3.up) * ahead;
                 Vector3 at = Combat.TerrainAt(centre + way * off + Vector3.up);
                 copy.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-way));
-                Dust(at + Vector3.up * 0.05f, 1.2f, 25);
-                _skeletons.Add((copy, bones, theirs.FirstOrDefault(t => t != null && t.name == "Hips"), mat));
+                // Out of white ghost fire, and burning with it.
+                GhostFlare(at, 0.8f);
+                ParticleSystem fire = WhiteFire(at + Vector3.up, new Vector3(0.45f, 1.5f, 0.45f), 80f, 1f);
+                Ribbon trail = new GameObject("EldenheimSkeletonTrail").AddComponent<Ribbon>();
+                trail.Life = 0.4f;
+                trail.Smooth = true;
+                trail.Alpha = 1f;
+                trail.Tint(new Color(2.2f, 2.2f, 2.3f, 1f));
+                _skeletons.Add((copy, bones, theirs.FirstOrDefault(t => t != null && t.name == "Hips"), mat, hand, trail, fire));
             }
+            // (The player's own: the swing is under way well before its blow's window, where the weapon's trail starts.)
+            _summonTrail = new GameObject("EldenheimSummonTrail").AddComponent<Ribbon>();
+            _summonTrail.Life = 0.3f;
+            _summonTrail.Alpha = 0.4f;
+            _summonTrail.Smooth = true;
             _skeletonsAt = Time.time;
+            _swingFrom = float.MaxValue;
         }
 
         private void EndSkeletons()
@@ -1345,10 +1397,15 @@ namespace Eldenheim
             {
                 if (s.Root != null)
                 {
+                    GhostFlare(s.Root.transform.position, 0.4f);
                     Object.Destroy(s.Root);
                 }
                 Object.Destroy(s.Mat);
+                s.Trail.DieAfter(s.Trail.Life);
+                LetGo(s.Fire, 1f);
             }
+            _summonTrail?.DieAfter(_summonTrail.Life);
+            _summonTrail = null;
             _skeletons.Clear();
             _skeletonBlows.Clear();
             _poses.Clear();
@@ -1372,11 +1429,24 @@ namespace Eldenheim
             {
                 s.Mat.color = new Color(1.05f, 1.1f, 1.2f, 0.35f * alpha);
             }
+            if (from < SkeletonCue && f >= SkeletonCue && right != null && right.Valid)
+            {
+                GhostRing(Vector3.Lerp(right.A, right.B, 0.5f));
+            }
             foreach (Hit h in def.Hits)
             {
                 if (h.Throw != 0)
                 {
                     continue;
+                }
+                if (from < h.From - SwingLead && f >= h.From - SwingLead)
+                {
+                    _swingFrom = Time.time;
+                    _swingTo = float.MaxValue;
+                }
+                if (from < h.To + 3f && f >= h.To + 3f)
+                {
+                    _swingTo = Time.time;
                 }
                 if (from < h.From && f >= h.From)
                 {
@@ -1424,6 +1494,10 @@ namespace Eldenheim
             {
                 _poses.RemoveAt(0);
             }
+            if (_held && Time.time >= _swingFrom && Time.time <= _swingTo)
+            {
+                _summonTrail.Add(_rightAttach.TransformPoint(_heldA), _rightAttach.TransformPoint(_heldB));
+            }
             for (int i = 0; i < _skeletons.Count; i++)
             {
                 float then = Time.time - SkeletonLag * (i + 1);
@@ -1442,6 +1516,17 @@ namespace Eldenheim
                     {
                         bones[k].localRotation = pose[k];
                     }
+                }
+                if (_skeletons[i].Fire != null && _skeletons[i].Hips != null)
+                {
+                    _skeletons[i].Fire.transform.position = _skeletons[i].Hips.position;
+                }
+                Transform grip = _skeletons[i].Hand;
+                if (_held && grip != null && then >= _swingFrom && then <= _swingTo)
+                {
+                    // (Its weapon is the player's, at the player's size, where the armature's own scale is 100x.)
+                    float scale = _rightAttach.lossyScale.x;
+                    _skeletons[i].Trail.Add(grip.position + grip.rotation * (_heldA * scale), grip.position + grip.rotation * (_heldB * scale));
                 }
             }
         }
