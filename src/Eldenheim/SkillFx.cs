@@ -1862,6 +1862,9 @@ namespace Eldenheim
                 case "Vacuum Slice":
                     Shot.Cut(_body.position + Vector3.up * 1.1f + _body.forward * 0.6f, dir, shoot?.Invoke(h, 1f), 32f, 16f, VacuumCut, true, null);
                     break;
+                case "Stormcaller":
+                    StormWind(_body.position, Combat.BulletShape(skill, out float reach, out _) ? reach : 3f);
+                    break;
                 case "Waves of Darkness":
                     // Three waves round where the weapon went in, each wider, at ER's timing (Combat strikes them), each its own burst.
                     Character who = _body.GetComponent<Character>();

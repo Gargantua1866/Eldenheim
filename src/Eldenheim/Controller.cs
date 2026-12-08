@@ -1730,6 +1730,8 @@ namespace Eldenheim
                     // (Thunderstorm's: a Stormcaller with lightning in it. Storm Kick's first part: its gust, a frame bullet.)
                     bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f
                                  && skill != "Gravitas" && skill != "Waves of Darkness"
+                                 // (Its own: SkillFx.StormWind.)
+                                 && skill != "Stormcaller"
                                  && (Combat.SkillElement(skill) == Combat.Element.None && !Combat.Round33(skill) || skill == "Thunderstorm");
                     if (skill == "Storm Kick" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 && p.Act.F >= Combat.KickRing && p.Act.F <= 40f)
                     {

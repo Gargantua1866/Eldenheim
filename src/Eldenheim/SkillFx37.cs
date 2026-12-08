@@ -160,6 +160,36 @@ namespace Eldenheim
             spray.Emit(120);
         }
 
+        // --- Stormcaller ----------------------------------------------------------------------------
+
+        /// <summary>A turn of the storm: loose strokes of wind sweeping low and wide round the player, see-through, brown dust blown round under them.</summary>
+        private static void StormWind(Vector3 feet, float reach)
+        {
+            var go = new GameObject("EldenheimStormWind");
+            go.transform.SetPositionAndRotation(feet, Quaternion.LookRotation(Vector3.up));
+            Object.Destroy(go, 2f);
+            foreach ((float up, float wide, int strokes, float spin, float life, float alpha) in new[]
+                     { (0.2f, 1.12f, 13, -620f, 0.75f, 0.6f), (0.45f, 0.95f, 11, -760f, 0.7f, 0.5f), (0.8f, 1.05f, 9, -560f, 0.6f, 0.4f), (1.15f, 0.8f, 6, -820f, 0.5f, 0.35f) })
+            {
+                WindShell.Ring(go.transform, Vector3.forward * up, reach * wide, new Color(1.1f, 1.12f, 1.16f, alpha), strokes, life, spin);
+            }
+            ParticleSystem dust = Particles(go.transform, "Dust", new Color(0.5f, 0.4f, 0.28f, 0.5f), 1f, 1f, 0.6f, world: false);
+            ParticleSystem.ShapeModule shape = dust.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = reach * 0.9f;
+            shape.radiusThickness = 0.45f;
+            ParticleSystem.VelocityOverLifetimeModule v = dust.velocityOverLifetime;
+            v.enabled = true;
+            v.space = ParticleSystemSimulationSpace.Local;
+            v.x = v.y = 0f;
+            v.z = 0.5f;
+            v.orbitalX = v.orbitalY = 0f;
+            v.orbitalZ = -4.5f;
+            // (Clear of the grass.)
+            dust.transform.localPosition = Vector3.forward * 0.4f;
+            dust.Emit(70);
+        }
+
         // --- Dragonwound Slash ----------------------------------------------------------------------
 
         /// <summary>The slash's way over the ground: low pink fire and sparks along it, left burning a moment.</summary>
