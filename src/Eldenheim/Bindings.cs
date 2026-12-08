@@ -114,11 +114,16 @@ namespace Eldenheim
             return control is ButtonControl b && b.isPressed;
         }
 
-        /// <summary>Eldenheim takes the player over: what is held now was meant for Valheim.</summary>
+        /// <summary>
+        /// Eldenheim takes the player over: what is held now was meant for Valheim. The actions in keep go on as
+        /// held, not as pressed just now (let go soon after, the sprint's button was a tap: a roll).
+        /// </summary>
         public void IgnoreHeld(params string[] keep)
         {
+            _pending = default;
             foreach (string action in Actions)
             {
+                _was[action] = keep.Contains(action) && Down(action);
                 if (keep.Contains(action))
                 {
                     continue;
@@ -132,6 +137,7 @@ namespace Eldenheim
                     _blocked.Add(action);
                 }
             }
+            _sprintHeld = _was["Sprint"];
         }
 
         private static void Feed(ref Button b, bool down, bool pressed, bool released)

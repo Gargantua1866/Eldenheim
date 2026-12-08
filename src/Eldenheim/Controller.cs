@@ -550,7 +550,7 @@ namespace Eldenheim
             // (ValheimEmptyHanded), with the run key down sprints on (a held key sprints, it never dodges).
             if (_vp.InWater() || _vp.IsRunning())
             {
-                _bindings.IgnoreHeld("Dodge", "Sprint");
+                _bindings.IgnoreHeld(Settings.SeparateSprint.Value ? "Sprint" : "Dodge");
                 if (_vp.IsRunning())
                 {
                     Sim.SprintOn();
@@ -2064,11 +2064,12 @@ namespace Eldenheim
         private static UnityEngine.UI.Image _skillIcon;
         private static string _skillShown;
         private static Vector3? _skillAt;
+        private static HotkeyBar _hotbar;
         private static readonly Vector3[] HudCorners = new Vector3[4];
 
         /// <summary>
-        /// The held weapon's skill, in white beside the Forsaken power's name (its font and size), a small
-        /// sword before it. Nothing when it has none.
+        /// The held weapon's skill, in white in the Forsaken power's name's font and size, a small sword before
+        /// it, where the SkillName setting has it. Nothing when it has none.
         /// </summary>
         private void SkillHud()
         {
@@ -2116,7 +2117,7 @@ namespace Eldenheim
                 Plugin.Report($"skill hud: label under {hud.m_gpRoot.parent.name}, font {_skillLabel.fontSize}, icon {(_skillIcon.sprite != null ? _skillIcon.sprite.name : "none")}");
             }
             string name = Sim != null && Sim.Skill >= 0 && Sim.Skill < ErData.Skills.Length ? ErData.Skills[Sim.Skill].Name : null;
-            bool show = name != null && Active && Settings.ShowSkillName.Value && !Hud.IsUserHidden();
+            bool show = name != null && Active && Settings.SkillName.Value != SkillNameSpot.Off && !Hud.IsUserHidden();
             _skillLabel.gameObject.SetActive(show);
             _skillIcon.gameObject.SetActive(show && _skillIcon.sprite != null);
             if (!show)
@@ -2128,19 +2129,41 @@ namespace Eldenheim
                 _skillLabel.text = name;
                 _skillShown = name;
             }
-            // Just right of the power's icon and name block, centred on it. While Valheim hides that block (no
-            // power chosen), where it last was shown.
-            if (hud.m_gpRoot.gameObject.activeInHierarchy || !_skillAt.HasValue)
-            {
-                hud.m_gpRoot.GetWorldCorners(HudCorners);
-                _skillAt = (HudCorners[2] + HudCorners[3]) * 0.5f;
-            }
-            Vector3 at = _skillAt.Value;
             float size = _skillLabel.fontSize * _skillLabel.transform.lossyScale.y;
+            // The symbol's left edge, centred in height; it is 1.92 font sizes tall, with a clear border of about 0.2.
+            Vector3 at;
+            if (_hotbar == null)
+            {
+                _hotbar = hud.GetComponentInChildren<HotkeyBar>(true);
+            }
+            if (Settings.SkillName.Value == SkillNameSpot.AboveHotbar && _hotbar != null && _hotbar.transform.childCount > 0)
+            {
+                ((RectTransform)_hotbar.transform.GetChild(0)).GetWorldCorners(HudCorners);
+                at = HudCorners[1] + new Vector3(-0.2f, 1.1f) * size;
+            }
+            else if (Settings.SkillName.Value == SkillNameSpot.UnderFood && hud.m_foodIcons.Length > 0)
+            {
+                // Their slots' left edge, below the fork under them.
+                ((RectTransform)hud.m_foodIcons[0].transform.parent).GetWorldCorners(HudCorners);
+                at = HudCorners[0];
+                hud.m_foodIcon.rectTransform.GetWorldCorners(HudCorners);
+                at = new Vector3(at.x, Mathf.Min(at.y, HudCorners[0].y)) + new Vector3(-0.2f, -1f) * size;
+            }
+            else
+            {
+                // Just right of the power's icon and name block, centred on it. While Valheim hides that block (no
+                // power chosen), where it last was shown.
+                if (hud.m_gpRoot.gameObject.activeInHierarchy || !_skillAt.HasValue)
+                {
+                    hud.m_gpRoot.GetWorldCorners(HudCorners);
+                    _skillAt = (HudCorners[2] + HudCorners[3]) * 0.5f;
+                }
+                at = _skillAt.Value + Vector3.right * size * 0.4f;
+            }
             var iconRect = (RectTransform)_skillIcon.transform;
             iconRect.sizeDelta = new Vector2(_skillLabel.fontSize * 1.92f, _skillLabel.fontSize * 1.92f);
-            iconRect.position = at + Vector3.right * size * 0.4f;
-            _skillLabel.transform.position = at + Vector3.right * size * 2.52f;
+            iconRect.position = at;
+            _skillLabel.transform.position = at + Vector3.right * size * 2.12f;
         }
 
         /// <summary>SkillFx's phantom: the current act's clip at a frame, retargeted onto this player's bones.</summary>
@@ -3263,7 +3286,8 @@ namespace Eldenheim
         /// except that a weapon in the left hand counts none (Valheim never
         /// expects two: a power stance of battleaxes would pay twice). With
         /// GearPenalties off, only the items' bonuses count (Fenris armour), and with
-        /// WeaponPenalties the held weapons' penalties.
+        /// WeaponPenalties the penalties of what each hand holds (shields too), not of
+        /// what two-handing has put on the back.
         /// </summary>
         private float GearMovement()
         {
@@ -3274,11 +3298,16 @@ namespace Eldenheim
                 return _vp.GetEquipmentMovementModifier() - (skipLeft ? left.m_shared.m_movementModifier : 0f);
             }
             float bonus = 0f;
+            ItemDrop.ItemData onBack = Hands.IsPair(Right) ? null : Sim.Grip == Grip.TwoHandRight ? left : Sim.Grip == Grip.TwoHandLeft ? Right : null;
             foreach (ItemDrop.ItemData item in _vp.GetInventory().GetEquippedItems())
             {
-                if (!(skipLeft && item == left))
+                if (Settings.WeaponPenalties.Value && (item == Right || item == left) && item != onBack)
                 {
-                    bonus += Settings.WeaponPenalties.Value && item.IsWeapon() ? item.m_shared.m_movementModifier : Mathf.Max(item.m_shared.m_movementModifier, 0f);
+                    bonus += item.m_shared.m_movementModifier;
+                }
+                else if (!(skipLeft && item == left))
+                {
+                    bonus += Mathf.Max(item.m_shared.m_movementModifier, 0f);
                 }
             }
             return bonus;
@@ -3463,12 +3492,16 @@ namespace Eldenheim
         /// <summary>
         /// A hit's ER stamina. Elden Ring puts a combo's cost on one of its swings, and a few attacks' (Milady's third light,
         /// its rolling attack) on none the data reads: charged per hit, those swings were free. A swing without one costs its
-        /// attack's (the other grip's, else the moveset's first light's). Not for a pair's blows (both blades at once share
-        /// one cost), skills, jump landings or bullets.
+        /// attack's (the other grip's, else the moveset's first light's). Not for skills, jump landings or bullets. A power
+        /// stance's attack costs both blades (as every class's data has it); Milady's has only one's, so its first blow pays the other's.
         /// </summary>
         private static float HitStamina(ActionId id, int i)
         {
             Hit[] hits = id.Def().Hits;
+            if (i == 0 && hits[0].Stamina <= 0f && id.Kind.ToString().StartsWith("Paired") && !SimPlayer.IsJumpLanding(id.Kind))
+            {
+                return hits.Max(h => h.Stamina);
+            }
             if (hits[i].Stamina > 0f || hits[i].Throw == 3 || SimPlayer.IsSkill(id) || SimPlayer.IsJumpLanding(id.Kind)
                 || id.Kind.ToString().StartsWith("Paired") || i > 0 && hits[i].From - hits[i - 1].From < SameSwing)
             {

@@ -217,8 +217,8 @@ More settings under F1 → 2 - Controls:
   jumping and animations take over (as with a tool or a bow).
 - `GuardTowardCamera`: while guarding unlocked, the player faces the crosshair
   and moves sideways and back as when locked on.
-- `AttackTowardCamera`: attacking unlocked, attacks and weapon skills turn to the
-  crosshair instead of the way the player faces or the stick points.
+- `AttackTowardCamera`: attacking unlocked, attacks and weapon skills start
+  toward the crosshair instead of the way the player faces or the stick points.
 - `CameraAutoRotation` (on, as in Elden Ring): with a gamepad and no lock-on,
   the camera gently turns to follow the way you move; off, only the right stick
   turns it.
@@ -227,8 +227,10 @@ More settings under F1 → 2 - Controls:
 
 And under 6 - Combat (server), `WeaponKnockbackScale` scales how far hits push what
 they strike (1 = Valheim's weapon knockback, 0 = none), and `FeintIframes` makes feints
-invincible for their first 7 frames. Under 8 - Visuals, `ShowSkillName` off hides the
-skill's name at the bottom left.
+invincible for their first 7 frames. Under 7 - Stamina & Movement (server),
+`WeaponPenalties` lets the weapons and shields in your hands slow you down, but not
+armour. Under 8 - Visuals, `SkillName` sets where the skill's name is shown: above the
+hotbar, beside the Forsaken power, under the food icons, or off.
 
 ## Controls
 

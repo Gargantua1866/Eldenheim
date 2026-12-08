@@ -1199,7 +1199,8 @@ namespace Eldenheim
                         case "AttackTowardCamera": Settings.AttackTowardCamera.Value = bool.Parse(a[2]); break;
                         case "FeintIframes": Settings.FeintIframes.Value = bool.Parse(a[2]); break;
                         case "WeaponPenalties": Settings.WeaponPenalties.Value = bool.Parse(a[2]); break;
-                        case "ShowSkillName": Settings.ShowSkillName.Value = bool.Parse(a[2]); break;
+                        case "SkillName": Settings.SkillName.Value = (SkillNameSpot)System.Enum.Parse(typeof(SkillNameSpot), a[2]); break;
+                        case "GearPenalties": Settings.GearPenalties.Value = bool.Parse(a[2]); break;
                         case "ArmsOutOfTorso": Settings.ArmsOutOfTorso = bool.Parse(a[2]); c.ArmPeak = 0f; break;
                         default: Plugin.Report($"setting: {a[1]} unknown"); break;
                     }
