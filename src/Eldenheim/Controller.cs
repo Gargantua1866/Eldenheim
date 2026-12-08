@@ -3282,39 +3282,21 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// The gear's movement modifier (negative slows), as Valheim sums it,
-        /// except that a weapon in the left hand counts none (Valheim never
-        /// expects two: a power stance of battleaxes would pay twice). With
-        /// GearPenalties off, only the items' bonuses count (Fenris armour), and with
-        /// WeaponPenalties the penalties of what each hand holds (shields too), not of
-        /// what two-handing has put on the back.
+        /// The gear's movement modifier (negative slows), as Valheim sums it, for speed and stamina alike. Bonuses
+        /// (Fenris armour) always count; penalties with GearPenalties, or with WeaponPenalties those of what the
+        /// hands hold. What two-handing has put on the back never slows.
         /// </summary>
         private float GearMovement()
         {
-            ItemDrop.ItemData left = Left;
-            bool skipLeft = left != null && left != Right && Hands.IsLeftWeapon(left);
-            if (Settings.GearPenalties.Value)
-            {
-                return _vp.GetEquipmentMovementModifier() - (skipLeft ? left.m_shared.m_movementModifier : 0f);
-            }
-            float bonus = 0f;
-            ItemDrop.ItemData onBack = Hands.IsPair(Right) ? null : Sim.Grip == Grip.TwoHandRight ? left : Sim.Grip == Grip.TwoHandLeft ? Right : null;
+            ItemDrop.ItemData onBack = Hands.IsPair(Right) ? null : Sim.Grip == Grip.TwoHandRight ? Left : Sim.Grip == Grip.TwoHandLeft ? Right : null;
+            float sum = 0f;
             foreach (ItemDrop.ItemData item in _vp.GetInventory().GetEquippedItems())
             {
-                if (Settings.WeaponPenalties.Value && (item == Right || item == left) && item != onBack)
-                {
-                    bonus += item.m_shared.m_movementModifier;
-                }
-                else if (!(skipLeft && item == left))
-                {
-                    bonus += Mathf.Max(item.m_shared.m_movementModifier, 0f);
-                }
+                bool slows = item != onBack && (Settings.GearPenalties.Value || Settings.WeaponPenalties.Value && (item == Right || item == Left));
+                sum += slows ? item.m_shared.m_movementModifier : Mathf.Max(item.m_shared.m_movementModifier, 0f);
             }
-            return bonus;
+            return sum;
         }
-
-        /// <summary>The gear's movement modifier as Valheim's run and jump stamina use it; only its bonuses with GearPenalties off.</summary>
-        private float GearStaminaModifier() => Settings.GearPenalties.Value ? _vp.GetEquipmentMovementModifier() : GearMovement();
 
         /// <summary>
         /// GetRunSpeedFactor: 1 + 0.25 × Run skill, times 1 + 1.5 × the gear's
@@ -3431,7 +3413,7 @@ namespace Eldenheim
         private void RunStamina(float dt)
         {
             float drain = _vp.m_runStaminaDrain * Mathf.Lerp(1f, 0.5f, _vp.GetSkillFactor(Skills.SkillType.Run));
-            drain -= drain * GearStaminaModifier();
+            drain -= drain * GearMovement();
             drain += drain * _vp.GetEquipmentRunStaminaModifier();
             // The sim's X is Unity's mirrored (see Space).
             _vp.GetSEMan().ModifyRunStaminaDrain(drain, ref drain, new Vector3(-Sim.MoveDir.X, 0f, Sim.MoveDir.Z));
@@ -3447,7 +3429,7 @@ namespace Eldenheim
         /// <summary>Player.OnJump's cost, and Character.Jump's skill raise.</summary>
         private void JumpStamina()
         {
-            float cost = _vp.m_jumpStaminaUsage - _vp.m_jumpStaminaUsage * GearStaminaModifier() + _vp.m_jumpStaminaUsage * _vp.GetEquipmentJumpStaminaModifier();
+            float cost = _vp.m_jumpStaminaUsage - _vp.m_jumpStaminaUsage * GearMovement() + _vp.m_jumpStaminaUsage * _vp.GetEquipmentJumpStaminaModifier();
             _vp.GetSEMan().ModifyJumpStaminaUsage(cost, ref cost);
             Use("jump", cost * Game.m_moveStaminaRate);
             _vp.RaiseSkill(Skills.SkillType.Jump);

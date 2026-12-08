@@ -591,10 +591,10 @@ namespace Eldenheim
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = stamina-- });
             GearPenalties = Bind(c, STAMINA, "GearPenalties", false, Stamina(
                 "On (Valheim): heavy armour, shields and weapons slow you down and make sprinting and jumping cost more stamina. " +
-                "Off: they don't. Gear that makes you faster, such as Fenris armour, works either way."), balance);
+                "Both hands count. While you two-hand a weapon, the item on your back doesn't. Off: gear does neither. Gear that makes you faster, such as Fenris armour, works either way."), balance);
             WeaponPenalties = Bind(c, STAMINA, "WeaponPenalties", false, Stamina(
-                "On: weapons and shields in your hands slow you down and make sprinting and jumping cost more stamina, but armour doesn't. Both hands count. " +
-                "While you two-hand a weapon, the item on your back doesn't count. This has no effect when GearPenalties is on."));
+                "As GearPenalties, but only for the weapons and shields in your hands. Armour doesn't count. " +
+                "This has no effect when GearPenalties is on."));
             NegativeStamina = Bind(c, STAMINA, "NegativeStamina", true, Stamina(
                 "On (Elden Ring): you can start an attack with any stamina left, whatever it costs. If it empties the bar, you can't continue the combo, " +
                 "and stamina starts to refill when the attack ends. Off (Valheim): you need enough stamina for the attack."), balance);
