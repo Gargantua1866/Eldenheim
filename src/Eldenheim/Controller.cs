@@ -347,6 +347,7 @@ namespace Eldenheim
             item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch ? "Torch"
             : MovesetKey(item, twoHanded, dual) is string key
                 ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ErClasses.Contains(own)
+                    && ManagerRules.MovesetAllowed(key, own)
                     ? Settings.DataClass(own) : Settings.ClassFor(key))
                 : null;
 

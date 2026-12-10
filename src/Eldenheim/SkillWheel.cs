@@ -633,6 +633,11 @@ namespace Eldenheim
                     // (No weapon page: kicks.)
                     choices.Add("Kick");
                 }
+                // Only what the server allows (Eldenheim Manager). Class default, when its skill is; no skill is always a choice.
+                string limitKey = bare ? "BareHands" : key;
+                string defaultSkill = bare ? Settings.BareClassSkill(Settings.ClassFor("BareHands") ?? "Fist")
+                    : classSkill >= 0 ? Eldenheim.Sim.ErData.Skills[classSkill].Name : null;
+                choices = choices.Where(c => c == Settings.NoSkill || ManagerRules.SkillAllowed(limitKey, c == Settings.ClassDefaultSkill ? defaultSkill ?? "" : c)).ToList();
                 choices = Starred(Settings.FavoriteSkills, choices);
                 foreach (string c in choices)
                 {
@@ -714,6 +719,8 @@ namespace Eldenheim
                 }
                 // Bare hands: the fists and the hand-to-hand arts (a weapon's class with nothing in hand has no blade to swing).
                 choices.AddRange(item != null ? Settings.ErClasses : Settings.ErClasses.Where(c => c == "Fist" || c == "Dryleaf Arts" || c == "Dane's Footwork"));
+                // Only what the server allows (Eldenheim Manager); the type's own choice is kept to those.
+                choices = choices.Where(c => c == TypeDefault || ManagerRules.MovesetAllowed(key, c)).ToList();
                 choices = Starred(Settings.FavoriteMovesets, choices);
                 foreach (string c in choices)
                 {
