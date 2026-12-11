@@ -1817,6 +1817,11 @@ namespace Eldenheim
         private readonly HashSet<Character> _thrownUp = new HashSet<Character>();
         private const float TornadoThrow = 1.5f;
 
+        /// <summary>Bosses, and anything too heavy or tall to be thrown up or shouldered along.</summary>
+        private static bool TooBig(Character c) =>
+            c.IsBoss() || (c.GetComponent<Rigidbody>()?.mass ?? 50f) > LaunchMaxMass
+            || (c.GetComponent<CapsuleCollider>()?.height ?? 0f) * c.transform.lossyScale.y > LaunchMaxHeight;
+
         private static void Launch(SimPlayer p, Character character, bool force = false, float upTo = 3f)
         {
             string skill = SkillName(p);
@@ -1833,10 +1838,9 @@ namespace Eldenheim
                 return;
             }
             // Not the big ones: bosses, and anything too heavy or tall (trolls, bears, Morgens, Lox, the great Seekers).
-            float height = character.GetComponent<CapsuleCollider>()?.height * character.transform.lossyScale.y ?? 0f;
-            if (character.IsBoss() || body.mass > LaunchMaxMass || height > LaunchMaxHeight)
+            if (TooBig(character))
             {
-                Plugin.Report($"launch: {character.name} too big (mass {body.mass:0}, {height:0.0} m{(character.IsBoss() ? ", boss" : "")})");
+                Plugin.Report($"launch: {character.name} too big");
                 return;
             }
             LastGroundTouch(character) = 1f;

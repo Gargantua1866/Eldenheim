@@ -3997,8 +3997,8 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// A whirl of true fire (Moon-and-Fire Stance's): Valheim's own flames, their own colours, swept low and wide round the player with long
-        /// streaks of fire, sparks climbing off it.
+        /// A whirl of true fire (Moon-and-Fire Stance's): Valheim's own flames, their own colours, swept wide round the player from the ground to
+        /// well over the head, with long streaks of fire, sparks climbing off it.
         /// </summary>
         public static void Fire(Vector3 at, Transform follow, float radius, float life)
         {
@@ -4007,7 +4007,7 @@ namespace Eldenheim
             Tornado t = go.AddComponent<Tornado>();
             t._follow = follow;
             t._end = Time.time + life;
-            foreach ((float wide, float rate, float tall, float size, float last) in new[] { (1.15f, 60f, 0.1f, 1.7f, 0.45f), (0.95f, 60f, 0.16f, 1.6f, 0.5f), (0.7f, 45f, 0.25f, 1.4f, 0.5f) })
+            foreach ((float wide, float rate, float tall, float size, float last) in new[] { (1.15f, 60f, 0.1f, 1.7f, 0.45f), (1f, 70f, 0.3f, 1.7f, 0.5f), (0.9f, 70f, 0.55f, 1.6f, 0.55f), (0.75f, 60f, 0.8f, 1.5f, 0.55f) })
             {
                 ParticleSystem fire = SkillFx.TorchFire("Fire");
                 if (fire == null)
@@ -4029,12 +4029,12 @@ namespace Eldenheim
                 Round(fire, 2.2f, 0.06f);
                 fire.Play(true);
             }
-            // Long streaks of fire swept round with it, low.
-            foreach ((float wide, Color colour) in new[] { (1.2f, new Color(1f, 0.32f, 0.06f, 0.85f)), (1f, new Color(1f, 0.6f, 0.16f, 0.9f)), (0.75f, new Color(1f, 0.8f, 0.4f, 0.9f)) })
+            // Long streaks of fire swept round with it.
+            foreach ((float wide, float tall, Color colour) in new[] { (1.2f, 0.12f, new Color(1f, 0.32f, 0.06f, 0.85f)), (1f, 0.4f, new Color(1f, 0.6f, 0.16f, 0.9f)), (0.85f, 0.75f, new Color(1f, 0.45f, 0.1f, 0.9f)) })
             {
-                Round(Column(SkillFx.Particles(go.transform, "Streaks", colour, 0.1f, 0.4f, 0f, false), radius * wide, 40f, 0.12f), 3f, 0.14f);
+                Round(Column(SkillFx.Particles(go.transform, "Streaks", colour, 0.1f, 0.4f, 0f, false), radius * wide, 40f, tall), 3f, 0.14f);
             }
-            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", new Color(1f, 0.6f, 0.15f, 1f), 0.07f, 1.1f, 0f, false), radius, 60f, 0.5f);
+            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", new Color(1f, 0.6f, 0.15f, 1f), 0.07f, 1.1f, 0f, false), radius, 60f, 0.9f);
             Turn(embers, -5f);
             ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
             shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));

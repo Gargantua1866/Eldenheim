@@ -422,11 +422,11 @@ namespace Eldenheim
                     LastSkillBlow = Time.time;
                 }
                 // (One already staggering isn't staggered again and again: each paid Valheim's adrenaline.)
-                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = c.IsBoss() ? 0f : (speed + 100f * BashEvery * 0.5f) * (charge ? 1f : SolitaryBash) * mass / 2.5f,
+                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = (charge ? c.IsBoss() : TooBig(c)) ? 0f : (speed + 100f * BashEvery * 0.5f) * (charge ? 1f : SolitaryBash) * mass / 2.5f,
                                          m_staggerMultiplier = c.IsStaggering() ? 0f : Mathf.Clamp(stagger, 1f, 99f), m_blockable = false, m_dodgeable = false, m_hitType = HitData.HitType.PlayerHit };
                 push.SetAttacker(vp);
                 c.Damage(push);
-                log.Add($"shoulder: {c.name} pushed at {speed:0.0} m/s, stagger {stagger:0.0} ({c.GetStaggerPercentage():P0})");
+                log.Add($"shoulder: {c.name} pushed at {speed:0.0} m/s, force {push.m_pushForce:0}, stagger {stagger:0.0} ({c.GetStaggerPercentage():P0})");
                 _bashNext = Time.time + BashEvery;
             }
         }

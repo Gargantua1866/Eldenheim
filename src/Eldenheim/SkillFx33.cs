@@ -323,25 +323,19 @@ namespace Eldenheim
                 case "Ancient Lightning Spear" when bullet:
                 {
                     Vector3 from = chest + _body.forward * 0.8f + Vector3.up * 0.2f;
-                    Shot.Bolt(from, AimFrom(from, aim), part == AttackKind.Skill1 ? 30f : 20f, strike, part == AttackKind.Skill1 ? 2.2f : 1.5f);
+                    Shot.Bolt(from, AimFrom(from, aim), part == AttackKind.Skill1 ? 60f : 40f, strike, part == AttackKind.Skill1 ? 2.2f : 1.5f);
                     StarBurst(from, part == AttackKind.Skill1 ? 1.4f : 1f, new Color(2.6f, 0.5f, 0.35f));
                     break;
                 }
                 case "Regal Beastclaw" when bullet:
-                    // Claw marks in a wide fan, tall and curved, tearing the ground up. (Five strike; those between are only drawn.)
-                    for (int k = -5; k <= 5; k++)
+                    // Five claw marks in a wide fan, tall and curved, tearing the ground up.
+                    for (int k = -2; k <= 2; k++)
                     {
-                        Vector3 way = Quaternion.AngleAxis(k * 6f, Vector3.up) * Vector3.ProjectOnPlane(dir, Vector3.up).normalized;
-                        bool strikes = k % 2 == 0;
+                        Vector3 way = Quaternion.AngleAxis(k * 12f, Vector3.up) * Vector3.ProjectOnPlane(dir, Vector3.up).normalized;
                         Slash mark = ClawCut;
-                        mark.Size *= Random.Range(0.85f, 1.15f) * (strikes ? 1f : 0.75f);
-                        mark.Roll = 90f + k * 3f;
-                        Shot claw = Shot.Cut(Combat.GroundAt(_body.position + way * (0.8f + (strikes ? 0f : 0.4f)) + Vector3.up) + Vector3.up * 0.8f, way, strikes ? shoot?.Invoke(h, 1f) : null,
-                                             18f, 10f, mark, true, null);
-                        if (strikes)
-                        {
-                            claw.TearsGround();
-                        }
+                        mark.Size *= Random.Range(0.85f, 1.15f);
+                        mark.Roll = 90f + k * 6f;
+                        Shot.Cut(Combat.GroundAt(_body.position + way * 0.8f + Vector3.up) + Vector3.up * 0.8f, way, shoot?.Invoke(h, 1f), 18f, 10f, mark, true, null).TearsGround();
                     }
                     break;
                 case "Onyx Lords' Repulsion" when bullet && first:
