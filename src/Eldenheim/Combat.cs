@@ -1119,8 +1119,9 @@ namespace Eldenheim
         /// </summary>
         private static void BulletScale(string skill, out float damage, out float stagger)
         {
+            // (Stormcaller 20% under its bullets', at the user's ask: it hit too hard.)
             // (Hoarfrost Stomp's bullet reads 0.4: Elden Ring's flat magic, which hits hard. Black Flame Tornado's: each burn a share.)
-            damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" || skill == "Blinkbolt: Long-hafted Axe" ? 0.6f : skill == "Hoarfrost Stomp" ? 2.5f : 1f;
+            damage = skill == "Storm Stomp" ? 0.3f : skill == "Gravitas" || skill == "Blinkbolt: Long-hafted Axe" ? 0.6f : skill == "Hoarfrost Stomp" ? 2.5f : skill == "Stormcaller" ? 0.8f : 1f;
             // Valheim's stagger is the damage times this: Storm Stomp's, at so little damage, needs a great deal.
             stagger = skill == "Storm Stomp" ? 40f : skill == "Storm Assault" ? 4f : skill == "Stormcaller" ? 1.5f : 1f;
             if (BulletScale33(skill, out float d33, out float s33))

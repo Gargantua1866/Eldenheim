@@ -64,7 +64,7 @@ namespace Eldenheim
                 case "Onyx Lords' Repulsion": damage = 0.6f; stagger = 3f; break;
                 case "Prelate's Charge": damage = 1.25f; break;
                 case "Storm Kick": stagger = 1.5f; break;
-                case "Thunderstorm": stagger = 1.5f; break;
+                case "Thunderstorm": damage = 0.8f; stagger = 1.5f; break;
                 case "Zamor Ice Storm": damage = 0.6f; break;
                 default: return false;
             }
