@@ -204,7 +204,11 @@ namespace Eldenheim
         /// </summary>
         /// <summary>The body's capsule when crouched (Valheim's stays its full 1.85 m): under a 1 m gap, a building piece's half height (the head is drawn to 1.2 m).</summary>
         private const float CrouchHeight = 0.98f;
+        /// <summary>How tall blows find a crouched body: a draugr's swing, a line 1.2 m up, still meets it.</summary>
+        private const float CrouchHitHeight = 1.3f;
         private CapsuleCollider _capsule;
+        /// <summary>While the body's capsule is low: what blows meet instead, touching nothing itself.</summary>
+        private CapsuleCollider _hitCapsule;
         private float _standHeight;
         private Vector3 _standCentre;
         private static readonly Collider[] Overhead = new Collider[16];
@@ -213,8 +217,9 @@ namespace Eldenheim
         public bool LowCeiling { get; private set; }
 
         /// <summary>
-        /// The body is as low as it looks while crouched, whoever moves it (Eldenheim or Valheim) and for other
+        /// The body is low while crouched or rolling, whoever moves it (Eldenheim or Valheim) and for other
         /// players too (a creature's blows are judged on its owner's machine), until there is room to stand.
+        /// Blows find it a little taller crouched, and at its full height in a roll (whose i-frames are its defence).
         /// </summary>
         private void FitCapsule()
         {
@@ -223,18 +228,34 @@ namespace Eldenheim
                 _capsule = GetComponent<CapsuleCollider>();
                 _standHeight = _capsule.height;
                 _standCentre = _capsule.center;
+                var hit = new GameObject("EldenheimHitbox");
+                hit.transform.SetParent(transform, false);
+                _hitCapsule = hit.AddComponent<CapsuleCollider>();
+                _hitCapsule.radius = _capsule.radius;
+                _hitCapsule.excludeLayers = ~0;
+                _hitCapsule.enabled = false;
             }
             bool low = _capsule.height < _standHeight;
             LowCeiling = low && !_vp.IsDead() && !RoomToStand();
-            low = LowCeiling || Settings.Enabled.Value && (Remote && Active ? Sim.Crouching : _vp.IsCrouching());
-            _capsule.height = low ? CrouchHeight : _standHeight;
-            // (Its foot stays where it is.)
-            _capsule.center = low ? _standCentre - Vector3.up * ((_standHeight - CrouchHeight) * 0.5f) : _standCentre;
+            bool crouched = LowCeiling || Settings.Enabled.Value && (Remote && Active ? Sim.Crouching : _vp.IsCrouching());
+            bool rolling = Settings.Enabled.Value && (Active ? Sim != null && Sim.State == StateKind.Act && Sim.Act.Id.IsRollLike : _vp.InDodge());
+            low = crouched || rolling;
+            Stand(_capsule, low ? CrouchHeight : _standHeight);
+            Stand(_hitCapsule, crouched ? CrouchHitHeight : _standHeight);
+            _hitCapsule.gameObject.layer = gameObject.layer;
+            _hitCapsule.enabled = low;
             _level.Low = low;
             if (Sim != null)
             {
                 Sim.LowCeiling = LowCeiling && !Remote;
             }
+        }
+
+        /// <summary>A capsule of this height, its foot where the standing body's is.</summary>
+        private void Stand(CapsuleCollider capsule, float height)
+        {
+            capsule.height = height;
+            capsule.center = _standCentre - Vector3.up * ((_standHeight - height) * 0.5f);
         }
 
         private bool RoomToStand()
@@ -259,7 +280,7 @@ namespace Eldenheim
             Transform head = _retarget?.Bones.Find(t => t.name == "Head");
             return $"capsule {_capsule.height:0.00} centre {_capsule.center.y:0.00} radius {_capsule.radius:0.00}, stands {_standHeight:0.00} at {_standCentre.y:0.00}; "
                  + $"head bone {(head != null ? head.position.y - transform.position.y : 0f):0.00}; low ceiling {LowCeiling}, crouching {_vp.IsCrouching()}; a level ray from ahead meets it at "
-                 + string.Join(" ", new[] { 0.3f, 0.6f, 0.9f, 1.1f, 1.4f, 1.7f }.Where(h => _capsule.Raycast(new Ray(transform.position + transform.forward * 3f + Vector3.up * h, -transform.forward), out _, 5f)));
+                 + string.Join(" ", new[] { 0.3f, 0.6f, 0.9f, 1.1f, 1.4f, 1.7f }.Where(h => (_hitCapsule.enabled ? _hitCapsule : _capsule).Raycast(new Ray(transform.position + transform.forward * 3f + Vector3.up * h, -transform.forward), out _, 5f)));
         }
 
         private void FixedUpdate()

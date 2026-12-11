@@ -207,9 +207,9 @@ A roar on the left hand's weapon works together with a buff on the right's.
   weapon reforms in your hand. Throws go where the camera looks, or at the
   target when locked on.
 
-Crouching makes you a smaller target: your hitbox is about half as tall (in Valheim it
-stays full height). You can crouch under 1 m gaps, and attacks that pass over your head
-miss. Where there is no room to stand up, you stay crouched.
+Crouching makes you a smaller target: attacks that pass over your head miss (in Valheim
+your hitbox stays at full height). You can crouch or roll under 1 m gaps. Where there is
+no room to stand up, you stay crouched.
 
 After a running, rolling, backstep or heavy attack, or a guard counter, a
 light attack goes on as the combo's second swing.
