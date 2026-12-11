@@ -143,6 +143,8 @@ namespace Eldenheim.Sim
         /// <summary>Eldenheim: the walk while holding a stance (Square Off, Wild Strikes...), per second; zero standing.</summary>
         public Vec3 StanceWalk;
         public bool Sprinting, Crouching, Guarding;
+        /// <summary>Eldenheim: crouched with no room to stand: on foot the player stays crouched, and neither sprints nor jumps.</summary>
+        public bool LowCeiling;
         public Load Load;
         public int Weapon;
         public int Left;
@@ -910,6 +912,9 @@ namespace Eldenheim.Sim
                         case Req.Dodge:
                             StartDodge(hasWish ? wish : (Vec3?)null, target);
                             return false;
+                        case Req.Jump when LowCeiling:
+                            attack = null;
+                            break;
                         case Req.Jump:
                             StartJump(inp, target);
                             return false;
@@ -1010,9 +1015,10 @@ namespace Eldenheim.Sim
             {
                 Crouching = !Crouching;
             }
+            Crouching |= LowCeiling;
 
             bool wasSprinting = Sprinting;
-            Sprinting = SprintHeld(inp) && hasWish && !_sprintSpent && Stamina > 0f;
+            Sprinting = SprintHeld(inp) && !LowCeiling && hasWish && !_sprintSpent && Stamina > 0f;
             if (Sprinting)
             {
                 Crouching = false;
@@ -1369,6 +1375,9 @@ namespace Eldenheim.Sim
                             case Req.Dodge:
                                 StartDodge(hasWish ? wish : (Vec3?)null, target);
                                 return false;
+                            case Req.Jump when LowCeiling:
+                                next = null;
+                                break;
                             case Req.Jump:
                                 StartJump(inp, target);
                                 return false;

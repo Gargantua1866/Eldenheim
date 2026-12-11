@@ -202,8 +202,69 @@ namespace Eldenheim
         /// retarget as the local player's. Footsteps and effects arrive
         /// through Valheim's own networking.
         /// </summary>
+        /// <summary>The body's capsule when crouched (Valheim's stays its full 1.85 m): under a 1 m gap, a building piece's half height (the head is drawn to 1.2 m).</summary>
+        private const float CrouchHeight = 0.98f;
+        private CapsuleCollider _capsule;
+        private float _standHeight;
+        private Vector3 _standCentre;
+        private static readonly Collider[] Overhead = new Collider[16];
+
+        /// <summary>Crouched under something too low to stand up.</summary>
+        public bool LowCeiling { get; private set; }
+
+        /// <summary>
+        /// The body is as low as it looks while crouched, whoever moves it (Eldenheim or Valheim) and for other
+        /// players too (a creature's blows are judged on its owner's machine), until there is room to stand.
+        /// </summary>
+        private void FitCapsule()
+        {
+            if (_capsule == null)
+            {
+                _capsule = GetComponent<CapsuleCollider>();
+                _standHeight = _capsule.height;
+                _standCentre = _capsule.center;
+            }
+            bool low = _capsule.height < _standHeight;
+            LowCeiling = low && !_vp.IsDead() && !RoomToStand();
+            low = LowCeiling || Settings.Enabled.Value && (Remote && Active ? Sim.Crouching : _vp.IsCrouching());
+            _capsule.height = low ? CrouchHeight : _standHeight;
+            // (Its foot stays where it is.)
+            _capsule.center = low ? _standCentre - Vector3.up * ((_standHeight - CrouchHeight) * 0.5f) : _standCentre;
+            _level.Low = low;
+            if (Sim != null)
+            {
+                Sim.LowCeiling = LowCeiling && !Remote;
+            }
+        }
+
+        private bool RoomToStand()
+        {
+            float radius = _capsule.radius - 0.05f, foot = _standCentre.y - _standHeight * 0.5f;
+            Vector3 at = transform.position;
+            int n = Physics.OverlapCapsuleNonAlloc(at + Vector3.up * (foot + CrouchHeight), at + Vector3.up * (foot + _standHeight - radius), radius,
+                                                   Overhead, PhysicsLevel.GroundMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                if (Overhead[i].attachedRigidbody != _body)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Test harness (hitbox): the capsule, and the pose's head over the feet.</summary>
+        public string CapsuleStatus()
+        {
+            Transform head = _retarget?.Bones.Find(t => t.name == "Head");
+            return $"capsule {_capsule.height:0.00} centre {_capsule.center.y:0.00} radius {_capsule.radius:0.00}, stands {_standHeight:0.00} at {_standCentre.y:0.00}; "
+                 + $"head bone {(head != null ? head.position.y - transform.position.y : 0f):0.00}; low ceiling {LowCeiling}, crouching {_vp.IsCrouching()}; a level ray from ahead meets it at "
+                 + string.Join(" ", new[] { 0.3f, 0.6f, 0.9f, 1.1f, 1.4f, 1.7f }.Where(h => _capsule.Raycast(new Ray(transform.position + transform.forward * 3f + Vector3.up * h, -transform.forward), out _, 5f)));
+        }
+
         private void FixedUpdate()
         {
+            FitCapsule();
             if (!Remote)
             {
                 return;
@@ -586,9 +647,16 @@ namespace Eldenheim
             }
         }
 
+        private static readonly System.Reflection.MethodInfo SetCrouch = AccessTools.Method(typeof(VPlayer), "SetCrouch");
+
         private void Exit()
         {
             Active = false;
+            if (LowCeiling)
+            {
+                // Valheim's own crouch goes on (Patches.SetCrouch keeps it while there is no room).
+                SetCrouch?.Invoke(_vp, new object[] { true });
+            }
             HideSkillHud();
             _body.useGravity = true;
             // Valheim's own motion (swimming, say) carries on at the speed the body had, not its own stale one.
@@ -2904,7 +2972,7 @@ namespace Eldenheim
                 Hud.instance?.StaminaBarEmptyFlash();
             }
             Sim.Hp = ErData.MAX_HP;
-            _level.CastFrom = Space.ToUnity(Sim.Pos).y + 1.2f;
+            _level.CastFrom = Space.ToUnity(Sim.Pos).y + PhysicsLevel.CastUp;
 
             TrackBlades();
             Locking(inp);
@@ -3202,7 +3270,7 @@ namespace Eldenheim
             {
                 return 1f;
             }
-            float share = Mathf.Clamp01(depth / (_vp.GetCollider().height / 3f));
+            float share = Mathf.Clamp01(depth / (_standHeight / 3f));
             return Mathf.Max(1f - speed * share * (_vp.InWater() ? 0.05f : 0.1f), 0.1f);
         }
 
@@ -3336,7 +3404,7 @@ namespace Eldenheim
         private void Sneak(float dt)
         {
             // As Player.UpdateCrouch: an empty bar stands the player up, when sneaking costs stamina.
-            if (Settings.SneakStamina.Value && Sim.Crouching && !_vp.HaveStamina())
+            if (Settings.SneakStamina.Value && Sim.Crouching && !Sim.LowCeiling && !_vp.HaveStamina())
             {
                 Sim.Crouching = false;
             }

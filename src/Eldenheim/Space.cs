@@ -34,6 +34,10 @@ namespace Eldenheim
 
         /// <summary>Unity height the casts start from: the character's, plus headroom.</summary>
         public float CastFrom;
+        /// <summary>CastFrom above the feet.</summary>
+        public const float CastUp = 1.2f;
+        /// <summary>Crouched (the body's capsule is low): what hangs over the head is no ground.</summary>
+        public bool Low;
         public float Radius = 0.3f;
         /// <summary>The player's own body, never ground.</summary>
         public Rigidbody Self;
@@ -102,8 +106,25 @@ namespace Eldenheim
         /// </summary>
         private float Cast(float x, float z, float radius, out Vector3 normal, out Collider collider)
         {
+            float y = CastDown(x, z, radius, CastFrom, out normal, out collider), feet = CastFrom - CastUp;
+            // Higher than any step or rung: perhaps the top of a thin ceiling. Looked for again from under it (a steep
+            // slope the lower sphere starts inside gives nothing there, and stays what it was).
+            if (Low && y > feet + LadderStep
+                && CastDown(x, z, radius, feet + LowCastUp, out Vector3 lowNormal, out Collider lowCollider) is float low && low > NoGround)
+            {
+                normal = lowNormal;
+                collider = lowCollider;
+                return low;
+            }
+            return y;
+        }
+
+        private const float LowCastUp = 0.6f, NoGround = -1000f;
+
+        private float CastDown(float x, float z, float radius, float from, out Vector3 normal, out Collider collider)
+        {
             Vector3 at = Space.ToUnity(new Vec3(x, 0f, z));
-            at.y = CastFrom;
+            at.y = from;
             int n = Physics.SphereCastNonAlloc(at, radius, Vector3.down, _hits, 80f, Ghost ? GroundMask : CastMask, QueryTriggerInteraction.Ignore);
             int best = -1;
             for (int i = 0; i < n; i++)
@@ -123,7 +144,7 @@ namespace Eldenheim
             }
             normal = Vector3.up;
             collider = null;
-            return -1000f;
+            return NoGround;
         }
 
         /// <summary>A ladder or steep stair piece (Valheim hops the player up their rungs with AutoJumpLedge triggers).</summary>

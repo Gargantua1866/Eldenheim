@@ -687,6 +687,28 @@ namespace Eldenheim
                     Plugin.Report($"ramp: {deg}° from {edge:F1} toward yaw {Quaternion.LookRotation(fwd).eulerAngles.y:0}");
                     break;
                 }
+                case "gap":
+                {
+                    // gap HEIGHT [THICK]: a ceiling 4 m wide and 3 m long, HEIGHT over the feet, from 1.5 m ahead.
+                    GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    roof.name = "eh_test_gap";
+                    roof.layer = LayerMask.NameToLayer("piece");
+                    float thick = a.Length > 2 ? F(a[2]) : 0.2f;
+                    roof.transform.localScale = new Vector3(4f, thick, 3f);
+                    roof.transform.rotation = Quaternion.Euler(0f, vp.transform.eulerAngles.y, 0f);
+                    roof.transform.position = vp.transform.position + vp.transform.forward * 3f + Vector3.up * (F(a[1]) + thick / 2f);
+                    break;
+                }
+                case "ungap":
+                    UnityEngine.Object.Destroy(GameObject.Find("eh_test_gap"));
+                    break;
+                case "vcrouch":
+                    // vcrouch: Valheim's own crouch key (with Eldenheim not moving the player).
+                    Traverse.Create(vp).Method("SetCrouch", !Traverse.Create(vp).Field("m_crouchToggled").GetValue<bool>()).GetValue();
+                    break;
+                case "hitbox":
+                    Plugin.Report($"hitbox: {c.CapsuleStatus()}; at {vp.transform.position:F2}");
+                    break;
                 case "steep":
                 {
                     // steep R [MIN MAX]: ground within R m sloped MIN-MAX degrees (default 38-65: a slope that slides), nearest first.

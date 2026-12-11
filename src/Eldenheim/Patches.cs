@@ -43,6 +43,7 @@ namespace Eldenheim
             Try(h, typeof(Player), "Awake", postfix: nameof(PlayerAwake));
             Try(h, typeof(Player), nameof(Player.InAttack), postfix: nameof(InAttack));
             Try(h, typeof(Player), nameof(Player.IsCrouching), postfix: nameof(IsCrouching));
+            Try(h, typeof(Player), "SetCrouch", prefix: nameof(SetCrouch));
             Try(h, typeof(Character), nameof(Character.IsSneaking), postfix: nameof(IsSneaking));
             // On the dodger's own client: other clients' attacks call it once per collider too.
             Try(h, typeof(Player), "RPC_HitWhileDodging", prefix: nameof(HitWhileDodging));
@@ -169,6 +170,11 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>No standing up where there is no room (Valheim's own crouch, with Eldenheim not moving the player).</summary>
+        private static void SetCrouch(Player __instance, ref bool crouch) => crouch |= LowCeiling(__instance);
+
+        private static bool LowCeiling(Player p) => p == Player.m_localPlayer && Controller.Local is Controller ctl && ctl != null && ctl.LowCeiling && !p.IsDead();
+
         /// <summary>Valheim's crouch is its animator state, which Eldenheim's pose replaces: the sim's crouch instead (stealth).</summary>
         private static void IsCrouching(Player __instance, ref bool __result)
         {
@@ -282,6 +288,7 @@ namespace Eldenheim
                         movedir = Vector3.forward;
                     }
                 }
+                run &= !LowCeiling(__instance);
                 return;
             }
             // An emote (sitting too) plays Valheim's own animation (Controller.Emoting): moving or any button ends
