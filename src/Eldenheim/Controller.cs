@@ -16,7 +16,7 @@ namespace Eldenheim
     /// step, moves the body through PhysX and chooses the pose. Valheim keeps
     /// everything else (inventory, building, swimming, riding...).
     /// </summary>
-    public class Controller : MonoBehaviour
+    public partial class Controller : MonoBehaviour
     {
         public static Controller Local;
         public static Clips Clips;
@@ -377,6 +377,7 @@ namespace Eldenheim
             Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null, null);
             _combat.RemoteTrails(_vp, Sim, _rightBlade, _leftBlade);
             RemoteSounds();
+            RangedSounds();
             // Nothing reads a remote's event log.
             Log.Clear();
         }
@@ -428,7 +429,7 @@ namespace Eldenheim
             // Valheim files torches under clubs; ER has its own torch moveset.
             item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch ? "Torch"
             : MovesetKey(item, twoHanded, dual) is string key
-                ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ErClasses.Contains(own)
+                ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ClassesFor(key).Contains(own)
                     && ManagerRules.MovesetAllowed(key, own)
                     ? Settings.DataClass(own) : Settings.ClassFor(key))
                 : null;
@@ -449,6 +450,9 @@ namespace Eldenheim
                 case Skills.SkillType.Axes: return twoHanded && !dual ? "TwoHandedAxes" : "OneHandedAxes";
                 case Skills.SkillType.Polearms: return "Polearms";
                 case Skills.SkillType.Spears: return "Spears";
+                // (The grappling hook is of a bow's type too, and neither of these.)
+                case Skills.SkillType.Bows: return !IsBow(item) ? null : item.m_dropPrefab != null && item.m_dropPrefab.name == "Bow" ? "CrudeBow" : "Bows";
+                case Skills.SkillType.Crossbows: return IsCrossbow(item) ? "Crossbows" : null;
                 // Knuckles and claws (bare hands stay Fist).
                 case Skills.SkillType.Unarmed: return "Knuckles";
                 default:
@@ -483,6 +487,12 @@ namespace Eldenheim
                     case ItemDrop.ItemData.ItemType.Torch:
                         leftHand = ErData.TORCH;
                         break;
+                    case ItemDrop.ItemData.ItemType.Bow when IsBow(left) && right == null:
+                        // In the left hand, as Valheim holds it, and drawn with the right.
+                        leftHand = ClassOf(left, false, false) is string bow ? Weapon(bow) : -1;
+                        grip = Grip.TwoHandLeft;
+                        return leftHand >= 0;
+                    case ItemDrop.ItemData.ItemType.Bow when IsCrossbow(left):
                     case ItemDrop.ItemData.ItemType.OneHandedWeapon:
                     case ItemDrop.ItemData.ItemType.TwoHandedWeapon:
                         string leftClass = Hands.IsHandWeapon(left) ? ClassOf(left, IsTwoHanded(left), false) : null;
@@ -528,7 +538,7 @@ namespace Eldenheim
                 // hands onto one handle).
                 leftHand = weapon;
             }
-            else if (twoHanded && left == null)
+            else if ((twoHanded || IsCrossbow(right)) && left == null)
             {
                 // A Valheim two-hander starts in both hands; with an off-hand it is held in one.
                 grip = Grip.TwoHandRight;
@@ -994,6 +1004,11 @@ namespace Eldenheim
                 // the longer half doesn't tell which end the head is.
                 axis = -axis;
             }
+            if (IsCrossbow(item))
+            {
+                // The stock is longer behind the hand than the bow is ahead of it.
+                axis = Vector3.forward;
+            }
             float far = 0f;
             foreach (MeshFilter mf in attach.GetComponentsInChildren<MeshFilter>())
             {
@@ -1125,7 +1140,7 @@ namespace Eldenheim
             (bool thrownRight, bool thrownLeft) = Combat.ThrownHands(p);
             if (left != null && _retarget.LeftAttach != null && _retarget.RightAttach != null)
             {
-                Transform want = twoLeft ? _retarget.RightAttach : _retarget.LeftAttach;
+                Transform want = twoLeft && !BowHeld(p) ? _retarget.RightAttach : _retarget.LeftAttach;
                 if (left.transform.parent != want)
                 {
                     left.transform.SetParent(want, false);
@@ -1471,6 +1486,8 @@ namespace Eldenheim
             { "Halberd", 1.87f }, { "Banished Knight's Halberd", 1.90f }, { "Short Spear", 1.66f }, { "Smithscript Spear", 1.66f }, { "Great Spear", 2.26f },
             { "Guardian's Swordspear", 1.84f }, { "Cross-Naginata", 2.0f },
             { "Spear of the Impaler", 2.2f }, { "Messmer Soldier's Spear", 2.3f },
+            // (A crossbow is held by its trigger, not under its bow as Valheim's left hand does.)
+            { "Soldier's Crossbow", 1.2f }, { "Hand Ballista", 1.2f },
             { "Swift Spear", 1.7f }, { "Lucerne", 1.9f }, { "Golem's Halberd", 2.2f },
         };
 
@@ -2534,6 +2551,10 @@ namespace Eldenheim
             }
             _posedFrame = Time.frameCount;
             _pose?.Write();
+            if (_chooser != null && _weight > 0f)
+            {
+                PlaceBallista(Sim);
+            }
         }
 
         private float _posedAt;
@@ -2580,6 +2601,10 @@ namespace Eldenheim
             Pose(Sim, Time.time - _posedAt, (_acc + step) / Consts.DT, _clock + step, feet: false);
             _posedAt = Time.time;
             _pose?.Write();
+            if (_chooser != null && _weight > 0f)
+            {
+                PlaceBallista(Sim);
+            }
         }
 
         private static bool _clothFailed;
@@ -3011,6 +3036,10 @@ namespace Eldenheim
                 // Paired weapons are one item for both hands: always held as the pair.
                 inp.TwoHandRight = inp.TwoHandLeft = false;
             }
+            if (BowHeld(Sim))
+            {
+                inp.TwoHandRight = inp.TwoHandLeft = false;
+            }
             if (_leftShield)
             {
                 // A shield is never held two-handed.
@@ -3060,8 +3089,10 @@ namespace Eldenheim
             }
             AirAndSkills(inp);
             Character aim = LockTarget != null ? LockTarget : AutoTarget(inp);
-            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value ? null : ThrowFacing()) ?? GuardFacing(inp);
-            Sim.AimPitch = FreeAim(aim);
+            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value ? null : ThrowFacing()) ?? GuardFacing(inp) ?? AimFacing();
+            AimInput(inp);
+            LoadsIn();
+            Sim.AimPitch = RangedPitch() ?? FreeAim(aim);
             bool wasActing = Sim.State == StateKind.Act;
             ActionId wasAct = Sim.Act.Id;
             float wasF = Sim.Act.F;
@@ -3099,6 +3130,8 @@ namespace Eldenheim
             RaptorAir(false);
             Combat.AimAt = LockTarget != null ? LockTarget.GetCenterPoint() : (Vector3?)null;
             _combat.AfterTick(_vp, Sim, _rightBlade, _leftBlade, Log);
+            LoadsOut();
+            RangedSounds();
             FlushSwingLog();
             Steps.Started started = _steps?.AfterTick(Sim) ?? Steps.Started.None;
             GuardCounterSound();
@@ -3623,6 +3656,11 @@ namespace Eldenheim
 
         private void ChargeAttacks(float fromF, bool wasAir)
         {
+            if (Sim.AirAttackState is AirAttack shot ? SimPlayer.IsRanged(shot.Moveset.Weapon) : SimPlayer.IsRangedAct(Sim.Act.Id))
+            {
+                // A bow's or crossbow's shots are paid as they leave (PayShot).
+                return;
+            }
             if (Sim.AirAttackState is AirAttack air && !wasAir && !air.Resumed)
             {
                 ItemDrop.ItemData item = (Sim.Grip == Grip.TwoHandLeft ? Left : Right) ?? Unarmed;
@@ -3676,7 +3714,7 @@ namespace Eldenheim
         /// </summary>
         private bool CanAfford(ActionId id)
         {
-            if (!CanAffordStamina(id))
+            if (SimPlayer.IsRangedAct(id) ? !HasAmmo(id) : !CanAffordStamina(id))
             {
                 return false;
             }
@@ -3817,7 +3855,7 @@ namespace Eldenheim
                 return -1;
             }
             // (One no longer offered: the default.)
-            if (choice != Settings.ClassDefaultSkill && Settings.SkillNames.Contains(choice))
+            if (choice != Settings.ClassDefaultSkill && Settings.SkillsFor(key).Contains(choice))
             {
                 return ErData.SkillIndex(choice);
             }
@@ -3835,6 +3873,7 @@ namespace Eldenheim
         {
             { "AtgeirBlackmetal", "Black Flame Tornado" }, { "AtgeirHimminAfl", "Thunderbolt" }, { "MaceSilver", "Hoarfrost Stomp" },
             { "AxeBerzerkrLightning", "Blinkbolt: Twinaxe" }, { "FistBjornClaw", "Red Bear Hunt" },
+            { "CrossbowRipper", "Repeating Fire" }, { "CrossbowRipperBlood", "Repeating Fire" }, { "CrossbowRipperLightning", "Repeating Fire" }, { "CrossbowRipperNature", "Repeating Fire" },
         };
 
         private bool _skillFromLeft;
@@ -3989,6 +4028,10 @@ namespace Eldenheim
 
         private bool CanAffordAir(Moveset m, AirAttackDef def)
         {
+            if (SimPlayer.IsRanged(m.Weapon))
+            {
+                return HasAmmo(ActionId.Attack(m, AttackKind.Shot));
+            }
             if (Settings.NegativeStamina.Value)
             {
                 return true;
@@ -4865,7 +4908,8 @@ namespace Eldenheim
             // body, and a hand pinned to the handle drags its arm through the torso.
             // Bare fists (and the hand-to-hand arts) have no handle to grip.
             // (Not in Spinning Strikes: the clip's own free left arm, not one dragged round to the handle as the spear whirls.)
-            bool gripping = !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon) && skillNow != "Spinning Strikes"
+            bool bow = BowHeld(p);
+            bool gripping = !bow && !SimPlayer.IsCrossbow(p.Weapon) && !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon) && skillNow != "Spinning Strikes"
                             && SkillFx.Floats(p) == SkillFx.Floating.None
                             && (p.Grip != Grip.OneHand || Chooser.GuardsTwoHanded(p));
             // Through a jump (take-off, the air, falls and the landing; not jump
@@ -4875,7 +4919,7 @@ namespace Eldenheim
             _gripHold = Mathf.MoveTowards(_gripHold, jumping ? 1f : 0f, dt / 0.2f);
             // The right arm out of the torso first: the left hand then grips the handle where it went.
             _retarget.ArmDepth = 0f;
-            if (Settings.ArmsOutOfTorso)
+            if (Settings.ArmsOutOfTorso && !bow)
             {
                 _retarget.KeepArmOut(0, _local, hips);
             }
@@ -4886,7 +4930,7 @@ namespace Eldenheim
             // (Nor through Spinning Strikes: the spin passes the arms over the head and round the body as ER's
             // twinblade spin does, and pushing the left one out of the torso each frame made it jump.)
             bool spinning = skillNow == "Spinning Strikes";
-            if (Settings.ArmsOutOfTorso && !(guarding && _grip > 0f) && !spinning)
+            if (Settings.ArmsOutOfTorso && !bow && !(guarding && _grip > 0f) && !spinning)
             {
                 _armOut = _retarget.KeepArmOut(1, _local, hips);
                 _gripRaw = _grip;
@@ -4911,11 +4955,11 @@ namespace Eldenheim
             int slot = _local.Length;
             if (_retarget.RightAttach != null)
             {
-                _pose.Set(slot++, _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
+                _pose.Set(slot++, CrossbowRotation(p, false) ?? _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
             }
             if (_retarget.LeftAttach != null)
             {
-                _pose.Set(slot, _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
+                _pose.Set(slot, BowRotation(p) ?? CrossbowRotation(p, true) ?? _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
             }
             float catchUp = Time.time < _catchUpUntil ? Mathf.Max(0f, Space.ToUnity(Sim.Pos).y - transform.position.y) : 0f;
             Vector3 world = transform.TransformPoint(hips) + Vector3.up * (SkillLift(Sim) + catchUp);

@@ -60,7 +60,7 @@ namespace Eldenheim.Sim
 
     public enum Req : byte { Light, Heavy, Left, Dodge, Jump, Skill }
 
-    public enum LeftButton { Guard, Attack }
+    public enum LeftButton { Guard, Attack, Aim }
 
     public struct Act
     {
@@ -125,7 +125,7 @@ namespace Eldenheim.Sim
         public Vec3[] SweepB = new Vec3[Player.SWEEP_STEPS];
     }
 
-    public class Player
+    public partial class Player
     {
         public const int SWEEP_STEPS = 5;
         private const float RESPAWN_FRAMES = 90f;
@@ -401,13 +401,13 @@ namespace Eldenheim.Sim
         }
 
         public LeftButton LeftButtonDoes() =>
-            Grip == Grip.OneHand && Left != ErData.SHIELD && !GuardsWithRight() ? LeftButton.Attack : LeftButton.Guard;
+            AimsWithGuard() ? LeftButton.Aim : Grip == Grip.OneHand && Left != ErData.SHIELD && !GuardsWithRight() ? LeftButton.Attack : LeftButton.Guard;
 
         /// <summary>
         /// The right weapon guards: one-handed with nothing in the left hand and
         /// EmptyHandGuards on, or paired weapons (PairedOnLight).
         /// </summary>
-        public bool GuardsWithRight() => Grip == Grip.OneHand && Weapon != ErData.FIST &&
+        public bool GuardsWithRight() => Grip == Grip.OneHand && Weapon != ErData.FIST && !IsRanged(Weapon) &&
             (EmptyHandGuards && Left == ErData.FIST || PairedOnLight && Left == Weapon);
 
         private ActionId? PickLeft(AttackKind[] paired, AttackKind[] single)
@@ -740,6 +740,7 @@ namespace Eldenheim.Sim
             _camYaw = inp.CamYaw;
             _stepWish = inp.Wish(out Vec3 stick) ? stick : (Vec3?)null;
             _stepLocked = target.HasValue;
+            _skillHeld = inp.Skill.Held;
             _sinceDodge = F.Min(_sinceDodge + Consts.DT, 1000f);
             if (State == StateKind.Dead)
             {
@@ -905,6 +906,8 @@ namespace Eldenheim.Sim
                     ActionId? attack;
                     switch (req)
                     {
+                        case Req _ when (req == Req.Light || req == Req.Heavy || req == Req.Left) && RangedStart(req, null, out attack):
+                            break;
                         case Req.Dodge when DodgeTooSoon():
                             Buffer = Req.Dodge;
                             attack = null;
@@ -1016,6 +1019,11 @@ namespace Eldenheim.Sim
                 Crouching = !Crouching;
             }
             Crouching |= LowCeiling;
+            AutoReload(!hasWish && Speed < 0.1f);
+            if (State == StateKind.Act)
+            {
+                return true;
+            }
 
             bool wasSprinting = Sprinting;
             Sprinting = SprintHeld(inp) && !LowCeiling && hasWish && !_sprintSpent && Stamina > 0f;
@@ -1124,7 +1132,7 @@ namespace Eldenheim.Sim
 
         /// <summary>The skills walked through as a held stance is (Spinning Weapon: from its spin to its end).</summary>
         public static bool Walks(ActionId id) =>
-            InStance(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Spinning Weapon";
+            InStance(id) || WalksAiming(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Spinning Weapon";
 
         private bool DoAct(Act a, Input inp, ILevel level, Vec3? target)
         {
@@ -1132,6 +1140,10 @@ namespace Eldenheim.Sim
             bool hasWish = inp.Wish(out Vec3 wish);
             float prev = a.F;
 
+            if (IsRangedAct(a.Id) && RangedAct(ref a, def, inp))
+            {
+                return false;
+            }
             // A dodge in the charge window, for the classes that have one, feints.
             if (def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && inp.Dodge.Pressed && a.Id.IsAttack
                 && (a.Id.Kind == AttackKind.Heavy1Charge || a.Id.Kind == AttackKind.Heavy2Charge))
@@ -1205,7 +1217,7 @@ namespace Eldenheim.Sim
                 }
             }
             // The game's speed windows (TAE 608): faster through the animation's own frames.
-            a.F += Consts.DF * def.SpeedAt(a.F);
+            a.F += Consts.DF * def.SpeedAt(a.F) * ReloadRate(this, a);
 
             for (int i = 0; i < def.Hits.Length; i++)
             {
@@ -1262,8 +1274,15 @@ namespace Eldenheim.Sim
                 TurnToAim();
             }
             // (With no blow of its own, a stance or a buff, until it can be left.)
-            bool aimed = AttacksFaceCamera && !target.HasValue && a.Id.IsAttack && a.F < (def.Hits.Length > 0 ? def.LastHitEnd : def.CancelMove);
-            if (aimed && a.F < (def.FirstHit?.From ?? def.CancelMove))
+            bool aimed = !target.HasValue && (Aims(a.Id) || AttacksFaceCamera && a.Id.IsAttack && !IsRangedAct(a.Id) && a.F < (def.Hits.Length > 0 ? def.LastHitEnd : def.CancelMove));
+            if (Aims(a.Id))
+            {
+                // A bow or crossbow follows the look (or the target) all through.
+                float? at = target.HasValue ? YawTo(target.Value) : inp.CamYaw;
+                Yaw = SimMath.TurnToward(Yaw, at ?? Yaw, F.ToRadians(Consts.TURN_LOCKED) * Consts.DT);
+                _aimYaw = null;
+            }
+            else if (aimed && a.F < (def.FirstHit?.From ?? def.CancelMove))
             {
                 TurnToAim();
             }
@@ -1360,11 +1379,13 @@ namespace Eldenheim.Sim
                     case Req.Skill: opens = def.CancelSkill; break;
                     default: opens = def.CancelJump; break;
                 }
+                opens = ReloadOpens(a.Id, req, opens);
                 if (a.F >= opens)
                 {
                     Buffer = null;
                     if (Stamina > 0f)
                     {
+                        AltAmmo = req == Req.Heavy;
                         ActionId? next;
                         switch (req)
                         {
@@ -1401,10 +1422,17 @@ namespace Eldenheim.Sim
                 FallFromAct(carry);
                 return regen;
             }
-            if (inp.Guard.Held && a.F >= def.CancelGuard && LeftButtonDoes() == LeftButton.Guard)
+            if (inp.Guard.Held && (a.F >= def.CancelGuard || IsRangedAct(a.Id) && IsReload(a.Id.Kind)) && LeftButtonDoes() == LeftButton.Guard)
             {
                 State = StateKind.Ground;
                 Speed = 0f;
+            }
+            else if (IsRangedAct(a.Id) && (IsDraw(a.Id.Kind) || IsHold(a.Id.Kind)))
+            {
+                // Left by shooting (RangedAct), or by what cuts in.
+                State = StateKind.Act;
+                Act = a;
+                regen = false;
             }
             else if (hasWish && a.F >= def.CancelMove)
             {
@@ -1602,6 +1630,16 @@ namespace Eldenheim.Sim
             }
             Buffer = null;
             Moveset moveset = Moveset();
+            if (!paired && IsRanged(moveset.Weapon))
+            {
+                // (Either button: the heavy one's arrow is the next kind.)
+                AltAmmo = heavy;
+                heavy = false;
+                if (IsCrossbow(moveset.Weapon) && !Loaded(Grip == Grip.TwoHandLeft))
+                {
+                    return;
+                }
+            }
             AirAttackDef def = paired ? moveset.AirPaired() : moveset.Air(heavy);
             if (def == null || CanAffordAir != null && !CanAffordAir(moveset, def))
             {
@@ -1796,7 +1834,7 @@ namespace Eldenheim.Sim
             Act = new Act { Id = id, F = 0f, Landed = 0, Paid = 0 };
             Speed = 0f;
             Sprinting = false;
-            Crouching &= id.Tag == ActionTag.CrouchRoll;
+            Crouching &= id.Tag == ActionTag.CrouchRoll || IsLowRanged(id);
             Guarding = false;
             if (id != ActionId.GuardHit)
             {
@@ -1927,6 +1965,14 @@ namespace Eldenheim.Sim
             {
                 return stanceLight;
             }
+            if (SkillShotAgain(from, AttackKind.SkillLight, AttackKind.SkillLightWeak) is ActionId again)
+            {
+                return again;
+            }
+            if (RangedStart(Req.Light, from, out ActionId? shot))
+            {
+                return shot;
+            }
             // The attack's own say first (Milady's chains).
             int swing = from.Def().LightAt(f);
             if (swing != 0)
@@ -1973,6 +2019,10 @@ namespace Eldenheim.Sim
 
         private ActionId? NextLeft(ActionId from, float f)
         {
+            if (RangedStart(Req.Left, from, out ActionId? shot))
+            {
+                return shot;
+            }
             AttackKind paired, single;
             int swing = from.Def().LightAt(f);
             if (swing != 0)
@@ -2210,6 +2260,14 @@ namespace Eldenheim.Sim
             if ((InStance(from) || ChainPart(from) == 1) && SkillAct(AttackKind.SkillHeavy, AttackKind.SkillHeavyWeak) is ActionId stanceHeavy)
             {
                 return stanceHeavy;
+            }
+            if (SkillShotAgain(from, AttackKind.SkillHeavy, AttackKind.SkillHeavyWeak) is ActionId again)
+            {
+                return again;
+            }
+            if (RangedStart(Req.Heavy, from, out ActionId? shot))
+            {
+                return shot;
             }
             if (GuardCounterReady())
             {

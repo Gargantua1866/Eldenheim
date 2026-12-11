@@ -336,6 +336,23 @@ pub enum AttackKind {
     BarbHeavy1,
     BarbHeavy2Charge,
     BarbHeavy2,
+    // Bows and crossbows (Eldenheim).
+    Draw,
+    Hold,
+    Shot,
+    DrawLow,
+    HoldLow,
+    ShotLow,
+    Reload,
+    ReloadLow,
+    ShotLeft,
+    ShotLeftLow,
+    ReloadLeft,
+    ReloadLeftLow,
+    DrawLeft,
+    HoldLeft,
+    DrawLeftLow,
+    HoldLeftLow,
 }
 
 /// A weapon skill (Eldenheim): its name, whether it is a held stance, and

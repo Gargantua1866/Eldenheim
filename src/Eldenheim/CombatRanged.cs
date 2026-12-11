@@ -1,0 +1,327 @@
+using System.Collections.Generic;
+using System.Linq;
+using Eldenheim.Sim;
+using HarmonyLib;
+using UnityEngine;
+using SimPlayer = Eldenheim.Sim.Player;
+using VPlayer = Player;
+
+namespace Eldenheim
+{
+    /// <summary>
+    /// Bows and crossbows: the sim's shots (SimPlayer's Player.Ranged.cs) become Valheim's own projectiles, from the
+    /// weapon's own arrows or bolts, hitting with what Valheim's shot would, scaled by how long Elden Ring's shot takes.
+    /// </summary>
+    public partial class Combat
+    {
+        /// <summary>A kind of bow: how fast an arrow leaves it and falls (of the weapon's own), and what a shot costs (ESTIMATES, to play).</summary>
+        private struct BowKind
+        {
+            /// <summary>Seconds from one shot to the next in Elden Ring's clips.</summary>
+            public float Cycle;
+            public float Speed, Gravity, Stamina;
+            public int Style;
+        }
+
+        private static BowKind KindOf(int weapon)
+        {
+            switch (ErData.Weapons[weapon].Category)
+            {
+                case 51: return new BowKind { Cycle = 1.2f, Speed = 0.95f, Gravity = 1.25f, Stamina = 0.8f, Style = ArrowLight };
+                case 45: return new BowKind { Cycle = 3.7f, Speed = 1.3f, Gravity = 0.6f, Stamina = 1.25f, Style = ArrowHeavy };
+                default: return new BowKind { Cycle = 1.7f, Speed = 1f, Gravity = 1f, Stamina = 1f };
+            }
+        }
+
+        /// <summary>
+        /// A bow's shot against Valheim's: the same damage over time. Valheim's skill shortens its draw (the Bows skill,
+        /// to a fifth); Elden Ring's draw is always as long, so here the skill is in the damage.
+        /// </summary>
+        public static float ShotShare(ItemDrop.ItemData bow, int weapon, float skill)
+        {
+            float valheim = DrawSeconds(bow, skill) + 0.6f;
+            float share = KindOf(weapon).Cycle / valheim;
+            // The greatbow's long shot would grow to 3.4 times: kept between.
+            return ErData.Weapons[weapon].Category == 45 ? 1.2f + 0.65f * (share - 1.2f) : share;
+        }
+
+        private static float DrawSeconds(ItemDrop.ItemData bow, float skill) =>
+            bow.m_shared.m_attack.m_drawDurationMin * Mathf.Lerp(1f, 0.2f, skill);
+
+        /// <summary>A bow shot's stamina: what Valheim's draw drains over its length, for as much as the shot does of it.</summary>
+        public static float ShotStamina(VPlayer vp, ItemDrop.ItemData bow, int weapon)
+        {
+            float skill = vp.GetSkillFactor(bow.m_shared.m_skillType);
+            float drain = bow.GetDrawStaminaDrain();
+            drain += drain * vp.GetEquipmentAttackStaminaModifier();
+            vp.GetSEMan().ModifyAttackStaminaUsage(drain, ref drain);
+            return drain * DrawSeconds(bow, skill) * Mathf.Min(ShotShare(bow, weapon, skill), 1.6f) * KindOf(weapon).Stamina;
+        }
+
+        // --- Ammunition -------------------------------------------------------------
+
+        private static readonly System.Func<Humanoid, ItemDrop.ItemData> AmmoItem =
+            h => AccessTools.Field(typeof(Humanoid), "m_ammoItem").GetValue(h) as ItemDrop.ItemData;
+
+        /// <summary>The arrows (bolts) the weapon shoots now: the chosen ones, else the inventory's first. next: the kind after those, in the inventory's order.</summary>
+        public static ItemDrop.ItemData AmmoFor(VPlayer vp, ItemDrop.ItemData weapon, bool next)
+        {
+            string type = weapon?.m_shared.m_ammoType;
+            if (string.IsNullOrEmpty(type))
+            {
+                return null;
+            }
+            Inventory inv = vp.GetInventory();
+            ItemDrop.ItemData chosen = AmmoItem(vp);
+            if (chosen == null || !inv.ContainsItem(chosen) || chosen.m_shared.m_ammoType != type)
+            {
+                chosen = inv.GetAmmoItem(type);
+            }
+            if (!next || chosen == null)
+            {
+                return chosen;
+            }
+            List<string> kinds = inv.GetAllItems().Where(i => i.m_shared.m_ammoType == type && i.m_shared.m_itemType == chosen.m_shared.m_itemType)
+                .OrderBy(i => i.m_gridPos.y * inv.GetWidth() + i.m_gridPos.x).Select(i => i.m_shared.m_name).Distinct().ToList();
+            string want = kinds[(kinds.IndexOf(chosen.m_shared.m_name) + 1) % kinds.Count];
+            return inv.GetAllItems().Where(i => i.m_shared.m_name == want).OrderBy(i => i.m_gridPos.y * inv.GetWidth() + i.m_gridPos.x).First();
+        }
+
+        /// <summary>Takes up to count of that ammunition from the inventory; returns how many there were.</summary>
+        private static int TakeAmmo(VPlayer vp, ItemDrop.ItemData ammo, int count)
+        {
+            Inventory inv = vp.GetInventory();
+            int taken = 0;
+            while (taken < count)
+            {
+                ItemDrop.ItemData stack = inv.ContainsItem(ammo) ? ammo : inv.GetAllItems().FirstOrDefault(i => i.m_shared.m_name == ammo.m_shared.m_name);
+                if (stack == null)
+                {
+                    break;
+                }
+                int n = Mathf.Min(stack.m_stack, count - taken);
+                inv.RemoveItem(stack, n);
+                taken += n;
+            }
+            return taken;
+        }
+
+        // --- Shooting -----------------------------------------------------------------
+
+        /// <summary>Where a shot aims: the lock-on target's centre, else what the camera's middle is on.</summary>
+        public static Vector3 ShotAim(VPlayer vp)
+        {
+            if (AimAt.HasValue)
+            {
+                return AimAt.Value;
+            }
+            Transform cam = GameCamera.instance != null ? GameCamera.instance.transform : null;
+            Vector3 look = cam != null ? cam.forward : vp.GetLookDir();
+            Vector3 from = cam != null ? cam.position : vp.GetEyePoint();
+            // From beside the player on, so nothing between the camera and the player counts.
+            from += look * Mathf.Max(0f, Vector3.Dot(vp.GetEyePoint() - from, look) + 1f);
+            RaycastHit[] hits = Physics.RaycastAll(from, look, 200f, AttackMask | GroundMask, QueryTriggerInteraction.Ignore);
+            float near = hits.Where(h => h.collider.GetComponentInParent<VPlayer>() != vp).Select(h => h.distance).DefaultIfEmpty(120f).Min();
+            return from + look * near;
+        }
+
+        /// <summary>Where an arrow leaves from: the weapon in the hand, unless something solid is between it and the body.</summary>
+        public static Vector3 ShotOrigin(VPlayer vp, Transform weapon)
+        {
+            Vector3 chest = vp.transform.position + Vector3.up * (vp.IsCrouching() ? 0.8f : 1.3f);
+            Vector3 from = weapon != null ? weapon.position : chest + vp.transform.forward * 0.5f;
+            return Physics.Linecast(chest, from, GroundMask, QueryTriggerInteraction.Ignore) ? chest : from;
+        }
+
+        /// <summary>The shots of a bow or crossbow due this tick; true while one is what acts (nothing of it strikes by itself).</summary>
+        private bool Shots(VPlayer vp, SimPlayer p, List<string> log)
+        {
+            if (p.AirAttackState is AirAttack air)
+            {
+                if (!SimPlayer.IsRanged(air.Moveset.Weapon))
+                {
+                    return false;
+                }
+                if (!air.HitDone && air.F >= air.Def.From)
+                {
+                    p.MarkHit();
+                    Shoot(vp, p, p.Grip == Grip.TwoHandLeft, air.Moveset.Weapon, null, 0, log);
+                }
+                return true;
+            }
+            if (p.State != StateKind.Act || !SimPlayer.IsRangedAct(p.Act.Id))
+            {
+                return false;
+            }
+            ActionId id = p.Act.Id;
+            Hit[] hits = id.Def().Hits;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if ((p.Act.Landed & (1u << i)) == 0 && p.Act.F >= hits[i].From)
+                {
+                    p.Act.Landed |= 1u << i;
+                    Shoot(vp, p, p.LeftShoots(id), id.A, SimPlayer.FullSkill(id) ? SkillName(p) : null, i, log);
+                }
+            }
+            return true;
+        }
+
+        private void Shoot(VPlayer vp, SimPlayer p, bool left, int weaponClass, string skill, int index, List<string> log)
+        {
+            Controller c = Controller.Local;
+            ItemDrop.ItemData weapon = left ? c?.Left : c?.Right;
+            if (weapon == null)
+            {
+                return;
+            }
+            bool crossbow = SimPlayer.IsCrossbow(weaponClass);
+            if (crossbow)
+            {
+                p.SetLoaded(left, false);
+            }
+            ItemDrop.ItemData ammo = AmmoFor(vp, weapon, p.AltAmmo);
+            ShotSkill s = SkillShot(skill);
+            int arrows = ammo != null ? TakeAmmo(vp, ammo, s.Ammo) : 0;
+            if (arrows == 0)
+            {
+                if (index == 0)
+                {
+                    vp.Message(MessageHud.MessageType.Center, "$msg_outof " + weapon.m_shared.m_ammoType);
+                }
+                return;
+            }
+            float skillFactor = vp.GetSkillFactor(weapon.m_shared.m_skillType);
+            BowKind kind = crossbow ? new BowKind { Speed = 1f, Gravity = 1f, Stamina = 1f, Style = 0 } : KindOf(weaponClass);
+            float damage = (crossbow ? 1f : ShotShare(weapon, weaponClass, skillFactor)) * s.Damage;
+            Attack attack = weapon.m_shared.m_attack;
+            Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
+            if (Vector3.Dot(dir, vp.transform.forward) < 0.1f)
+            {
+                // Something right beside it: the way it looks.
+                dir = AimAt.HasValue ? dir : vp.GetLookDir();
+            }
+            if (attack.m_launchAngle != 0f && !AimAt.HasValue && crossbow)
+            {
+                dir = Quaternion.AngleAxis(attack.m_launchAngle, Vector3.Cross(Vector3.up, dir)) * dir;
+            }
+            Quaternion facing = Quaternion.LookRotation(dir);
+            weapon.m_shared.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+            attack.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+            attack.m_burstEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+            vp.AddNoise(attack.m_attackStartNoise);
+            Game.instance.IncrementPlayerStat(PlayerStatType.ArrowsShot);
+            if (weapon.m_shared.m_useDurability && index == 0)
+            {
+                weapon.m_durability -= weapon.m_shared.m_useDurabilityDrain * Game.m_durabilityRate;
+            }
+            if (attack.m_recoilPushback != 0f)
+            {
+                vp.ApplyPushback(-vp.transform.forward, attack.m_recoilPushback * s.Recoil);
+            }
+            if (index == 0)
+            {
+                c.PayShot(weapon, crossbow ? -1 : weaponClass);
+            }
+            var shot = new Arrow
+            {
+                Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = s.Stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
+                Style = s.Style != 0 ? s.Style : kind.Style,
+            };
+            if (skill != null && SkillShoots(vp, p, skill, shot, from, dir, arrows, log))
+            {
+                return;
+            }
+            Fire(vp, shot, from, dir, s.Spread);
+            log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name}{(skill != null ? " " + skill : "")} x{damage:0.00} → {(AimAt.HasValue ? "target" : "look")} {Vector3.Distance(from, aim):0} m");
+        }
+
+        /// <summary>One arrow or bolt to fire.</summary>
+        private class Arrow
+        {
+            public ItemDrop.ItemData Weapon, Ammo;
+            public float Damage = 1f, Stagger = 1f, Push = 1f, Speed = 1f, Gravity = 1f;
+            public int Style;
+            public bool Blockable = true;
+        }
+
+        /// <summary>As Attack.FireProjectileBurst, fully drawn.</summary>
+        private static Projectile Fire(VPlayer vp, Arrow s, Vector3 from, Vector3 dir, float spread = 0f)
+        {
+            ItemDrop.ItemData weapon = s.Weapon, ammo = s.Ammo;
+            Attack attack = weapon.m_shared.m_attack, its = ammo.m_shared.m_attack;
+            GameObject prefab = its.m_attackProjectile != null ? its.m_attackProjectile : attack.m_attackProjectile;
+            if (prefab == null)
+            {
+                return null;
+            }
+            float speed = (attack.m_projectileVel + its.m_projectileVel) * s.Speed;
+            float off = attack.m_projectileAccuracy + its.m_projectileAccuracy + spread;
+            dir = Quaternion.AngleAxis(Random.Range(-off, off), Vector3.up) * Quaternion.AngleAxis(Random.Range(-off, off), Vector3.Cross(dir, Vector3.up)) * dir;
+            GameObject go = Object.Instantiate(prefab, from, Quaternion.LookRotation(dir));
+            if (s.Style != 0)
+            {
+                go.GetComponent<ZNetView>()?.GetZDO()?.Set(ArrowKey, s.Style);
+            }
+            float factor = vp.GetRandomSkillFactor(weapon.m_shared.m_skillType) * s.Damage * Settings.DamageScale.Value;
+            HitData data = new HitData
+            {
+                m_toolTier = (short)weapon.m_shared.m_toolTier,
+                m_pushForce = (weapon.m_shared.m_attackForce * attack.m_forceMultiplier + ammo.m_shared.m_attackForce) * factor * s.Push * Settings.WeaponKnockbackScale.Value,
+                m_backstabBonus = weapon.m_shared.m_backstabBonus,
+                m_staggerMultiplier = attack.m_staggerMultiplier * s.Stagger * Settings.PoiseScale.Value,
+                m_damage = weapon.GetDamage(),
+                m_skillLevel = vp.GetSkillLevel(weapon.m_shared.m_skillType),
+                m_itemLevel = (short)weapon.m_quality,
+                m_itemWorldLevel = (byte)weapon.m_worldLevel,
+                m_blockable = s.Blockable && weapon.m_shared.m_blockable && ammo.m_shared.m_blockable,
+                m_dodgeable = weapon.m_shared.m_dodgeable && ammo.m_shared.m_dodgeable,
+                m_skill = weapon.m_shared.m_skillType,
+                m_skillRaiseAmount = attack.m_raiseSkillAmount,
+                m_hitType = HitData.HitType.PlayerHit,
+                m_healthReturn = attack.m_attackHealthReturnHit,
+                m_eitrAdd = attack.m_attackEitrAdd,
+                m_variant = weapon.m_shared.m_hitVariant >= 0 ? weapon.m_shared.m_hitVariant : (short)0,
+            };
+            StatusEffect Rolled(ItemDrop.ItemData.SharedData from2) =>
+                from2.m_attackStatusEffect != null && (from2.m_attackStatusEffectChance >= 1f || Random.value < from2.m_attackStatusEffectChance) ? from2.m_attackStatusEffect : null;
+            if (Rolled(weapon.m_shared) is StatusEffect own)
+            {
+                data.m_statusEffectHash = own.NameHash();
+            }
+            if (Rolled(ammo.m_shared) is StatusEffect tip)
+            {
+                data.m_statusEffectHash = tip.NameHash();
+                data.m_variant = ammo.m_shared.m_hitVariant >= 0 ? ammo.m_shared.m_hitVariant : (short)0;
+            }
+            data.m_damage.Add(ammo.GetDamage());
+            data.SetAttacker(vp);
+            if (attack.m_damageMultiplier != 1f)
+            {
+                data.m_damage.Modify(attack.m_damageMultiplier);
+            }
+            data.m_damage.Modify(factor);
+            if (attack.m_damageMultiplierPerMissingHP > 0f)
+            {
+                data.m_damage.Modify(1f + (vp.GetMaxHealth() - vp.GetHealth()) * attack.m_damageMultiplierPerMissingHP);
+            }
+            if (attack.m_damageMultiplierByTotalHealthMissing > 0f)
+            {
+                data.m_damage.Modify(1f + (1f - vp.GetHealthPercentage()) * attack.m_damageMultiplierByTotalHealthMissing);
+            }
+            vp.GetSEMan().ModifyAttack(weapon.m_shared.m_skillType, ref data);
+            Projectile projectile = go.GetComponent<Projectile>();
+            if (projectile != null)
+            {
+                projectile.m_gravity *= s.Gravity;
+            }
+            go.GetComponent<IProjectile>()?.Setup(vp, dir * speed, attack.m_attackHitNoise + its.m_attackHitNoise, data, weapon, ammo);
+            if (projectile != null && attack.m_spawnOnHit != null && attack.m_spawnOnHitChance > 0f)
+            {
+                projectile.m_spawnOnHit = attack.m_spawnOnHit;
+                projectile.m_spawnOnHitChance = attack.m_spawnOnHitChance;
+            }
+            CombatLog.Dealt($"{weapon.m_shared.m_name} → {ammo.m_shared.m_name} (x{factor:0.00}, on impact)", data.GetTotalDamage());
+            return projectile;
+        }
+    }
+}

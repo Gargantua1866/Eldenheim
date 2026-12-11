@@ -91,12 +91,25 @@ namespace Eldenheim
             "Ancient Lightning Spear", "Regal Beastclaw", "Ice Lightning Sword", "Onyx Lords' Repulsion", "I Command Thee, Kneel!",
         };
 
+        /// <summary>The bows' skills, and the crossbows': theirs alone, and the only ones they have.</summary>
+        public static readonly string[] BowSkills =
+        {
+            "Barrage", "Fan Shot", "Mighty Shot", "Sky Shot", "Enchanted Shot", "Through and Through", "Rain of Arrows", "Radahn's Rain", "Rancor Shot", "Igon's Drake Hunt",
+        };
+        public static readonly string[] CrossbowSkills = { "Repeating Fire" };
+
+        /// <summary>The skills a weapon type (a Movesets key) can have.</summary>
+        public static string[] SkillsFor(string key) => key == "Bows" || key == "CrudeBow" ? BowSkills : key == "Crossbows" ? CrossbowSkills : SkillNames;
+
+        /// <summary>Every skill, whichever weapons have it.</summary>
+        public static System.Collections.Generic.IEnumerable<string> AllSkills => SkillNames.Concat(BowSkills).Concat(CrossbowSkills);
+
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =
             new System.Collections.Generic.Dictionary<string, ConfigEntry<string>>();
 
         /// <summary>The skill chosen for a Valheim weapon type (a Movesets key).</summary>
         public static string SkillChoice(string key) =>
-            Skills.TryGetValue(key, out ConfigEntry<string> e) ? SkillNames.FirstOrDefault(n => Commaless(n) == e.Value) ?? e.Value : ClassDefaultSkill;
+            Skills.TryGetValue(key, out ConfigEntry<string> e) ? AllSkills.FirstOrDefault(n => Commaless(n) == e.Value) ?? e.Value : ClassDefaultSkill;
 
         /// <summary>A skill's name as the config file has it: mod managers' editors split a setting's choices at commas ("Flare, O Serpent").</summary>
         private static string Commaless(string skill) => skill.Replace(",", "");
@@ -194,6 +207,15 @@ namespace Eldenheim
         /// </summary>
         public static readonly string[] ErClasses = ErClassGroups.SelectMany(g => g.Skip(1)).ToArray();
 
+        /// <summary>The bows' classes, and the crossbows' one (its reload is SoldiersCrossbowReload's choice).</summary>
+        private static readonly string[] BowClasses = { "Light Bow", "Bow", "Greatbow" }, CrossbowClasses = { "Crossbow" };
+
+        /// <summary>The classes a weapon type (a Movesets key) can play.</summary>
+        public static string[] ClassesFor(string key) => key == "Bows" || key == "CrudeBow" ? BowClasses : key == "Crossbows" ? CrossbowClasses : ErClasses;
+
+        /// <summary>Debug: crossbows are reloaded as the Soldier's Crossbow is, not as the Hand Ballista.</summary>
+        public static ConfigEntry<bool> SoldiersCrossbowReload;
+
         /// <summary>
         /// The F1 dropdown's entries: each type's divider ("---Straight Swords---", bold light blue:
         /// InputDrawer.PatchDropdowns turns on rich text in the list), then its classes.
@@ -206,7 +228,7 @@ namespace Eldenheim
         /// <summary>MovesetChoices, with the dividers left out of the config file's list: mod managers' editors read that, and show their tags.</summary>
         private sealed class MovesetList : AcceptableValueList<string>
         {
-            public MovesetList() : base(MovesetChoices)
+            public MovesetList(string[] choices) : base(choices)
             {
             }
 
@@ -238,6 +260,10 @@ namespace Eldenheim
                                         "Beast Claw is from Shadow of the Erdtree. Fist is the Caestus's moveset." },
             new[] { "PairedSwords", "Scimitar", "Paired swords from other mods, such as the Blackmetal Scimitar Swords in Therzie's Warfare. They use the class's power stance." },
             new[] { "Scythes", "Scythe", "Scythes from other mods, such as Therzie's Warfare. Dual scythes use the class's power stance. Grave Scythe is Elden Ring's standard reaper. Scythe has some attacks of its own." },
+            new[] { "Bows", "Bow", "Valheim's bows, other than the Crude Bow. Bow shoots as far as Valheim's bows do. Light Bow shoots quickly out of a roll, a backstep, a sprint or a jump, but not as far. " +
+                                   "Greatbow is slow to draw, and its arrows fly furthest and hit hardest." },
+            new[] { "CrudeBow", "Light Bow", "Valheim's Crude Bow. The choices are the same as for the other bows." },
+            new[] { "Crossbows", "Crossbow", "Valheim's crossbows. They can be held in either hand, or one in each hand." },
             new[] { "ThrowingAxes", "Smithscript Axe", "Throwing axes from other mods, such as Therzie's Warfare. A pair uses the class's power stance. Smithscript Axe's heavy attacks throw one axe from the stack each time." },
         };
 
@@ -298,7 +324,7 @@ namespace Eldenheim
         /// <summary>Sets a weapon type's class (a menu name), as F1 does.</summary>
         public static void SetMoveset(string key, string menuName)
         {
-            if (Moveset.TryGetValue(key, out ConfigEntry<string> e) && ErClasses.Contains(menuName))
+            if (Moveset.TryGetValue(key, out ConfigEntry<string> e) && ClassesFor(key).Contains(menuName))
             {
                 e.Value = menuName;
             }
@@ -318,17 +344,25 @@ namespace Eldenheim
             return dataClass;
         }
 
-        public static string DataClass(string menuName) => menuName != null && Shown.TryGetValue(menuName, out string data) ? data : menuName;
+        public static string DataClass(string menuName) => menuName == "Crossbow" ? (SoldiersCrossbowReload.Value ? "Soldier's Crossbow" : "Hand Ballista") :
+             menuName != null && Shown.TryGetValue(menuName, out string data) ? data : menuName;
 
         /// <summary>A class's line for the wheel: its Elden Ring weapon type.</summary>
         public static string MovesetDescription(string menuName)
         {
+            switch (menuName)
+            {
+                case "Light Bow": return "Elden Ring's light bows.\n\nShoots quickly out of a roll, a backstep, a sprint or a jump. Arrows fly slower and drop sooner, and each shot does less damage for less stamina.";
+                case "Bow": return "Elden Ring's bows.\n\nArrows fly as Valheim's do.";
+                case "Greatbow": return "Elden Ring's greatbows.\n\nSlow to draw, with no walking or jumping while drawn. Arrows fly furthest and straightest, and each shot does the most damage for the most stamina.";
+                case "Crossbow": return "Elden Ring's crossbows.\n\nHeld in either hand, one in each hand, or in both hands. Reloaded after every shot, as fast as your Crossbows skill allows.";
+            }
             string[] group = ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menuName));
             return group == null ? "" : $"Elden Ring's {menuName} moveset ({group[0]}).\n\nThe held weapon plays its attacks, guard and power stance.";
         }
 
         /// <summary>The ER class chosen for a Valheim weapon type (a Movesets key).</summary>
-        public static string ClassFor(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? (Shown.TryGetValue(e.Value, out string data) ? data : e.Value) : null;
+        public static string ClassFor(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? DataClass(e.Value) : null;
 
         /// <summary>Bumped whenever a moveset choice changes, so the held weapon is mapped again.</summary>
         public static int MovesetVersion;
@@ -467,7 +501,7 @@ namespace Eldenheim
                 }
                 // In Elden Ring's order (renamed saved values are mapped above).
                 ConfigEntry<string> entry = Bind(c, MOVESETS, m[0], m[1],
-                    new ConfigDescription(m[2] + " You can pick any class for any weapon type.", new MovesetList(),
+                    new ConfigDescription(m[2] + (ClassesFor(m[0]) == ErClasses ? " You can pick any class for any weapon type." : ""), ClassesFor(m[0]) == ErClasses ? new MovesetList(MovesetChoices) : new MovesetList(ClassesFor(m[0])),
                         new ConfigurationManagerAttributes { Order = movesetOrder-- }), weapons);
                 // A divider line in the dropdown is no moveset: picking one keeps the last.
                 string kept = IsDivider(entry.Value) ? m[1] : entry.Value;
@@ -488,7 +522,6 @@ namespace Eldenheim
                 Moveset[m[0]] = entry;
             }
             int skillOrder = Movesets.Length;
-            var skillChoices = new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames.Select(Commaless)).ToArray();
             // Bare hands: their own short list (below).
             foreach (string[] m in Movesets.Where(m => m[0] != "BareHands"))
             {
@@ -497,6 +530,16 @@ namespace Eldenheim
                 if (_orphans != null && _orphans.TryGetValue(def, out string old))
                 {
                     _orphans[def] = Commaless(old);
+                }
+                var skillChoices = new[] { ClassDefaultSkill, NoSkill }.Concat(SkillsFor(m[0]).Select(Commaless)).ToArray();
+                if (SkillsFor(m[0]) != SkillNames)
+                {
+                    Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
+                        (m[0] == "Crossbows" ? "The skill crossbows use. Class default is Repeating Fire for the Ripper and none for the others."
+                            : "The skill these bows use. Class default is Barrage for Light Bow, Mighty Shot for Bow and Through and Through for Greatbow.") +
+                        " Hold the skill button, then press light attack to shoot. A heavy attack shoots the next kind of arrow or bolt in your inventory.",
+                        new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));
+                    continue;
                 }
                 Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
                     "The skill these weapons use. Class default is the skill listed here for the weapon's class, or none if the class isn't listed. " +
@@ -665,6 +708,10 @@ namespace Eldenheim
                 "and which of its frames are invincible.");
             HyperarmorDebug = Bind(c, DEBUG, "HyperarmorDebug", false,
                 "Shows when you have hyperarmor (no blow can knock you down), with a red bubble around you.");
+            SoldiersCrossbowReload = Bind(c, DEBUG, "SoldiersCrossbowReload", false,
+                "On: crossbows held in both hands are reloaded as Elden Ring's Soldier's Crossbow is. Off: as its Hand Ballista is. " +
+                "Held in one hand they are always reloaded as the Soldier's Crossbow. Both take Valheim's reload time.");
+            SoldiersCrossbowReload.SettingChanged += (_, __) => MovesetVersion++;
             SkillsFree = Bind(c, DEBUG, "SkillsFree", false,
                 "For testing. Weapon skills cost no adrenaline and always play at full strength.");
             NoDamageRoll = Bind(c, DEBUG, "NoDamageRoll", false,

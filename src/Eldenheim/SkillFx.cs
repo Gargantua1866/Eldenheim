@@ -25,7 +25,7 @@ namespace Eldenheim
         private bool _dry;
 
         /// <summary>The stances lit up while they are held.</summary>
-        private static bool Lit(string skill) => skill == "Moon-and-Fire Stance" || skill == "Night-and-Flame Stance";
+        private static bool Lit(string skill) => skill == "Moon-and-Fire Stance" || skill == "Night-and-Flame Stance" || DraughtOf(skill).HasValue;
 
         public SkillFx(Transform body, GameObject visual)
         {
@@ -757,6 +757,7 @@ namespace Eldenheim
         public void Update(SimPlayer p, Combat.Blade right, Combat.Blade left, bool local,
                            System.Func<Hit, float, System.Func<Collider, Vector3, bool>> shoot, float? boost, Vector3? aim)
         {
+            _sim = p;
             bool acting = p != null && p.State == StateKind.Act && p.Act.Id.IsAttack;
             bool fresh = acting && (!_acting || p.Act.Id != _act || p.Act.F < _f);
             float from = fresh ? -1f : _f;
@@ -794,6 +795,15 @@ namespace Eldenheim
             {
                 _braceFrom = Time.time + (BraceFrom - f) / 30f;
                 _braceTo = Time.time + (BraceTo - f) / 30f;
+            }
+            if (acting && p.Act.Id.Skill >= 0 && SimPlayer.IsRanged(p.Act.Id.A))
+            {
+                bool held = SimPlayer.InStance(p.Act.Id);
+                RangedLook(p, skill, held ? !_dry : full, from, f);
+            }
+            else
+            {
+                EndDraught();
             }
             // Its own time, a follow-up or not.
             bool bracing = Time.time >= _braceFrom && Time.time < _braceTo;
@@ -3076,6 +3086,8 @@ namespace Eldenheim
         public void Destroy()
         {
             EndPhantom();
+            EndDraught();
+            Object.Destroy(_nocked);
             foreach (ParticleSystem ps in _smoke ?? new List<ParticleSystem>())
             {
                 if (ps != null)

@@ -1,0 +1,344 @@
+using Eldenheim.Sim;
+using UnityEngine;
+using SimPlayer = Eldenheim.Sim.Player;
+
+namespace Eldenheim
+{
+    /// <summary>
+    /// The bows' and crossbows' looks: the trail each kind of shot leaves, and the bow skills' glows and bursts, after their GIFs on the
+    /// wiki. Drawn on every client. ESTIMATED sizes, colours and times throughout.
+    /// </summary>
+    public partial class SkillFx
+    {
+        private static readonly Color Teal = new Color(0.35f, 1.5f, 1.4f, 1f), PaleArrow = new Color(1.5f, 1.6f, 1.8f, 1f), Gravity = new Color(1.1f, 0.45f, 1.9f, 1f),
+            PaleGhost = new Color(1.25f, 1.35f, 1.5f, 1f), Ember = new Color(2.2f, 1f, 0.35f, 1f);
+
+        /// <summary>A trail behind an arrow: width at the arrow (m), how long it lasts (s), torn into threads as wind or smooth.</summary>
+        private static TrailRenderer Wake(Transform arrow, Color colour, float width, float life, bool torn)
+        {
+            var go = new GameObject("EldenheimWake");
+            go.transform.SetParent(arrow, false);
+            TrailRenderer t = go.AddComponent<TrailRenderer>();
+            t.time = life;
+            t.minVertexDistance = 0.15f;
+            t.startWidth = width;
+            t.endWidth = torn ? width * 2.2f : 0f;
+            t.sharedMaterial = Unlit(colour, false);
+            if (torn)
+            {
+                t.sharedMaterial.mainTexture = Torn();
+            }
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(torn ? 0.5f : 0.8f, 0f), new GradientAlphaKey(0.35f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            t.colorGradient = g;
+            t.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<OwnedMaterial>().Material = t.sharedMaterial;
+            return t;
+        }
+
+        /// <summary>Motes left along an arrow's flight, this many a metre.</summary>
+        private static ParticleSystem Motes(Transform arrow, Color colour, float size, float life, float perMetre)
+        {
+            ParticleSystem ps = Particles(arrow, "EldenheimMotes", colour, size, life, 0.4f);
+            ParticleSystem.EmissionModule e = ps.emission;
+            e.rateOverDistance = perMetre;
+            ps.Play();
+            return ps;
+        }
+
+        /// <summary>An arrow's look in flight (Combat.ArrowKey). The light bows' and greatbows' are Valheim's own trail, thinner or denser.</summary>
+        public static void DressArrow(Transform arrow, int style)
+        {
+            if (style == Combat.ArrowLight || style == Combat.ArrowHeavy)
+            {
+                bool light = style == Combat.ArrowLight;
+                foreach (ParticleSystem ps in arrow.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    ParticleSystem.MainModule main = ps.main;
+                    ParticleSystem.EmissionModule emission = ps.emission;
+                    main.startSizeMultiplier *= light ? 0.5f : 1.5f;
+                    main.startLifetimeMultiplier *= light ? 0.5f : 1.6f;
+                    main.maxParticles = Mathf.Max(main.maxParticles, 600);
+                    emission.rateOverTimeMultiplier *= light ? 0.5f : 2.5f;
+                    emission.rateOverDistanceMultiplier *= light ? 0.5f : 2.5f;
+                }
+                if (!light)
+                {
+                    Wake(arrow, new Color(1f, 1f, 1f, 0.5f), 0.09f, 0.35f, true);
+                }
+                return;
+            }
+            switch (style)
+            {
+                case Combat.ArrowFan: Wake(arrow, PaleArrow, 0.05f, 0.3f, false); break;
+                case Combat.ArrowMighty:
+                    Wake(arrow, PaleArrow, 0.12f, 0.45f, false);
+                    Wake(arrow, new Color(1.2f, 1.3f, 1.5f, 0.7f), 0.3f, 0.5f, true);
+                    break;
+                case Combat.ArrowSky: Wake(arrow, new Color(1.2f, 1.3f, 1.5f, 0.8f), 0.14f, 0.7f, true); break;
+                case Combat.ArrowEnchanted:
+                    Wake(arrow, Teal, 0.14f, 0.9f, false);
+                    Motes(arrow, Teal, 0.1f, 0.8f, 4f);
+                    Glimmer(arrow, new Color(0.3f, 1f, 0.95f), 5f, 1.6f);
+                    break;
+                case Combat.ArrowThrough:
+                    Wake(arrow, new Color(1.3f, 1.35f, 1.5f, 0.9f), 0.35f, 0.5f, true);
+                    Wake(arrow, PaleArrow, 0.08f, 0.35f, false);
+                    break;
+                case Combat.ArrowRain: Wake(arrow, new Color(1.1f, 1.4f, 1.9f, 0.9f), 0.06f, 0.35f, false); break;
+                case Combat.ArrowRadahn:
+                    Wake(arrow, Gravity, 0.1f, 0.45f, false);
+                    Motes(arrow, Gravity, 0.12f, 0.5f, 1.5f);
+                    break;
+                case Combat.ArrowRancor: Wake(arrow, PaleGhost, 0.08f, 0.5f, false); break;
+                case Combat.ArrowSpirit:
+                    foreach (MeshRenderer r in arrow.GetComponentsInChildren<MeshRenderer>())
+                    {
+                        // A spirit, not an arrow: only its trail.
+                        r.enabled = false;
+                    }
+                    Wake(arrow, PaleGhost, 0.2f, 0.9f, true);
+                    Motes(arrow, new Color(0.9f, 1f, 1.1f, 0.6f), 0.22f, 0.7f, 5f);
+                    break;
+                case Combat.ArrowIgon:
+                    Wake(arrow, new Color(0.35f, 0.2f, 0.5f, 0.9f), 0.5f, 0.6f, true);
+                    Wake(arrow, PaleArrow, 0.14f, 0.45f, false);
+                    Glimmer(arrow, new Color(0.7f, 0.5f, 1f), 6f, 1.5f);
+                    break;
+                case Combat.ArrowRepeat: Wake(arrow, Ember, 0.05f, 0.18f, false); break;
+            }
+        }
+
+        private SimPlayer _sim;
+        private GameObject _nocked;
+        private string _nockedOf;
+        private float _nockedLength;
+
+        /// <summary>After the pose: the arrow from the drawing hand to the bow, till it is shot (others see a wooden one).</summary>
+        private void NockArrow(SimPlayer p)
+        {
+            bool shown = false;
+            if (p.State == StateKind.Act && SimPlayer.IsBow(p.Act.Id.A) && SimPlayer.IsRangedAct(p.Act.Id) && p.Act.Id.Kind != AttackKind.SkillStanceEnd && !SimPlayer.IsJumpLanding(p.Act.Id.Kind))
+            {
+                Hit[] hits = p.Act.Id.Def().Hits;
+                shown = hits.Length > 0 ? p.Act.F < hits[0].From : !(SimPlayer.IsDraw(p.Act.Id.Kind) || p.Act.Id.Kind == AttackKind.SkillStance) || p.Act.F > p.Act.Id.Def().Total * 0.35f;
+            }
+            else if (p.AirAttackState is AirAttack air && SimPlayer.IsBow(air.Moveset.Weapon))
+            {
+                shown = air.F < air.Def.From;
+            }
+            if (!shown || _rightAttach == null || _leftAttach == null)
+            {
+                if (_nocked != null)
+                {
+                    Object.Destroy(_nocked);
+                }
+                return;
+            }
+            string prefab = "bow_projectile";
+            if (_body == global::Player.m_localPlayer?.transform && Controller.Local?.NockedAmmo() is ItemDrop.ItemData ammo && ammo.m_shared.m_attack.m_attackProjectile != null)
+            {
+                prefab = ammo.m_shared.m_attack.m_attackProjectile.name;
+            }
+            if (_nocked == null || _nockedOf != prefab)
+            {
+                Object.Destroy(_nocked);
+                _nocked = Kept(prefab);
+                _nockedOf = prefab;
+                if (_nocked == null)
+                {
+                    return;
+                }
+                foreach (ParticleSystem ps in _nocked.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    // Its trail is for the flight.
+                    ps.gameObject.SetActive(false);
+                }
+                _nocked.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                _nockedLength = 0f;
+                foreach (Renderer r in _nocked.GetComponentsInChildren<MeshRenderer>())
+                {
+                    _nockedLength = Mathf.Max(_nockedLength, -r.bounds.min.z);
+                }
+            }
+            Vector3 nock = _rightAttach.position, along = (_leftAttach.position - nock).normalized;
+            _nocked.transform.SetPositionAndRotation(nock + along * _nockedLength, Quaternion.LookRotation(along));
+        }
+
+        private ParticleSystem _draught;
+        private Light _draughtLight;
+        private string _draughtOf;
+
+        /// <summary>A skill's glow at the arrow as it is drawn: its colour, or none.</summary>
+        private static Color? DraughtOf(string skill)
+        {
+            switch (skill)
+            {
+                case "Enchanted Shot": return new Color(0.35f, 1f, 0.95f, 0.8f);
+                case "Fan Shot": return new Color(0.9f, 0.95f, 1f, 0.7f);
+                case "Radahn's Rain": return new Color(0.7f, 0.3f, 1f, 0.8f);
+                case "Rain of Arrows": return new Color(0.6f, 0.8f, 1f, 0.6f);
+                case "Rancor Shot": return new Color(0.8f, 0.9f, 1f, 0.6f);
+                case "Igon's Drake Hunt": return new Color(0.6f, 0.35f, 1f, 0.8f);
+                case "Mighty Shot": case "Through and Through": return new Color(0.85f, 0.9f, 1f, 0.35f);
+                default: return null;
+            }
+        }
+
+        /// <summary>A bow or crossbow skill this frame: from is the frame last time (-1: just begun).</summary>
+        private void RangedLook(SimPlayer p, string skill, bool full, float from, float f)
+        {
+            bool shooting = p.Act.Id.Kind == AttackKind.SkillLight || p.Act.Id.Kind == AttackKind.SkillHeavy;
+            Hit[] hits = p.Act.Id.Def().Hits;
+            bool before = hits.Length == 0 || f < hits[0].From;
+            Color? glow = full && p.Act.Id.Kind != AttackKind.SkillStanceEnd && before ? DraughtOf(skill) : null;
+            if (glow.HasValue && _rightAttach != null)
+            {
+                if (_draught == null || _draughtOf != skill)
+                {
+                    EndDraught();
+                    _draughtOf = skill;
+                    _draught = PuffRound(_rightAttach, "EldenheimDraught", glow.Value, 0.09f, 0.6f, 0.05f, 0.35f, 120, 0.06f);
+                    ParticleSystem.EmissionModule e = _draught.emission;
+                    e.rateOverTime = 45f;
+                    _draught.Play();
+                    _draughtLight = Glimmer(_rightAttach, glow.Value, 3f, 0f);
+                }
+                // Brighter as the shot nears.
+                _draughtLight.intensity = shooting ? Mathf.Lerp(0.5f, 2.2f, f / Mathf.Max(hits[0].From, 1f)) : 0.5f;
+            }
+            else
+            {
+                EndDraught();
+            }
+            if (!full || !shooting)
+            {
+                return;
+            }
+            bool At(float frame) => from < frame && f >= frame;
+            if (skill == "Igon's Drake Hunt" && At(6f))
+            {
+                // Igon's yell: Moder's roar.
+                Sound(_body.position + Vector3.up * 1.6f, 5f, "sfx_dragon_scream");
+                var ground = new GameObject("EldenheimIgon");
+                ground.transform.position = Combat.GroundAt(_body.position + Vector3.up);
+                Object.Destroy(ground, 4f);
+                Flash(ground.transform, new Color(0.6f, 0.3f, 1f), 7f, 3f, 1.8f);
+                ParticleSystem rise = Puff(ground.transform, "Rise", new Color(0.55f, 0.3f, 0.9f, 0.5f), 0.5f, 1.2f, 0.6f, 2.2f, 90, 8f, 1.1f);
+                rise.Emit(70);
+                WindShell.Make(_body.position + Vector3.up * 1.4f, 1.6f, new Color(0.8f, 0.7f, 1f, 0.5f), 12, 0.6f);
+            }
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (At(hits[i].From))
+                {
+                    Loosed(p, skill);
+                }
+            }
+        }
+
+        private void EndDraught()
+        {
+            if (_draught != null)
+            {
+                _draught.transform.SetParent(null, true);
+                LetGo(_draught, 0.8f);
+            }
+            if (_draughtLight != null)
+            {
+                Object.Destroy(_draughtLight.gameObject);
+            }
+            _draught = null;
+            _draughtLight = null;
+            _draughtOf = null;
+        }
+
+        /// <summary>The burst as a skill's arrow leaves.</summary>
+        private void Loosed(SimPlayer p, string skill)
+        {
+            bool crossbow = SimPlayer.IsCrossbow(p.Act.Id.A);
+            Transform bow = crossbow ? _rightAttach : _leftAttach;
+            if (bow == null)
+            {
+                return;
+            }
+            Vector3 dir = Quaternion.AngleAxis(-p.AimPitch * Mathf.Rad2Deg, _body.right) * _body.forward;
+            Vector3 at = bow.position + dir * (crossbow ? 0.9f : 0.35f);
+            var go = new GameObject("EldenheimLoosed");
+            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(dir));
+            Object.Destroy(go, 3f);
+            void Ring(Color c, float radius, int strokes) => WindShell.Ring(go.transform, Vector3.zero, radius, c, strokes, 0.45f, 380f);
+            void Spray(Color c, float size, int count, float angle, float fast)
+            {
+                ParticleSystem ps = Puff(go.transform, "Spray", c, size, 0.45f, fast * 0.3f, fast, count, angle, 0.05f);
+                ps.transform.localRotation = Quaternion.identity;
+                Streaks(ps, 2.5f, 0.1f);
+                Drag(ps, 3f);
+                ps.Emit(count);
+            }
+            switch (skill)
+            {
+                case "Repeating Fire":
+                    Spray(new Color(1f, 0.6f, 0.2f, 1f), 0.05f, 12, 22f, 9f);
+                    Flash(go.transform, new Color(1f, 0.6f, 0.25f), 3f, 2f, 0.12f);
+                    break;
+                case "Barrage": Spray(new Color(1f, 1f, 1f, 0.35f), 0.06f, 8, 14f, 8f); break;
+                case "Fan Shot":
+                    SoftFlash.Make(at, Vector2.one * 0.8f, PaleArrow, 0.18f);
+                    Spray(new Color(0.9f, 0.95f, 1f, 0.7f), 0.08f, 40, 35f, 12f);
+                    break;
+                case "Enchanted Shot":
+                    SoftFlash.Make(at, Vector2.one * 0.9f, Teal, 0.25f);
+                    Ring(new Color(0.4f, 1.4f, 1.3f, 0.8f), 0.7f, 14);
+                    Spray(new Color(0.4f, 1f, 0.95f, 0.8f), 0.08f, 40, 25f, 8f);
+                    Flash(go.transform, new Color(0.3f, 1f, 0.95f), 6f, 3f, 0.35f);
+                    Sound(at, 1.5f, "sfx_dragon_coldball_launch");
+                    break;
+                case "Mighty Shot":
+                    Ring(new Color(1f, 1.1f, 1.3f, 0.6f), 0.6f, 12);
+                    Spray(new Color(1f, 1f, 1f, 0.5f), 0.1f, 30, 12f, 14f);
+                    break;
+                case "Through and Through":
+                    // The air it goes through, ring after ring.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        WindShell.Ring(go.transform, Vector3.forward * (0.6f + i * 1.1f), 0.95f - i * 0.2f, new Color(1f, 1.1f, 1.3f, 0.7f), 16, 0.5f + i * 0.08f, 420f);
+                    }
+                    Spray(new Color(1f, 1f, 1f, 0.5f), 0.12f, 45, 10f, 18f);
+                    SoftFlash.Make(at, Vector2.one * 1.1f, PaleArrow, 0.15f);
+                    break;
+                case "Sky Shot": Ring(new Color(1f, 1.1f, 1.3f, 0.5f), 0.5f, 10); Spray(new Color(1f, 1f, 1f, 0.4f), 0.1f, 22, 14f, 12f); break;
+                case "Rain of Arrows":
+                case "Radahn's Rain":
+                    bool radahn = skill == "Radahn's Rain";
+                    Color c = radahn ? new Color(0.75f, 0.35f, 1f, 0.8f) : new Color(0.7f, 0.85f, 1f, 0.7f);
+                    go.transform.rotation = Quaternion.LookRotation(Vector3.up + _body.forward * 0.3f);
+                    Ring(c, radahn ? 1f : 0.7f, 14);
+                    Spray(c, 0.12f, 60, 16f, 16f);
+                    Flash(go.transform, c, 8f, 3f, 0.4f);
+                    if (radahn)
+                    {
+                        Object.Destroy(JaggedBolt.Make(go.transform, 2.5f, Gravity).gameObject, 0.35f);
+                        Sound(at, 2f, "sfx_lightning_hit", "sfx_dragon_coldball_explode");
+                    }
+                    break;
+                case "Rancor Shot": Spray(new Color(0.85f, 0.95f, 1f, 0.6f), 0.14f, 30, 40f, 6f); break;
+                case "Igon's Drake Hunt":
+                    Ring(new Color(0.7f, 0.45f, 1.2f, 0.8f), 1.1f, 18);
+                    Spray(new Color(0.75f, 0.6f, 1f, 0.8f), 0.14f, 60, 20f, 18f);
+                    SoftFlash.Make(at, Vector2.one * 1.6f, new Color(1.5f, 1.2f, 2f, 1f), 0.22f);
+                    Flash(go.transform, new Color(0.7f, 0.5f, 1f), 9f, 4f, 0.4f);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Frees a material made for one object with it.</summary>
+    public class OwnedMaterial : MonoBehaviour
+    {
+        public Material Material;
+
+        private void OnDestroy() => Destroy(Material);
+    }
+}

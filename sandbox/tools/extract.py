@@ -160,8 +160,44 @@ WEAPONS = [
     ("Swift Spear", 16520000),
     ("Lucerne", 18020000),
     ("Grave Scythe", 19010000),
+    # Bows and crossbows (see RANGED_ATTACKS), each the first of its category.
+    ("Light Bow", 40000000),
+    ("Bow", 41000000),
+    ("Greatbow", 42010000),
+    ("Soldier's Crossbow", 43000000),
+    ("Hand Ballista", 44000000),
     ("Shield", 30000000),
 ]
+
+# What a bow or crossbow plays, by class: (kind, two-handed, clip's style or
+# None for the class's own, anim id). A bow is two-handed. ER's ballista only
+# is too: one-handed (and in the air) it is the Soldier's Crossbow's clips here.
+# The light bow's roll shot is its backstep's too (its own 32400 has no clip).
+_AIM = [("Draw", 10), ("Hold", 20), ("Shot", 0)]
+_BOW = [(k, True, None, 36000 + d) for k, d in _AIM]
+_BOW_LOW = [(k + "Low", True, None, 36500 + d) for k, d in _AIM]
+_JUMP2 = [("JumpLightLand", True, None, 33070), ("JumpLightLandShort", True, None, 33071)]
+_ONE_HAND = [(kind, False, "a46", anim_id) for kind, anim_id in (
+    ("Shot", 37000), ("Reload", 37030), ("ShotLow", 37500), ("ReloadLow", 37530),
+    ("Draw", 37010), ("Hold", 37020), ("DrawLow", 37510), ("HoldLow", 37520),
+    ("DrawLeft", 37310), ("HoldLeft", 37320), ("DrawLeftLow", 37810), ("HoldLeftLow", 37820),
+    ("ShotLeft", 37300), ("ReloadLeft", 37330), ("ShotLeftLow", 37800), ("ReloadLeftLow", 37830),
+    ("JumpLightLand", 31070), ("JumpLightLandShort", 31071))]
+RANGED_ATTACKS = {
+    "Light Bow": _BOW + _BOW_LOW + _JUMP2 + [("RunLight", True, None, 32200), ("RollAttack", True, None, 32300), ("BackstepAttack", True, None, 32300)],
+    "Bow": _BOW + _BOW_LOW + _JUMP2,
+    "Greatbow": _BOW,
+    "Soldier's Crossbow": _ONE_HAND + _JUMP2 + [(k, True, None, 37100 + d) for k, d in _AIM + [("Reload", 30)]] + [(k + "Low", True, None, 37600 + d) for k, d in _AIM + [("Reload", 30)]],
+    # Its shot's clip goes on into the reload: the same clip is both.
+    "Hand Ballista": _ONE_HAND + [(k, t, "a46", a) for k, t, _f, a in _JUMP2] + [(k, True, None, 37100 + d) for k, d in _AIM + [("Reload", 0)]],
+}
+# (two-handed, clip's style, anim id) of their shots in the air; the greatbow has none.
+RANGED_AIR = {
+    "Light Bow": [(True, None, 33030)],
+    "Bow": [(True, None, 33030)],
+    "Soldier's Crossbow": [(False, None, 31030), (True, None, 33030)],
+    "Hand Ballista": [(False, "a46", 31030), (True, "a46", 33030)],
+}
 
 # The Smithscript weapons (and the Spear of the Impaler) throw themselves:
 # their attacks' bullets (TAE event 2) become hits flagged as throws, which a
@@ -294,6 +330,18 @@ SKILL_ROWS = [
     ("Ice Lightning Sword", 1043, "chain"),
     ("Onyx Lords' Repulsion", 1041, "chain"),
     ("I Command Thee, Kneel!", 1030, "chain"),
+    # The bows' (held, then shot with light or heavy), and the crossbows'.
+    ("Barrage", 401, "bow"),
+    ("Fan Shot", 5360, "bow"),
+    ("Mighty Shot", 402, "bow"),
+    ("Sky Shot", 405, "bow"),
+    ("Enchanted Shot", 404, "bow"),
+    ("Through and Through", 400, "bow"),
+    ("Rain of Arrows", 406, "bow"),
+    ("Radahn's Rain", 1169, "bow"),
+    ("Rancor Shot", 5600, "bow"),
+    ("Igon's Drake Hunt", 4210, "bow"),
+    ("Repeating Fire", 5340, "crossbow"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}
@@ -308,8 +356,12 @@ CLASS_SKILLS = {"Reaper": 5120}
 CHAIN_PARTS = [("Skill1", 0), ("Skill1Weak", 5), ("Skill2", 10), ("Skill2Weak", 15), ("Skill3", 20), ("Skill3Weak", 25)]
 STANCE_PARTS = [("SkillStance", 50), ("SkillLoop", 51), ("SkillLoopWeak", 56), ("SkillStanceEnd", 53), ("SkillLight", 60),
                 ("SkillLightWeak", 65), ("SkillHeavy", 70), ("SkillHeavyWeak", 75)]
+BOW_PARTS = [("SkillStance", 50), ("SkillLoop", 51), ("SkillStanceEnd", 53), ("SkillLight", 60), ("SkillLightWeak", 65),
+             ("SkillHeavy", 60), ("SkillHeavyWeak", 65)]
 LAYOUTS = {
     "chain": CHAIN_PARTS,
+    "bow": BOW_PARTS,
+    "crossbow": BOW_PARTS,
     "stance": STANCE_PARTS,
     # Moon-and-Fire Stance: its light's two further casts, light again (40010, 40020).
     "stancechain": STANCE_PARTS + CHAIN_PARTS[2:],
@@ -344,6 +396,13 @@ def skill_file(src, row):
 def skill_parts(src, row, layout, category):
     """(kind, file, anim id) of a skill's parts for a weapon category."""
     file = skill_file(src, row)
+    # Bows have the bows' skills and nothing else, crossbows theirs, and no other weapon has either.
+    if {44: "bow", 45: "bow", 51: "bow", 46: "crossbow", 52: "crossbow"}.get(category) != (layout if layout in ("bow", "crossbow") else None):
+        return []
+    if layout in ("bow", "crossbow"):
+        # Some shots have a greatbow's version, +4500 (Radahn's Rain only that).
+        big = lambda d: d >= 60 and src.hkx_name(file, 44500 + d) and (category == 45 or not src.hkx_name(file, 40000 + d))
+        return [(kind, file, (44500 if big(d) else 40000) + d) for kind, d in LAYOUTS[layout]]
     off = SKILL_FAMILY.get(category, 0) if layout in ("chain", "stamp", "charge", "chargechain") else 0
     if src.anim(file, 40000 + off) is None:
         off = 0
@@ -448,6 +507,8 @@ BLADES = {
     "Swift Spear": ((0.0, 0.5), (0.0, 1.7)),
     "Lucerne": ((0.0, 0.6), (0.0, 1.9)),
     "Grave Scythe": ((0.0, 0.7), (0.5, 1.5)),
+    # Nothing of theirs strikes; the line is where the bow is (ESTIMATES).
+    **{name: ((0.0, -0.5), (0.0, 0.5)) for name in ("Light Bow", "Bow", "Greatbow", "Soldier's Crossbow", "Hand Ballista")},
     "Shield": ((-0.28, 0.0), (0.28, 0.0)),
 }
 
@@ -799,7 +860,8 @@ class Source:
             "attack": attack,
             "weight": weight,
             # Animation category of the idle/guard stance, one- and two-handed.
-            "stance": (row[0xF0], row[0xF1]),
+            # (The Hand Ballista can only be shot in both hands in Elden Ring; in one here, it is held as the crossbows its shots are from.)
+            "stance": (0 if row_id == 44000000 else row[0xF0], row[0xF1]),
             # The weapon's own style (0: none): its animations, where that
             # style has them, replace the category's (Claymore 125, Knight's
             # Greatsword and Inseparable Sword 128).
@@ -975,7 +1037,7 @@ def air_throw(src, weapon, file, anim_id):
 
 
 def action_def(src, name, file, anim_id, variation, reaction=False, span=None, base=None, throws=False, spins=False,
-               skill_bullets=False, charge_sp=SP_CHARGING):
+               skill_bullets=False, charge_sp=SP_CHARGING, arrows=0):
     """Rust `ActionDef { .. }` literal for one animation, or None if it does not exist.
 
     Reactions carry no input window and their flags mean something narrower
@@ -1085,9 +1147,22 @@ def action_def(src, name, file, anim_id, variation, reaction=False, span=None, b
             if len(hit_list) == 1:
                 stamina = float(cost)
             print("  throw:", clip_name(file, anim_id), "frames %.0f-%.0f, judge %d, hand %d, mv %.2f, stamina %.0f" % (start, end, judge, hand, mv, cost))
+    # A bow's or crossbow's shots: its bullets, one hit a frame (Fan Shot's eight leave together), flagged as
+    # thrown by that hand (3: a skill's). Eldenheim fires the arrows and gives them their damage.
+    if arrows:
+        hit_list = []
+        for start in sorted({b[0] for b in bullets(anim)}):
+            hit_list.append(hit_literal(start, start + 2.0, 1.0, 1.0, 0.0, 0.0, BLADE_RADIUS, src.blade(file, anim_id, start, start + 2.0, arrows == 2, span), arrows))
+        if name.startswith(("Draw", "Hold", "Reload")):
+            # Left at any time by a dodge or a jump (ER's only from the hold on; Valheim's draw and reload are). The greatbow's draw keeps its own.
+            common = in_dodge = 0.0
+            if not clip_name(file, anim_id).startswith("a045"):
+                cancel["dodge"] = cancel["jump"] = 0.0
+        if name.startswith("Reload"):
+            hit_list = []
     # A skill's bullets (Storm Stomp's blast, Storm Blade's wind blade): hits of
     # their own, flagged 3, which Eldenheim strikes as an area (Combat.SkillBullet).
-    if skill_bullets and variation is not None:
+    if skill_bullets and not arrows and variation is not None:
         for start, end, judge, _hand in bullets(anim):
             got = src.throw_judge(variation, judge)
             if not got or got[1] <= 0.0:
@@ -1190,6 +1265,17 @@ def gather(src):
     attacks = []  # (weapon index, two_hand, kind, literal, file, anim id)
     air = []  # (weapon index, two_hand, heavy, from, to, cost, radius, blade, throw hand, file, anim id)
     for index, weapon in enumerate(weapons):
+        if weapon["name"] in RANGED_ATTACKS:
+            for kind, two_hand, file, anim_id in RANGED_ATTACKS[weapon["name"]]:
+                file = file or weapon["base_file"]
+                literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"], arrows=2 if "Left" in kind else 1)
+                attacks.append((index, two_hand, kind, literal, file, anim_id))
+            for two_hand, file, anim_id in RANGED_AIR.get(weapon["name"], ()):
+                file = file or weapon["base_file"]
+                start = bullets(src.anim(file, anim_id))[0][0]
+                blade = src.blade(file, anim_id, start, start + 2.0, False, weapon["blade"])
+                air.append((index, two_hand, False, start, start + 2.0, 0.0, BLADE_RADIUS, blade, 1, file, anim_id))
+            continue
         for two_hand in (False, True):
             offset = TWO_HAND_OFFSET if two_hand else 0
             for kind, base_id in ATTACKS:
@@ -1322,7 +1408,7 @@ def main():
     defaults = [rows.index(own(w)) if own(w) in rows and w["category"] not in NO_SKILLS else -1 for w in weapons]
     out += ["/// Weapon skills: name, held stance or not, Elden Ring's FP per button (L1, L2, R1, R2; -1 none).", "pub const SKILLS: &[SkillInfo] = &["]
     for name, row, layout in SKILL_ROWS:
-        out.append('    SkillInfo { name: "%s", stance: %s, fp: [%d, %d, %d, %d] },' % (name, str(layout.startswith("stance")).lower(), *struct.unpack_from("<4h", src.arts[row], 16)))
+        out.append('    SkillInfo { name: "%s", stance: %s, fp: [%d, %d, %d, %d] },' % (name, str(layout.startswith("stance") or layout in ("bow", "crossbow")).lower(), *struct.unpack_from("<4h", src.arts[row], 16)))
     out += ["];", "/// Each weapon class's own skill (an index into SKILLS; -1: none).",
             "pub const DEFAULT_SKILLS: &[i8] = &[%s];" % ", ".join(str(d) for d in defaults), ""]
     out += [
@@ -1345,7 +1431,7 @@ def main():
             # (knuckles playing Palm Blast) and bare hands' Kick; by default they have none.
             for kind, file, anim_id in skill_parts(src, row, layout, weapon["category"]):
                 literal = action_def(src, kind, file, anim_id, weapon["variation"], span=weapon["blade"], skill_bullets=True,
-                                     charge_sp=CHARGE_SP.get(layout, SP_CHARGING))
+                                     charge_sp=CHARGE_SP.get(layout, SP_CHARGING), arrows=3 if layout in ("bow", "crossbow") else 0)
                 if literal:
                     out.append("        (%d, %d, %s) => %s," % (index, s_index, kind, literal))
                     skills += 1

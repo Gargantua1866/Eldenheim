@@ -58,6 +58,9 @@ namespace Eldenheim.Sim
                 }
                 // Last, so a build without it still reads the rest.
                 w.Write(p.AimPitch);
+                w.Write(p.ReloadRight);
+                w.Write(p.ReloadLeft);
+                w.Write((byte)((p.LoadedRight ? 1 : 0) | (p.LoadedLeft ? 2 : 0)));
             }
             return m.ToArray();
         }
@@ -107,6 +110,14 @@ namespace Eldenheim.Sim
                         };
                     }
                     float aim = r.BaseStream.Position + 4 <= r.BaseStream.Length ? r.ReadSingle() : 0f;
+                    if (r.BaseStream.Position + 9 <= r.BaseStream.Length)
+                    {
+                        p.ReloadRight = r.ReadSingle();
+                        p.ReloadLeft = r.ReadSingle();
+                        byte loaded = r.ReadByte();
+                        p.LoadedRight = (loaded & 1) != 0;
+                        p.LoadedLeft = (loaded & 2) != 0;
+                    }
                     if (weapon >= ErData.Weapons.Length || left >= ErData.Weapons.Length)
                     {
                         return false;
@@ -155,7 +166,11 @@ namespace Eldenheim.Sim
             }
             float frames = dt * Consts.ANIM_FPS;
             ActionDef act = p.State == StateKind.Act ? ErData.Action(p.Act.Id) : null;
-            p.Act.F += frames * (act != null ? act.SpeedAt(p.Act.F) : 1f);
+            p.Act.F += frames * (act != null ? act.SpeedAt(p.Act.F) * Player.ReloadRate(p, p.Act) : 1f);
+            if (act != null && Player.IsHold(p.Act.Id.Kind) && p.Act.Id.IsAttack && p.Act.F >= act.Total)
+            {
+                p.Act.F -= act.Total;
+            }
             p.Air.F += frames;
             p.DeadT += frames;
             if (p.AirAttackState is AirAttack a)

@@ -256,6 +256,13 @@ const WEAPON_PARTS: &[&[([f32; 3], [f32; 3], Stuff)]] = &[
     &[([0.035, 2.0, 0.035], [0.0, 0.55, 0.0], Stuff::Wood), ([0.22, 0.2, 0.06], [0.06, 1.45, 0.0], Stuff::Steel), ([0.04, 0.35, 0.014], [0.0, 1.72, 0.0], Stuff::Steel)],
     // Grave scythe: a reaper
     &[([0.035, 1.8, 0.035], [0.0, 0.55, 0.0], Stuff::Wood), ([0.7, 0.1, 0.015], [0.33, 1.45, 0.0], Stuff::Steel)],
+    // Light bow, bow, greatbow: a stave
+    &[([0.03, 1.1, 0.03], [0.0, 0.0, 0.0], Stuff::Wood)],
+    &[([0.03, 1.4, 0.03], [0.0, 0.0, 0.0], Stuff::Wood)],
+    &[([0.05, 2.0, 0.05], [0.0, 0.0, 0.0], Stuff::Wood)],
+    // Crossbow, hand ballista: a stock and a lath
+    &[([0.04, 0.7, 0.05], [0.0, 0.2, 0.0], Stuff::Wood), ([0.6, 0.04, 0.03], [0.0, 0.5, 0.0], Stuff::Steel)],
+    &[([0.07, 1.1, 0.08], [0.0, 0.3, 0.0], Stuff::Wood), ([0.9, 0.06, 0.05], [0.0, 0.8, 0.0], Stuff::Steel)],
 ];
 
 #[derive(Clone, Copy)]

@@ -50,7 +50,12 @@ namespace Eldenheim
             Try(h, typeof(Character), nameof(Character.OnAutoJump), prefix: nameof(AutoJump));
             Try(h, typeof(Character), nameof(Character.SetTempParent), postfix: nameof(TempParent));
             Try(h, typeof(Projectile), "UpdateVisual", prefix: nameof(ProjectileVisual));
-            Try(h, typeof(Projectile), "OnHit", postfix: nameof(ProjectileHit));
+            Try(h, typeof(Projectile), "OnHit", prefix: nameof(ArrowHit), postfix: nameof(ProjectileHit));
+            Try(h, typeof(Player), "UpdateWeaponLoading", prefix: nameof(WeaponLoading));
+            Try(h, typeof(WeaponLoadState), "Update", prefix: nameof(LoadShown));
+            Try(h, typeof(Humanoid), nameof(Humanoid.GetAttackDrawPercentage), postfix: nameof(BowDrawn));
+            Try(h, typeof(GameCamera), "GetCameraPosition", postfix: nameof(CameraAims));
+            Try(h, typeof(GameCamera), "UpdateCamera", postfix: nameof(CameraZooms));
             Try(h, typeof(Projectile), "IsValidTarget", postfix: nameof(ProjectileTarget));
             Try(h, typeof(MonoUpdaters), "FixedUpdate", prefix: nameof(PhysicsStep));
             Try(h, typeof(Attack), "AddHitPoint", prefix: nameof(AttackHitPoint));
@@ -196,7 +201,39 @@ namespace Eldenheim
         private static bool AutoJump(Character __instance) => Owning(__instance) == null;
 
         /// <summary>Every client: a weapon thrown on a borrowed spear projectile shows its own model (Combat.ThrownModel).</summary>
-        private static void ProjectileVisual(Projectile __instance) => Combat.ShowThrownModel(__instance);
+        private static void ProjectileVisual(Projectile __instance)
+        {
+            Combat.ShowThrownModel(__instance);
+            Combat.ShowArrow(__instance);
+        }
+
+        private static bool ArrowHit(Projectile __instance, Collider collider, Vector3 hitPoint, Character ___m_owner) => Combat.ArrowStrikes(__instance, ___m_owner, collider, hitPoint);
+
+        /// <summary>Valheim's own reload: not while Eldenheim plays the crossbow (the sim reloads it).</summary>
+        private static bool WeaponLoading(Player __instance) => !(__instance == Player.m_localPlayer && Controller.Local != null && Controller.Local.Active);
+
+        private static bool LoadShown(WeaponLoadState __instance)
+        {
+            if (!(Controller.ShowsLoaded(__instance) is bool loaded))
+            {
+                return true;
+            }
+            __instance.m_unloaded.SetActive(!loaded);
+            __instance.m_loaded.SetActive(loaded);
+            return false;
+        }
+
+        private static void BowDrawn(Humanoid __instance, ref float __result)
+        {
+            if (__instance == Player.m_localPlayer && Controller.Local != null && Controller.Local.Active)
+            {
+                __result = Controller.Local.Drawn();
+            }
+        }
+
+        private static void CameraAims(float dt, ref Vector3 pos, Quaternion rot) => Controller.AimCamera(dt, ref pos, rot);
+
+        private static void CameraZooms(GameCamera __instance, Camera ___m_camera, Camera ___m_skyCamera) => Controller.AimZoom(___m_camera, ___m_skyCamera, __instance.m_fov);
 
         /// <summary>A thrown sledge (Smithscript Hammer) slams where it struck.</summary>
         private static readonly AccessTools.FieldRef<Projectile, bool> DidHit = AccessTools.FieldRefAccess<Projectile, bool>("m_didHit");

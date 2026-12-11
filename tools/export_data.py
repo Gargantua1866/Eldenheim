@@ -32,6 +32,9 @@ KINDS = [
     "SkillBack", "SkillBackWeak", "SkillLeft", "SkillLeftWeak", "SkillRight", "SkillRightWeak",
     # The roars' heavies (War Cry's and Braggart's, Barbaric Roar's).
     "RoarHeavy1Charge", "RoarHeavy1", "RoarHeavy2Charge", "RoarHeavy2", "BarbHeavy1Charge", "BarbHeavy1", "BarbHeavy2Charge", "BarbHeavy2",
+    # Bows and crossbows.
+    "Draw", "Hold", "Shot", "DrawLow", "HoldLow", "ShotLow", "Reload", "ReloadLow", "ShotLeft", "ShotLeftLow", "ReloadLeft", "ReloadLeftLow",
+    "DrawLeft", "HoldLeft", "DrawLeftLow", "HoldLeftLow",
 ]
 ENUMS = {"Load": LOADS, "Dir": DIRS, "HurtLevel": LEVELS, "JumpKind": JUMPS, "SwapKind": SWAPS, "AttackKind": KINDS}
 

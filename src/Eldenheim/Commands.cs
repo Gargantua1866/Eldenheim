@@ -803,10 +803,10 @@ namespace Eldenheim
                     break;
                 case "give":
                 {
-                    // give PREFAB: one into the inventory (remembered: remove takes back only what give added).
+                    // give PREFAB [COUNT]: one (or COUNT) into the inventory (remembered: remove takes back only what give added).
                     GameObject prefab = ObjectDB.instance.GetItemPrefab(a[1]);
                     var before = new HashSet<ItemDrop.ItemData>(vp.GetInventory().GetAllItems());
-                    bool added = prefab != null && vp.GetInventory().AddItem(prefab, 1);
+                    bool added = prefab != null && vp.GetInventory().AddItem(prefab, a.Length > 2 ? int.Parse(a[2]) : 1);
                     foreach (ItemDrop.ItemData i in vp.GetInventory().GetAllItems().Where(i => !before.Contains(i)))
                     {
                         Given.Add(i);

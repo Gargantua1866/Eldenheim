@@ -202,6 +202,30 @@ namespace Eldenheim.Anim
             return Quaternion.Inverse(hand) * fixedAttach;
         }
 
+        /// <summary>
+        /// An attach point's local rotation that lays an item in it by two of its axes (forward, up, in the attach's space) along two of ER's
+        /// weapon bone of that hand: what has a right way up (bows, crossbows). After Solve.
+        /// </summary>
+        public Quaternion HeldRotation(ErPose er, bool left, Vector3 forward, Vector3 up, Vector3 erForward, Vector3 erUp)
+        {
+            Transform attach = left ? LeftAttach : RightAttach;
+            int bone = left ? _erLWeapon : _erRWeapon;
+            if (attach == null || bone < 0)
+            {
+                return left ? _leftAttachLocal : _rightAttachLocal;
+            }
+            Quaternion hand = _model.TryGetValue(attach.parent, out Quaternion h) ? h : Quaternion.identity;
+            Quaternion want = er.Rot[bone] * Quaternion.LookRotation(erForward, erUp) * Quaternion.Inverse(Quaternion.LookRotation(forward, up));
+            return Quaternion.Inverse(hand) * want;
+        }
+
+        /// <summary>
+        /// How far ER's weapon bone is in the left hand (0..1) and not the right: the Hand Ballista's is held under its stock by the left
+        /// one while it is shot and reloaded, by the right at rest.
+        /// </summary>
+        public float InLeftHand(ErPose er) =>
+            _erLHand < 0 || _erRWeapon < 0 ? 0f : Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.14f, 0.2f, Vector3.Distance(er.Pos[_erRWeapon], er.Pos[_erLHand])));
+
         public Quaternion RightAttachRest => _rightAttachLocal;
         public Quaternion LeftAttachRest => _leftAttachLocal;
 

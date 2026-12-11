@@ -32,6 +32,9 @@ namespace Eldenheim.Sim
         SkillBack, SkillBackWeak, SkillLeft, SkillLeftWeak, SkillRight, SkillRightWeak,
         // The heavies while a roar lasts: War Cry's and Braggart's Roar's (a0xx_0306xx), Barbaric Roar's (0306[2-3]x).
         RoarHeavy1Charge, RoarHeavy1, RoarHeavy2Charge, RoarHeavy2, BarbHeavy1Charge, BarbHeavy1, BarbHeavy2Charge, BarbHeavy2,
+        // Bows and crossbows: drawing, aiming (looping) and the shot; the crossbows' shots and reloads, the left hand's their own. Low: crouched.
+        Draw, Hold, Shot, DrawLow, HoldLow, ShotLow, Reload, ReloadLow, ShotLeft, ShotLeftLow, ReloadLeft, ReloadLeftLow,
+        DrawLeft, HoldLeft, DrawLeftLow, HoldLeftLow,
     }
 
     public static class Consts

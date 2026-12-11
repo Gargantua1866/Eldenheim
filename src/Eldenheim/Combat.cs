@@ -130,6 +130,11 @@ namespace Eldenheim
             Reaching(vp, p, log);
             Clouds(vp);
             Bleeding(vp);
+            Rains(vp);
+            if (Shots(vp, p, log))
+            {
+                return;
+            }
             FrameBulletsDue(vp, p, right, log);
             ShoulderBash(vp, p, right, log);
             ErCapsules.Clear();
@@ -319,9 +324,17 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>A bow's or crossbow's act: its shots are marked as throws in the data, but the weapon stays in the hand.</summary>
+        public static bool RangedNow(SimPlayer p) =>
+            p.AirAttackState is AirAttack air ? SimPlayer.IsRanged(air.Moveset.Weapon) : p.State == StateKind.Act && SimPlayer.IsRangedAct(p.Act.Id);
+
         /// <summary>The Smithscript weapons' throws: hit windows the data flags as throws (tools/extract.py THROWS).</summary>
         private static bool IsThrow(SimPlayer p, int index)
         {
+            if (RangedNow(p))
+            {
+                return false;
+            }
             if (p.AirAttackState is AirAttack air)
             {
                 // The air swing's own window (0 in the swings, 15 and 16 in the hits), not its later blows.
@@ -334,6 +347,10 @@ namespace Eldenheim
         /// <summary>An attack that ends in a throw: a sledge's slam waits for it to land.</summary>
         private static bool Throws(SimPlayer p)
         {
+            if (RangedNow(p))
+            {
+                return false;
+            }
             if (p.AirAttackState is AirAttack air)
             {
                 return air.Def.Throw != 0;
@@ -351,6 +368,10 @@ namespace Eldenheim
         /// <summary>Whether a throw has emptied the right / left hand at this frame (every client works it out from the sim).</summary>
         public static (bool Right, bool Left) ThrownHands(SimPlayer p)
         {
+            if (RangedNow(p))
+            {
+                return (false, false);
+            }
             if (p.AirAttackState is AirAttack air)
             {
                 bool away = air.Def.Throw != 0 && air.F >= air.Def.From && air.F < air.Def.From + ThrowReturnFrames;

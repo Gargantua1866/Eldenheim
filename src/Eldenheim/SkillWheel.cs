@@ -409,7 +409,7 @@ namespace Eldenheim
             if (_toWarm == null)
             {
                 Text("No Skill");
-                _toWarm = new[] { "_ashofwar", "No Skill" }.Concat(Settings.SkillNames).Concat(Settings.BareSkills).Distinct().ToArray();
+                _toWarm = new[] { "_ashofwar", "No Skill" }.Concat(Settings.AllSkills).Concat(Settings.BareSkills).Distinct().ToArray();
                 _warmed = 0;
             }
             for (int i = 0; i < 2 && _warmed < _toWarm.Length; i++)
@@ -626,7 +626,7 @@ namespace Eldenheim
                     choices.Add(Settings.ClassDefaultSkill);
                     choices.Add(Settings.NoSkill);
                     // In Elden Ring's own order (its Ashes of War's, skill_text.txt's), any it lacks after.
-                    choices.AddRange(Settings.SkillNames.Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0).OrderBy(Order));
+                    choices.AddRange(Settings.SkillsFor(key).Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0).OrderBy(Order));
                 }
                 else
                 {
@@ -718,7 +718,7 @@ namespace Eldenheim
                     choices.Add(TypeDefault);
                 }
                 // Bare hands: the fists and the hand-to-hand arts (a weapon's class with nothing in hand has no blade to swing).
-                choices.AddRange(item != null ? Settings.ErClasses : Settings.ErClasses.Where(c => c == "Fist" || c == "Dryleaf Arts" || c == "Dane's Footwork"));
+                choices.AddRange(item != null ? Settings.ClassesFor(key) : Settings.ErClasses.Where(c => c == "Fist" || c == "Dryleaf Arts" || c == "Dane's Footwork"));
                 // Only what the server allows (Eldenheim Manager); the type's own choice is kept to those.
                 choices = choices.Where(c => c == TypeDefault || ManagerRules.MovesetAllowed(key, c)).ToList();
                 choices = Starred(Settings.FavoriteMovesets, choices);

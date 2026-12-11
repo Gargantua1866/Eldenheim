@@ -46,9 +46,9 @@ namespace Eldenheim
             i != null && (i.m_shared.m_skillType == Skills.SkillType.Unarmed || (i.m_shared.m_attack?.m_attackAnimation ?? "").Contains("dual")
                           || i.IsWeapon() && i.m_dropPrefab != null && i.m_dropPrefab.transform.Find("attach_skin") != null);
 
-        /// <summary>A melee weapon Eldenheim plays that can be held in one hand (either hand).</summary>
+        /// <summary>A melee weapon (or crossbow) Eldenheim plays that can be held in one hand (either hand).</summary>
         public static bool IsHandWeapon(ItemDrop.ItemData i) =>
-            i != null && (Type(i) == ItemDrop.ItemData.ItemType.OneHandedWeapon || Type(i) == ItemDrop.ItemData.ItemType.TwoHandedWeapon)
+            i != null && (Type(i) == ItemDrop.ItemData.ItemType.OneHandedWeapon || Type(i) == ItemDrop.ItemData.ItemType.TwoHandedWeapon || Controller.IsCrossbow(i))
             && !IsPair(i) && Controller.Playable(i);
 
         public static bool IsLeftWeapon(ItemDrop.ItemData left) => IsHandWeapon(left);
@@ -143,6 +143,12 @@ namespace Eldenheim
                 __result = EquipLeft(p, item, triggerEquipEffects);
                 return false;
             }
+            if (Controller.IsCrossbow(item) && IsHandWeapon(item))
+            {
+                // Valheim holds it in the left hand, as a bow: here it is the right one's, like any other weapon.
+                __result = EquipRight(p, item, triggerEquipEffects);
+                return false;
+            }
             ItemDrop.ItemData left = LeftItem(p), right = RightItem(p);
             if (Type(item) == ItemDrop.ItemData.ItemType.Torch && IsHandWeapon(right))
             {
@@ -202,6 +208,30 @@ namespace Eldenheim
             {
                 item.m_customData.Remove(LeftMark);
             }
+        }
+
+        private static bool EquipRight(Player p, ItemDrop.ItemData item, bool effects)
+        {
+            if (RightItem(p) == item || !p.GetInventory().ContainsItem(item) || p.InAttack() || p.InDodge() || item.m_shared.m_useDurability && item.m_durability <= 0f)
+            {
+                return false;
+            }
+            HiddenRight(p) = null;
+            ItemDrop.ItemData left = LeftItem(p);
+            if (left == item || left != null && !IsOffHand(left))
+            {
+                p.UnequipItem(left, left != item && effects);
+            }
+            p.UnequipItem(RightItem(p), effects);
+            RightItem(p) = item;
+            item.m_equipped = true;
+            item.m_customData.Remove(LeftMark);
+            SetupEquipment?.Invoke(p, null);
+            if (effects)
+            {
+                TriggerEquipEffect?.Invoke(p, new object[] { item });
+            }
+            return true;
         }
 
         private static bool EquipLeft(Player p, ItemDrop.ItemData item, bool effects)
@@ -267,6 +297,10 @@ namespace Eldenheim
         public static void Release(Player p)
         {
             ItemDrop.ItemData left = LeftItem(p), right = RightItem(p);
+            if (Controller.IsCrossbow(right))
+            {
+                p.UnequipItem(right, false);
+            }
             if (IsLeftWeapon(left))
             {
                 p.UnequipItem(left, false);

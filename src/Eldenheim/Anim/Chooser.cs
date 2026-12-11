@@ -501,7 +501,7 @@ namespace Eldenheim.Anim
                     _stanceDir = Mathf.Abs(along) >= Mathf.Abs(across) ? (along < 0f ? 1u : 0u) : (across < 0f ? 3u : 2u);
                     _stancePhase += p.StanceWalk.Length() / ErData.WALK_SPEED * Consts.ANIM_FPS * dt;
                 }
-                LegsOverlay(ClipName(0, WALK + _stanceDir), time, _stanceLegs, _stancePhase);
+                LegsOverlay(ClipName(0, (p.State == StateKind.Act && SimPlayer.IsLowRanged(p.Act.Id) ? CROUCH_WALK : WALK) + _stanceDir), time, _stanceLegs, _stancePhase);
             }
             bool pickupArms = PickupAt >= 0f && p.State == StateKind.Ground && Clip != PICKUP;
             _pickupArms = Mathf.Clamp01(_pickupArms + (pickupArms ? step : -step));

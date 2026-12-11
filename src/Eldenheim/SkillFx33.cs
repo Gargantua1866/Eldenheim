@@ -478,6 +478,10 @@ namespace Eldenheim
             KromGhost(_kromOf, _kromF);
             // (After Krom's ghost: its blade is this one's too.)
             SpinWeapon(_float, _floatItem);
+            if (_sim != null)
+            {
+                NockArrow(_sim);
+            }
             PoseBear();
             PoseOnBlade();
         }
