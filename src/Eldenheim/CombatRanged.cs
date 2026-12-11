@@ -193,10 +193,12 @@ namespace Eldenheim
             float skillFactor = vp.GetSkillFactor(weapon.m_shared.m_skillType);
             BowKind kind = crossbow ? new BowKind { Speed = 1f, Gravity = 1f, Stamina = 1f, Style = 0 } : KindOf(weaponClass);
             float damage = (crossbow ? 1f : ShotShare(weapon, weaponClass, skillFactor)) * s.Damage;
+            float stagger = s.Stagger;
             if (skill == null && (SkillName(p) == "Barrage" || SkillName(p) == "Rancor Shot"))
             {
                 // Not paid for, it still shoots as quickly: for no more than it would have done.
                 damage *= SkillShot(SkillName(p)).Damage;
+                stagger = SkillShot(SkillName(p)).Stagger;
             }
             Attack attack = weapon.m_shared.m_attack;
             Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
@@ -237,7 +239,7 @@ namespace Eldenheim
             }
             var shot = new Arrow
             {
-                Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = s.Stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
+                Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
                 Style = s.Style != 0 ? s.Style : kind.Style, Skill = skill != null,
             };
             if (skill != null && SkillShoots(vp, p, skill, shot, from, dir, arrows, log))
@@ -328,8 +330,8 @@ namespace Eldenheim
                 projectile.m_gravity *= s.Gravity;
                 if (s.Skill)
                 {
-                    // A skill spends adrenaline: only staggering with it earns any.
                     projectile.m_adrenaline = 0f;
+                    SkillArrows.Add(projectile, projectile);
                 }
             }
             go.GetComponent<IProjectile>()?.Setup(vp, dir * speed, attack.m_attackHitNoise + its.m_attackHitNoise, data, weapon, ammo);

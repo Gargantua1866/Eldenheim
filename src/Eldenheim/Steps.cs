@@ -67,16 +67,19 @@ namespace Eldenheim
         /// Keeps vanilla's footstep curve silent (its speed gate shut), but for a walk with a bow or crossbow up: there the legs
         /// are Valheim's own (PoseOutput.Legs), so its animator walks, and steps, at the sim's speed.
         /// </summary>
-        public void Silence(SimPlayer p = null)
+        public void Silence(SimPlayer p = null, float hipsTurn = 0f)
         {
             if (_zanim == null)
             {
                 return;
             }
             bool walks = p != null && SimPlayer.WalksAimed(p) && p.StanceWalk.Length() > 0.05f;
+            // Along and across the way the hips face, which they are turned to (PoseOutput.LegsTurn).
             Vec3 facing = walks ? p.Facing() : Vec3.Zero;
-            _zanim.SetFloat(ForwardSpeed, walks ? p.StanceWalk.Dot(facing) : 0f);
-            _zanim.SetFloat(SidewaySpeed, walks ? p.StanceWalk.Dot(new Vec3(facing.Z, 0f, -facing.X)) : 0f);
+            float ahead = p != null ? p.StanceWalk.Dot(facing) : 0f, right = p != null ? p.StanceWalk.Dot(new Vec3(-facing.Z, 0f, facing.X)) : 0f;
+            float cos = Mathf.Cos(hipsTurn * Mathf.Deg2Rad), sin = Mathf.Sin(hipsTurn * Mathf.Deg2Rad);
+            _zanim.SetFloat(ForwardSpeed, ahead * cos + right * sin);
+            _zanim.SetFloat(SidewaySpeed, right * cos - ahead * sin);
             if (walks)
             {
                 _zanim.SetBool(OnGround, true);

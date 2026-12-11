@@ -512,10 +512,10 @@ namespace Eldenheim.Anim
         private int[] _rightArm;
 
         /// <summary>
-        /// The right hand to a bow's string, by weight: the string's middle and where the arrow lies over the bow, in the left attach
+        /// The right hand to a bow's string, by weight: where the arrow is nocked and where it lies over the bow, in the left attach
         /// point's space, the bow turned in the hand by held (what its pose will set). After Solve and PlaceFeet.
         /// </summary>
-        public void HandToString(Quaternion[] local, Vector3 hips, Quaternion held, Vector3 middle, float weight)
+        public void HandToString(Quaternion[] local, Vector3 hips, Quaternion held, Vector3 nock, Vector3 rest, float weight)
         {
             _rightArm = _rightArm ?? new[] { "RightArm", "RightForeArm", "RightHand" }.Select(n => Bones.FindIndex(b => b.name == n)).ToArray();
             if (weight <= 0f || LeftAttach == null || RightAttach == null || _rightArm.Any(i => i < 0))
@@ -524,15 +524,15 @@ namespace Eldenheim.Anim
             }
             Transform up = Bones[_rightArm[0]], mid = Bones[_rightArm[1]], hand = Bones[_rightArm[2]], bowHand = LeftAttach.parent;
             Vector3 grip = CharPos(bowHand, hips) + _model[bowHand] * _leftAttachOffset;
-            Vector3 toString = _model[bowHand] * held * middle;
+            Quaternion bow = _model[bowHand] * held;
             Vector3 s = CharPos(up, hips), e = s + _model[up] * Offset(up, mid), w = e + _model[mid] * Offset(mid, hand);
             Transform knuckle = hand.Find("RightHandMiddle1");
             if (knuckle != null)
             {
                 // The fingers point along the arrow.
-                _model[hand] = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(_model[hand] * Offset(hand, knuckle), -toString), weight) * _model[hand];
+                _model[hand] = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(_model[hand] * Offset(hand, knuckle), bow * (rest - nock)), weight) * _model[hand];
             }
-            Vector3 to = grip + toString - _model[hand] * _rightAttachOffset;
+            Vector3 to = grip + bow * nock - _model[hand] * _rightAttachOffset;
             TwoBone(_rightArm, s, e, w, Vector3.Lerp(w, to, weight), e - s + Vector3.down * 0.05f, local);
         }
 

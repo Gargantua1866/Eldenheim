@@ -732,7 +732,7 @@ namespace Eldenheim
             {
                 driven.Add(_retarget.LeftAttach);
             }
-            _pose = new PoseOutput(driven, _retarget.Hips, body, _retarget.Bones.Count);
+            _pose = new PoseOutput(driven, _retarget.Hips, body, _retarget.Bones.Count, transform);
             _chooser = new Chooser(Clips);
             _steps = new Steps(_vp, Clips);
             _local = new Quaternion[_retarget.Bones.Count];
@@ -2841,7 +2841,7 @@ namespace Eldenheim
             }
             Running(_vp) = false;
             _body.useGravity = false;
-            _steps?.Silence(Sim);
+            _steps?.Silence(Sim, _pose != null ? _pose.LegsTurn : 0f);
 
             // Collision is PhysX's: wherever the body fell short of where it
             // was sent, the sim is held back by as much.
@@ -4843,6 +4843,9 @@ namespace Eldenheim
                 return;
             }
             _retarget.Solve(_chooser.Shown, _local, out Vector3 hips);
+            int pelvis = Clips.Bone("Pelvis");
+            Vector3 hipLine = _chooser.Shown.Rot[pelvis] * Quaternion.Inverse(Clips.Rest.Rot[pelvis]) * Vector3.right;
+            _pose.LegsTurn = Mathf.Atan2(-hipLine.z, hipLine.x) * Mathf.Rad2Deg;
 
             // The sim snaps the body up and down whole steps; the body eases
             // onto the new height instead, and each foot finds its own ground.

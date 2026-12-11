@@ -159,7 +159,7 @@ namespace Eldenheim
                     _nockedLength = Mathf.Max(_nockedLength, -r.bounds.min.z);
                 }
             }
-            Vector3 nock = _rightAttach.position, along = (_leftAttach.position - nock).normalized;
+            Vector3 nock = _rightAttach.position, along = (_leftAttach.TransformPoint(Controller.ArrowRest * Nocked) - nock).normalized;
             _nocked.transform.SetPositionAndRotation(nock + along * _nockedLength, Quaternion.LookRotation(along));
         }
 
@@ -216,7 +216,9 @@ namespace Eldenheim
             // Elden Ring's own sounds of the shot: the draw, what gathers, the string (loaded while it is still aimed).
             ActionId shot = p.Act.Id;
             shot.C = (byte)AttackKind.SkillLight;
-            ErSounds.PlayAll(_body.GetComponent<Character>(), shot.Def()?.Source, shooting ? f : -1f, from);
+            // (Through and Through's clip, Igon's too, draws the string at frame 2, where the arrow is only nocked, and again where it is drawn.)
+            bool drawsTwice = skill == "Through and Through" || skill == "Igon's Drake Hunt";
+            ErSounds.PlayAll(_body.GetComponent<Character>(), shot.Def()?.Source, shooting ? f : -1f, drawsTwice ? Mathf.Max(from, 3f) : from);
             if (!shooting)
             {
                 return;

@@ -226,6 +226,7 @@ namespace Eldenheim
                 hit.m_damage.Add(shot.Ammo.GetDamage());
                 hit.m_damage.Modify(vp.GetRandomSkillFactor(hit.m_skill) * shot.Damage * share * Settings.DamageScale.Value);
                 hit.SetAttacker(vp);
+                LastSkillBlow = Time.time;
                 enemy.Damage(hit);
             }
         }
@@ -263,6 +264,9 @@ namespace Eldenheim
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, PiercingArrow> Piercing =
             new System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, PiercingArrow>();
 
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, object> SkillArrows =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, object>();
+
         /// <summary>
         /// An arrow striking something (Projectile.OnHit, before): a piercing one goes on through creatures, each struck once,
         /// and stops in anything else as any arrow. False: it passes this one by.
@@ -274,12 +278,18 @@ namespace Eldenheim
                 GameObject what = collider != null ? Projectile.FindHitObject(collider) : null;
                 Plugin.Trace($"  arrow: {(what != null ? what.name : "nothing")} at {Vector3.Distance(at, VPlayer.m_localPlayer.transform.position):0.0} m, {at.y - VPlayer.m_localPlayer.transform.position.y:+0.00;-0.00} m");
             }
+            GameObject hit = collider != null ? Projectile.FindHitObject(collider) : null;
+            bool creature = hit != null && hit.GetComponent<Character>() != null;
+            if (creature && SkillArrows.TryGetValue(arrow, out _))
+            {
+                // A skill spends adrenaline and earns none, for a stagger either.
+                LastSkillBlow = Time.time;
+            }
             if (collider == null || !Piercing.TryGetValue(arrow, out PiercingArrow pierce))
             {
                 return true;
             }
-            GameObject hit = Projectile.FindHitObject(collider);
-            if (hit != null && hit.GetComponent<Character>() != null)
+            if (creature)
             {
                 if (!pierce.Struck.Add(hit))
                 {

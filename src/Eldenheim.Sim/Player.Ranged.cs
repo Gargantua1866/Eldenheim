@@ -13,7 +13,7 @@ namespace Eldenheim.Sim
         public float ReloadRight = 3.5f, ReloadLeft = 3.5f;
         /// <summary>The shot under way was asked for with the heavy button: the next kind of arrow.</summary>
         public bool AltAmmo;
-        private bool _skillHeld;
+        private bool _skillHeld, _lightHeld, _heavyHeld;
 
         private static int CategoryOf(int weapon) => weapon >= 0 && weapon < ErData.Weapons.Length ? ErData.Weapons[weapon].Category : 0;
 
@@ -56,9 +56,21 @@ namespace Eldenheim.Sim
         public float? Reloading() =>
             State == StateKind.Act && IsRangedAct(Act.Id) && IsReload(Act.Id.Kind) && Act.F < ReloadedAt ? Act.F / ReloadedAt : (float?)null;
 
-        /// <summary>Frames a reload's clip runs per frame of time, for it to take that many seconds.</summary>
-        public static float ReloadRate(Player p, Act a)
+        /// <summary>The frame Through and Through is fully drawn at, and waits at while its button is held.</summary>
+        public const float ThroughDrawn = 50f;
+
+        private bool HoldsDrawn(Act a) =>
+            a.Id.Skill >= 0 && ErData.Skills[a.Id.Skill].Name == "Through and Through" && a.F >= ThroughDrawn && a.F < ThroughDrawn + 2f
+            && ((a.Id.Kind == AttackKind.SkillLight || a.Id.Kind == AttackKind.SkillLightWeak) && _lightHeld
+                || (a.Id.Kind == AttackKind.SkillHeavy || a.Id.Kind == AttackKind.SkillHeavyWeak) && _heavyHeld);
+
+        /// <summary>Frames an act's clip runs per frame of time: a reload's, for it to take its seconds; none while a drawn skill is held.</summary>
+        public static float RangedRate(Player p, Act a)
         {
+            if (p.HoldsDrawn(a))
+            {
+                return 0f;
+            }
             if (!IsRangedAct(a.Id) || !IsReload(a.Id.Kind))
             {
                 return 1f;
@@ -157,11 +169,7 @@ namespace Eldenheim.Sim
             bool left = LeftShoots(a.Id);
             if (IsReload(k))
             {
-                if (a.F >= ReloadedAt)
-                {
-                    SetLoaded(left, true);
-                }
-                else if (a.F < ReloadedAt - 10f && (Buffer == Req.Left ? IsLeftRanged(k) : !IsLeftRanged(k) && (Buffer == Req.Light || Buffer == Req.Heavy)))
+                if (a.F < ReloadedAt - 10f && (Buffer == Req.Left ? IsLeftRanged(k) : !IsLeftRanged(k) && (Buffer == Req.Light || Buffer == Req.Heavy)))
                 {
                     // Pressed long before the bolt is in: not remembered until then.
                     Buffer = null;
@@ -199,9 +207,14 @@ namespace Eldenheim.Sim
             IsRangedAct(from) && IsBow(from.A) && from.Skill == Skill && Skill >= 0 && _skillHeld && from.Kind >= AttackKind.SkillLight && from.Kind <= AttackKind.SkillHeavyWeak
                 ? SkillAct(full, weak) : null;
 
-        /// <summary>When a button may cut into a reload: the other hand's, and what moves away, at once; its own once the bolt is in.</summary>
-        private float ReloadOpens(ActionId id, Req req, float opens)
+        /// <summary>When a button may cut into a held skill (a dodge or a jump) or a reload: the other hand's, and what moves away, at once; its own once the bolt is in.</summary>
+        private float RangedOpens(Act a, Req req, float opens)
         {
+            ActionId id = a.Id;
+            if (HoldsDrawn(a) && (req == Req.Dodge || req == Req.Jump))
+            {
+                return 0f;
+            }
             if (!IsRangedAct(id) || !IsReload(id.Kind))
             {
                 return opens;

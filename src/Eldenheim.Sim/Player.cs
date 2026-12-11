@@ -741,6 +741,8 @@ namespace Eldenheim.Sim
             _stepWish = inp.Wish(out Vec3 stick) ? stick : (Vec3?)null;
             _stepLocked = target.HasValue;
             _skillHeld = inp.Skill.Held;
+            _lightHeld = inp.Light.Held;
+            _heavyHeld = inp.Heavy.Held;
             _sinceDodge = F.Min(_sinceDodge + Consts.DT, 1000f);
             if (State == StateKind.Dead)
             {
@@ -1216,7 +1218,12 @@ namespace Eldenheim.Sim
                 }
             }
             // The game's speed windows (TAE 608): faster through the animation's own frames.
-            a.F += Consts.DF * def.SpeedAt(a.F) * ReloadRate(this, a);
+            a.F += Consts.DF * def.SpeedAt(a.F) * RangedRate(this, a);
+            if (IsRangedAct(a.Id) && IsReload(a.Id.Kind) && a.F >= ReloadedAt)
+            {
+                // Now, not next tick: a step taken in between ended the reload with the bolt not in.
+                SetLoaded(LeftShoots(a.Id), true);
+            }
 
             for (int i = 0; i < def.Hits.Length; i++)
             {
@@ -1378,7 +1385,7 @@ namespace Eldenheim.Sim
                     case Req.Skill: opens = def.CancelSkill; break;
                     default: opens = def.CancelJump; break;
                 }
-                opens = ReloadOpens(a.Id, req, opens);
+                opens = RangedOpens(a, req, opens);
                 if (a.F >= opens)
                 {
                     Buffer = null;

@@ -70,12 +70,14 @@ namespace Eldenheim
 
         private float _nocked;
         private GameObject _strungBow;
-        private Vector3 _string;
+        private Vector3 _nock;
 
-        /// <summary>Standing with a bow, and on into its draw: the free hand is on the string with the next arrow.</summary>
+        /// <summary>A bow at rest, standing or on the move, and on into its draw: the free hand is on the string with the next arrow.</summary>
         private void NockIdle(SimPlayer p, Vector3 hips, float dt)
         {
-            bool idle = p.State == StateKind.Ground && p.Speed < 0.1f && !p.Guarding && !_chooser.Resting && _chooser.PickupAt < 0f
+            bool idle = (p.State == StateKind.Ground || p.State == StateKind.Air && !p.AirAttackState.HasValue
+                         || p.State == StateKind.Act && (p.Act.Id.Tag == ActionTag.SprintStop || IsJumpAct(p.Act.Id.Tag) && !p.AirAttackState.HasValue))
+                    && !p.Guarding && !_chooser.Resting && _chooser.PickupAt < 0f
                 || _nocked > 0f && p.State == StateKind.Act && SimPlayer.Drawing(p.Act.Id) && p.Act.F < p.Act.Id.Def().Total * DrawNocked;
             GameObject bow = LeftInstance(_vis);
             idle &= BowHeld(p) && !p.SwapState.HasValue && bow != null && (Remote || NockedAmmo() != null);
@@ -88,18 +90,24 @@ namespace Eldenheim
             if (_strungBow != bow)
             {
                 _strungBow = bow;
-                _string = StringOf(bow);
+                _nock = NockOf(bow);
             }
-            _retarget.HandToString(_local, hips, held, _string, Mathf.SmoothStep(0f, 1f, _nocked));
+            _retarget.HandToString(_local, hips, held, _nock, ArrowRest, Mathf.SmoothStep(0f, 1f, _nocked));
         }
 
-        /// <summary>The middle of a held bow's string, from its attach point: the model's furthest back (-X) level with the grip.</summary>
-        private Vector3 StringOf(GameObject bow)
+        /// <summary>Where the arrow lies over the bow at rest: on top of the fist (a bow's top is its attach point's -Z).</summary>
+        internal static readonly Vector3 ArrowRest = new Vector3(0f, 0f, -0.035f);
+
+        /// <summary>
+        /// Where the arrow is nocked on a held bow's string, in its attach point's space: level with the rest, square to the string.
+        /// (Valheim's bows lean in the hand, by up to 13 degrees: the string is found on the model.)
+        /// </summary>
+        private Vector3 NockOf(GameObject bow)
         {
-            float back = 0f;
+            const float apart = 0.2f;
+            Vector3 top = Vector3.back * apart, bottom = Vector3.forward * apart;
             foreach (MeshFilter mf in bow.GetComponentsInChildren<MeshFilter>())
             {
-                // (The string has corners only at the limbs' tips, which curl back past it: where its sides cross the middle.)
                 Mesh mesh = mf.sharedMesh != null ? SkillFx.Readable(mf.sharedMesh) : null;
                 if (mesh == null)
                 {
@@ -111,17 +119,25 @@ namespace Eldenheim
                 {
                     Destroy(mesh);
                 }
-                for (int i = 0; i < t.Length; i++)
+                // (The string has corners only at the limbs' tips: the furthest back any side of the model crosses those two levels.)
+                void Back(ref Vector3 at)
                 {
-                    Vector3 a = v[t[i]], b = v[t[i % 3 == 2 ? i - 2 : i + 1]];
-                    if (a.z < 0f != b.z < 0f)
+                    for (int i = 0; i < t.Length; i++)
                     {
-                        back = Mathf.Min(back, Mathf.Lerp(a.x, b.x, a.z / (a.z - b.z)));
+                        Vector3 a = v[t[i]], b = v[t[i % 3 == 2 ? i - 2 : i + 1]];
+                        if (a.z < at.z != b.z < at.z)
+                        {
+                            Vector3 q = Vector3.Lerp(a, b, (a.z - at.z) / (a.z - b.z));
+                            at = q.x < at.x ? new Vector3(q.x, q.y, at.z) : at;
+                        }
                     }
                 }
+                Back(ref top);
+                Back(ref bottom);
             }
-            Plugin.Trace($"bow string: {back:0.00} m back ({bow.name})");
-            return new Vector3(back, 0f, 0f);
+            Vector3 nock = top + Vector3.Project(ArrowRest - top, bottom - top);
+            Plugin.Trace($"bow string: from {top:F2} to {bottom:F2}, nocked at {nock:F2}");
+            return nock;
         }
 
         private static void Store(ItemDrop.ItemData item, bool loaded)

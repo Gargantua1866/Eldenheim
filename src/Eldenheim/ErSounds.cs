@@ -85,7 +85,7 @@ namespace Eldenheim
         private static bool _tried;
 
         // (Volume: a share, its setting's when queued.)
-        private readonly List<(float At, int Tree, float Volume)> _due = new List<(float, int, float)>();
+        private readonly List<(float At, int Tree, float Volume, float Keep)> _due = new List<(float, int, float, float)>();
         // A skill's effect sounds, due at their times: (when, tree, seconds kept, where; null: on the body).
         private readonly List<(float At, int Tree, float Keep, Vector3? Where)> _effects = new List<(float, int, float, Vector3?)>();
 
@@ -154,7 +154,7 @@ namespace Eldenheim
             {
                 if (Own(tree, clip))
                 {
-                    s._due.Add((Time.time + at - late, tree, Settings.GuardCounterVolume.Value / 100f));
+                    s._due.Add((Time.time + at - late, tree, Settings.GuardCounterVolume.Value / 100f, float.MaxValue));
                     queued++;
                     foreach (int media in _trees[tree].All())
                     {
@@ -167,6 +167,9 @@ namespace Eldenheim
                 Plugin.Report($"sound: {clip}: {queued} of {events.Count} sounds are its own");
             }
         }
+
+        /// <summary>Seconds a bow skill's sound is kept, then faded: Igon's and Radahn's winds are 7 s, loops the game stops with their effects.</summary>
+        private const float LongestShotSound = 2.5f;
 
         /// <summary>
         /// Plays every sound of a clip up to a frame (tools/pick_sounds.py ships them: ALL_SOUNDS), from now as
@@ -186,7 +189,7 @@ namespace Eldenheim
                 {
                     if (at * 30f <= toFrame && (since == null || at * 30f > since))
                     {
-                        s._due.Add((Time.time + (since == null ? at : 0f), tree, Settings.SkillVolume.Value / 100f));
+                        s._due.Add((Time.time + (since == null ? at : 0f), tree, Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : LongestShotSound));
                         Plugin.Trace($"skill sound: {clip} at {at * 30f:0}, {_trees[tree].All().Count(m => Loaded.ContainsKey(m + ".ogg"))} of {_trees[tree].All().Count()} recordings loaded");
                     }
                     foreach (int media in _trees[tree].All())
@@ -276,7 +279,7 @@ namespace Eldenheim
                 _due.RemoveAt(i);
                 foreach (Recording sound in _trees[due.Tree].Pick())
                 {
-                    Play(sound, due.Volume);
+                    Play(sound, due.Volume, due.Keep);
                 }
             }
             for (int i = _effects.Count - 1; i >= 0; i--)
@@ -318,13 +321,17 @@ namespace Eldenheim
             return true;
         }
 
-        private void Play(Recording sound, float volume)
+        private void Play(Recording sound, float volume, float keep = float.MaxValue)
         {
             AudioClip clip = Clip(sound.Media + ".ogg");
             if (clip != null)
             {
-                Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * volume,
+                AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * volume,
                     Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f));
+                if (clip.length > keep)
+                {
+                    source.gameObject.AddComponent<FadeOut>().Begin(source, keep);
+                }
             }
         }
 

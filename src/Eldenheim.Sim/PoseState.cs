@@ -166,7 +166,7 @@ namespace Eldenheim.Sim
             }
             float frames = dt * Consts.ANIM_FPS;
             ActionDef act = p.State == StateKind.Act ? ErData.Action(p.Act.Id) : null;
-            p.Act.F += frames * (act != null ? act.SpeedAt(p.Act.F) * Player.ReloadRate(p, p.Act) : 1f);
+            p.Act.F += frames * (act != null ? act.SpeedAt(p.Act.F) * Player.RangedRate(p, p.Act) : 1f);
             if (act != null && Player.IsHold(p.Act.Id.Kind) && p.Act.Id.IsAttack && p.Act.F >= act.Total)
             {
                 p.Act.F -= act.Total;
