@@ -8,7 +8,7 @@ namespace Eldenheim
 {
     /// <summary>
     /// The looks from round 33's second play-test: the weapons that float out of the hand (Spinning Weapon, Devonia's Vortex, Eochaid's
-    /// Dancing Blade), Red Bear Hunt's wind round the forearms, Moon-and-Fire Stance's two weapons, the Moonlight blade, Horn Calling's
+    /// Dancing Blade), Red Bear Hunt's wind, Moon-and-Fire Stance's two weapons, the Moonlight blade, Horn Calling's
     /// horn on the weapon, Ancient Lightning Spear's storm. ESTIMATED sizes, colours and times throughout.
     /// </summary>
     public partial class SkillFx
@@ -51,6 +51,7 @@ namespace Eldenheim
         /// <summary>After the pose (the hand where it is now): the floating weapon, its trails and motes.</summary>
         private void SpinWeapon(Floating kind, ItemDrop.ItemData item)
         {
+            BloodHands(kind == Floating.Drill);
             if (kind == Floating.None || item?.m_dropPrefab == null)
             {
                 if (_spinner != null)
@@ -76,6 +77,10 @@ namespace Eldenheim
                     model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
                 }
                 _spinHalf = (a - z).magnitude * 0.5f;
+                if (kind == Floating.Drill)
+                {
+                    BloodGlow(_spinner, _spinHalf);
+                }
                 _spinTrail = new Ribbon[kind == Floating.Drill ? 0 : 2];
                 for (int i = 0; i < _spinTrail.Length; i++)
                 {
@@ -91,7 +96,8 @@ namespace Eldenheim
             }
             _spinAge += Time.deltaTime;
             // (The vortex gathers speed over its first second.)
-            _spinAngle += Time.deltaTime * (kind == Floating.Drill ? DrillDegrees : kind == Floating.Disc ? SpinDegrees : Mathf.Lerp(500f, 1700f, _spinAge));
+            // (And turns counterclockwise, from above.)
+            _spinAngle += Time.deltaTime * (kind == Floating.Drill ? DrillDegrees : kind == Floating.Disc ? SpinDegrees : -Mathf.Lerp(500f, 1700f, _spinAge));
             Vector3 centre, point;
             if (kind == Floating.Drill)
             {
@@ -150,7 +156,7 @@ namespace Eldenheim
                 shape.shapeType = ParticleSystemShapeType.Donut;
                 shape.radius = half * 0.9f;
                 shape.donutRadius = 0.4f;
-                v.orbitalZ = 9f;
+                v.orbitalZ = -9f;
                 v.radial = -0.8f;
             }
             else
@@ -201,17 +207,15 @@ namespace Eldenheim
             Object.Destroy(ps.gameObject, after);
         }
 
-        // --- Red Bear Hunt: rings of wind turning round the forearms --------------------------------
+        // --- Red Bear Hunt: rings of wind torn loose by the swings -----------------------------------
 
         private bool _bearOn, _bearSwing, _bearBoth;
-        private LineRenderer[] _bear;
-        private Material _bearMat;
-        private Transform[] _bearArms;
-        private ParticleSystem[] _bearWisps;
         private ParticleSystem _bearSmoke;
         private readonly Ribbon[] _bearTrail = new Ribbon[2];
         private readonly Vector3[] _bearTip = new Vector3[2];
-        private const int BearRings = 6, BearPoints = 28;
+        private readonly Vector3[] _bearRing = new Vector3[2];
+        /// <summary>The swinging fist leaves a ring of wind behind it each this far (m). ESTIMATED.</summary>
+        private const float BearRingEvery = 0.55f;
 
         /// <summary>The left weapon's ends against its hand (the pair's left half, or the copy of the right one).</summary>
         private bool _heldLeft;
@@ -248,76 +252,19 @@ namespace Eldenheim
             BearTrails();
             if (!_bearOn)
             {
-                if (_bear != null)
-                {
-                    foreach (LineRenderer r in _bear)
-                    {
-                        Object.Destroy(r.gameObject);
-                    }
-                    Object.Destroy(_bearMat);
-                    _bear = null;
-                    foreach (ParticleSystem w in _bearWisps)
-                    {
-                        LetGo(w, 1f);
-                    }
-                    LetGo(_bearSmoke, 1f);
-                    _bearSmoke = null;
-                }
-                return;
+                LetGo(_bearSmoke, 1f);
+                _bearSmoke = null;
             }
-            if (_bear == null)
-            {
-                _bearArms = new[] { "RightForeArm", "RightHand", "LeftForeArm", "LeftHand" }.Select(PosedBone).ToArray();
-                _bearMat = Unlit(new Color(1.9f, 1.95f, 2.05f, 1f), false);
-                _bear = new LineRenderer[BearRings * 2];
-                for (int i = 0; i < _bear.Length; i++)
-                {
-                    LineRenderer r = _bear[i] = new GameObject("EldenheimBearWind").AddComponent<LineRenderer>();
-                    r.sharedMaterial = _bearMat;
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    r.positionCount = BearPoints;
-                    r.widthCurve = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.7f, 1f), new Keyframe(1f, 0.1f));
-                    r.widthMultiplier = 0.05f;
-                    r.startColor = new Color(1f, 1f, 1f, 0f);
-                    r.endColor = new Color(1f, 1f, 1f, 0.8f);
-                }
-                _bearWisps = new ParticleSystem[2];
-                for (int i = 0; i < 2; i++)
-                {
-                    ParticleSystem w = _bearWisps[i] = Particles(null, "EldenheimBearWisps", new Color(1f, 1f, 1f, 0.35f), 0.28f, 0.45f, 0.5f);
-                    ParticleSystem.ShapeModule shape = w.shape;
-                    shape.shapeType = ParticleSystemShapeType.Circle;
-                    shape.radius = 0.4f;
-                    shape.radiusThickness = 0.1f;
-                    ParticleSystem.EmissionModule e = w.emission;
-                    e.rateOverTime = 70f;
-                }
-            }
-            for (int arm = 0; arm < 2; arm++)
-            {
-                Transform elbow = _bearArms[arm * 2], hand = _bearArms[arm * 2 + 1];
-                if (elbow == null || hand == null)
-                {
-                    continue;
-                }
-                Vector3 axis = (hand.position - elbow.position).normalized;
-                Vector3 side = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
-                _bearWisps[arm].transform.SetPositionAndRotation(hand.position, Quaternion.LookRotation(axis));
-                float way = arm == 0 ? 1f : -1f;
-                for (int k = 0; k < BearRings; k++)
-                {
-                    // Ribs side by side from the elbow out past the hand, the widest about the fist.
-                    float along = k / (BearRings - 1f);
-                    Vector3 middle = Vector3.LerpUnclamped(elbow.position, hand.position, 0.25f + along * 1.35f);
-                    float radius = 0.2f + 0.26f * Mathf.Sin(along * Mathf.PI * 0.75f);
-                    float turn = Time.time * 1500f + k * 24f;
-                    for (int n = 0; n < BearPoints; n++)
-                    {
-                        float u = n / (BearPoints - 1f);
-                        _bear[arm * BearRings + k].SetPosition(n, middle + axis * ((u - 0.5f) * 0.12f) + Quaternion.AngleAxis(way * (turn + u * 250f), axis) * side * radius);
-                    }
-                }
-            }
+        }
+
+        /// <summary>A loose ring of wind about a swing's way, left hanging where the fist passed: spinning, spreading, gone.</summary>
+        private static void BearRing(Vector3 at, Vector3 way, float radius)
+        {
+            var go = new GameObject("EldenheimBearRing");
+            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
+            Object.Destroy(go, 1f);
+            WindShell.Ring(go.transform, Vector3.zero, radius, new Color(1.25f, 1.28f, 1.35f, 0.75f), 8, 0.42f, 620f);
+            WindShell.Ring(go.transform, Vector3.back * 0.12f, radius * 0.7f, new Color(1.15f, 1.18f, 1.25f, 0.5f), 6, 0.34f, -520f);
         }
 
         /// <summary>
@@ -362,7 +309,7 @@ namespace Eldenheim
                     _bearTrail[hand] = new GameObject("EldenheimBearTrail").AddComponent<Ribbon>();
                     // A thick band of wind, smoke curling off it.
                     _bearTrail[hand].Life = 0.32f;
-                    _bearTrail[hand].Alpha = 0.9f;
+                    _bearTrail[hand].Alpha = 0.55f;
                     _bearTrail[hand].Smooth = true;
                     _bearTrail[hand].Wind = true;
                     _bearTrail[hand].Tint(new Color(1.25f, 1.28f, 1.35f, 1f));
@@ -383,6 +330,16 @@ namespace Eldenheim
                     _bearSmoke.Emit(new ParticleSystem.EmitParams { position = Vector3.Lerp(from[hand], tip[hand], Random.Range(0.4f, 1.1f)) + Random.insideUnitSphere * 0.08f }, 1);
                 }
                 _bearTrail[hand].Add(from[hand], tip[hand]);
+                Vector3 fist = Vector3.Lerp(from[hand], tip[hand], 0.6f), went = fist - _bearRing[hand];
+                if (went.magnitude > BearRingEvery)
+                {
+                    // (Further than a swing goes in a frame: the first of it.)
+                    if (went.magnitude < 2f)
+                    {
+                        BearRing(fist, went, Random.Range(0.6f, 0.85f));
+                    }
+                    _bearRing[hand] = fist;
+                }
             }
         }
 
@@ -403,6 +360,7 @@ namespace Eldenheim
         // --- Horn Calling: the weapon grown over with horn -----------------------------------------
 
         private GameObject _hornCoat;
+        private ParticleSystem _hornMotes;
 
         /// <summary>An antler along each side of the weapon as the skill starts.</summary>
         private void HornCoat(bool on, Combat.Blade right)
@@ -413,6 +371,8 @@ namespace Eldenheim
                 {
                     Object.Destroy(_hornCoat);
                     _hornCoat = null;
+                    LetGo(_hornMotes, 1f);
+                    _hornMotes = null;
                 }
                 return;
             }
@@ -429,12 +389,23 @@ namespace Eldenheim
                     // (Drawn in against the blade.)
                     side.localScale = new Vector3(0.45f, 0.45f, 1f);
                 }
+                // Alight with gold, sparks rising off it.
+                _hornMotes = Particles(null, "EldenheimHornMotes", new Color(1f, 0.82f, 0.45f, 0.95f), 0.07f, 0.8f, 0.4f);
+                ParticleSystem.ShapeModule shape = _hornMotes.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(0.14f, 0.14f, (right.B - right.A).magnitude);
+                ParticleSystem.MainModule main = _hornMotes.main;
+                main.gravityModifier = -0.25f;
+                ParticleSystem.EmissionModule e = _hornMotes.emission;
+                e.rateOverTime = 130f;
+                Glimmer(_hornMotes.transform, new Color(1f, 0.82f, 0.5f), 4f, 1.8f);
             }
             _hornCoat.transform.SetPositionAndRotation(right.A, Quaternion.LookRotation(right.B - right.A, _body.up));
+            _hornMotes.transform.SetPositionAndRotation((right.A + right.B) * 0.5f, Quaternion.LookRotation(right.B - right.A));
         }
 
         /// <summary>A hard antler's own mesh (none of the dropped item's sparkle), its root at the parent, this long along its z.</summary>
-        private static GameObject Horn(Transform parent, float length)
+        public static GameObject Horn(Transform parent, float length)
         {
             MeshFilter source = ObjectDB.instance?.GetItemPrefab("HardAntler")?.GetComponentInChildren<MeshFilter>(true);
             if (source == null)

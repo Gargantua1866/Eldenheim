@@ -25,6 +25,9 @@ namespace Eldenheim
             ("Troll's Roar", 32f, "sfx_troll_alerted", 0f, 3f),
         };
 
+        /// <summary>The frame a roar is heard from (its buff's).</summary>
+        public static float RoarHeard(string skill) => System.Array.Find(Voices, v => v.Skill == skill).Frame;
+
         private void Voice(string skill, AttackKind part, float from, float f)
         {
             foreach (var v in Voices)

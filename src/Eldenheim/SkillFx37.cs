@@ -36,10 +36,10 @@ namespace Eldenheim
             return _torn;
         }
 
-        private static Material _ghost, _goldWings;
+        private static Material _ghost;
 
         /// <summary>A ghost's body (a copy: fade and destroy it): Valheim's building preview's glass, lit and shaded by the world, see-through.</summary>
-        private static Material Ghostly()
+        private static Material Ghostly(bool glows = false)
         {
             if (_ghost == null)
             {
@@ -54,30 +54,17 @@ namespace Eldenheim
                     ghost.SetFloat(shine, 0f);
                 }
             }
+            if (glows)
+            {
+                ghost.EnableKeyword("_EMISSION");
+                ghost.SetColor("_EmissionColor", Color.black);
+            }
             return ghost;
         }
 
-        private static Color GhostColour(float alpha) => new Color(0.6f, 0.63f, 0.67f, 0.5f * alpha);
+        private static readonly Color GhostGlow = new Color(0.55f, 0.6f, 0.68f);
 
-        /// <summary>The Valkyrie's black wings in gold, their feathers' own shading kept, faintly glowing.</summary>
-        private static Material GoldWings(Material wings)
-        {
-            if (_goldWings != null || wings == null)
-            {
-                return _goldWings;
-            }
-            _goldWings = new Material(Grey(wings)) { color = new Color(1f, 0.72f, 0.28f, 1f) };
-            if (Brightened(_goldWings.mainTexture) is Texture2D bright)
-            {
-                _goldWings.mainTexture = bright;
-                if (_goldWings.HasProperty("_EmissionMap") && _goldWings.HasProperty("_EmissionColor"))
-                {
-                    _goldWings.SetTexture("_EmissionMap", bright);
-                    _goldWings.SetColor("_EmissionColor", new Color(0.35f, 0.2f, 0.05f));
-                }
-            }
-            return _goldWings;
-        }
+        private static Color GhostColour(float alpha) => new Color(0.6f, 0.63f, 0.67f, 0.5f * alpha);
 
         /// <summary>A grey texture (Grey's) with its darks raised.</summary>
         private static Texture2D Brightened(Texture grey)
@@ -100,7 +87,7 @@ namespace Eldenheim
 
         private static Material _goldFeathers;
 
-        /// <summary>The Feather Cape's blue feathers in gold, as the wings.</summary>
+        /// <summary>The Feather Cape's blue feathers in gold.</summary>
         private static void GoldFeathers(ParticleSystemRenderer r)
         {
             if (_goldFeathers == null)
@@ -311,15 +298,6 @@ namespace Eldenheim
             canopy.Emit(220);
             Flash(canopy.transform, new Color(1f, 0.6f, 0.2f), 14f, 5f, 0.9f);
             Object.Destroy(canopy.gameObject, 1.6f);
-        }
-
-        /// <summary>An enemy this near the player, any of them; null for none.</summary>
-        private Character Near(float reach)
-        {
-            Character me = _body.GetComponent<Character>();
-            List<Character> near = Character.GetAllCharacters().FindAll(c => c != null && c != me && !c.IsDead() && (me == null || BaseAI.IsEnemy(me, c))
-                                                                             && (c.transform.position - _body.position).sqrMagnitude < reach * reach);
-            return near.Count > 0 ? near[Random.Range(0, near.Count)] : null;
         }
 
         // --- Solitary Moon Slash, Ancient Lightning Spear ---------------------------------------------

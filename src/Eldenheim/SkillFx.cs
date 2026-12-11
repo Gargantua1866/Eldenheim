@@ -375,16 +375,6 @@ namespace Eldenheim
             ("Surge of Faith", AttackKind.Skill2, 23f, 450401, 2.5f),
             ("The Poison Flower Blooms Twice", AttackKind.Skill1, 17f, 441040, 2.5f),
             ("The Poison Flower Blooms Twice", AttackKind.Skill1, 40f, 441043, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 22f, 450750, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 29f, 450753, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 64f, 450753, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 89f, 450752, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 92f, 450751, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 0f, 450750, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 34f, 450752, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 34f, 450753, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 53f, 450752, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 54f, 450751, 2.5f),
             ("Thunderstorm", AttackKind.Skill1, 9f, 450580, 2.5f),
             ("Thunderstorm", AttackKind.Skill1, 9f, 450583, 2.5f),
             ("Thunderstorm", AttackKind.Skill1, 20f, 450584, 2.5f),
@@ -695,20 +685,6 @@ namespace Eldenheim
             ("The Poison Flower Blooms Twice", AttackKind.Skill1, 40f, -103760900, 2.5f),
             ("The Poison Flower Blooms Twice", AttackKind.Skill1, 40f, -6800, 2.5f),
             ("The Poison Flower Blooms Twice", AttackKind.Skill1, 43f, -103760900, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 72f, -102660900, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 86f, -102363300, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 92f, -102660100, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 93f, -102660000, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 96f, -102665000, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 152f, -102660900, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill1, 183f, -102660900, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 23f, -102667100, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 39f, -102660900, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 51f, -102363300, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 54f, -102660100, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 55f, -102660000, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 141f, -102660900, 2.5f),
-            ("The Queen's Black Flame", AttackKind.Skill2, 156f, -102660900, 2.5f),
             ("Thunderstorm", AttackKind.Skill1, 20f, -103061100, 2.5f),
             ("Thunderstorm", AttackKind.Skill1, 36f, -103060900, 2.5f),
             ("Thunderstorm", AttackKind.Skill1, 42f, -103061100, 2.5f),
@@ -798,15 +774,15 @@ namespace Eldenheim
             _f = f;
 
             DamageTaken = 1f;
-            // Braggart's Roar: 10% less taken while it lasts.
-            if (p != null && p.RoarBrag && p.RoarLeft > 0f)
+            // Braggart's Roar: 10% less taken while it lasts, for each weapon that roared.
+            if (p != null && p.RoarLeft > 0f)
             {
-                DamageTaken = 0.9f;
+                DamageTaken = 1f - 0.1f * p.RoarBrags;
             }
             string skill = acting ? SkillOf(p.Act.Id) : null;
-            if (fresh && p.Act.Id.Kind == AttackKind.SkillStance)
+            if (fresh && (p.Act.Id.Kind == AttackKind.SkillStance || p.Act.Id.Kind == AttackKind.SkillLoop))
             {
-                // A stance entered with too little for its light: only the pose, till it ends.
+                // A stance entered (or gone back to) with too little for its light: only the pose, till it ends.
                 ActionId light = p.Act.Id;
                 light.C = (byte)AttackKind.SkillLight;
                 _dry = local && Lit(skill) && !Settings.SkillsFree.Value && _body.GetComponent<VPlayer>() is VPlayer owner && owner.GetAdrenaline() < Controller.SkillFp(light);
@@ -969,16 +945,7 @@ namespace Eldenheim
             }
             HeldLeft(left, right);
             bool rightHand = right != null && right.Item != null && right.Instance == null;
-            Combat.Blade coated1 = right;
-            if (full && skill == "The Queen's Black Flame" && right != null && right.Valid)
-            {
-                // Its flame reaches as far past the blade as it cuts.
-                coated1 = _longBlade;
-                _longBlade.Item = right.Item;
-                _longBlade.Instance = right.Instance;
-                _longBlade.Move(right.A, right.B + (right.B - right.A).normalized * Combat.QueenReach);
-            }
-            bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, coated1, rightHand ? _rightAttach : null);
+            bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, right, rightHand ? _rightAttach : null);
             // (A pair's left blade may carry no item: the pair's, the right's.)
             ItemDrop.ItemData leftItem = left?.Item ?? (right != null && Hands.IsPair(right.Item) ? right.Item : null);
             bool leftHand = left != null && leftItem != null && (left.Instance == null || left.Instance == right?.Instance);
@@ -1191,7 +1158,6 @@ namespace Eldenheim
         }
 
         private const float BlackFlameFrom = 33f, GhostflameFrom = 19f, SolitaryFrom = 10f;
-        private readonly Combat.Blade _longBlade = new Combat.Blade();
         private readonly List<Renderer> _hidden = new List<Renderer>();
         private readonly List<Behaviour> _hiddenLights = new List<Behaviour>();
         /// <summary>Whether the owner (Controller) keeps this hidden itself: a Blinkbolt's end leaves it so.</summary>
@@ -3070,8 +3036,8 @@ namespace Eldenheim
             wakeRate.rateOverDistance = 30f;
             wakeRate.rateOverTime = 20f;
             // Out of a burst of white fire, and wrapped in it.
-            GhostFlare(_phantomPos, 1f);
-            _phantomFire = WhiteFire(_phantomPos + Vector3.up * 0.95f, new Vector3(0.5f, 1.5f, 0.4f), 50f, 0.8f);
+            GhostFlare(_phantomPos, 0.12f);
+            _phantomFire = WhiteFire(_phantomPos + Vector3.up * 0.95f, new Vector3(0.5f, 1.5f, 0.4f), 7f, 0.5f);
             LateUpdate();
         }
 
@@ -3083,7 +3049,7 @@ namespace Eldenheim
             _phantomFire = null;
             if (_phantom != null)
             {
-                GhostFlare(_phantomPos, 0.35f);
+                GhostFlare(_phantomPos, 0.1f);
                 Object.Destroy(_phantom);
                 Object.Destroy(_phantomMat);
             }
@@ -3752,6 +3718,12 @@ namespace Eldenheim
         {
             Shot s = Make("EldenheimStormBladeShot", at, dir, 16f, 14f, 0.8f, strike);
             s._pierce = false;
+            Whirl(s.transform, WindRadius);
+        }
+
+        /// <summary>A turning ring of wind on a shot, half this wide, drawing its spiral behind it.</summary>
+        private static void Whirl(Transform on, float radius)
+        {
             if (!_windLooked && ZNetScene.instance != null)
             {
                 _windLooked = true;
@@ -3766,7 +3738,7 @@ namespace Eldenheim
             // draws its spiral behind it.
             foreach (bool trail in new[] { false, true })
             {
-                GameObject ring = Instantiate(_windPrefab, s.transform, false);
+                GameObject ring = Instantiate(_windPrefab, on, false);
                 ring.name = trail ? "Spiral" : "Ring";
                 foreach (Transform child in ring.transform)
                 {
@@ -3776,7 +3748,7 @@ namespace Eldenheim
                 // Centred on the shot: the prefab sits it off its own origin.
                 ring.transform.localPosition = Vector3.zero;
                 ring.transform.localRotation = Quaternion.identity;
-                ring.transform.localScale = Vector3.one * (WindRadius * 2f / 7f);
+                ring.transform.localScale = Vector3.one * (radius * 2f / 7f);
                 foreach (ParticleSystem ps in ring.GetComponents<ParticleSystem>())
                 {
                     ParticleSystem.MainModule main = ps.main;

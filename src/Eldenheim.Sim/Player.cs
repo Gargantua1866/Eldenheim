@@ -460,9 +460,9 @@ namespace Eldenheim.Sim
         public float RoarLeft;
         /// <summary>Whether the weapon the heavies swing is the one that roared (the host's: not with the roar on the off hand's alone).</summary>
         public bool RoarHeavies = true;
-        /// <summary>The roar's damage (Elden Ring's: War Cry and Barbaric Roar +7.5%, Braggart's Roar +10%; without FP none) and whether it is Braggart's (10% less taken).</summary>
+        /// <summary>The roar's damage (the host's, with the rest of it) and how many weapons have Braggart's (10% less taken each).</summary>
         public float RoarDamage = 1f;
-        public bool RoarBrag;
+        public int RoarBrags;
 
         /// <summary>A heavy as the roar plays it (else itself).</summary>
         private AttackKind Roared(AttackKind kind)
@@ -1791,18 +1791,6 @@ namespace Eldenheim.Sim
                 _aimYaw = _camYaw;
             }
             Spend(id.StartCost());
-            // A roar: its heavies for its buff's time (Elden Ring's: War Cry and Barbaric Roar 40 s, Braggart's Roar 60 s; without FP 6 s).
-            if (IsSkill(id) && ChainPart(id) == 1 && Skill >= 0)
-            {
-                string name = ErData.Skills[Skill].Name;
-                if (name == "War Cry" || name == "Braggart's Roar" || name == "Barbaric Roar")
-                {
-                    RoarSet = name == "Barbaric Roar" ? 1 : 2;
-                    RoarLeft = !FullSkill(id) ? 6f : name == "Braggart's Roar" ? 60f : 40f;
-                    RoarDamage = !FullSkill(id) ? 1f : name == "Braggart's Roar" ? 1.1f : 1.075f;
-                    RoarBrag = FullSkill(id) && name == "Braggart's Roar";
-                }
-            }
             ActFalling = false;
             State = StateKind.Act;
             Act = new Act { Id = id, F = 0f, Landed = 0, Paid = 0 };

@@ -61,7 +61,6 @@ namespace Eldenheim
                 // The roar's shove: little hurt, a great deal of stagger.
                 case "Troll's Roar": damage = 0.5f; stagger = 6f; break;
                 case "Hoarah Loux's Earthshaker": damage = 0.8f; stagger = 8f; break;
-                case "Divine Beast Frost Stomp": damage = 2.5f; break;
                 case "Onyx Lords' Repulsion": damage = 0.6f; stagger = 3f; break;
                 case "Prelate's Charge": damage = 1.25f; break;
                 case "Storm Kick": stagger = 1.5f; break;
@@ -90,7 +89,6 @@ namespace Eldenheim
                 case "Surge of Faith":
                 case "Flare, O Serpent": return Element.Fire;
                 case "Ruinous Ghostflame":
-                case "The Queen's Black Flame": return Element.BlackFire;
                 case "Ice Lightning Sword": return Element.IceLightning;
                 default: return Element.None;
             }
@@ -303,7 +301,7 @@ namespace Eldenheim
 
         private const float length33Beam = 18f;
         /// <summary>Moon-and-Fire Stance's heavy: its pillars' frame, their blow, each of the whirl's five burns. ESTIMATED.</summary>
-        public const float PillarsUp = 58f;
+        public const float PillarsUp = 46f;
         private const float PillarsBlow = 1.4f, WhirlBurn = 0.3f;
         /// <summary>Surge of Faith's blast round the player; I Command Thee, Kneel!'s quake. ESTIMATED.</summary>
         public const float SurgeRadius = 3.5f, CommandRadius = 4f;
@@ -329,9 +327,23 @@ namespace Eldenheim
         private readonly Dictionary<Character, bool> _burst = new Dictionary<Character, bool>();
         private int _burstSerial = -1;
 
-        /// <summary>The armament that roared, and whether the roar is on both hands' (power stance). The controller's.</summary>
-        public ItemDrop.ItemData RoarItem;
+        /// <summary>The armaments that roared, with their roars' damage, and whether one's is on both hands' (power stance). The controller's.</summary>
+        public readonly List<(ItemDrop.ItemData Item, float Damage)> Roars = new List<(ItemDrop.ItemData, float)>();
         public bool RoarBoth;
+
+        private float RoarDamage(ItemDrop.ItemData weapon)
+        {
+            float most = 1f;
+            foreach (var roar in Roars)
+            {
+                if (roar.Item == weapon)
+                {
+                    return roar.Damage;
+                }
+                most = RoarBoth ? Mathf.Max(most, roar.Damage) : most;
+            }
+            return most;
+        }
 
         /// <summary>Carian Sovereignty's blade while it is out (SkillFx's ghost), struck with beside the weapon.</summary>
         public Blade GhostBlade;
@@ -422,7 +434,7 @@ namespace Eldenheim
                     LastSkillBlow = Time.time;
                 }
                 // (One already staggering isn't staggered again and again: each paid Valheim's adrenaline.)
-                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = (charge ? c.IsBoss() : TooBig(c)) ? 0f : (speed + 100f * BashEvery * 0.5f) * (charge ? 1f : SolitaryBash) * mass / 2.5f,
+                var push = new HitData { m_point = c.GetCenterPoint(), m_dir = ahead, m_pushForce = TooBig(c) ? 0f : (speed + 100f * BashEvery * 0.5f) * (charge ? 1f : SolitaryBash) * mass / 2.5f,
                                          m_staggerMultiplier = c.IsStaggering() ? 0f : Mathf.Clamp(stagger, 1f, 99f), m_blockable = false, m_dodgeable = false, m_hitType = HitData.HitType.PlayerHit };
                 push.SetAttacker(vp);
                 c.Damage(push);
@@ -533,10 +545,10 @@ namespace Eldenheim
         /// </summary>
         private void Special33(SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, ref HitData data, Character target)
         {
-            // (The roar's on the armament that roared; on both in power stance.)
-            if (p.RoarLeft > 0f && p.RoarDamage > 1f && (weapon == RoarItem || RoarBoth))
+            float roared = RoarDamage(weapon);
+            if (roared > 1f)
             {
-                data.m_damage.Modify(p.RoarDamage);
+                data.m_damage.Modify(roared);
             }
             string skill = _asSkill ?? SkillName(p);
             if (hit is LavaHit)
@@ -616,7 +628,7 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>The black flames' (Ruinous Ghostflame's, the Queen's) burn: their look on what they strike.</summary>
+        /// <summary>The black flame's (Ruinous Ghostflame's) burn: their look on what they strike.</summary>
         private void AfterStrike33(SimPlayer p, Character target, HitData data)
         {
             string skill = _asSkill ?? SkillName(p);

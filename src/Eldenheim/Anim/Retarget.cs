@@ -340,6 +340,30 @@ namespace Eldenheim.Anim
             }
         }
 
+        /// <summary>The left hand shut: each finger's joints bent in toward the palm from its rest (the thumb over them, less).</summary>
+        public void LeftFist(Quaternion[] local, float weight)
+        {
+            int hand = Bones.FindIndex(b => b.name == "LeftHand"), index = Bones.FindIndex(b => b.name == "LeftHandIndex1"), middle = Bones.FindIndex(b => b.name == "LeftHandMiddle1"),
+                ring = Bones.FindIndex(b => b.name == "LeftHandRing1"), other = ring >= 0 ? ring : middle;
+            if (hand < 0 || index < 0 || other < 0)
+            {
+                return;
+            }
+            // Across the knuckles, at rest (model space); the way round that bends the fingers down, as the rest's palm faces.
+            Vector3 knuckles = (_restPos[Bones[index]] - _restPos[Bones[other]]).normalized, along = _restPos[Bones[index]] - _restPos[Bones[hand]];
+            float way = (Quaternion.AngleAxis(60f, knuckles) * along).y < (Quaternion.AngleAxis(-60f, knuckles) * along).y ? 1f : -1f;
+            foreach (Transform bone in Bones)
+            {
+                if (!bone.name.StartsWith("LeftHand") || bone == Bones[hand] || !_restModel.TryGetValue(bone.parent, out Quaternion above))
+                {
+                    continue;
+                }
+                int i = Bones.IndexOf(bone);
+                float bend = bone.name.Contains("Thumb") ? 25f : 75f;
+                local[i] = Quaternion.Slerp(local[i], Quaternion.Inverse(above) * Quaternion.AngleAxis(way * bend, knuckles) * _restModel[bone], weight);
+            }
+        }
+
         // --- Arms out of the torso -------------------------------------------------
         //
         // ER's arms are posed for ER's slimmer body: on Valheim's (and its

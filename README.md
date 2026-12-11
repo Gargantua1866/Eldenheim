@@ -153,7 +153,7 @@ Eldenheim has 102 Elden Ring weapon skills (Ashes of War). Any can be picked for
 | Spinning Weapon | Eruption | Prelate's Charge | Poison Moth Flight |
 | Surge of Faith | Moonlight Greatsword | Eochaid's Dancing Blade | Night-and-Flame Stance |
 | Ruinous Ghostflame | Wolf's Assault | Storm Kick | Thunderstorm |
-| Rosus's Summons | Transient Moonlight | Dynast's Finesse | The Queen's Black Flame |
+| Rosus's Summons | Transient Moonlight | Dynast's Finesse | |
 | Zamor Ice Storm | Ancient Lightning Spear | Regal Beastclaw | Ice Lightning Sword |
 | Onyx Lords' Repulsion | I Command Thee, Kneel! |  |  |
 

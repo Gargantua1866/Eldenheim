@@ -1820,8 +1820,6 @@ namespace Eldenheim
                     // (Thunderstorm's: a Stormcaller with lightning in it. Storm Kick's first part: its gust, a frame bullet.)
                     bool blast = hits[i].Throw == 3 && Combat.BulletShape(skill, out float radius, out float length) && length == 0f
                                  && skill != "Gravitas" && skill != "Waves of Darkness"
-                                 // (Its own: SkillFx.StormWind.)
-                                 && skill != "Stormcaller"
                                  && (Combat.SkillElement(skill) == Combat.Element.None && !Combat.Round33(skill) || skill == "Thunderstorm");
                     if (skill == "Storm Kick" && SimPlayer.AsFirst(p.Act.Id.Kind) == AttackKind.Skill1 && p.Act.F >= Combat.KickRing && p.Act.F <= 40f)
                     {
@@ -3719,10 +3717,9 @@ namespace Eldenheim
             }
             if (skill == "War Cry" || skill == "Barbaric Roar" || skill == "Braggart's Roar")
             {
-                _roared = SkillItem;
-                _combat.ClearBuffs(_roared);
-                _roarUntil = Time.time + Combat.RoarSeconds(skill, SimPlayer.FullSkill(id));
-                _roarKept = null;
+                // (Its buff comes with the roar itself: RoarHeld.)
+                _roaring = skill;
+                _roarItem = SkillItem;
             }
             if ((skill == "Determination" || skill == "Royal Knight's Resolve") && SimPlayer.FullSkill(id))
             {
@@ -3813,7 +3810,8 @@ namespace Eldenheim
             {
                 return -1;
             }
-            if (choice != Settings.ClassDefaultSkill)
+            // (One no longer offered: the default.)
+            if (choice != Settings.ClassDefaultSkill && Settings.SkillNames.Contains(choice))
             {
                 return ErData.SkillIndex(choice);
             }
@@ -3835,61 +3833,83 @@ namespace Eldenheim
 
         private bool _skillFromLeft;
 
-        // A roar's buff is the armament's that roared: (its set, damage and whether Braggart's, kept through a sheathe's new sim).
-        private ItemDrop.ItemData _roared;
-        private float _roarUntil;
-        private (int Set, float Damage, bool Brag)? _roarKept;
+        /// <summary>A roar's buff on the armament that roared.</summary>
+        private struct Roar
+        {
+            public ItemDrop.ItemData Item;
+            public float Until, Damage;
+            /// <summary>Its heavies (the sim's RoarSet).</summary>
+            public int Set;
+            public bool Brag;
+        }
+
+        private readonly List<Roar> _roars = new List<Roar>();
+        private string _roaring;
+        private ItemDrop.ItemData _roarItem;
+
+        /// <summary>A roar under way gives its buff the moment it is heard (Elden Ring's: War Cry and Barbaric Roar +7.5% for 40 s, Braggart's Roar +10% for 60 s; without FP 6 s of their heavies).</summary>
+        private void Roaring()
+        {
+            if (_roaring == null)
+            {
+                return;
+            }
+            if (Sim.State != StateKind.Act || Combat.SkillName(Sim) != _roaring)
+            {
+                _roaring = null;
+                return;
+            }
+            if (Sim.Act.F < SkillFx.RoarHeard(_roaring))
+            {
+                return;
+            }
+            bool full = SimPlayer.FullSkill(Sim.Act.Id), brag = _roaring == "Braggart's Roar";
+            _combat.ClearBuffs(_roarItem);
+            _roars.RemoveAll(r => r.Item == _roarItem);
+            _roars.Add(new Roar { Item = _roarItem, Until = Time.time + Combat.RoarSeconds(_roaring, full), Damage = !full ? 1f : brag ? 1.1f : 1.075f, Set = _roaring == "Barbaric Roar" ? 1 : 2, Brag = full && brag });
+            Log.Add($"roar: {_roaring} on {_roarItem?.m_shared.m_name ?? "bare hands"} at frame {Sim.Act.F:0}, {_roars.Count} held");
+            _roaring = null;
+        }
 
         /// <summary>
-        /// Each frame: the roar lasts its time while the armament that roared is held, or sheathed (R); another in its hand, it put away, or
+        /// Each frame: a roar lasts its time while the armament that roared is held, or sheathed (R); another in its hand, it put away, or
         /// the other hand's held in both hands ends it. Its heavies are that armament's: not the main hand's for an off hand's roar, unless
-        /// in power stance (its damage: Combat.RoarItem).
+        /// in power stance (its damage: Combat.Roars). One on each hand's: Braggart's share of the damage taken and its stamina count twice.
         /// </summary>
         private void RoarHeld()
         {
-            if (_roarUntil <= 0f)
-            {
-                return;
-            }
+            Roaring();
             bool paired = Left != null && Right != null && Sim.Paired();
-            bool held = InHands(_roared) || _roared != null && Hands.Sheathed(_vp, _roared);
-            // One buff a weapon: another begun on it since ends the roar (the roar ended those before it as it began).
-            bool replaced = _combat.Buffed(_roared);
-            if (!held || replaced || Time.time >= _roarUntil)
+            for (int i = _roars.Count - 1; i >= 0; i--)
             {
-                Log.Add($"roar: over ({(!held ? "its armament no longer held" : replaced ? "another buff on it" : "its time")})");
-                _roarUntil = 0f;
-                _roared = null;
-                _roarKept = null;
-                Sim.RoarLeft = 0f;
-                Sim.RoarSet = 0;
-                Sim.RoarDamage = 1f;
-                Sim.RoarBrag = false;
-                Sim.RoarHeavies = true;
-                return;
+                Roar r = _roars[i];
+                bool held = InHands(r.Item) || r.Item != null && Hands.Sheathed(_vp, r.Item);
+                // One buff a weapon: another begun on it since ends the roar (the roar ended those before it as it began).
+                bool replaced = _combat.Buffed(r.Item);
+                if (!held || replaced || Time.time >= r.Until)
+                {
+                    Log.Add($"roar: over ({(!held ? "its armament no longer held" : replaced ? "another buff on it" : "its time")})");
+                    _roars.RemoveAt(i);
+                }
             }
-            if (Sim.RoarSet != 0)
-            {
-                _roarKept = (Sim.RoarSet, Sim.RoarDamage, Sim.RoarBrag);
-            }
-            else if (_roarKept is (int set, float damage, bool brag))
-            {
-                Sim.RoarSet = set;
-                Sim.RoarDamage = damage;
-                Sim.RoarBrag = brag;
-            }
-            Sim.RoarLeft = _roarUntil - Time.time;
-            Sim.RoarHeavies = paired || (Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft ? Left : Right) == _roared;
-            _combat.RoarItem = _roared;
+            ItemDrop.ItemData main = Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft ? Left : Right;
+            int own = _roars.FindIndex(r => r.Item == main);
+            Sim.RoarHeavies = own >= 0 || paired;
+            Sim.RoarLeft = _roars.Count > 0 ? _roars.Max(r => r.Until) - Time.time : 0f;
+            Sim.RoarSet = _roars.Count > 0 ? _roars[Mathf.Max(own, 0)].Set : 0;
+            Sim.RoarDamage = _roars.Count > 0 ? _roars.Max(r => r.Damage) : 1f;
+            Sim.RoarBrags = _roars.Count(r => r.Brag);
             _combat.RoarBoth = paired;
+            _combat.Roars.Clear();
+            _combat.Roars.AddRange(_roars.Select(r => (r.Item, r.Damage)));
         }
 
         /// <summary>In either hand. (An off hand's skill holds it in both hands for a moment: that isn't putting the main hand's away.)</summary>
         private bool InHands(ItemDrop.ItemData item) =>
             item != null && (item == Right && !(Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft) || item == Left && !(Sim.Grip == Grip.TwoHandRight && Left != Right));
 
-        /// <summary>Braggart's Roar: stamina comes back 20% faster while it lasts (Elden Ring's +10 a second).</summary>
-        public float RoarRegen => _roarUntil > Time.time && Sim != null && Sim.RoarBrag ? 1.2f : 1f;
+        /// <summary>Braggart's Roar: stamina comes back 20% faster while it lasts (Elden Ring's +10 a second), for each weapon that roared.</summary>
+        public float RoarRegen => Sim != null ? 1f + 0.2f * Sim.RoarBrags : 1f;
 
         /// <summary>Test harness: the skills each hand resolves to.</summary>
         public string SkillDebug() => $"sim skill {Sim?.Skill} grip {Sim?.Grip}, right {SkillFor(Right)} (own {SkillFor(Right, true)}), left {SkillFor(Left, true)}, roar {Sim?.RoarLeft:0} s set {Sim?.RoarSet} x{Sim?.RoarDamage:0.00} heavies {Sim?.RoarHeavies} regen x{RoarRegen:0.0}";
@@ -4950,6 +4970,8 @@ namespace Eldenheim
             _drive = Mathf.MoveTowards(_drive, drives ? 1f : 0f, dt / (drives ? 0.12f : 0.2f));
             if (_drive > 0f)
             {
+                // (The left hand a fist.)
+                _retarget.LeftFist(_local, Mathf.SmoothStep(0f, 1f, _drive));
                 _retarget.PointRightArm(_local, Mathf.SmoothStep(0f, 1f, _drive));
             }
             bool on = floats != SkillFx.Floating.None && !drives;

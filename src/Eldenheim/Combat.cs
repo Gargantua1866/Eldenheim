@@ -693,12 +693,9 @@ namespace Eldenheim
 
         /// <summary>Bloody Slash, paid in full, cuts this far past the blade's tip (its blood blade, SkillFx's).</summary>
         public const float BloodReach = 1.5f;
-        /// <summary>The Queen's Black Flame's fire, past the blade's tip.</summary>
-        public const float QueenReach = 2f;
 
         private static float Beyond(SimPlayer p) =>
             p.State != StateKind.Act || !SimPlayer.FullSkill(p.Act.Id) ? 0f : SkillName(p) == "Bloody Slash" ? BloodReach
-            : SkillName(p) == "The Queen's Black Flame" ? QueenReach
             // (Moon-and-Fire's whirl of fire as wide as it is drawn.)
             : SkillName(p) == "Moon-and-Fire Stance" && p.Act.Id.Kind == AttackKind.SkillHeavy ? 0.7f : 0f;
 
@@ -1188,9 +1185,9 @@ namespace Eldenheim
             ("Storm Kick", AttackKind.Skill1, KickRing, KickRing), ("Storm Kick", AttackKind.Skill2, 47f, 43f), ("Storm Kick", AttackKind.Skill3, 47f, 43f),
             ("Night-and-Flame Stance", AttackKind.SkillLight, 44f, 44f), ("Night-and-Flame Stance", AttackKind.SkillHeavy, 44f, 44f),
             // Its whirl of fire, burning again and again as it spins; then the pillars.
-            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 16f, 16f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 24f, 24f),
-            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 32f, 32f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 40f, 40f),
-            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 48f, 48f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, PillarsUp, PillarsUp),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 16f, 16f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 22f, 22f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 28f, 28f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 34f, 34f),
+            ("Moon-and-Fire Stance", AttackKind.SkillHeavy, 40f, 40f), ("Moon-and-Fire Stance", AttackKind.SkillHeavy, PillarsUp, PillarsUp),
             ("Ice Lightning Sword", AttackKind.Skill1, 52f, 50f),
         };
 
