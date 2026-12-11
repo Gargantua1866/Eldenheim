@@ -300,30 +300,27 @@ namespace Eldenheim
 
         // --- The wings' feathers -------------------------------------------------------------------
 
-        /// <summary>The Feather Cape's own feathers (left in the air where they fell off), as many to the metre; null without the cape.</summary>
+        /// <summary>A crow's black feathers (Raptor of the Mists'), left in the air where they fell off, as many to the metre; null without them.</summary>
         private static ParticleSystem Feathers(Transform on, float perMetre)
         {
-            Transform source = ObjectDB.instance?.GetItemPrefab("CapeFeather")?.transform.Find("attach_skin/equiped/feathers");
+            Transform source = ZNetScene.instance?.GetPrefab("vfx_crow_death")?.transform.Find("GameObject");
             if (source == null)
             {
-                Plugin.Report("skill fx: no Feather Cape feathers");
+                Plugin.Report("skill fx: no crow's feathers");
                 return null;
             }
             GameObject copy = Object.Instantiate(source.gameObject, on, false);
             copy.name = "EldenheimFeathers";
             copy.transform.localPosition = Vector3.zero;
-            foreach (Transform child in copy.transform)
-            {
-                // (Its pink glow.)
-                Object.Destroy(child.gameObject);
-            }
             ParticleSystem ps = copy.GetComponent<ParticleSystem>();
-            GoldFeathers(ps.GetComponent<ParticleSystemRenderer>());
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             ParticleSystem.MainModule main = ps.main;
-            main.startColor = new Color(1f, 0.78f, 0.35f, 1f);
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 400;
             main.scalingMode = ParticleSystemScalingMode.Shape;
             ParticleSystem.EmissionModule e = ps.emission;
+            e.SetBursts(new ParticleSystem.Burst[0]);
             e.rateOverTime = 0f;
             e.rateOverDistance = perMetre;
             ps.Play();

@@ -66,46 +66,6 @@ namespace Eldenheim
 
         private static Color GhostColour(float alpha) => new Color(0.6f, 0.63f, 0.67f, 0.5f * alpha);
 
-        /// <summary>A grey texture (Grey's) with its darks raised.</summary>
-        private static Texture2D Brightened(Texture grey)
-        {
-            if (!(grey is Texture2D dark) || !dark.isReadable)
-            {
-                return null;
-            }
-            var bright = new Texture2D(dark.width, dark.height, TextureFormat.RGBA32, true) { wrapMode = dark.wrapMode };
-            Color32[] px = dark.GetPixels32();
-            for (int i = 0; i < px.Length; i++)
-            {
-                byte v = (byte)Mathf.Min(255, 100 + px[i].r * 2);
-                px[i] = new Color32(v, v, v, px[i].a);
-            }
-            bright.SetPixels32(px);
-            bright.Apply(true);
-            return bright;
-        }
-
-        private static Material _goldFeathers;
-
-        /// <summary>The Feather Cape's blue feathers in gold.</summary>
-        private static void GoldFeathers(ParticleSystemRenderer r)
-        {
-            if (_goldFeathers == null)
-            {
-                _goldFeathers = new Material(Grey(r.sharedMaterial));
-                Texture2D bright = Brightened(_goldFeathers.mainTexture);
-                // (Its shader draws _AlbedoMap.)
-                foreach (string map in new[] { "_MainTex", "_AlbedoMap" })
-                {
-                    if (bright != null && _goldFeathers.HasProperty(map))
-                    {
-                        _goldFeathers.SetTexture(map, bright);
-                    }
-                }
-            }
-            r.sharedMaterial = _goldFeathers;
-        }
-
         // --- The roars ------------------------------------------------------------------------------
 
         /// <summary>
@@ -149,18 +109,24 @@ namespace Eldenheim
 
         // --- Stormcaller ----------------------------------------------------------------------------
 
-        /// <summary>A turn of the storm: loose strokes of wind sweeping low and wide round the player, see-through, brown dust blown round under them.</summary>
-        private static void StormWind(Vector3 feet, float reach)
+        /// <summary>
+        /// A turn of the storm: loose strokes of wind sweeping low and wide round the player, see-through, brown dust blown round under them.
+        /// On a body, it goes with it; way -1: the other way round.
+        /// </summary>
+        public static void StormWind(Vector3 feet, float reach, Transform on = null, float way = 1f)
         {
+            // (Lower, the narrower it is than Stormcaller's.)
+            float low = Mathf.Clamp(reach / 2.5f, 0.6f, 1f);
             var go = new GameObject("EldenheimStormWind");
             go.transform.SetPositionAndRotation(feet, Quaternion.LookRotation(Vector3.up));
+            go.transform.SetParent(on, true);
             Object.Destroy(go, 2f);
             foreach ((float up, float wide, int strokes, float spin, float life, float alpha) in new[]
                      { (0.2f, 1.12f, 13, -620f, 0.75f, 0.6f), (0.45f, 0.95f, 11, -760f, 0.7f, 0.5f), (0.8f, 1.05f, 9, -560f, 0.6f, 0.4f), (1.15f, 0.8f, 6, -820f, 0.5f, 0.35f) })
             {
-                WindShell.Ring(go.transform, Vector3.forward * up, reach * wide, new Color(1.1f, 1.12f, 1.16f, alpha), strokes, life, spin);
+                WindShell.Ring(go.transform, Vector3.forward * (up * low), reach * wide, new Color(1.1f, 1.12f, 1.16f, alpha), strokes, life, spin * way);
             }
-            ParticleSystem dust = Particles(go.transform, "Dust", new Color(0.5f, 0.4f, 0.28f, 0.5f), 1f, 1f, 0.6f, world: false);
+            ParticleSystem dust = Particles(go.transform, "Dust", new Color(0.5f, 0.4f, 0.28f, 0.5f), low, 1f, 0.6f, world: false);
             ParticleSystem.ShapeModule shape = dust.shape;
             shape.shapeType = ParticleSystemShapeType.Circle;
             shape.radius = reach * 0.9f;
@@ -171,7 +137,7 @@ namespace Eldenheim
             v.x = v.y = 0f;
             v.z = 0.5f;
             v.orbitalX = v.orbitalY = 0f;
-            v.orbitalZ = -4.5f;
+            v.orbitalZ = -4.5f * way;
             // (Clear of the grass.)
             dust.transform.localPosition = Vector3.forward * 0.4f;
             dust.Emit(70);

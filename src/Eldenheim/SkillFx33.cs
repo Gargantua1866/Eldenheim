@@ -122,7 +122,7 @@ namespace Eldenheim
             {
                 case "Moon-and-Fire Stance" when id.Kind == AttackKind.SkillHeavy:
                     // Red and orange flame whirling round the player as it spins.
-                    Tornado.Fire(Combat.GroundAt(_body.position + Vector3.up), _body, 3.2f, 1.9f);
+                    Tornado.Make(Combat.GroundAt(_body.position + Vector3.up), _body, Tornado.Fire, 3.2f, 1.9f);
                     break;
                 case "Rosus's Summons":
                     StartSkeletons();
@@ -284,9 +284,7 @@ namespace Eldenheim
                     break;
                 }
                 case "Wolf's Assault" when bullet:
-                    Fx(Combat.GroundAt(tip), "vfx_blob_frost_attack");
-                    Fx(Combat.GroundAt(tip), "vfx_dragon_ice_hit");
-                    RimSphere.Make(tip, 3f, new Color(1.6f, 2.2f, 2.8f, 0.8f));
+                    FrostBurst(Combat.GroundAt(tip) + Vector3.up * 0.8f, 3f, 1f);
                     break;
                 case "Storm Kick" when bullet && part != AttackKind.Skill1:
                 {
@@ -312,9 +310,8 @@ namespace Eldenheim
                     break;
                 }
                 case "Zamor Ice Storm" when bullet:
-                    Tornado.Make(Combat.GroundAt(_body.position + Vector3.up), null, 3.5f, 1.4f, false, ZamorTall,
-                                 body: new Color(0.45f, 0.7f, 1f, 0.6f), glow: new Color(1.1f, 1.9f, 3f, 0.85f));
-                    Fx(Combat.GroundAt(_body.position + Vector3.up), "vfx_blob_frost_attack");
+                    Tornado.Make(Combat.GroundAt(_body.position + Vector3.up), null, Tornado.Frost, 3.5f, 1.4f);
+                    FrostBurst(Combat.GroundAt(_body.position + Vector3.up) + Vector3.up * 0.5f, 3.5f, 0.45f);
                     break;
                 case "Ancient Lightning Spear" when bullet:
                 {
@@ -346,12 +343,13 @@ namespace Eldenheim
                 case "Night-and-Flame Stance":
                     if (part == AttackKind.SkillLight)
                     {
-                        Comet(right);
                         // Out of the weapon, wherever it points.
                         Transform body = _body, hand = _rightAttach;
                         Vector3 blade = _heldB;
                         bool held = _held;
-                        Beam(() => held && hand != null ? hand.TransformPoint(blade) : body.position + Vector3.up * 1.3f + body.forward * 0.6f, _body.forward, 18f, 1.1f);
+                        System.Func<Vector3> from = () => held && hand != null ? hand.TransformPoint(blade) : body.position + Vector3.up * 1.3f;
+                        Comet(from);
+                        Beam(from, _body, Combat.BeamLength, 1.1f);
                     }
                     else
                     {
@@ -470,8 +468,6 @@ namespace Eldenheim
 
         /// <summary>(As Lightning Slash's.)</summary>
         private const float IceBoltFrame = RaiseBolt;
-        /// <summary>Zamor's storm: some 5 m tall (its puffs climb past the column's own height).</summary>
-        private const float ZamorTall = 0.55f;
 
         public void LateUpdate33()
         {
@@ -662,11 +658,11 @@ namespace Eldenheim
         }
 
         /// <summary>The Comet Azur beam: a long shaft of blue-white light out of the chest, with a softer glow round it.</summary>
-        private static void Beam(System.Func<Vector3> at, Vector3 dir, float length, float life)
+        private static void Beam(System.Func<Vector3> at, Transform body, float length, float life)
         {
             Vector3 from = at();
             var go = new GameObject("EldenheimBeam");
-            go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(dir));
+            go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(body.forward));
             var shafts = new List<Transform>();
             foreach ((float width, Color c) in new[] { (0.35f, new Color(2.2f, 2.6f, 3.2f, 0.9f)), (0.9f, new Color(0.25f, 0.6f, 1.3f, 0.2f)) })
             {
@@ -695,7 +691,7 @@ namespace Eldenheim
                 br.sharedMaterial = r.sharedMaterial;
                 br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            go.AddComponent<BeamPulse>().Set(at, shafts.ToArray());
+            go.AddComponent<BeamPulse>().Set(at, body, shafts.ToArray());
             ParticleSystem motes = Particles(go.transform, "Motes", new Color(0.35f, 0.65f, 1f, 1f), 0.14f, 0.7f, 2.2f);
             ParticleSystem.MainModule mm = motes.main;
             mm.maxParticles = 1500;
@@ -1968,24 +1964,31 @@ namespace Eldenheim
         public static void Howl(Vector3 at, Vector3 dir, System.Func<Collider, Vector3, bool> strike, float speed, float range, float radius)
         {
             Shot s = Make("EldenheimHowlShot", at, dir, speed, range, radius, strike);
-            for (int k = 0; k < 3; k++)
-            {
-                WindShell.Ring(s.transform, Vector3.back * (k * 0.5f), radius * (1f - 0.2f * k), new Color(1.2f, 1.22f, 1.3f, 0.85f - 0.2f * k), 12, range / speed + 0.1f, 1100f - k * 250f);
-            }
-            s._wake = SkillFx.Particles(s.transform, "Wake", new Color(0.95f, 0.96f, 1f, 0.2f), 0.5f, 0.35f, 0.5f);
-            ParticleSystem.ShapeModule shape = s._wake.shape;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = radius * 0.8f;
-            shape.radiusThickness = 0.2f;
-            ParticleSystem.EmissionModule e = s._wake.emission;
-            e.rateOverDistance = 5f;
+            s.Strokes(radius, range / speed);
             // Storm Blade's whirl of wind in it, wider.
             Whirl(s.transform, WindRadius * 1.74f);
         }
 
-        /// <summary>Regal Beastclaw's claws: tearing the ground up as they go (dust, and bits of rock thrown up).</summary>
+        /// <summary>Wind strokes whirling about a shot's way, three rings of them, each the smaller, soft wisps left behind.</summary>
+        private void Strokes(float radius, float life)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                WindShell.Ring(transform, Vector3.back * (k * 0.4f * radius), radius * (1f - 0.2f * k), new Color(1.2f, 1.22f, 1.3f, 0.85f - 0.2f * k), 12, life + 0.1f, 1100f - k * 250f);
+            }
+            _wake = SkillFx.Particles(transform, "Wake", new Color(0.95f, 0.96f, 1f, 0.2f), 0.4f * radius, 0.35f, 0.5f);
+            ParticleSystem.ShapeModule shape = _wake.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = radius * 0.8f;
+            shape.radiusThickness = 0.2f;
+            ParticleSystem.EmissionModule e = _wake.emission;
+            e.rateOverDistance = 5f;
+        }
+
+        /// <summary>Regal Beastclaw's claws: along the ground, up and down with it, tearing it up as they go (dust, and bits of rock thrown up).</summary>
         public void TearsGround()
         {
+            _hugs = 0.8f;
             ParticleSystem dust = SkillFx.Particles(transform, "Dust", new Color(0.42f, 0.36f, 0.28f, 0.5f), 0.5f, 1f, 0.6f);
             dust.transform.localPosition = Vector3.down * 0.75f;
             ParticleSystem.EmissionModule de = dust.emission;

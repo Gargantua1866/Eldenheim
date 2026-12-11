@@ -43,7 +43,7 @@ namespace Eldenheim
                 case "Zamor Ice Storm": radius = 3.5f; break;
                 case "Onyx Lords' Repulsion": radius = 6f; break;
                 case "I Command Thee, Kneel!": radius = CommandRadius; break;
-                case "Night-and-Flame Stance": radius = 1f; length = 18f; break;
+                case "Night-and-Flame Stance": radius = 1f; length = BeamLength; break;
                 case "Moon-and-Fire Stance": radius = 3.5f; break;
                 case "Ice Lightning Sword": radius = 2f; break;
                 default: radius = 0f; return false;
@@ -251,17 +251,16 @@ namespace Eldenheim
                     {
                         // The Comet Azur beam: a long line ahead, burning through a few times while it lasts.
                         // (From the weapon, as it is drawn.)
-                        Vector3 from = blade != null && blade.Valid ? blade.B : t.position + Vector3.up * 1.3f, to = from + t.forward * length33Beam;
                         var beam = new ActiveHit { Attack = strike.Attack, Mv = strike.Mv * 0.6f, GuardDamage = strike.GuardDamage, Stop = 0f, Radius = strike.Radius };
                         for (int k = 0; k < BeamPulses; k++)
                         {
-                            _beams.Add((Time.time + k * BeamEvery, from, to, beam, item));
+                            _beams.Add((Time.time + k * BeamEvery, blade, beam, item));
                         }
                         log.Add($"bullet: {skill} beam");
                         return true;
                     }
                     // The flame sweep: a wide fan of fire ahead.
-                    _pending.Add((Time.time + 0.15f, t.position + t.forward * 3f + Vector3.up, 3.5f, strike, item, Element.Fire));
+                    _pending.Add((Time.time + 0.15f, t.position + t.forward * FlameAhead + Vector3.up, FlameRadius, strike, item, Element.Fire));
                     return true;
                 case "Moon-and-Fire Stance":
                 {
@@ -299,7 +298,8 @@ namespace Eldenheim
             return false;
         }
 
-        private const float length33Beam = 18f;
+        /// <summary>Night-and-Flame Stance's comet, this long; its flame: round a point this far ahead, this wide.</summary>
+        public const float BeamLength = 18f, FlameAhead = 3f, FlameRadius = 3.5f;
         /// <summary>Moon-and-Fire Stance's heavy: its pillars' frame, their blow, each of the whirl's five burns. ESTIMATED.</summary>
         public const float PillarsUp = 46f;
         private const float PillarsBlow = 1.4f, WhirlBurn = 0.3f;
@@ -506,9 +506,8 @@ namespace Eldenheim
             }
         }
 
-        // The Comet Azur beam's burns due: (when, from, to, hit, item).
-        private readonly List<(float At, Vector3 From, Vector3 To, ActiveHit Hit, ItemDrop.ItemData Item)> _beams =
-            new List<(float, Vector3, Vector3, ActiveHit, ItemDrop.ItemData)>();
+        // The Comet Azur beam's burns due: (when, off which blade, hit, item).
+        private readonly List<(float At, Blade Off, ActiveHit Hit, ItemDrop.ItemData Item)> _beams = new List<(float, Blade, ActiveHit, ItemDrop.ItemData)>();
 
         private void Beams(VPlayer vp, SimPlayer p, List<string> log)
         {
@@ -521,10 +520,12 @@ namespace Eldenheim
                 }
                 _beams.RemoveAt(i);
                 _hitThisWindow.Clear();
-                int n = Physics.OverlapCapsuleNonAlloc(w.From, w.To, 1f, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+                // Where it is drawn by now: off the weapon's tip, the way the player faces.
+                Vector3 tip = w.Off != null && w.Off.Valid ? w.Off.B : vp.transform.position + Vector3.up * 1.3f, to = tip + vp.transform.forward * BeamLength;
+                int n = Physics.OverlapCapsuleNonAlloc(tip, to, 1f, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
-                    Strike(vp, p, w.Item, w.Hit, _overlap[c], (w.From + w.To) * 0.5f, 0f, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit) });
+                    Strike(vp, p, w.Item, w.Hit, _overlap[c], (tip + to) * 0.5f, 0f, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit) });
                 }
             }
         }

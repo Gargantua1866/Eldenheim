@@ -51,6 +51,15 @@ namespace Eldenheim
             limit.drag = drag;
         }
 
+        /// <summary>Fast off, coming to rest as they end: each goes its speed times its life (Drag stops the large ones far sooner).</summary>
+        private static void Slowing(ParticleSystem ps)
+        {
+            ParticleSystem.VelocityOverLifetimeModule v = ps.velocityOverLifetime;
+            v.enabled = true;
+            v.x = v.y = v.z = 0f;
+            v.speedModifier = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 2f, 1f, 0f));
+        }
+
         /// <summary>Rocks thrown up, falling back (solid: they don't fade).</summary>
         private static void ThrowRocks(Transform parent, int count, float least, float most, float slow, float fast, float angle, float radius)
         {

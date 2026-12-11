@@ -485,7 +485,7 @@ namespace Eldenheim
             {
                 string roar = $"\n\n<color=orange>Buff:</color> for {Combat.RoarSeconds(skill):0} seconds, ";
                 return skill == "Braggart's Roar"
-                    ? roar + "the armament deals 10% more damage, its strong attacks change to charging attacks, damage taken is 10% less and stamina recovers 20% faster."
+                    ? roar + "the armament deals 10% more damage, its strong attacks change to charging attacks, damage taken is 10% less and stamina recovers 20% faster. Used on both held weapons, the last two stack."
                     : roar + "the armament deals 7.5% more damage and its strong attacks change.";
             }
             if (skill == "Flower Dragonbolt")

@@ -208,10 +208,12 @@ namespace Eldenheim.Anim
         // --- The free hand on a two-handed grip ------------------------------------
 
         private const float GRIP_NEAR = 0.12f, GRIP_FAR = 0.3f;
+        /// <summary>Past the pommel side by this much (ER metres), it isn't the handle the hand is near but the line it lies on. (Held, the hand is never over 0.6 down it.)</summary>
+        private const float GRIP_END = 0.65f, GRIP_PAST = 0.8f;
         private int[] _leftArm;
         /// <summary>Where the last grip put the left wrist (character space), for checks.</summary>
         public Vector3 GripTarget, GripAttach;
-        public float GripErOff;
+        public float GripErOff, GripErAlong;
 
         /// <summary>
         /// Two-handed, ER puts the left hand on the weapon. Rotations alone put
@@ -243,7 +245,9 @@ namespace Eldenheim.Anim
             Vector3 toHand = er.Pos[_erLHand] - grip;
             float off = (toHand - axis * Vector3.Dot(toHand, axis)).magnitude;
             GripErOff = off;
-            float weight = 1f - Mathf.Clamp01((off - GRIP_NEAR) / (GRIP_FAR - GRIP_NEAR));
+            GripErAlong = Vector3.Dot(toHand, axis);
+            // (The Estoc's second heavy: the line swept past the free hand a metre behind the pommel, and the hand jumped onto it.)
+            float weight = (1f - Mathf.Clamp01((off - GRIP_NEAR) / (GRIP_FAR - GRIP_NEAR))) * (1f - Mathf.Clamp01((-GripErAlong - GRIP_END) / (GRIP_PAST - GRIP_END)));
             // Guarding (two-handed, or EmptyHandGuard's): the left hand goes where the
             // guard clip itself has it on the weapon line, as the guard layer comes in.
             if (guard > 0f)

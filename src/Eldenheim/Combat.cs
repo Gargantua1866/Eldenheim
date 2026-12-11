@@ -1195,7 +1195,7 @@ namespace Eldenheim
         /// Black Flame Tornado's quick tornado: from this frame of its quick finish (the weapon ignites as it begins), this tall
         /// (of the others'), this long, its puffs this long, so it is gone before the slam's (its bullet some 31 frames in). ESTIMATED.
         /// </summary>
-        public const float QuickTornadoFrame = 2f, QuickTornadoTall = 0.45f, QuickTornadoLast = 0.45f, QuickTornadoPuffs = 0.35f;
+        public const float QuickTornadoFrame = 2f, QuickTornadoTall = 0.45f, QuickTornadoLast = 0.45f;
 
         /// <summary>Whether a frame bullet is due this tick: its frame passed, or from its earliest the blade's tip down at the ground.</summary>
         public static bool BulletDue((string Skill, AttackKind Part, float Frame, float Earliest) b, float from, float f, Blade blade) =>

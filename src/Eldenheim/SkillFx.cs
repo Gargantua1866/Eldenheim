@@ -1052,12 +1052,12 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>A whitened fire's flames: each wholly black or wholly white, the black more.</summary>
-        public static void HalfBlack(ParticleSystem ps)
+        /// <summary>A whitened fire's flames: each wholly black or wholly white, this share of them black.</summary>
+        public static void HalfBlack(ParticleSystem ps, float black = 0.6f, float alpha = 1f)
         {
             var g = new Gradient { mode = GradientMode.Fixed };
-            g.SetKeys(new[] { new GradientColorKey(new Color(0.015f, 0.008f, 0.01f), 0.6f), new GradientColorKey(Color.white, 1f) },
-                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+            g.SetKeys(new[] { new GradientColorKey(new Color(0.015f, 0.008f, 0.01f), black), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(alpha, 0f), new GradientAlphaKey(alpha, 1f) });
             ParticleSystem.MainModule m = ps.main;
             m.startColor = new ParticleSystem.MinMaxGradient(g) { mode = ParticleSystemGradientMode.RandomColor };
         }
@@ -1839,7 +1839,8 @@ namespace Eldenheim
                     int[] sound = { 440631, 440632, 440633 };
                     for (int w = 0; w < 3; w++)
                     {
-                        GroundRing.Make(tip, radius[w], Purple, delay[w], 0.9f, false, motes: true);
+                        float wide = radius[w];
+                        Repeat.Make(at => DarkWave(at, wide), tip, 1f, 1, delay[w]);
                         ErSounds.PlayEffect(who, sound[w], delay[w], 3f, tip);
                     }
                     break;
@@ -1923,10 +1924,10 @@ namespace Eldenheim
                     float wide = Combat.TornadoRadius(right?.Item);
                     if (quick)
                     {
-                        Tornado.Make(Combat.TornadoAt(_body), _body, wide, Combat.QuickTornadoLast, false, Combat.QuickTornadoTall, Combat.QuickTornadoPuffs);
+                        Tornado.Make(Combat.TornadoAt(_body), _body, Tornado.Black, wide, Combat.QuickTornadoLast, Combat.TornadoAhead, Combat.QuickTornadoTall);
                         break;
                     }
-                    Tornado.Make(Combat.TornadoAt(_body), spinning ? _body : null, wide, spinning ? (h.To - h.From) / 30f : Combat.TornadoLast, !spinning);
+                    Tornado.Make(Combat.TornadoAt(_body), spinning ? _body : null, Tornado.Black, wide, spinning ? (h.To - h.From) / 30f : Combat.TornadoLast, Combat.TornadoAhead, 1.1f, !spinning);
                     break;
                 }
                 case "Blinkbolt: Long-hafted Axe":
@@ -2763,6 +2764,7 @@ namespace Eldenheim
         private Transform[] _from, _to;
         private Dictionary<Transform, Transform> _copyOf;
         private Material _phantomMat;
+        private Light _phantomLight;
         private float _phantomAt, _phantomF;
         private ActionId _phantomAct;
         private Quaternion[] _phantomLocal;
@@ -2792,6 +2794,11 @@ namespace Eldenheim
             _phantomPos = OnGround(_phantomOrigin + _phantomRot * new Vector3(-side * _phantomTravel, 0f, forward * _phantomTravel + _phantomAhead), _phantomPos.y);
             float alpha = Mathf.Clamp01((Time.time - _phantomAt) / 0.15f) * Mathf.Clamp01((def.Total - 8f - _phantomF) / 12f);
             _phantomMat.color = GhostColour(alpha);
+            _phantomMat.SetColor("_EmissionColor", GhostGlow * alpha);
+            if (_phantomLight != null)
+            {
+                _phantomLight.intensity = 1.6f * alpha;
+            }
 
             // Its blows: the part's own windows, PhantomLead frames sooner, along the copy's weapon.
             Hit[] hits = def.Hits;
@@ -2972,7 +2979,10 @@ namespace Eldenheim
                     copyBones[t.name] = t;
                 }
             }
-            _phantomMat = Ghostly();
+            // Alight, as Rosus's skeletons.
+            _phantomMat = Ghostly(true);
+            _phantomLight = Glimmer(copy.transform, new Color(0.85f, 0.92f, 1f), 5f, 0f);
+            _phantomLight.transform.localPosition = new Vector3(0f, 1.2f, 0.5f);
             foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
             {
                 r.sharedMaterials = Enumerable.Repeat(_phantomMat, Mathf.Max(r.sharedMaterials.Length, 1)).ToArray();
@@ -3279,7 +3289,7 @@ namespace Eldenheim
         private float _every, _next;
         private int _left;
 
-        public static void Make(System.Action<Vector3> play, Vector3 at, float every, int times)
+        public static void Make(System.Action<Vector3> play, Vector3 at, float every, int times, float delay = 0f)
         {
             var go = new GameObject("EldenheimRepeat");
             go.transform.position = at;
@@ -3287,7 +3297,7 @@ namespace Eldenheim
             r._play = play;
             r._every = every;
             r._left = times;
-            r._next = Time.time;
+            r._next = Time.time + delay;
         }
 
         private void Update()
@@ -3622,6 +3632,8 @@ namespace Eldenheim
         }
 
         private float _gravity;
+        /// <summary>Kept this high over the ground, up and down its slopes (0: flies straight).</summary>
+        private float _hugs;
 
         /// <summary>It struck, met a wall or flew its range: what it left is fading.</summary>
         public bool Ended => _gone > 0f;
@@ -3719,6 +3731,8 @@ namespace Eldenheim
             Shot s = Make("EldenheimStormBladeShot", at, dir, 16f, 14f, 0.8f, strike);
             s._pierce = false;
             Whirl(s.transform, WindRadius);
+            // Beast's Roar's strokes about it.
+            s.Strokes(0.75f, 14f / 16f);
         }
 
         /// <summary>A turning ring of wind on a shot, half this wide, drawing its spiral behind it.</summary>
@@ -3806,6 +3820,12 @@ namespace Eldenheim
                 _dir = v / Mathf.Max(1e-3f, _speed);
             }
             Vector3 from = transform.position, to = from + _dir * _speed * dt;
+            if (_hugs > 0f)
+            {
+                // (Off an edge, it drops no faster than this.)
+                to.y = Mathf.MoveTowards(from.y, Combat.GroundAt(to + Vector3.up).y + _hugs, _speed * dt * 1.5f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to - from), 12f * dt);
+            }
             // (Lobbed: only as it comes down.)
             if (_strike != null && !(_gravity > 0f && _dir.y > 0f))
             {
@@ -3902,122 +3922,126 @@ namespace Eldenheim
     }
 
     /// <summary>
-    /// Black Flame Tornado's tornado: a tall column of black flame swirling up and out from a base as wide as its radius, a
-    /// deep red fire low in it and a dim red light. On a body it goes with it, TornadoAhead in front (the held spin's); else
-    /// it stays, its top rising (the slam's).
+    /// A whirl of fire, black flame or frost swept wide round a point: flames (or fog) from the ground up, long streaks and strokes of light
+    /// sweeping round with them, embers climbing off it. On a body it goes with it; else it stays, its top rising if it rises (the slam's).
     /// </summary>
     public class Tornado : MonoBehaviour
     {
-        private Transform _follow;
+        /// <summary>What one is made of.</summary>
+        public class Look
+        {
+            /// <summary>Its streaks, low to high, its embers and its light.</summary>
+            public Color[] Streaks;
+            public Color Embers, Light;
+            public float Bright;
+            /// <summary>Flames: their own colours, or half black and half white; none: fog of this colour, ice flying in it.</summary>
+            public bool Black;
+            public Color? Fog;
+            /// <summary>Curved strokes of light thrown round it (none: clear).</summary>
+            public Color Strokes;
+        }
+
+        /// <summary>Moon-and-Fire Stance's true fire, Black Flame Tornado's black flame and white light, Zamor's ice storm.</summary>
+        public static readonly Look Fire = new Look
+        {
+            Streaks = new[] { new Color(1f, 0.32f, 0.06f, 0.85f), new Color(1f, 0.6f, 0.16f, 0.9f), new Color(1f, 0.45f, 0.1f, 0.9f) },
+            Embers = new Color(1f, 0.6f, 0.15f, 1f), Light = new Color(1f, 0.5f, 0.15f), Bright = 2.5f,
+        }, Black = new Look
+        {
+            Black = true, Streaks = new[] { new Color(1f, 1f, 1f, 0.8f), new Color(0.9f, 0.9f, 0.95f, 0.85f), new Color(1f, 1f, 1f, 0.8f) },
+            Embers = Color.white, Light = new Color(1f, 0.97f, 0.93f), Bright = 1.8f, Strokes = new Color(2f, 2f, 2.05f, 0.95f),
+        }, Frost = new Look
+        {
+            Fog = new Color(0.66f, 0.8f, 1f, 0.28f), Streaks = new[] { new Color(0.75f, 0.88f, 1f, 0.5f), new Color(0.65f, 0.82f, 1f, 0.5f), new Color(0.85f, 0.94f, 1f, 0.45f) },
+            Embers = new Color(0.9f, 0.96f, 1f, 1f), Light = new Color(0.6f, 0.8f, 1f), Bright = 2.2f, Strokes = new Color(1.1f, 1.5f, 2f, 0.7f),
+        };
+
+        private Transform _follow, _round;
         private float _end;
         private Light _light;
         private bool _ending, _rises;
-        private float _ahead = Combat.TornadoAhead;
+        private float _ahead, _radius, _tall, _stroke;
+        private Color _strokes;
         private float _born;
         private ParticleSystem[] _systems;
         private float[] _speeds, _rates;
-        /// <summary>The column: this tall (about), its top rising this fast when it does. ESTIMATED.</summary>
-        private const float Height = 5f, RiseSpeed = 1.5f, Life = 1.2f;
+        /// <summary>The column: this tall (about), its top rising this fast when it does; its strokes thrown this often. ESTIMATED.</summary>
+        private const float Height = 5f, RiseSpeed = 1.5f, StrokesEvery = 0.2f;
 
-        /// <summary>
-        /// A tornado: its column tall times the others' (Height), its puffs living this long (a short one's die quickly, so it is
-        /// gone soon after it ends).
-        /// </summary>
-        public static void Make(Vector3 at, Transform follow, float radius, float life, bool rises, float tall = 1f, float puffs = Life,
-                                Color? body = null, Color? glow = null)
+        /// <summary>ahead: this far in front of the body it goes with; tall: times the others' height.</summary>
+        public static void Make(Vector3 at, Transform follow, Look look, float radius, float life, float ahead = 0f, float tall = 1f, bool rises = false)
         {
-            // (body, glow: another tornado's colours, its flame and its bright fire and embers: Moon-and-Fire's, Zamor's frost.)
-            Color dark = body ?? new Color(0.03f, 0.008f, 0.008f, 0.75f), bright = glow ?? new Color(1f, 1f, 1f, 0.6f);
             var go = new GameObject("EldenheimTornado");
             go.transform.position = at;
             Tornado t = go.AddComponent<Tornado>();
             t._follow = follow;
             t._end = Time.time + life;
             t._rises = rises;
-            // As Elden Ring's: tongues of black flame licking up a twisting column (dark, drawn over the scene: fire's own glow
-            // can't be black), drawn out along their way; a white fire low in it, white embers whirled up its edge, a ring of white
-            // fire round its foot; smoke.
-            Flames(Column(SkillFx.Particles(go.transform, "Black", dark, 0.5f, puffs, 0f, false), radius, 170f, tall));
-            Flames(Column(SkillFx.Particles(go.transform, "Black Small", body.HasValue ? new Color(dark.r * 1.4f, dark.g * 1.4f, dark.b * 1.4f, dark.a) : new Color(0.09f, 0.015f, 0.01f, 0.7f), 0.3f, puffs, 0f, false), radius, 170f, 1.1f * tall));
-            Column(SkillFx.Particles(go.transform, "Smoke", new Color(0.12f, 0.1f, 0.1f, 0.25f), 1f, puffs, 0f, false), radius * 1.1f, 35f, 0.8f * tall);
-            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", glow.HasValue ? new Color(bright.r, bright.g, bright.b, 1f) : Color.white, 0.07f, puffs, 0f, false),
-                                           radius * 0.85f, 45f, 1.3f * tall);
-            ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
-            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
-            ParticleSystem fire = SkillFx.TorchFire("Fire");
-            if (fire != null)
+            t._ahead = ahead;
+            t._radius = radius;
+            t._tall = tall;
+            t._strokes = look.Strokes;
+            t._round = new GameObject("Strokes").transform;
+            t._round.SetParent(go.transform, false);
+            t._round.localRotation = Quaternion.LookRotation(Vector3.up);
+            foreach ((float wide, float rate, float high, float size, float last) in new[] { (1.15f, 60f, 0.1f, 1.7f, 0.45f), (1f, 70f, 0.3f, 1.7f, 0.5f), (0.9f, 70f, 0.55f, 1.6f, 0.55f), (0.75f, 60f, 0.8f, 1.5f, 0.55f) })
             {
-                fire.transform.SetParent(go.transform, false);
-                fire.transform.localPosition = Vector3.zero;
-                fire.transform.localRotation = Quaternion.identity;
-                ParticleSystem.MainModule main = fire.main;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Min(0.5f, puffs * 0.8f), Mathf.Min(0.7f, puffs));
-                SkillFx.Whiten(fire.gameObject);
-                main.startColor = bright;
-                // Low in the column: the fire's own life climbs a third of it.
-                Column(fire, radius * 0.9f, 60f, 0.8f * tall);
-                fire.Play(true);
-            }
-            FireRing(go.transform, radius, puffs, bright);
-            t._light = new GameObject("Light").AddComponent<Light>();
-            t._light.transform.SetParent(go.transform, false);
-            t._light.transform.localPosition = Vector3.up * 1.5f;
-            t._light.type = LightType.Point;
-            t._light.color = glow.HasValue ? new Color(Mathf.Clamp01(bright.r), Mathf.Clamp01(bright.g), Mathf.Clamp01(bright.b)) : new Color(1f, 0.95f, 0.9f);
-            t._light.range = radius * 3f;
-            t._light.intensity = 1.5f;
-        }
-
-        /// <summary>
-        /// A whirl of true fire (Moon-and-Fire Stance's): Valheim's own flames, their own colours, swept wide round the player from the ground to
-        /// well over the head, with long streaks of fire, sparks climbing off it.
-        /// </summary>
-        public static void Fire(Vector3 at, Transform follow, float radius, float life)
-        {
-            var go = new GameObject("EldenheimFireWhirl");
-            go.transform.position = at;
-            Tornado t = go.AddComponent<Tornado>();
-            t._follow = follow;
-            t._end = Time.time + life;
-            foreach ((float wide, float rate, float tall, float size, float last) in new[] { (1.15f, 60f, 0.1f, 1.7f, 0.45f), (1f, 70f, 0.3f, 1.7f, 0.5f), (0.9f, 70f, 0.55f, 1.6f, 0.55f), (0.75f, 60f, 0.8f, 1.5f, 0.55f) })
-            {
+                if (look.Fog.HasValue)
+                {
+                    // Low, thick and slow, thinner the higher.
+                    Color fog = look.Fog.Value;
+                    fog.a *= 1.2f - high;
+                    Turn(Column(SkillFx.Particles(go.transform, "Fog", fog, 1.7f, 1f, 0f, false), radius * wide * 0.9f, 26f, high * 0.45f * tall), -3.6f);
+                    continue;
+                }
                 ParticleSystem fire = SkillFx.TorchFire("Fire");
                 if (fire == null)
                 {
                     break;
                 }
+                if (look.Black)
+                {
+                    SkillFx.Whiten(fire.gameObject);
+                    SkillFx.HalfBlack(fire, 0.97f, 0.6f);
+                }
                 fire.transform.SetParent(go.transform, false);
                 fire.transform.localPosition = Vector3.zero;
                 ParticleSystem.MainModule main = fire.main;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(last * 0.7f, last);
-                main.startSizeMultiplier *= size;
+                // (The black ones wisps, to see through between.)
+                main.startSizeMultiplier *= look.Black ? size * 0.55f : size;
                 // (The flames' own colours over their life kept: they are their shape.)
                 ParticleSystem.ColorOverLifetimeModule own = fire.colorOverLifetime;
                 bool had = own.enabled;
                 ParticleSystem.MinMaxGradient colours = own.color;
-                Column(fire, radius * wide, rate, tall);
+                Column(fire, radius * wide, rate, high * tall);
                 own.enabled = had;
                 own.color = colours;
-                Round(fire, 2.2f, 0.06f);
+                Round(fire, look.Black ? 3.2f : 2.2f, 0.06f);
                 fire.Play(true);
             }
-            // Long streaks of fire swept round with it.
-            foreach ((float wide, float tall, Color colour) in new[] { (1.2f, 0.12f, new Color(1f, 0.32f, 0.06f, 0.85f)), (1f, 0.4f, new Color(1f, 0.6f, 0.16f, 0.9f)), (0.85f, 0.75f, new Color(1f, 0.45f, 0.1f, 0.9f)) })
+            // Long streaks swept round with it.
+            foreach ((float wide, float high, Color colour) in new[] { (1.2f, 0.12f, look.Streaks[0]), (1f, 0.4f, look.Streaks[1]), (0.85f, 0.75f, look.Streaks[2]) })
             {
-                Round(Column(SkillFx.Particles(go.transform, "Streaks", colour, 0.1f, 0.4f, 0f, false), radius * wide, 40f, tall), 3f, 0.14f);
+                Round(Column(SkillFx.Particles(go.transform, "Streaks", colour, look.Black ? 0.06f : 0.1f, 0.4f, 0f, false), radius * wide, look.Black ? 24f : 40f, high * tall), look.Black ? 5f : 3f, 0.14f);
             }
-            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", new Color(1f, 0.6f, 0.15f, 1f), 0.07f, 1.1f, 0f, false), radius, 60f, 0.9f);
+            ParticleSystem embers = Column(SkillFx.Particles(go.transform, "Embers", look.Embers, 0.07f, 1.1f, 0f, false), radius, 60f, 0.9f * tall);
             Turn(embers, -5f);
             ParticleSystem.SizeOverLifetimeModule shrink = embers.sizeOverLifetime;
             shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+            if (look.Fog.HasValue)
+            {
+                ParticleSystem ice = Column(SkillFx.Particles(go.transform, "Ice", new Color(0.85f, 0.94f, 1f, 0.95f), 0.1f, 0.9f, 0f, false), radius, 16f, 0.5f * tall);
+                Turn(ice, -6f);
+                SkillFx.Splinters(ice, 0.12f, 0.45f);
+            }
             t._light = new GameObject("Light").AddComponent<Light>();
             t._light.transform.SetParent(go.transform, false);
             t._light.transform.localPosition = Vector3.up * 1.5f;
             t._light.type = LightType.Point;
-            t._light.color = new Color(1f, 0.5f, 0.15f);
+            t._light.color = look.Light;
             t._light.range = radius * 4f;
-            t._light.intensity = 2.5f;
-            t._ahead = 0f;
+            t._light.intensity = look.Bright;
         }
 
         /// <summary>Swept round the player's left (counterclockwise from above), drawn out along the way.</summary>
@@ -4040,50 +4064,6 @@ namespace Eldenheim
         /// Rising from a ring this wide in a widening cone (the column, Height tall), turning about it fast: a swirl. Faster
         /// than its lifetime's climb would make it, so the particles reach the top.
         /// </summary>
-        /// <summary>FireRingLift above the ground the column stands on: a ring of white flame as wide as the column's foot.</summary>
-        private static void FireRing(Transform tornado, float radius, float puffs, Color bright)
-        {
-            ParticleSystem ring = SkillFx.TorchFire("Ring");
-            if (ring == null)
-            {
-                return;
-            }
-            ring.transform.SetParent(tornado, false);
-            ring.transform.localPosition = Vector3.up * FireRingLift;
-            ring.transform.localRotation = Quaternion.identity;
-            SkillFx.Whiten(ring.gameObject);
-            ParticleSystem.MainModule main = ring.main;
-            main.startColor = bright;
-            // (Local: it goes with a tornado that follows the player.)
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.4f);
-            main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Min(0.3f, puffs * 0.6f), Mathf.Min(0.45f, puffs));
-            main.startSizeMultiplier *= 0.6f;
-            main.gravityModifier = -0.6f;
-            ParticleSystem.ShapeModule shape = ring.shape;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            // Flat on the ground (a circle lies in the shape's own XY plane).
-            shape.rotation = new Vector3(90f, 0f, 0f);
-            shape.radius = radius * 0.9f;
-            shape.radiusThickness = 0f;
-            shape.arc = 360f;
-            ParticleSystem.EmissionModule e = ring.emission;
-            e.rateOverTime = 90f * Mathf.Max(1f, radius);
-            ring.Play(true);
-        }
-
-        /// <summary>The fire ring this far above the ground (m).</summary>
-        private const float FireRingLift = 0.2f;
-
-        /// <summary>Puffs drawn out along their way: flames licking up and round, not balls of smoke.</summary>
-        private static void Flames(ParticleSystem ps)
-        {
-            var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.035f;
-            r.lengthScale = 1.3f;
-        }
-
         private static ParticleSystem Column(ParticleSystem ps, float radius, float rate, float speedScale)
         {
             ParticleSystem.MainModule main = ps.main;
@@ -4156,6 +4136,11 @@ namespace Eldenheim
                     ParticleSystem.EmissionModule e = _systems[i].emission;
                     e.rateOverTimeMultiplier = _rates[i] * Mathf.Sqrt(tall);
                 }
+            }
+            if (!_ending && _strokes.a > 0f && Time.time >= _stroke)
+            {
+                _stroke = Time.time + StrokesEvery;
+                WindShell.Ring(_round, Vector3.forward * (Random.Range(0.15f, 2.2f) * _tall), _radius * Random.Range(0.95f, 1.3f), _strokes, 9, 0.5f, Random.Range(-620f, -820f));
             }
             if (!_ending && Time.time >= _end)
             {

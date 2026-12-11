@@ -361,6 +361,7 @@ namespace Eldenheim
 
         private GameObject _hornCoat;
         private ParticleSystem _hornMotes;
+        private Material[] _hornGold;
 
         /// <summary>An antler along each side of the weapon as the skill starts.</summary>
         private void HornCoat(bool on, Combat.Blade right)
@@ -371,6 +372,11 @@ namespace Eldenheim
                 {
                     Object.Destroy(_hornCoat);
                     _hornCoat = null;
+                    foreach (Material m in _hornGold ?? new Material[0])
+                    {
+                        Object.Destroy(m);
+                    }
+                    _hornGold = null;
                     LetGo(_hornMotes, 1f);
                     _hornMotes = null;
                 }
@@ -385,7 +391,8 @@ namespace Eldenheim
                     Transform side = new GameObject("Horn").transform;
                     side.SetParent(_hornCoat.transform, false);
                     side.localRotation = Quaternion.Euler(0f, 0f, i * 180f);
-                    Horn(side, (right.B - right.A).magnitude);
+                    // (Alight with gold, as those out of the ground.)
+                    HornThicket.Gild(Horn(side, (right.B - right.A).magnitude), ref _hornGold);
                     // (Drawn in against the blade.)
                     side.localScale = new Vector3(0.45f, 0.45f, 1f);
                 }
@@ -724,20 +731,26 @@ namespace Eldenheim
     public class BeamPulse : MonoBehaviour
     {
         private System.Func<Vector3> _from;
+        private Transform _body;
         private Transform[] _shafts;
         private Vector3[] _size;
         private float _age;
 
-        public void Set(System.Func<Vector3> from, Transform[] shafts)
+        /// <summary>Goes with that point, the way the body faces (as Combat's beam strikes); the shafts open out.</summary>
+        public void Set(System.Func<Vector3> from, Transform body, params Transform[] shafts)
         {
             _from = from;
+            _body = body;
             _shafts = shafts;
             _size = shafts.Select(s => s.localScale).ToArray();
         }
 
         private void LateUpdate()
         {
-            transform.position = _from();
+            if (_body != null)
+            {
+                transform.SetPositionAndRotation(_from(), Quaternion.LookRotation(_body.forward));
+            }
             _age += Time.deltaTime;
             float w = Mathf.SmoothStep(0.15f, 1f, _age / 0.12f);
             for (int i = 0; i < _shafts.Length; i++)

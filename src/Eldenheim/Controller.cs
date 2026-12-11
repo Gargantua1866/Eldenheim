@@ -1908,6 +1908,12 @@ namespace Eldenheim
                     _windDust.transform.position = new Vector3(middle.x, _windDust.transform.position.y, middle.z);
                 }
                 LeaveWind();
+                string winds = p.Act.Id.Skill >= 0 ? ErData.Skills[p.Act.Id.Skill].Name : null;
+                if (winds == "Spinning Slash" || winds == "Storm Stomp" || winds == "Storm Assault")
+                {
+                    // Stormcaller's strokes with it, as wide as it strikes, turning as the blade does.
+                    SkillFx.StormWind(transform.position, ring > 0f ? ring : Mathf.Max(reach, 0.8f), transform, turn > 0f ? -1f : 1f);
+                }
             }
             foreach (ParticleSystem ps in _windPs ?? new ParticleSystem[0])
             {
@@ -2622,7 +2628,7 @@ namespace Eldenheim
                 Vector3 r = rh != null ? transform.InverseTransformPoint(rh.position) : Vector3.zero;
                 int erRh = Clips.Bone("R_Hand");
                 Vector3 er = erRh >= 0 ? _chooser.Shown.Pos[erRh] : Vector3.zero;
-                HandDebug = $"rhand {r.x:0.00},{r.y:0.00},{r.z:0.00} er {er.x:0.00},{er.y:0.00},{er.z:0.00} lhand {l.x:0.000},{l.y:0.000},{l.z:0.000} grip {_grip:0.00} raw {_gripRaw:0.00} erOff {_retarget?.GripErOff:0.000} armOut {_armOut:0.000}";
+                HandDebug = $"rhand {r.x:0.00},{r.y:0.00},{r.z:0.00} er {er.x:0.00},{er.y:0.00},{er.z:0.00} lhand {l.x:0.000},{l.y:0.000},{l.z:0.000} grip {_grip:0.00} raw {_gripRaw:0.00} erOff {_retarget?.GripErOff:0.000} along {_retarget?.GripErAlong:0.000} armOut {_armOut:0.000}";
             }
             if (Settings.Enabled.Value)
             {
@@ -3828,7 +3834,7 @@ namespace Eldenheim
         private static readonly Dictionary<string, string> UniqueSkills = new Dictionary<string, string>
         {
             { "AtgeirBlackmetal", "Black Flame Tornado" }, { "AtgeirHimminAfl", "Thunderbolt" }, { "MaceSilver", "Hoarfrost Stomp" },
-            { "AxeBerzerkrLightning", "Blinkbolt: Twinaxe" },
+            { "AxeBerzerkrLightning", "Blinkbolt: Twinaxe" }, { "FistBjornClaw", "Red Bear Hunt" },
         };
 
         private bool _skillFromLeft;

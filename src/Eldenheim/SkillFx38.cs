@@ -17,11 +17,13 @@ namespace Eldenheim
 
         private void HornLights()
         {
-            Vector3 ahead = Vector3.ProjectOnPlane(_body.forward, Vector3.up).normalized, side = Vector3.Cross(Vector3.up, ahead);
+            Vector3 ahead = Vector3.ProjectOnPlane(_body.forward, Vector3.up).normalized;
             Vector3 centre = Target != null && !Target.IsDead() ? Target.GetCenterPoint() : _body.position + ahead * Combat.HornsAhead + Vector3.up;
-            foreach ((float x, float tall) in new[] { (-1.5f, 1.4f), (-0.9f, 0.9f), (0f, 1.8f), (0.8f, 1f), (1.4f, 1.6f) })
+            for (int k = 0; k < 5; k++)
             {
-                Vector3 at = Combat.GroundAt(centre + side * (x + Random.Range(-0.15f, 0.15f)) + ahead * Random.Range(-0.3f, 0.3f));
+                // (Where each of the five horns will come up.)
+                float tall = Random.Range(1f, 1.8f);
+                Vector3 at = Combat.GroundAt(centre + HornThicket.Corner(k, ahead));
                 SoftFlash.Make(at + Vector3.up * (tall * 0.5f), new Vector2(0.22f, tall * 1.6f), new Color(2.2f, 1.6f, 0.8f, 0.9f), 0.5f);
                 var go = new GameObject("EldenheimHornLight");
                 go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.up));
@@ -167,12 +169,14 @@ namespace Eldenheim
         }
 
         /// <summary>The comet loosed: a blinding flash, then a tunnel of light streaming round the beam.</summary>
-        private void Comet(Combat.Blade right)
+        private void Comet(System.Func<Vector3> at)
         {
-            Vector3 from = right != null && right.Valid ? right.B : _body.position + Vector3.up * 1.3f + _body.forward;
+            Vector3 from = at();
             StarBurst(from, 1.6f, CometCyan);
             var go = new GameObject("EldenheimComet");
             go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(_body.forward));
+            // (Round the beam, wherever the weapon takes it.)
+            go.AddComponent<BeamPulse>().Set(at, _body);
             Object.Destroy(go, 2f);
             Flash(go.transform, new Color(0.35f, 0.85f, 1f), 10f, 2.2f, 0.9f);
             for (int k = 0; k < 22; k++)
@@ -206,70 +210,86 @@ namespace Eldenheim
             ParticleSystem.EmissionModule e = fire.emission;
             e.rateOverTime = 0f;
             fire.Play(true);
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < 340; i++)
             {
-                Vector3 way = Quaternion.AngleAxis(Random.Range(-68f, 68f), Vector3.up) * ahead;
+                float round = Random.Range(-68f, 68f), from = Random.Range(1f, 2.2f), across = Combat.FlameAhead * Mathf.Sin(round * Mathf.Deg2Rad);
+                Vector3 way = Quaternion.AngleAxis(round, Vector3.up) * ahead;
+                // Out to the edge of what Combat burns, that way, slowing as it gets there.
+                float edge = Combat.FlameAhead * Mathf.Cos(round * Mathf.Deg2Rad) + Mathf.Sqrt(Combat.FlameRadius * Combat.FlameRadius - across * across);
+                float far = Mathf.Max(0.5f, edge * Random.Range(0.5f, 1f) - from), life = Random.Range(0.5f, 0.95f);
                 fire.Emit(new ParticleSystem.EmitParams
                 {
-                    position = feet + way * Random.Range(1.2f, 2.6f) + Vector3.up * Random.Range(0.1f, 2.4f),
-                    velocity = way * Random.Range(4f, 9f) + Vector3.Cross(Vector3.up, way) * Random.Range(0.5f, 2.5f) + Vector3.up * Random.Range(0f, 1.5f),
+                    position = feet + way * from + Vector3.up * Random.Range(0.1f, 2.4f),
+                    startLifetime = life,
+                    velocity = way * (far / life) + Vector3.Cross(Vector3.up, way) * Random.Range(0.5f, 2.5f) + Vector3.up * Random.Range(0f, 1.5f),
                 }, 1);
             }
-            Drag(fire, 2.2f);
+            Slowing(fire);
             PuffRound(fire.transform, "Embers", new Color(1f, 0.5f, 0.15f, 1f), 0.06f, 1.5f, 1f, 5f, 120, 2.2f).Emit(110);
             Flare.Make(fire, Glimmer(fire.transform, new Color(1f, 0.5f, 0.15f), 12f, 5f), 0.3f, 1.8f);
         }
     }
 
     /// <summary>
-    /// Horn Calling's horns: a row of them burst up out of the ground, wide across the way ahead, tangled and all alight with pale gold, then
-    /// gone as light is.
+    /// Horn Calling's horns: five great antlers burst up out of the ground at a pentagon's corners, its point to the player, all alight with
+    /// pale gold, then gone as light is.
     /// </summary>
     public class HornThicket : MonoBehaviour
     {
         private const float Rise = 0.1f, Stay = 0.75f, Fade = 0.3f;
         private static readonly Color Gold = new Color(1.6f, 1.15f, 0.55f, 0.3f), Ember = new Color(0.75f, 0.48f, 0.17f);
         private readonly List<(Transform At, float Delay)> _horns = new List<(Transform, float)>();
-        private Material _glow, _horn;
+        private Material[] _gold;
         private Light _light;
         private ParticleSystem _wisps;
         private float _start;
+
+        /// <summary>How far out the five stand.</summary>
+        private const float Out = 1.25f;
+
+        /// <summary>A pentagon's corner from its middle, the first of them the player's way.</summary>
+        public static Vector3 Corner(int k, Vector3 ahead) => Quaternion.AngleAxis(180f + 72f * k, Vector3.up) * ahead * Out;
+
+        /// <summary>An antler gold and lit from within, a glow drawn over it (the pair of materials made once: destroy them).</summary>
+        public static void Gild(GameObject antler, ref Material[] gold)
+        {
+            MeshRenderer horn = antler != null ? antler.GetComponent<MeshRenderer>() : null;
+            if (horn == null)
+            {
+                return;
+            }
+            if (gold == null)
+            {
+                gold = new[] { new Material(horn.sharedMaterial) { color = new Color(1f, 0.84f, 0.55f) }, SkillFx.Unlit(Gold, false) };
+                gold[0].EnableKeyword("_EMISSION");
+                gold[0].SetColor("_EmissionColor", Ember);
+            }
+            horn.sharedMaterials = gold;
+            horn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
 
         public static void Make(Vector3 centre, Vector3 ahead)
         {
             HornThicket t = new GameObject("EldenheimHorns").AddComponent<HornThicket>();
             t.transform.SetPositionAndRotation(centre, Quaternion.LookRotation(Vector3.ProjectOnPlane(ahead, Vector3.up)));
             t._start = Time.time;
-            t._glow = SkillFx.Unlit(Gold, false);
             float half = Combat.HornsRadius;
-            for (int k = 0; k < 30; k++)
+            for (int k = 0; k < 5; k++)
             {
-                float x = Mathf.Lerp(-half, half, (k % 10 + Random.Range(0.1f, 0.9f)) / 10f), z = (k / 10 - 1) * 0.45f + Random.Range(-0.2f, 0.2f);
+                Vector3 corner = Corner(k, t.transform.forward);
                 var pivot = new GameObject("Horn").transform;
-                // Leaning out the more, the further from the middle.
-                Vector3 up = Vector3.up + t.transform.right * (x / half * 0.2f + Random.Range(-0.08f, 0.08f)) + t.transform.forward * (z * 0.15f);
-                pivot.SetPositionAndRotation(Combat.TerrainAt(t.transform.TransformPoint(new Vector3(x, 1f, z))) + Vector3.down * 0.1f, Quaternion.LookRotation(up, Random.onUnitSphere));
+                // Leaning out a little from the middle (but the one by the player, not onto them).
+                Vector3 up = Vector3.up + corner.normalized * (k == 0 ? -0.05f : Random.Range(0.1f, 0.2f));
+                pivot.SetPositionAndRotation(Combat.TerrainAt(centre + corner + Vector3.up) + Vector3.down * 0.1f, Quaternion.LookRotation(up, Random.onUnitSphere));
                 pivot.SetParent(t.transform, true);
-                MeshRenderer horn = SkillFx.Horn(pivot, Random.Range(1.2f, 2.3f))?.GetComponent<MeshRenderer>();
-                if (horn == null)
-                {
-                    break;
-                }
-                if (t._horn == null)
-                {
-                    // The antler's own, gold and lit from within; a glow drawn over it.
-                    t._horn = new Material(horn.sharedMaterial) { color = new Color(1f, 0.84f, 0.55f) };
-                    t._horn.EnableKeyword("_EMISSION");
-                }
-                horn.sharedMaterials = new[] { t._horn, t._glow };
-                horn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                t._horns.Add((pivot, Mathf.Abs(x) / half * 0.06f + Random.Range(0f, 0.03f)));
+                Gild(SkillFx.Horn(pivot, Random.Range(2.3f, 2.8f)), ref t._gold);
+                t._horns.Add((pivot, k * 0.015f));
             }
             t._wisps = SkillFx.Particles(t.transform, "Wisps", new Color(1f, 0.86f, 0.55f, 0.5f), 0.22f, 0.6f, 0.6f);
             t._wisps.transform.localPosition = Vector3.up * 0.8f;
             ParticleSystem.ShapeModule shape = t._wisps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(half * 2f, 1.5f, 1f);
+            shape.scale = new Vector3(half * 1.8f, 1.5f, half * 1.8f);
             ParticleSystem.MainModule main = t._wisps.main;
             main.gravityModifier = -0.2f;
             t._wisps.Emit(90);
@@ -291,12 +311,15 @@ namespace Eldenheim
             foreach ((Transform at, float delay) in _horns)
             {
                 // (Drawn in: its points up the steeper.)
-                at.localScale = new Vector3(0.55f * (1f - over), 0.55f * (1f - over), 1f) * Mathf.Max(0.001f, Mathf.Clamp01((t - delay) / Rise));
+                at.localScale = new Vector3(0.75f * (1f - over), 0.75f * (1f - over), 1f) * Mathf.Max(0.001f, Mathf.Clamp01((t - delay) / Rise));
             }
             // White hot as they break out.
             float flare = Mathf.Clamp01(1f - t / 0.25f);
-            _glow.color = new Color(Gold.r + flare, Gold.g + flare, Gold.b + flare, (Gold.a + 0.5f * flare) * (1f - over));
-            _horn?.SetColor("_EmissionColor", Ember * (1f + 1.5f * flare));
+            if (_gold != null)
+            {
+                _gold[1].color = new Color(Gold.r + flare, Gold.g + flare, Gold.b + flare, (Gold.a + 0.5f * flare) * (1f - over));
+                _gold[0].SetColor("_EmissionColor", Ember * (1f + 1.5f * flare));
+            }
             _light.intensity = (2.5f + 3f * flare) * (1f - over);
             if (over > 0f && _wisps.isEmitting)
             {
@@ -305,8 +328,10 @@ namespace Eldenheim
             if (t > Rise + Stay + Fade + 0.5f)
             {
                 Destroy(gameObject);
-                Destroy(_glow);
-                Destroy(_horn);
+                foreach (Material m in _gold ?? new Material[0])
+                {
+                    Destroy(m);
+                }
             }
         }
     }
