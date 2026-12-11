@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -169,9 +170,10 @@ namespace Eldenheim
 
         /// <summary>
         /// Plays every sound of a clip up to a frame (tools/pick_sounds.py ships them: ALL_SOUNDS), from now as
-        /// the clip's start: the Stamp's stomp and brace, a607_040000.
+        /// the clip's start: the Stamp's stomp and brace, a607_040000. With a frame it is played from, only those due since
+        /// (called as the clip goes on: a bow skill's shot, which may be broken off). Any it can play start loading.
         /// </summary>
-        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue)
+        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null)
         {
             if (who == null || !Load() || !Clips.TryGetValue(clip, out var events))
             {
@@ -180,9 +182,13 @@ namespace Eldenheim
             ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
             foreach ((float at, int tree) in events)
             {
-                if (at * 30f <= toFrame && tree >= 0 && tree < _trees.Length)
+                if (tree >= 0 && tree < _trees.Length)
                 {
-                    s._due.Add((Time.time + at, tree, Settings.SkillVolume.Value / 100f));
+                    if (at * 30f <= toFrame && (since == null || at * 30f > since))
+                    {
+                        s._due.Add((Time.time + (since == null ? at : 0f), tree, Settings.SkillVolume.Value / 100f));
+                        Plugin.Trace($"skill sound: {clip} at {at * 30f:0}, {_trees[tree].All().Count(m => Loaded.ContainsKey(m + ".ogg"))} of {_trees[tree].All().Count()} recordings loaded");
+                    }
                     foreach (int media in _trees[tree].All())
                     {
                         s.Clip(media + ".ogg");

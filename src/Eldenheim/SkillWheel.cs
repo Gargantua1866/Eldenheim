@@ -469,6 +469,11 @@ namespace Eldenheim
             float k = Settings.AdrenalineCostScale.Value;
             string F(float v) => (Mathf.Max(v, 0f) * k).ToString("0.#");
             string main = F(fp[1]);
+            if (Settings.BowSkills.Contains(info.Name) || Settings.CrossbowSkills.Contains(info.Name))
+            {
+                // Aiming is free, and both buttons shoot the same.
+                return F(fp[2]);
+            }
             if (info.Stance || info.Name == "Stamp")
             {
                 float light = fp[2] >= 0f ? fp[2] : fp[3];

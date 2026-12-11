@@ -476,7 +476,7 @@ namespace Eldenheim
         // --- The Moonlight blade ------------------------------------------------------------------
 
         /// <summary>A mesh that can be read (Valheim's weapons mostly can't: copied back off the graphics card), or null.</summary>
-        private static Mesh Readable(Mesh m)
+        internal static Mesh Readable(Mesh m)
         {
             if (m.isReadable)
             {

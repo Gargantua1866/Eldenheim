@@ -1487,7 +1487,7 @@ namespace Eldenheim
             { "Guardian's Swordspear", 1.84f }, { "Cross-Naginata", 2.0f },
             { "Spear of the Impaler", 2.2f }, { "Messmer Soldier's Spear", 2.3f },
             // (A crossbow is held by its trigger, not under its bow as Valheim's left hand does.)
-            { "Soldier's Crossbow", 1.2f }, { "Hand Ballista", 1.2f },
+            { "Soldier's Crossbow", 1.2f },
             { "Swift Spear", 1.7f }, { "Lucerne", 1.9f }, { "Golem's Halberd", 2.2f },
         };
 
@@ -2551,10 +2551,6 @@ namespace Eldenheim
             }
             _posedFrame = Time.frameCount;
             _pose?.Write();
-            if (_chooser != null && _weight > 0f)
-            {
-                PlaceBallista(Sim);
-            }
         }
 
         private float _posedAt;
@@ -2601,10 +2597,6 @@ namespace Eldenheim
             Pose(Sim, Time.time - _posedAt, (_acc + step) / Consts.DT, _clock + step, feet: false);
             _posedAt = Time.time;
             _pose?.Write();
-            if (_chooser != null && _weight > 0f)
-            {
-                PlaceBallista(Sim);
-            }
         }
 
         private static bool _clothFailed;
@@ -2849,7 +2841,7 @@ namespace Eldenheim
             }
             Running(_vp) = false;
             _body.useGravity = false;
-            _steps?.Silence();
+            _steps?.Silence(Sim);
 
             // Collision is PhysX's: wherever the body fell short of where it
             // was sent, the sim is held back by as much.
@@ -4837,6 +4829,7 @@ namespace Eldenheim
             {
                 return;
             }
+            _pose.Legs = Mathf.MoveTowards(_pose.Legs, SimPlayer.WalksAimed(p) && _steps != null && _steps.VanillaWalks() ? 1f : 0f, dt / 0.2f);
             if (_animEvent == null)
             {
                 _animEvent = _vp.GetComponentInChildren<CharacterAnimEvent>();
@@ -4942,6 +4935,7 @@ namespace Eldenheim
             {
                 _retarget.CloseLeftHand(_local, _grip);
             }
+            NockIdle(p, hips, dt);
             StillHand(p, skillNow, dt);
             GripApart(p, skillNow, dt);
             if (skillNow == "Divine Beast Frost Stomp")

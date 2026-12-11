@@ -21,7 +21,7 @@ namespace Eldenheim
     {
         private const float LIFT = 0.06f, PLANT = 0.025f;
         private static readonly int ForwardSpeed = ZSyncAnimation.GetHash("forward_speed");
-        private static readonly int SidewaySpeed = ZSyncAnimation.GetHash("sideway_speed");
+        private static readonly int SidewaySpeed = ZSyncAnimation.GetHash("sideway_speed"), OnGround = ZSyncAnimation.GetHash("onGround");
         private static readonly System.Reflection.MethodInfo OnFoot = AccessTools.Method(typeof(FootStep), "OnFoot", new[] { typeof(Transform) });
         private static readonly AccessTools.FieldRef<Character, bool> Running = AccessTools.FieldRefAccess<Character, bool>("m_running");
         private static readonly AccessTools.FieldRef<Character, bool> Walking = AccessTools.FieldRefAccess<Character, bool>("m_walking");
@@ -63,14 +63,33 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Keeps vanilla's footstep curve silent (its speed gate shut).</summary>
-        public void Silence()
+        /// <summary>
+        /// Keeps vanilla's footstep curve silent (its speed gate shut), but for a walk with a bow or crossbow up: there the legs
+        /// are Valheim's own (PoseOutput.Legs), so its animator walks, and steps, at the sim's speed.
+        /// </summary>
+        public void Silence(SimPlayer p = null)
         {
-            if (_zanim != null)
+            if (_zanim == null)
             {
-                _zanim.SetFloat(ForwardSpeed, 0f);
-                _zanim.SetFloat(SidewaySpeed, 0f);
+                return;
             }
+            bool walks = p != null && SimPlayer.WalksAimed(p) && p.StanceWalk.Length() > 0.05f;
+            Vec3 facing = walks ? p.Facing() : Vec3.Zero;
+            _zanim.SetFloat(ForwardSpeed, walks ? p.StanceWalk.Dot(facing) : 0f);
+            _zanim.SetFloat(SidewaySpeed, walks ? p.StanceWalk.Dot(new Vec3(facing.Z, 0f, -facing.X)) : 0f);
+            if (walks)
+            {
+                _zanim.SetBool(OnGround, true);
+            }
+        }
+
+        private Animator _animator;
+
+        /// <summary>Whether Valheim's animator walks (on every client: its speeds are synced).</summary>
+        public bool VanillaWalks()
+        {
+            _animator = _animator != null ? _animator : _vp.GetComponentInChildren<Animator>();
+            return _animator != null && Mathf.Max(Mathf.Abs(_animator.GetFloat(ForwardSpeed)), Mathf.Abs(_animator.GetFloat(SidewaySpeed))) > 0.1f;
         }
 
         public enum Started { None, Jump, Dodge }

@@ -490,7 +490,7 @@ namespace Eldenheim.Anim
             _brace = Mathf.Clamp01(_brace + (bracing ? step : -step) * 0.6f);
             LegsOverlay(guardClip, time, _brace);
             // Walking in a held stance (Eldenheim): the walk's legs under the stance's upper body.
-            bool stanceWalk = p.State == StateKind.Act && SimPlayer.Walks(p.Act.Id) && p.StanceWalk.Length() > 0.05f;
+            bool stanceWalk = p.State == StateKind.Act && SimPlayer.Walks(p.Act.Id) && !SimPlayer.WalksAimed(p) && p.StanceWalk.Length() > 0.05f;
             _stanceLegs = Mathf.Clamp01(_stanceLegs + (stanceWalk ? step : -step));
             if (_stanceLegs > 0f)
             {

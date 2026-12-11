@@ -207,14 +207,11 @@ namespace Eldenheim
         /// </summary>
         public static readonly string[] ErClasses = ErClassGroups.SelectMany(g => g.Skip(1)).ToArray();
 
-        /// <summary>The bows' classes, and the crossbows' one (its reload is SoldiersCrossbowReload's choice).</summary>
+        /// <summary>The bows' classes, and the crossbows' one (Elden Ring's Soldier's Crossbow's).</summary>
         private static readonly string[] BowClasses = { "Light Bow", "Bow", "Greatbow" }, CrossbowClasses = { "Crossbow" };
 
         /// <summary>The classes a weapon type (a Movesets key) can play.</summary>
         public static string[] ClassesFor(string key) => key == "Bows" || key == "CrudeBow" ? BowClasses : key == "Crossbows" ? CrossbowClasses : ErClasses;
-
-        /// <summary>Debug: crossbows are reloaded as the Soldier's Crossbow is, not as the Hand Ballista.</summary>
-        public static ConfigEntry<bool> SoldiersCrossbowReload;
 
         /// <summary>
         /// The F1 dropdown's entries: each type's divider ("---Straight Swords---", bold light blue:
@@ -273,6 +270,7 @@ namespace Eldenheim
                 { "Knight's Greatsword", "Inseparable Sword" }, { "Great Épée", "Great Epee" }, { "Bloody Helice", "Heavy Thrusting Sword" },
                 { "Scimitar", "Curved Sword" }, { "Dismounter", "Curved Greatsword" }, { "Mace", "Club" }, { "Great Mace", "Great Hammer" },
                 { "Lance", "Great Spear" }, { "Glaive", "Halberd" }, { "Scythe", "Reaper" }, { "Hookclaws", "Claw" }, { "Prelate's Inferno Crozier", "Colossal Weapon" },
+                { "Crossbow", "Soldier's Crossbow" },
             };
 
         /// <summary>Earlier saved values, and what they are called now.</summary>
@@ -344,8 +342,8 @@ namespace Eldenheim
             return dataClass;
         }
 
-        public static string DataClass(string menuName) => menuName == "Crossbow" ? (SoldiersCrossbowReload.Value ? "Soldier's Crossbow" : "Hand Ballista") :
-             menuName != null && Shown.TryGetValue(menuName, out string data) ? data : menuName;
+        public static string DataClass(string menuName) =>
+            menuName != null && Shown.TryGetValue(menuName, out string data) ? data : menuName;
 
         /// <summary>A class's line for the wheel: its Elden Ring weapon type.</summary>
         public static string MovesetDescription(string menuName)
@@ -355,7 +353,7 @@ namespace Eldenheim
                 case "Light Bow": return "Elden Ring's light bows.\n\nShoots quickly out of a roll, a backstep, a sprint or a jump. Arrows fly slower and drop sooner, and each shot does less damage for less stamina.";
                 case "Bow": return "Elden Ring's bows.\n\nArrows fly as Valheim's do.";
                 case "Greatbow": return "Elden Ring's greatbows.\n\nSlow to draw, with no walking or jumping while drawn. Arrows fly furthest and straightest, and each shot does the most damage for the most stamina.";
-                case "Crossbow": return "Elden Ring's crossbows.\n\nHeld in either hand, one in each hand, or in both hands. Reloaded after every shot, as fast as your Crossbows skill allows.";
+                case "Crossbow": return "Elden Ring's crossbows.\n\nHeld in either hand, one in each hand, or in both hands. Press attack to reload after a shot, as fast as your Crossbows skill allows.";
             }
             string[] group = ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menuName));
             return group == null ? "" : $"Elden Ring's {menuName} moveset ({group[0]}).\n\nThe held weapon plays its attacks, guard and power stance.";
@@ -708,10 +706,6 @@ namespace Eldenheim
                 "and which of its frames are invincible.");
             HyperarmorDebug = Bind(c, DEBUG, "HyperarmorDebug", false,
                 "Shows when you have hyperarmor (no blow can knock you down), with a red bubble around you.");
-            SoldiersCrossbowReload = Bind(c, DEBUG, "SoldiersCrossbowReload", false,
-                "On: crossbows held in both hands are reloaded as Elden Ring's Soldier's Crossbow is. Off: as its Hand Ballista is. " +
-                "Held in one hand they are always reloaded as the Soldier's Crossbow. Both take Valheim's reload time.");
-            SoldiersCrossbowReload.SettingChanged += (_, __) => MovesetVersion++;
             SkillsFree = Bind(c, DEBUG, "SkillsFree", false,
                 "For testing. Weapon skills cost no adrenaline and always play at full strength.");
             NoDamageRoll = Bind(c, DEBUG, "NoDamageRoll", false,

@@ -1019,7 +1019,6 @@ namespace Eldenheim.Sim
                 Crouching = !Crouching;
             }
             Crouching |= LowCeiling;
-            AutoReload(!hasWish && Speed < 0.1f);
             if (State == StateKind.Act)
             {
                 return true;
@@ -1427,9 +1426,9 @@ namespace Eldenheim.Sim
                 State = StateKind.Ground;
                 Speed = 0f;
             }
-            else if (IsRangedAct(a.Id) && (IsDraw(a.Id.Kind) || IsHold(a.Id.Kind)))
+            else if (IsRangedAct(a.Id) && (IsDraw(a.Id.Kind) || IsHold(a.Id.Kind) || IsReload(a.Id.Kind) && a.F < ReloadedAt))
             {
-                // Left by shooting (RangedAct), or by what cuts in.
+                // Left by shooting (RangedAct), or by what cuts in; a reload by its bolt, walking or not.
                 State = StateKind.Act;
                 Act = a;
                 regen = false;

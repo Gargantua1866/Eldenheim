@@ -54,6 +54,7 @@ namespace Eldenheim
             Try(h, typeof(Player), "UpdateWeaponLoading", prefix: nameof(WeaponLoading));
             Try(h, typeof(WeaponLoadState), "Update", prefix: nameof(LoadShown));
             Try(h, typeof(Humanoid), nameof(Humanoid.GetAttackDrawPercentage), postfix: nameof(BowDrawn));
+            Try(h, typeof(Hud), "UpdateActionProgress", postfix: nameof(ReloadBar));
             Try(h, typeof(GameCamera), "GetCameraPosition", postfix: nameof(CameraAims));
             Try(h, typeof(GameCamera), "UpdateCamera", postfix: nameof(CameraZooms));
             Try(h, typeof(Projectile), "IsValidTarget", postfix: nameof(ProjectileTarget));
@@ -221,6 +222,17 @@ namespace Eldenheim
             __instance.m_unloaded.SetActive(!loaded);
             __instance.m_loaded.SetActive(loaded);
             return false;
+        }
+
+        /// <summary>Valheim's action bar (its own reload's) shows a crossbow's reload.</summary>
+        private static void ReloadBar(Hud __instance, Player player)
+        {
+            if (player == Player.m_localPlayer && Controller.Local != null && Controller.Local.Active && Controller.Local.Reloading(out string name, out float progress))
+            {
+                __instance.m_actionBarRoot.SetActive(true);
+                __instance.m_actionProgress.SetValue(progress);
+                __instance.m_actionName.text = Localization.instance.Localize("$hud_reloading " + name);
+            }
         }
 
         private static void BowDrawn(Humanoid __instance, ref float __result)

@@ -3,7 +3,7 @@ namespace Eldenheim.Sim
     /// <summary>
     /// Eldenheim: bows and crossbows. Pressing attack draws a bow (Draw), holding it keeps aiming (Hold), letting go
     /// shoots (Shot); let go early, it shoots once the draw is done. A loaded crossbow is raised, held and shot the same
-    /// way, and reloaded after each shot (Reload). The shots are hits flagged as throws: the host fires the arrows.
+    /// way, and reloaded by its button (Reload). The shots are hits flagged as throws: the host fires the arrows.
     /// </summary>
     public partial class Player
     {
@@ -13,9 +13,6 @@ namespace Eldenheim.Sim
         public float ReloadRight = 3.5f, ReloadLeft = 3.5f;
         /// <summary>The shot under way was asked for with the heavy button: the next kind of arrow.</summary>
         public bool AltAmmo;
-        /// <summary>Seconds it stands idle before an unloaded crossbow is reloaded by itself.</summary>
-        public const float AutoReloadAfter = 0.25f;
-        private float _idle;
         private bool _skillHeld;
 
         private static int CategoryOf(int weapon) => weapon >= 0 && weapon < ErData.Weapons.Length ? ErData.Weapons[weapon].Category : 0;
@@ -52,14 +49,12 @@ namespace Eldenheim.Sim
         /// <summary>The string is drawn or being drawn (with a skill too).</summary>
         public static bool Drawing(ActionId id) => IsRangedAct(id) && IsBow(id.A) && (IsDraw(id.Kind) || IsHold(id.Kind) || InStance(id));
 
-        private static bool Ballista(ActionId id) => CategoryOf(id.A) == 52 && id.Moveset.TwoHand;
+        /// <summary>The frame of a reload the bolt is in by.</summary>
+        public const float ReloadedAt = 30f;
 
-        /// <summary>The frames a weapon is drawn or raised in. The ballista's clip first lifts it over the head: only its way down onto the aim.</summary>
-        public static (float From, float Drawn) DrawSpan(ActionId id) => Ballista(id) ? (26f, 40f) : (0f, id.Def().Total);
-
-        /// <summary>The frames of a reload: where it starts and where the bolt is in. The ballista's is the rest of its shot's clip.</summary>
-        public static (float From, float Loaded) ReloadSpan(ActionId id) =>
-            Ballista(id) ? (8f, 90f) : (0f, 30f);
+        /// <summary>How far a reload is (0..1); null when none is under way.</summary>
+        public float? Reloading() =>
+            State == StateKind.Act && IsRangedAct(Act.Id) && IsReload(Act.Id.Kind) && Act.F < ReloadedAt ? Act.F / ReloadedAt : (float?)null;
 
         /// <summary>Frames a reload's clip runs per frame of time, for it to take that many seconds.</summary>
         public static float ReloadRate(Player p, Act a)
@@ -68,8 +63,7 @@ namespace Eldenheim.Sim
             {
                 return 1f;
             }
-            (float from, float loaded) = ReloadSpan(a.Id);
-            return a.F >= loaded ? 1f : (loaded - from) / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f);
+            return a.F >= ReloadedAt ? 1f : ReloadedAt / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f);
         }
 
         /// <summary>The left hand's weapon is what this act uses: its own shot, or held in both hands.</summary>
@@ -92,10 +86,12 @@ namespace Eldenheim.Sim
         /// <summary>With a bow, or a crossbow and nothing else to guard with, the guard button aims.</summary>
         public bool AimsWithGuard() => Grip != Grip.OneHand ? IsRanged(Moveset().Weapon) : IsCrossbow(Weapon) && Left == ErData.FIST;
 
-        /// <summary>Walked through, slowly: aiming and reloading, but for the two heavy ones (greatbow, ballista).</summary>
+        /// <summary>Walked through, slowly: aiming and reloading, but for the greatbow.</summary>
         private static bool WalksAiming(ActionId id) =>
-            IsRangedAct(id) && (IsDraw(id.Kind) || IsHold(id.Kind) || IsReload(id.Kind)) && CategoryOf(id.A) != 45
-            && !Ballista(id);
+            IsRangedAct(id) && (IsDraw(id.Kind) || IsHold(id.Kind) || IsReload(id.Kind)) && CategoryOf(id.A) != 45;
+
+        /// <summary>Upright with a bow or crossbow up, where the walk's legs are the host's own. (Crouched: Elden Ring's crouched walk.)</summary>
+        public static bool WalksAimed(Player p) => p.State == StateKind.Act && IsRangedAct(p.Act.Id) && Walks(p.Act.Id) && !IsLow(p.Act.Id.Kind);
 
         private ActionId? RangedPick(bool left, AttackKind kind, AttackKind low)
         {
@@ -142,15 +138,14 @@ namespace Eldenheim.Sim
             {
                 bool its = IsLeftRanged(k);
                 bool held = its ? inp.Guard.Held : AltAmmo ? inp.Heavy.Held : inp.Light.Held;
-                if (IsDraw(k))
+                if (IsDraw(k) ? a.F >= def.Total : !held)
                 {
-                    a.F = F.Max(a.F, DrawSpan(a.Id).From);
-                }
-                if (IsDraw(k) ? a.F >= DrawSpan(a.Id).Drawn : !held)
-                {
-                    Start(ActionId.Attack(a.Id.Moveset, held
+                    if (!GoOn(ActionId.Attack(a.Id.Moveset, held
                         ? its ? (low ? AttackKind.HoldLeftLow : AttackKind.HoldLeft) : low ? AttackKind.HoldLow : AttackKind.Hold
-                        : its ? (low ? AttackKind.ShotLeftLow : AttackKind.ShotLeft) : low ? AttackKind.ShotLow : AttackKind.Shot));
+                        : its ? (low ? AttackKind.ShotLeftLow : AttackKind.ShotLeft) : low ? AttackKind.ShotLow : AttackKind.Shot)))
+                    {
+                        State = StateKind.Ground;
+                    }
                     return true;
                 }
                 if (IsHold(k) && a.F >= def.Total)
@@ -162,53 +157,47 @@ namespace Eldenheim.Sim
             bool left = LeftShoots(a.Id);
             if (IsReload(k))
             {
-                float loaded = ReloadSpan(a.Id).Loaded;
-                if (a.F >= loaded)
+                if (a.F >= ReloadedAt)
                 {
                     SetLoaded(left, true);
                 }
-                else if (a.F < loaded - 10f && (Buffer == Req.Left ? IsLeftRanged(k) : !IsLeftRanged(k) && (Buffer == Req.Light || Buffer == Req.Heavy)))
+                else if (a.F < ReloadedAt - 10f && (Buffer == Req.Left ? IsLeftRanged(k) : !IsLeftRanged(k) && (Buffer == Req.Light || Buffer == Req.Heavy)))
                 {
                     // Pressed long before the bolt is in: not remembered until then.
                     Buffer = null;
                 }
                 return false;
             }
-            if (IsCrossbow(a.Id.A) && IsShot(k) && !Loaded(left))
+            bool light = k == AttackKind.SkillLight, heavy = k == AttackKind.SkillHeavy;
+            // Barrage and Rancor Shot shoot on while the button is held (paid for: not their plain shots without the adrenaline).
+            if ((light && inp.Light.Held || heavy && inp.Heavy.Held) && Buffer == null && a.F >= def.CancelLight && a.Id.Skill == Skill && ShootsOn()
+                && SkillAct(k, light ? AttackKind.SkillLightWeak : AttackKind.SkillHeavyWeak) is ActionId on && on == a.Id && GoOn(on))
             {
-                AttackKind reload = IsLeftRanged(k) ? (low ? AttackKind.ReloadLeftLow : AttackKind.ReloadLeft) : low ? AttackKind.ReloadLow : AttackKind.Reload;
-                ActionId id = ActionId.Attack(a.Id.Moveset, reload);
-                float at = ReloadSpan(id).From;
-                if (a.F >= F.Max(at, at > 0f ? 0f : def.CancelLight) && (Buffer == null || Buffer == Req.Light || Buffer == Req.Heavy))
-                {
-                    StartReload(id);
-                    return true;
-                }
+                return true;
             }
             // A skill's shot with the skill still held goes back to its stance.
             if (a.Id.Skill == Skill && Skill >= 0 && _skillHeld && Buffer == null && a.F >= def.CancelLight && HasSkill(AttackKind.SkillLoop)
-                && (k == AttackKind.SkillLight || k == AttackKind.SkillLightWeak || k == AttackKind.SkillHeavy || k == AttackKind.SkillHeavyWeak)
+                && (light || heavy || k == AttackKind.SkillLightWeak || k == AttackKind.SkillHeavyWeak)
                 && !IsCrossbow(a.Id.A))
             {
-                Start(SkillId(AttackKind.SkillLoop));
-                return true;
+                return GoOn(SkillId(AttackKind.SkillLoop));
             }
             return false;
+        }
+
+        private bool ShootsOn() => Skill >= 0 && (ErData.Skills[Skill].Name == "Barrage" || ErData.Skills[Skill].Name == "Rancor Shot");
+
+        /// <summary>Goes on to an act; false: the host wouldn't have it (out of arrows).</summary>
+        private bool GoOn(ActionId id)
+        {
+            Start(id);
+            return Act.Id == id && Act.F == 0f;
         }
 
         /// <summary>A bow skill's shot again, straight from the last (Barrage), while the skill is held.</summary>
         private ActionId? SkillShotAgain(ActionId from, AttackKind full, AttackKind weak) =>
             IsRangedAct(from) && IsBow(from.A) && from.Skill == Skill && Skill >= 0 && _skillHeld && from.Kind >= AttackKind.SkillLight && from.Kind <= AttackKind.SkillHeavyWeak
                 ? SkillAct(full, weak) : null;
-
-        private void StartReload(ActionId id)
-        {
-            Start(id);
-            if (State == StateKind.Act && Act.Id == id)
-            {
-                Act.F = ReloadSpan(id).From;
-            }
-        }
 
         /// <summary>When a button may cut into a reload: the other hand's, and what moves away, at once; its own once the bolt is in.</summary>
         private float ReloadOpens(ActionId id, Req req, float opens)
@@ -218,24 +207,7 @@ namespace Eldenheim.Sim
                 return opens;
             }
             bool own = IsLeftRanged(id.Kind) ? req == Req.Left : req == Req.Light || req == Req.Heavy;
-            return own ? ReloadSpan(id).Loaded : 0f;
-        }
-
-        /// <summary>Standing idle with an unloaded crossbow in hand: reloads it.</summary>
-        private void AutoReload(bool idle)
-        {
-            _idle = idle && SwapState == null && Buffer == null && !Guarding ? _idle + Consts.DT : 0f;
-            if (_idle < AutoReloadAfter)
-            {
-                return;
-            }
-            bool right = IsCrossbow(Moveset().Weapon) && !Loaded(Grip == Grip.TwoHandLeft);
-            bool left = Grip == Grip.OneHand && IsCrossbow(Left) && !LoadedLeft;
-            if ((right || left) && RangedPick(!right, right ? AttackKind.Reload : AttackKind.ReloadLeft, right ? AttackKind.ReloadLow : AttackKind.ReloadLeftLow) is ActionId id)
-            {
-                _idle = 0f;
-                StartReload(id);
-            }
+            return own ? ReloadedAt : 0f;
         }
     }
 }

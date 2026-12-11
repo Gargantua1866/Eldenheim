@@ -33,7 +33,7 @@ namespace Eldenheim
             // The rains: this much an arrow that falls (RainCount), for this many arrows shot up.
             { "Rain of Arrows", new ShotSkill { Damage = 0.5f, Stagger = 0.5f, Ammo = 5, Style = ArrowRain } },
             { "Radahn's Rain", new ShotSkill { Damage = 0.7f, Stagger = 0.8f, Ammo = 8, Style = ArrowRadahn } },
-            { "Rancor Shot", new ShotSkill { Damage = 0.8f, Stagger = 0.7f, Style = ArrowRancor } },
+            { "Rancor Shot", new ShotSkill { Damage = 0.8f, Stagger = 0.7f, Speed = 0.7f, Gravity = 0.3f, Style = ArrowRancor } },
             { "Igon's Drake Hunt", new ShotSkill { Damage = 1.9f, Stagger = 2.5f, Push = 2.5f, Speed = 1.5f, Gravity = 0.3f, Style = ArrowIgon } },
             // Twelve bolts; the push back of one Valheim shot is shared between them.
             { "Repeating Fire", new ShotSkill { Damage = 0.33f, Stagger = 0.35f, Spread = 1.5f, Recoil = 0.25f, Style = ArrowRepeat } },
@@ -83,18 +83,9 @@ namespace Eldenheim
                     log.Add($"shot: {skill} x{shot.Damage:0.00}");
                     return true;
                 case "Rancor Shot":
-                    Projectile main = Fire(vp, shot, from, dir);
-                    if (target == null && main != null)
-                    {
-                        target = NearestAhead(vp, dir);
-                    }
-                    for (int i = -1; i <= 1; i += 2)
-                    {
-                        // Two spirits with it, curling out and back in to what it was shot at (the nearest enemy that way).
-                        var spirit = new Arrow { Weapon = shot.Weapon, Ammo = shot.Ammo, Damage = shot.Damage * 0.35f, Stagger = 0.3f, Speed = shot.Speed * 0.35f, Gravity = 0f, Style = ArrowSpirit };
-                        Guide(Fire(vp, spirit, from, Quaternion.AngleAxis(i * 50f, Vector3.up) * Quaternion.AngleAxis(-15f, vp.transform.right) * dir), target, 200f, 0.1f);
-                    }
-                    log.Add($"shot: {skill} x{shot.Damage:0.00} + 2 spirits");
+                    // One arrow, turning after what it was shot at (the nearest enemy that way).
+                    Guide(Fire(vp, shot, from, dir), target ?? NearestAhead(vp, dir), 360f, 0.1f);
+                    log.Add($"shot: {skill} x{shot.Damage:0.00}");
                     return true;
                 case "Igon's Drake Hunt":
                     Projectile igon = Fire(vp, shot, from, dir);
@@ -290,7 +281,15 @@ namespace Eldenheim
             GameObject hit = Projectile.FindHitObject(collider);
             if (hit != null && hit.GetComponent<Character>() != null)
             {
-                return pierce.Struck.Add(hit);
+                if (!pierce.Struck.Add(hit))
+                {
+                    return false;
+                }
+                // On level through those behind: shot at a near one's middle, it went on down into the ground at their feet.
+                ref Vector3 v = ref Velocity(arrow);
+                v = new Vector3(v.x, Mathf.Max(v.y, 0f), v.z).normalized * v.magnitude;
+                arrow.m_gravity = 0f;
+                return true;
             }
             arrow.m_onlyStopOnTerrain = false;
             arrow.m_attachToRigidBody = pierce.Attach;
@@ -327,7 +326,7 @@ namespace Eldenheim
         /// <summary>The projectile ZDO's look.</summary>
         public const string ArrowKey = "eldenheim.arrow";
         public const int ArrowLight = 1, ArrowHeavy = 2, ArrowFan = 3, ArrowMighty = 4, ArrowSky = 5, ArrowEnchanted = 6, ArrowThrough = 7, ArrowRain = 8, ArrowRadahn = 9,
-            ArrowRancor = 10, ArrowSpirit = 11, ArrowIgon = 12, ArrowRepeat = 13;
+            ArrowRancor = 10, ArrowIgon = 11, ArrowRepeat = 12;
 
         /// <summary>Each projectile's first frames (Projectile.UpdateVisual): a bow's arrow takes the trail its kind of shot leaves.</summary>
         public static void ShowArrow(Projectile projectile)

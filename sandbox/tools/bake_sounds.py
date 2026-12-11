@@ -178,7 +178,8 @@ def main(write_media=True):
             if letter is None or sound < 0:
                 continue
             if kind == SOUND_CHARACTER:
-                candidates = [sound + offset * 100, sound] if offset else [sound]
+                # (The bows' own draws and shots exist by their surfaces only, from 1 on.)
+                candidates = ([sound + offset * 100, sound] if offset else [sound]) + [sound + 1]
             elif kind == SOUND_FLOOR:
                 base = sound - sound % 100
                 candidates = [base + FLOOR_MATERIAL, sound]

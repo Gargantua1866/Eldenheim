@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Eldenheim.Sim;
 using HarmonyLib;
 using UnityEngine;
@@ -45,16 +46,83 @@ namespace Eldenheim
             if (Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && SimPlayer.IsReload(Sim.Act.Id.Kind))
             {
                 ItemDrop.ItemData item = Sim.LeftShoots(Sim.Act.Id) ? Left : Right;
-                (float from, float loaded) = SimPlayer.ReloadSpan(Sim.Act.Id);
-                if (item != null && Sim.Act.F < loaded)
+                if (item != null && Sim.Act.F < SimPlayer.ReloadedAt)
                 {
                     _vp.UseStamina(item.m_shared.m_attack.m_reloadStaminaDrain * Consts.DT);
                 }
             }
         }
 
+        /// <summary>The crossbow being reloaded and how far (0..1).</summary>
+        public bool Reloading(out string name, out float progress)
+        {
+            float? at = Sim?.Reloading();
+            progress = at ?? 0f;
+            name = at.HasValue ? (Sim.LeftShoots(Sim.Act.Id) ? Left : Right)?.m_shared.m_name : null;
+            return name != null;
+        }
+
         /// <summary>The arrow on the bow.</summary>
-        public ItemDrop.ItemData NockedAmmo() => Combat.AmmoFor(_vp, Left, Sim != null && Sim.AltAmmo);
+        public ItemDrop.ItemData NockedAmmo() => Combat.AmmoFor(_vp, Left, Sim != null && Sim.State == StateKind.Act && Sim.AltAmmo);
+
+        /// <summary>The share of a draw by which its own clip has the hand on the string.</summary>
+        internal const float DrawNocked = 0.35f;
+
+        private float _nocked;
+        private GameObject _strungBow;
+        private Vector3 _string;
+
+        /// <summary>Standing with a bow, and on into its draw: the free hand is on the string with the next arrow.</summary>
+        private void NockIdle(SimPlayer p, Vector3 hips, float dt)
+        {
+            bool idle = p.State == StateKind.Ground && p.Speed < 0.1f && !p.Guarding && !_chooser.Resting && _chooser.PickupAt < 0f
+                || _nocked > 0f && p.State == StateKind.Act && SimPlayer.Drawing(p.Act.Id) && p.Act.F < p.Act.Id.Def().Total * DrawNocked;
+            GameObject bow = LeftInstance(_vis);
+            idle &= BowHeld(p) && !p.SwapState.HasValue && bow != null && (Remote || NockedAmmo() != null);
+            _nocked = Mathf.MoveTowards(_nocked, idle ? 1f : 0f, dt / 0.2f);
+            Fx.Nocked = _nocked;
+            if (_nocked <= 0f || bow == null || !(BowRotation(p) is Quaternion held))
+            {
+                return;
+            }
+            if (_strungBow != bow)
+            {
+                _strungBow = bow;
+                _string = StringOf(bow);
+            }
+            _retarget.HandToString(_local, hips, held, _string, Mathf.SmoothStep(0f, 1f, _nocked));
+        }
+
+        /// <summary>The middle of a held bow's string, from its attach point: the model's furthest back (-X) level with the grip.</summary>
+        private Vector3 StringOf(GameObject bow)
+        {
+            float back = 0f;
+            foreach (MeshFilter mf in bow.GetComponentsInChildren<MeshFilter>())
+            {
+                // (The string has corners only at the limbs' tips, which curl back past it: where its sides cross the middle.)
+                Mesh mesh = mf.sharedMesh != null ? SkillFx.Readable(mf.sharedMesh) : null;
+                if (mesh == null)
+                {
+                    continue;
+                }
+                Vector3[] v = mesh.vertices.Select(x => _retarget.LeftAttach.InverseTransformPoint(mf.transform.TransformPoint(x))).ToArray();
+                int[] t = mesh.triangles;
+                if (mesh != mf.sharedMesh)
+                {
+                    Destroy(mesh);
+                }
+                for (int i = 0; i < t.Length; i++)
+                {
+                    Vector3 a = v[t[i]], b = v[t[i % 3 == 2 ? i - 2 : i + 1]];
+                    if (a.z < 0f != b.z < 0f)
+                    {
+                        back = Mathf.Min(back, Mathf.Lerp(a.x, b.x, a.z / (a.z - b.z)));
+                    }
+                }
+            }
+            Plugin.Trace($"bow string: {back:0.00} m back ({bow.name})");
+            return new Vector3(back, 0f, 0f);
+        }
 
         private static void Store(ItemDrop.ItemData item, bool loaded)
         {
@@ -111,8 +179,7 @@ namespace Eldenheim
                 {
                     SkillFx.Sound(at, 3f, "sfx_reload_start");
                 }
-                float loaded = SimPlayer.ReloadSpan(id).Loaded;
-                if (was < loaded && Sim.Act.F >= loaded && !began)
+                if (was < SimPlayer.ReloadedAt && Sim.Act.F >= SimPlayer.ReloadedAt && !began)
                 {
                     SkillFx.Sound(at, 2f, "sfx_reload_done");
                 }
@@ -155,7 +222,7 @@ namespace Eldenheim
             {
                 return 0f;
             }
-            return SimPlayer.IsDraw(Sim.Act.Id.Kind) || Sim.Act.Id.Kind == AttackKind.SkillStance ? Mathf.InverseLerp(SimPlayer.DrawSpan(Sim.Act.Id).From, SimPlayer.DrawSpan(Sim.Act.Id).Drawn, Sim.Act.F) : 1f;
+            return SimPlayer.IsDraw(Sim.Act.Id.Kind) || Sim.Act.Id.Kind == AttackKind.SkillStance ? Mathf.Clamp01(Sim.Act.F / Sim.Act.Id.Def().Total) : 1f;
         }
 
         /// <summary>The upper body leans up or down to where a bow or crossbow shoots (lock-on or not).</summary>
@@ -235,43 +302,7 @@ namespace Eldenheim
             {
                 return null;
             }
-            // The Hand Ballista in both hands lies along another axis of the bone (its own clips': X ahead, Y up).
-            Quaternion held = _retarget.HeldRotation(_chooser.Shown, leftHand, Vector3.forward, Vector3.up, leftHand ? Vector3.down : Vector3.up, Vector3.right);
-            return leftHand || _ballistaHeld <= 0f ? held
-                : Quaternion.Slerp(held, _retarget.HeldRotation(_chooser.Shown, false, Vector3.forward, Vector3.up, Vector3.left, Vector3.up), _ballistaHeld);
-        }
-
-        private static bool BallistaHeld(SimPlayer p) => p != null && p.Grip != Grip.OneHand && SimPlayer.IsCrossbow(p.Weapon) && ErData.Weapons[p.Weapon].Category == 52;
-
-        /// <summary>How far the ballista is held its own way (0..1), eased: its skill (Repeating Fire) holds it by the trigger, as a crossbow.</summary>
-        private float _ballistaHeld;
-
-        private GameObject _ballista;
-        private Vector3 _ballistaSlid;
-
-        /// <summary>After the pose: a two-handed Hand Ballista goes to the hand that holds it (Retarget.InLeftHand), by its foregrip.</summary>
-        private void PlaceBallista(SimPlayer p)
-        {
-            GameObject held = !BallistaHeld(p) || _vis == null ? null : p.Grip == Grip.TwoHandLeft ? LeftInstance(_vis) : RightInstance(_vis);
-            bool skill = p.State == StateKind.Act && p.Act.Id.IsAttack && p.Act.Id.Skill >= 0;
-            _ballistaHeld = held == null ? 0f : Mathf.MoveTowards(_ballista != held ? 1f : _ballistaHeld, skill ? 0f : 1f, Time.deltaTime / 0.15f);
-            if (_ballista != null && _ballista != held && _poleRest.ContainsKey(_ballista))
-            {
-                _ballista.transform.localPosition = _ballistaSlid;
-            }
-            if (held == null || !_poleRest.TryGetValue(held, out Vector3 rest) || _retarget?.LeftAttach == null)
-            {
-                _ballista = null;
-                return;
-            }
-            if (_ballista != held)
-            {
-                _ballista = held;
-                _ballistaSlid = held.transform.localPosition;
-            }
-            Transform at = held.transform.parent;
-            Vector3 right = at.TransformPoint(rest), left = right + _retarget.LeftAttach.position - at.position;
-            held.transform.position = Vector3.Lerp(at.TransformPoint(_ballistaSlid), Vector3.Lerp(right, left, _retarget.InLeftHand(_chooser.Shown)), _ballistaHeld);
+            return _retarget.HeldRotation(_chooser.Shown, leftHand, Vector3.forward, Vector3.up, leftHand ? Vector3.down : Vector3.up, Vector3.right);
         }
     }
 }

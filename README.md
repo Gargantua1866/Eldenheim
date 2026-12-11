@@ -179,8 +179,8 @@ A roar on the left hand's weapon works together with a buff on the right's.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's.
 - **Light Bow** (the Crude Bow's default) shoots quickly out of a roll, a backstep, a sprint or a jump, with less range. **Bow** is the default for the others. **Greatbow** is slow to draw and can't shoot in the air, but flies furthest and hits hardest.
 - **Locked on**, arrows fly straight at the middle of the target. They still drop, so aim by hand at long range.
-- **Crossbows** are reloaded after every shot, in Valheim's reload time. Hold one in either hand, one in each, or one in both hands. A crossbow stays loaded when it is sheathed or when the other weapon is two-handed, and not when it is unequipped.
-- **Skills:** hold the skill button, then press light attack. Any bow can have any of the ten bow skills. Repeating Fire is for crossbows only. Fan Shot uses 8 arrows, Rain of Arrows 5, Radahn's Rain 8 and Repeating Fire 12 bolts.
+- **Crossbows** shoot once, then need reloading: press that hand's attack button (light attack for the right hand, guard for the left). You can walk while reloading, and a bar shows how far it is. The Crossbows skill makes it faster, as in Valheim. Hold one in either hand, one in each, or one in both hands. A crossbow stays loaded when it is sheathed or when the other weapon is two-handed, and not when it is unequipped.
+- **Skills:** hold the skill button, then press light attack. Hold the attack to keep shooting with Barrage and Rancor Shot. Skill shots earn no adrenaline on a hit, only for staggering. Any bow can have any of the ten bow skills. Repeating Fire is for crossbows only. Fan Shot uses 8 arrows, Rain of Arrows 5, Radahn's Rain 8 and Repeating Fire 12 bolts.
 
 ### Attacks list for players new to Elden Ring
 
@@ -392,7 +392,8 @@ These sounds come from Elden Ring:
 - being parried (`ParrySound`, in place of Valheim's);
 - the Stamp's stomp and the effects of most weapon skills paid in full (the
   storms, Vacuum Slice, Gravitas, Waves of Darkness, Phantom Slash, Palm
-  Blast, Ground Slam, Loretta's Slash, the buffs).
+  Blast, Ground Slam, Loretta's Slash, the buffs);
+- the bow and crossbow skills' shots, from draw to release.
 
 The first three are the recordings that the matching Elden Ring animation plays on its first
 frame (`a000_019500` for the guard break, `a000_005800` for being parried).

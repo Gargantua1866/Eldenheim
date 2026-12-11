@@ -25,7 +25,9 @@ ASSETS = ROOT / "sandbox" / "assets"
 OUT = ROOT / "build" / "sounds"
 FIXED = {599687853, 842851583}  # guard break, parry
 # Clips whose every sound Eldenheim plays (ErSounds.PlayAll): the Stamp's stomp.
-ALL_SOUNDS = {"a607_040000"}
+ALL_SOUNDS = {"a607_040000"} | {
+    # The bow and crossbow skills' shots (SkillFx.RangedLook).
+    f"a{file}_{anim}" for file in (700, 701, 702, 703, 705, 708, 769, 935, 937, 957, 971) for anim in ("040060", "044560")}
 
 
 def read_tree(data, at):

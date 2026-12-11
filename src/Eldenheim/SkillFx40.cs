@@ -91,13 +91,8 @@ namespace Eldenheim
                     Wake(arrow, Gravity, 0.1f, 0.45f, false);
                     Motes(arrow, Gravity, 0.12f, 0.5f, 1.5f);
                     break;
-                case Combat.ArrowRancor: Wake(arrow, PaleGhost, 0.08f, 0.5f, false); break;
-                case Combat.ArrowSpirit:
-                    foreach (MeshRenderer r in arrow.GetComponentsInChildren<MeshRenderer>())
-                    {
-                        // A spirit, not an arrow: only its trail.
-                        r.enabled = false;
-                    }
+                case Combat.ArrowRancor:
+                    // The spirit that steers it.
                     Wake(arrow, PaleGhost, 0.2f, 0.9f, true);
                     Motes(arrow, new Color(0.9f, 1f, 1.1f, 0.6f), 0.22f, 0.7f, 5f);
                     break;
@@ -114,15 +109,17 @@ namespace Eldenheim
         private GameObject _nocked;
         private string _nockedOf;
         private float _nockedLength;
+        /// <summary>How far the hand is on the string of a bow at rest (Controller.NockIdle).</summary>
+        public float Nocked;
 
         /// <summary>After the pose: the arrow from the drawing hand to the bow, till it is shot (others see a wooden one).</summary>
         private void NockArrow(SimPlayer p)
         {
-            bool shown = false;
+            bool shown = Nocked > 0.7f;
             if (p.State == StateKind.Act && SimPlayer.IsBow(p.Act.Id.A) && SimPlayer.IsRangedAct(p.Act.Id) && p.Act.Id.Kind != AttackKind.SkillStanceEnd && !SimPlayer.IsJumpLanding(p.Act.Id.Kind))
             {
                 Hit[] hits = p.Act.Id.Def().Hits;
-                shown = hits.Length > 0 ? p.Act.F < hits[0].From : !(SimPlayer.IsDraw(p.Act.Id.Kind) || p.Act.Id.Kind == AttackKind.SkillStance) || p.Act.F > p.Act.Id.Def().Total * 0.35f;
+                shown |= hits.Length > 0 ? p.Act.F < hits[0].From : !(SimPlayer.IsDraw(p.Act.Id.Kind) || p.Act.Id.Kind == AttackKind.SkillStance) || p.Act.F > p.Act.Id.Def().Total * Controller.DrawNocked;
             }
             else if (p.AirAttackState is AirAttack air && SimPlayer.IsBow(air.Moveset.Weapon))
             {
@@ -212,7 +209,15 @@ namespace Eldenheim
             {
                 EndDraught();
             }
-            if (!full || !shooting)
+            if (!full)
+            {
+                return;
+            }
+            // Elden Ring's own sounds of the shot: the draw, what gathers, the string (loaded while it is still aimed).
+            ActionId shot = p.Act.Id;
+            shot.C = (byte)AttackKind.SkillLight;
+            ErSounds.PlayAll(_body.GetComponent<Character>(), shot.Def()?.Source, shooting ? f : -1f, from);
+            if (!shooting)
             {
                 return;
             }
@@ -293,7 +298,6 @@ namespace Eldenheim
                     Ring(new Color(0.4f, 1.4f, 1.3f, 0.8f), 0.7f, 14);
                     Spray(new Color(0.4f, 1f, 0.95f, 0.8f), 0.08f, 40, 25f, 8f);
                     Flash(go.transform, new Color(0.3f, 1f, 0.95f), 6f, 3f, 0.35f);
-                    Sound(at, 1.5f, "sfx_dragon_coldball_launch");
                     break;
                 case "Mighty Shot":
                     Ring(new Color(1f, 1.1f, 1.3f, 0.6f), 0.6f, 12);
@@ -320,7 +324,6 @@ namespace Eldenheim
                     if (radahn)
                     {
                         Object.Destroy(JaggedBolt.Make(go.transform, 2.5f, Gravity).gameObject, 0.35f);
-                        Sound(at, 2f, "sfx_lightning_hit", "sfx_dragon_coldball_explode");
                     }
                     break;
                 case "Rancor Shot": Spray(new Color(0.85f, 0.95f, 1f, 0.6f), 0.14f, 30, 40f, 6f); break;

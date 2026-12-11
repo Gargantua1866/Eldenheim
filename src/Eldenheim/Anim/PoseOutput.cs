@@ -37,6 +37,8 @@ namespace Eldenheim.Anim
         private readonly int _unanimated;
         private readonly Quaternion[] _rest;
         private bool _atRest = true;
+        private readonly bool[] _leg, _onHips;
+        private readonly int _hipsAt;
 
         public PoseOutput(List<Transform> bones, Transform hips, SkinnedMeshRenderer body, int unanimated)
         {
@@ -46,6 +48,9 @@ namespace Eldenheim.Anim
             _rotations = bones.Select(b => b.localRotation).ToArray();
             _rest = (Quaternion[])_rotations.Clone();
             _bonePositions = bones.Select(b => b.localPosition).ToArray();
+            _hipsAt = bones.IndexOf(hips);
+            _leg = bones.Select(b => b.name.EndsWith("UpLeg") || b.name.EndsWith("Leg") || b.name.EndsWith("Foot") || b.name.Contains("Toe")).ToArray();
+            _onHips = bones.Select((b, i) => b.parent == hips && !_leg[i]).ToArray();
             Transform armature = hips.parent;
             var driven = new HashSet<Transform>(bones);
             // Only the body's own skeleton (its bones and their parents) is held
@@ -66,6 +71,9 @@ namespace Eldenheim.Anim
         }
 
         public float Weight { get; set; }
+
+        /// <summary>How much of Valheim's own hips and legs show under the pose (0..1): the walk with a drawn bow.</summary>
+        public float Legs;
 
         public void Set(int bone, Quaternion localRotation) => _rotations[bone] = localRotation;
 
@@ -108,11 +116,16 @@ namespace Eldenheim.Anim
                 return;
             }
             _atRest = false;
+            // What sits on the hips keeps its own facing whichever way Valheim's turn.
+            Quaternion hips = Legs > 0f ? Quaternion.Slerp(_rotations[_hipsAt], Hips.localRotation, Legs) : _rotations[_hipsAt];
+            Quaternion unturn = Quaternion.Inverse(hips) * _rotations[_hipsAt];
+            Vector3 hipsAt = Vector3.Lerp(_hips, Hips.localPosition, Legs);
             for (int i = 0; i < Bones.Count; i++)
             {
                 if (Bones[i] != null)
                 {
-                    Bones[i].localRotation = Quaternion.Slerp(i >= _unanimated ? _rest[i] : Bones[i].localRotation, _rotations[i], w);
+                    Quaternion to = i == _hipsAt ? hips : _onHips[i] ? unturn * _rotations[i] : _leg[i] ? Quaternion.Slerp(_rotations[i], Bones[i].localRotation, Legs) : _rotations[i];
+                    Bones[i].localRotation = Quaternion.Slerp(i >= _unanimated ? _rest[i] : Bones[i].localRotation, to, w);
                     Bones[i].localPosition = Vector3.Lerp(Bones[i].localPosition, _bonePositions[i], w);
                 }
             }
@@ -124,7 +137,7 @@ namespace Eldenheim.Anim
                     _others[i].localPosition = Vector3.Lerp(_others[i].localPosition, _otherPositions[i], w);
                 }
             }
-            Hips.localPosition = Vector3.Lerp(Hips.localPosition, _hips, w);
+            Hips.localPosition = Vector3.Lerp(Hips.localPosition, hipsAt, w);
         }
 
         private static bool UnderAttach(Transform t, Transform armature)
