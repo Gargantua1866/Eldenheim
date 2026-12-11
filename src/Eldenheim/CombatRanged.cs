@@ -205,9 +205,17 @@ namespace Eldenheim
                 dir = Quaternion.AngleAxis(attack.m_launchAngle, Vector3.Cross(Vector3.up, dir)) * dir;
             }
             Quaternion facing = Quaternion.LookRotation(dir);
-            weapon.m_shared.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
-            attack.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
-            attack.m_burstEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+            if (skill == "Repeating Fire" && index % 4 != 0)
+            {
+                // Twelve bolts' smoke hid the shooter: only every fourth's, the sound for the rest.
+                SkillFx.Fx(from, "sfx_arbalest_fire");
+            }
+            else
+            {
+                weapon.m_shared.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+                attack.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+                attack.m_burstEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+            }
             vp.AddNoise(attack.m_attackStartNoise);
             Game.instance.IncrementPlayerStat(PlayerStatType.ArrowsShot);
             if (weapon.m_shared.m_useDurability && index == 0)
