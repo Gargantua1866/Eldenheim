@@ -732,24 +732,29 @@ namespace Eldenheim
     {
         private System.Func<Vector3> _from;
         private Transform _body;
+        private float _pitch;
         private Transform[] _shafts;
         private Vector3[] _size;
         private float _age;
 
         /// <summary>Goes with that point, the way the body faces (as Combat's beam strikes); the shafts open out.</summary>
-        public void Set(System.Func<Vector3> from, Transform body, params Transform[] shafts)
+        public void Set(System.Func<Vector3> from, Transform body, float pitch, params Transform[] shafts)
         {
             _from = from;
             _body = body;
+            _pitch = pitch;
             _shafts = shafts;
             _size = shafts.Select(s => s.localScale).ToArray();
         }
+
+        /// <summary>The way the body faces, tipped up this much (degrees).</summary>
+        public static Quaternion Way(Transform body, float pitch) => Quaternion.AngleAxis(-pitch, body.right) * Quaternion.LookRotation(body.forward);
 
         private void LateUpdate()
         {
             if (_body != null)
             {
-                transform.SetPositionAndRotation(_from(), Quaternion.LookRotation(_body.forward));
+                transform.SetPositionAndRotation(_from(), Way(_body, _pitch));
             }
             _age += Time.deltaTime;
             float w = Mathf.SmoothStep(0.15f, 1f, _age / 0.12f);

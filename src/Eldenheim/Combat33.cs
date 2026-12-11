@@ -251,10 +251,12 @@ namespace Eldenheim
                     {
                         // The Comet Azur beam: a long line ahead, burning through a few times while it lasts.
                         // (From the weapon, as it is drawn.)
+                        // Up or down as aimed, kept while it lasts (SkillFx draws the same).
+                        float pitch = AimPitch(vp, blade != null && blade.Valid ? blade.B : t.position + Vector3.up * 1.3f);
                         var beam = new ActiveHit { Attack = strike.Attack, Mv = strike.Mv * 0.6f, GuardDamage = strike.GuardDamage, Stop = 0f, Radius = strike.Radius };
                         for (int k = 0; k < BeamPulses; k++)
                         {
-                            _beams.Add((Time.time + k * BeamEvery, blade, beam, item));
+                            _beams.Add((Time.time + k * BeamEvery, blade, pitch, beam, item));
                         }
                         log.Add($"bullet: {skill} beam");
                         return true;
@@ -507,7 +509,14 @@ namespace Eldenheim
         }
 
         // The Comet Azur beam's burns due: (when, off which blade, hit, item).
-        private readonly List<(float At, Blade Off, ActiveHit Hit, ItemDrop.ItemData Item)> _beams = new List<(float, Blade, ActiveHit, ItemDrop.ItemData)>();
+        private readonly List<(float At, Blade Off, float Pitch, ActiveHit Hit, ItemDrop.ItemData Item)> _beams = new List<(float, Blade, float, ActiveHit, ItemDrop.ItemData)>();
+
+        /// <summary>A skill's shot's pitch from here (degrees, up positive): at the locked target, else the way the player looks, within 45°.</summary>
+        private static float AimPitch(VPlayer vp, Vector3 from)
+        {
+            Vector3 way = AimAt.HasValue ? (AimAt.Value - from).normalized : vp.GetLookDir();
+            return AimAt.HasValue ? Mathf.Asin(Mathf.Clamp(way.y, -1f, 1f)) * Mathf.Rad2Deg : Mathf.Clamp(Mathf.Asin(Mathf.Clamp(way.y, -1f, 1f)) * Mathf.Rad2Deg, -45f, 45f);
+        }
 
         private void Beams(VPlayer vp, SimPlayer p, List<string> log)
         {
@@ -521,7 +530,7 @@ namespace Eldenheim
                 _beams.RemoveAt(i);
                 _hitThisWindow.Clear();
                 // Where it is drawn by now: off the weapon's tip, the way the player faces.
-                Vector3 tip = w.Off != null && w.Off.Valid ? w.Off.B : vp.transform.position + Vector3.up * 1.3f, to = tip + vp.transform.forward * BeamLength;
+                Vector3 tip = w.Off != null && w.Off.Valid ? w.Off.B : vp.transform.position + Vector3.up * 1.3f, to = tip + BeamPulse.Way(vp.transform, w.Pitch) * Vector3.forward * BeamLength;
                 int n = Physics.OverlapCapsuleNonAlloc(tip, to, 1f, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
@@ -693,7 +702,8 @@ namespace Eldenheim
                 // (From close in, stopping at the first it meets: one right in front isn't passed over.)
                 // (Locked on, at the target.)
                 Vector3 from = t.position + Vector3.up * 1.1f + t.forward * 0.3f;
-                Shot.Cut(from, AimAt.HasValue ? (AimAt.Value - from).normalized : t.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f),
+                // Up or down as aimed.
+                Shot.Cut(from, BeamPulse.Way(t, AimPitch(vp, from)) * Vector3.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f),
                          26f, 8f, SkillFx.MoonlightCut, false, SkillFx.FrostTrail);
                 SoftFlash.Make(from + t.forward * 0.7f, new Vector2(3f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);
                 ErSounds.PlayEffect(vp, SkillFx.MoonWave, 0f, 2.5f);

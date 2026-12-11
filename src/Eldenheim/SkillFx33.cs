@@ -284,6 +284,10 @@ namespace Eldenheim
                     break;
                 }
                 case "Wolf's Assault" when bullet:
+                    // (With the frost Valheim's own blob and dragon's ice burst in.)
+                    Fx(Combat.GroundAt(tip), "vfx_blob_frost_attack");
+                    Fx(Combat.GroundAt(tip), "vfx_dragon_ice_hit");
+                    RimSphere.Make(tip, 3f, new Color(1.6f, 2.2f, 2.8f, 0.8f));
                     FrostBurst(Combat.GroundAt(tip) + Vector3.up * 0.8f, 3f, 1f);
                     break;
                 case "Storm Kick" when bullet && part != AttackKind.Skill1:
@@ -293,7 +297,8 @@ namespace Eldenheim
                     break;
                 }
                 case "Thunderstorm" when bullet:
-                    // Lightning in the storm's wind.
+                    // Stormcaller's strokes of wind, lightning in them.
+                    StormWind(_body.position, Combat.BulletShape(skill, out float storm, out _) ? storm : 2.5f);
                     for (int k = 0; k < 3; k++)
                     {
                         Vector3 at = Combat.GroundAt(_body.position + Quaternion.AngleAxis(Random.Range(0f, 360f), Vector3.up) * Vector3.forward * Random.Range(1.2f, 2.4f) + Vector3.up);
@@ -334,8 +339,7 @@ namespace Eldenheim
                     }
                     break;
                 case "Onyx Lords' Repulsion" when bullet && first:
-                    GroundRing.Make(tip, 6f, Purple, 0f, 1.2f, false, motes: true);
-                    RimSphere.Make(tip, 3f, new Color(1.3f, 0.45f, 2.1f, 0.8f));
+                    DarkWave(tip, 6f);
                     break;
                 case "I Command Thee, Kneel!" when bullet:
                     Crumble(tip, Combat.CommandRadius, part == AttackKind.Skill2);
@@ -348,8 +352,10 @@ namespace Eldenheim
                         Vector3 blade = _heldB;
                         bool held = _held;
                         System.Func<Vector3> from = () => held && hand != null ? hand.TransformPoint(blade) : body.position + Vector3.up * 1.3f;
-                        Comet(from);
-                        Beam(from, _body, Combat.BeamLength, 1.1f);
+                        // Up or down as aimed (at the locked target, else the way the owner looks), as Combat strikes it.
+                        float pitch = Mathf.Asin(Mathf.Clamp(AimFrom(from(), aim).y, -1f, 1f)) * Mathf.Rad2Deg;
+                        Comet(from, pitch);
+                        Beam(from, _body, pitch, Combat.BeamLength, 1.1f);
                     }
                     else
                     {
@@ -662,11 +668,11 @@ namespace Eldenheim
         }
 
         /// <summary>The Comet Azur beam: a long shaft of blue-white light out of the chest, with a softer glow round it.</summary>
-        private static void Beam(System.Func<Vector3> at, Transform body, float length, float life)
+        private static void Beam(System.Func<Vector3> at, Transform body, float pitch, float length, float life)
         {
             Vector3 from = at();
             var go = new GameObject("EldenheimBeam");
-            go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(body.forward));
+            go.transform.SetPositionAndRotation(from, BeamPulse.Way(body, pitch));
             var shafts = new List<Transform>();
             foreach ((float width, Color c) in new[] { (0.35f, new Color(2.2f, 2.6f, 3.2f, 0.9f)), (0.9f, new Color(0.25f, 0.6f, 1.3f, 0.2f)) })
             {
@@ -695,7 +701,7 @@ namespace Eldenheim
                 br.sharedMaterial = r.sharedMaterial;
                 br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            go.AddComponent<BeamPulse>().Set(at, body, shafts.ToArray());
+            go.AddComponent<BeamPulse>().Set(at, body, pitch, shafts.ToArray());
             ParticleSystem motes = Particles(go.transform, "Motes", new Color(0.35f, 0.65f, 1f, 1f), 0.14f, 0.7f, 2.2f);
             ParticleSystem.MainModule mm = motes.main;
             mm.maxParticles = 1500;

@@ -169,14 +169,14 @@ namespace Eldenheim
         }
 
         /// <summary>The comet loosed: a blinding flash, then a tunnel of light streaming round the beam.</summary>
-        private void Comet(System.Func<Vector3> at)
+        private void Comet(System.Func<Vector3> at, float pitch)
         {
             Vector3 from = at();
             StarBurst(from, 1.6f, CometCyan);
             var go = new GameObject("EldenheimComet");
-            go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(_body.forward));
+            go.transform.SetPositionAndRotation(from, BeamPulse.Way(_body, pitch));
             // (Round the beam, wherever the weapon takes it.)
-            go.AddComponent<BeamPulse>().Set(at, _body);
+            go.AddComponent<BeamPulse>().Set(at, _body, pitch);
             Object.Destroy(go, 2f);
             Flash(go.transform, new Color(0.35f, 0.85f, 1f), 10f, 2.2f, 0.9f);
             for (int k = 0; k < 22; k++)

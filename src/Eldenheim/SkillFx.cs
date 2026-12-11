@@ -825,6 +825,12 @@ namespace Eldenheim
                         && from < hits[i].From - 8f && f >= hits[i].From - 8f)
                     {
                         GroundRing.Make(Tip(right) + Vector3.up * RingLift, 7f, Purple, 0f, 1.75f, true, motes: true);
+                        // Its three rings (Elden Ring's 3.2, 5.2 and 7 m) as Waves of Darkness' waves, one on the other.
+                        Vector3 ground = Tip(right) + Vector3.up * RingLift;
+                        foreach ((float wide, float after) in new[] { (3.2f, 0.13f), (5.2f, 0.26f), (7f, 0.4f) })
+                        {
+                            Repeat.Make(at => DarkWave(at, wide), ground, 1f, 1, after);
+                        }
                         Plugin.Trace($"skill fx: gravitas ring at frame {f:0.0} (bullet {hits[i].From})");
                     }
                 }
@@ -2376,7 +2382,7 @@ namespace Eldenheim
         private Vector3 Tip(Combat.Blade right) => Combat.GroundAt(right != null && right.Valid ? right.B : _body.position + _body.forward * 1.5f, _body);
 
         /// <summary>Gravitas' and Waves of Darkness' glow: violet, over 1 for the bloom.</summary>
-        private static readonly Color Purple = new Color(0.8f, 0.3f, 1.25f, 0.85f);
+        private static readonly Color Purple = new Color(0.62f, 0.36f, 1.3f, 0.85f);
 
         /// <summary>Thrown copies of an axe (one-handed, two-handed or paired) spin end over end, as the Smithscript Axe's throw.</summary>
         private static bool Spins(ItemDrop.ItemData item) => item?.m_shared.m_skillType == Skills.SkillType.Axes;
