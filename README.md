@@ -28,18 +28,14 @@ Showcase video
 
 ## Required mods
 
-- BepInEx, to load the plugin.
-- Jotunn, for multiplayer.
+- BepInEx to load the plugin
+- Jotunn for multiplayer
 
-Optional:
+Optional but Recommended:
 
-- ConfigurationManager by shudnal (and ConditionalConfigSync, which it needs), to
-  change the settings in a menu in game (F1). Without it, use your mod manager's
-  config editor or edit `BepInEx\config\com.gargantua.eldenheim.cfg`: a saved change
-  counts at once, even while playing. The file is made the first time the game runs
-  with Eldenheim. Where this README says F1, the setting has the same section and
-  name there.
-- NoWeaponDust by Azumatt, highly recommended.
+- ConfigurationManager by shudnal to change the config settings in game (F1)
+- Eldenheim Manager by Igao for Server Owners to decide which Movesets and Skills are available
+- NoWeaponDust by Azumatt for cleaner weapon hits (disabled by default, don't forget to enable)
 
 ## Easy install (EldenheimSetup.exe)
 
