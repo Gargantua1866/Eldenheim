@@ -39,12 +39,16 @@ namespace Eldenheim
             { "Repeating Fire", new ShotSkill { Damage = 0.33f, Stagger = 0.35f, Spread = 1.5f, Recoil = 0.25f, Style = ArrowRepeat } },
         };
 
+        /// <summary>Through and Through's and Igon's Drake Hunt's shot without the adrenaline, of a plain one's damage and stagger. ESTIMATED.</summary>
+        private const float UnpaidStance = 0.8f;
+
         private static ShotSkill SkillShot(string skill) => skill != null && ShotSkills.TryGetValue(skill, out ShotSkill s) ? s : Plain;
 
-        /// <summary>Rain of Arrows' and Radahn's Rain's falling arrows, the ground they cover (radius, m) and how long they fall (s).</summary>
-        public static (int Arrows, float Radius, float Seconds) RainOf(string skill) => skill == "Radahn's Rain" ? (24, 4.5f, 1.6f) : (14, 3.5f, 1.4f);
+        /// <summary>Rain of Arrows' and Radahn's Rain's arrows, the ground their cone covers (radius, m) and how long it goes on (s).</summary>
+        public static (int Arrows, float Radius, float Seconds) RainOf(string skill) => skill == "Radahn's Rain" ? (24, 3f, 0.7f) : (14, 2.3f, 0.45f);
 
-        private const float RainHeight = 22f, RainReach = 45f, RainDelay = 0.9f;
+        /// <summary>The one arrow comes down from this high, after this long, this fast, and splits this far over what it comes down on (m, s).</summary>
+        private const float RainHeight = 24f, RainDelay = 0.9f, RainFall = 45f, RainSplit = 5f, RainReach = 45f;
 
         /// <summary>The skills that shoot otherwise than one arrow the way it aims; true if it did.</summary>
         private bool SkillShoots(VPlayer vp, SimPlayer p, string skill, Arrow shot, Vector3 from, Vector3 dir, int arrows, List<string> log)
@@ -105,20 +109,19 @@ namespace Eldenheim
                         onto = vp.transform.position + flat.normalized * RainReach;
                     }
                     (int count, float radius, float seconds) = RainOf(skill);
-                    // The ones shot up: to see, they strike nothing.
-                    Vector3 up = (Vector3.up * 3f + vp.transform.forward).normalized;
-                    for (int i = 0; i < 3; i++)
+                    // The one shot up: to see, it strikes nothing.
+                    Projectile rising = Fire(vp, Shown(shot, shot.Style), from, (Vector3.up * 3f + vp.transform.forward).normalized);
+                    if (rising != null)
                     {
-                        var shown = new Arrow { Weapon = shot.Weapon, Ammo = shot.Ammo, Damage = 0f, Gravity = 0.2f, Style = shot.Style };
-                        Projectile rising = Fire(vp, shown, from, up, 4f);
-                        if (rising != null)
-                        {
-                            rising.m_ttl = 1f;
-                        }
+                        rising.m_ttl = 1f;
                     }
                     shot.Speed = 0.8f;
                     shot.Gravity = 1f;
-                    _rains.Add(new RainUnderWay { Shot = shot, At = GroundAt(onto + Vector3.up * 2f), Left = count, Radius = radius, Every = seconds / count, Next = Time.time + RainDelay });
+                    _rains.Add(new RainUnderWay
+                    {
+                        Shot = shot, At = GroundAt(onto + Vector3.up * 2f), Over = AimAt.HasValue ? target : null, Left = count, Radius = radius, Every = seconds / count,
+                        Next = Time.time + RainDelay,
+                    });
                     log.Add($"shot: {skill}, {count} x{shot.Damage:0.00} onto {Vector3.Distance(onto, from):0} m");
                     return true;
                 default:
@@ -130,19 +133,46 @@ namespace Eldenheim
         {
             public Arrow Shot;
             public Vector3 At;
+            /// <summary>The locked-on enemy it was shot at, if any: it comes down over where that is by then.</summary>
+            public Character Over;
+            public bool Falling;
+            public float Split;
             public int Left;
             public float Radius, Every, Next;
         }
 
         private readonly List<RainUnderWay> _rains = new List<RainUnderWay>();
 
-        /// <summary>The arrows of the rains under way that are due.</summary>
+        /// <summary>A rain's one arrow, up and down again.</summary>
+        private static Arrow Shown(Arrow shot, int style) => new Arrow { Weapon = shot.Weapon, Ammo = shot.Ammo, Damage = 0f, Gravity = 0.2f, Style = style, Skill = true };
+
+        /// <summary>The arrows of the rains under way that are due: the one that comes down, then the cone it splits into.</summary>
         private void Rains(VPlayer vp)
         {
             for (int r = _rains.Count - 1; r >= 0; r--)
             {
                 RainUnderWay rain = _rains[r];
-                while (rain.Left > 0 && Time.time >= rain.Next)
+                if (!rain.Falling && Time.time >= rain.Next)
+                {
+                    rain.Falling = true;
+                    rain.Split = RainSplit;
+                    if (rain.Over != null && !rain.Over.IsDead() && Utils.DistanceXZ(rain.Over.transform.position, vp.transform.position) < RainReach)
+                    {
+                        rain.At = GroundAt(rain.Over.transform.position + Vector3.up);
+                        rain.Split += Mathf.Max(rain.Over.GetTopPoint().y - rain.At.y - 2f, 0f);
+                    }
+                    float falls = (RainHeight - RainSplit) / RainFall;
+                    Projectile one = Fire(vp, Shown(rain.Shot, rain.Shot.Style == ArrowRadahn ? ArrowRadahnSplits : ArrowRainSplits), rain.At + Vector3.up * (rain.Split + falls * RainFall), Vector3.down);
+                    if (one != null)
+                    {
+                        Velocity(one) = Vector3.down * RainFall;
+                        one.m_gravity = 0f;
+                        one.m_drag = 0f;
+                        one.m_ttl = falls;
+                    }
+                    rain.Next = Time.time + falls;
+                }
+                while (rain.Left > 0 && rain.Falling && Time.time >= rain.Next)
                 {
                     rain.Left--;
                     rain.Next += rain.Every;
@@ -155,8 +185,8 @@ namespace Eldenheim
                             && Utils.DistanceXZ(c.transform.position, rain.At) < rain.Radius).ToList();
                         to = under.Count > 0 ? under[Random.Range(0, under.Count)].transform.position : to;
                     }
-                    Vector3 lean = new Vector3(Random.Range(-0.08f, 0.08f), -1f, Random.Range(-0.08f, 0.08f)).normalized;
-                    Fire(vp, rain.Shot, to - lean * RainHeight, lean);
+                    Vector3 from = rain.At + Vector3.up * rain.Split;
+                    Fire(vp, rain.Shot, from, (to - from).normalized);
                 }
                 if (rain.Left <= 0)
                 {
@@ -336,7 +366,7 @@ namespace Eldenheim
         /// <summary>The projectile ZDO's look.</summary>
         public const string ArrowKey = "eldenheim.arrow";
         public const int ArrowLight = 1, ArrowHeavy = 2, ArrowFan = 3, ArrowMighty = 4, ArrowSky = 5, ArrowEnchanted = 6, ArrowThrough = 7, ArrowRain = 8, ArrowRadahn = 9,
-            ArrowRancor = 10, ArrowIgon = 11, ArrowRepeat = 12;
+            ArrowRancor = 10, ArrowIgon = 11, ArrowRepeat = 12, ArrowRainSplits = 13, ArrowRadahnSplits = 14;
 
         /// <summary>Each projectile's first frames (Projectile.UpdateVisual): a bow's arrow takes the trail its kind of shot leaves.</summary>
         public static void ShowArrow(Projectile projectile)

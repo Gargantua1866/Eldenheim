@@ -33,8 +33,9 @@ namespace Eldenheim
         private void LoadsIn()
         {
             LoadedItems.RemoveWhere(i => i != Right && i != Left && !Hands.Sheathed(_vp, i));
-            Sim.LoadedRight = Right != null && LoadedItems.Contains(Right);
-            Sim.LoadedLeft = Left != null && LoadedItems.Contains(Left);
+            // (Sheathed too: its bolt is seen on the back, by others as well.)
+            Sim.LoadedRight = (Right ?? Hands.Sheathed(_vp, false)) is ItemDrop.ItemData right && LoadedItems.Contains(right);
+            Sim.LoadedLeft = (Left ?? Hands.Sheathed(_vp, true)) is ItemDrop.ItemData left && LoadedItems.Contains(left);
             Sim.ReloadRight = IsCrossbow(Right) ? Right.GetWeaponLoadingTime() : 1f;
             Sim.ReloadLeft = IsCrossbow(Left) ? Left.GetWeaponLoadingTime() : 1f;
         }
@@ -63,16 +64,19 @@ namespace Eldenheim
         }
 
         /// <summary>The arrow on the bow.</summary>
-        public ItemDrop.ItemData NockedAmmo() => Combat.AmmoFor(_vp, Left, Sim != null && Sim.State == StateKind.Act && Sim.AltAmmo);
+        public ItemDrop.ItemData NockedAmmo() => AmmoOn(Left);
+
+        private ItemDrop.ItemData AmmoOn(ItemDrop.ItemData weapon) =>
+            Combat.AmmoFor(_vp, weapon, Sim != null && Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && Sim.AltAmmo);
 
         /// <summary>The share of a draw by which its own clip has the hand on the string.</summary>
         internal const float DrawNocked = 0.35f;
 
         private float _nocked;
         private GameObject _strungBow;
-        private Vector3 _nock;
+        private Vector3 _onString;
 
-        /// <summary>A bow at rest, standing or on the move, and on into its draw: the free hand is on the string with the next arrow.</summary>
+        /// <summary>A bow at rest, standing or on the move, and on into its draw: the free hand is on the string and holds the next arrow along it.</summary>
         private void NockIdle(SimPlayer p, Vector3 hips, float dt)
         {
             bool idle = (p.State == StateKind.Ground || p.State == StateKind.Air && !p.AirAttackState.HasValue
@@ -90,19 +94,19 @@ namespace Eldenheim
             if (_strungBow != bow)
             {
                 _strungBow = bow;
-                _nock = NockOf(bow);
+                _onString = OnString(bow, out Fx.AlongString);
             }
-            _retarget.HandToString(_local, hips, held, _nock, ArrowRest, Mathf.SmoothStep(0f, 1f, _nocked));
+            _retarget.HandToString(_local, hips, held, _onString, Mathf.SmoothStep(0f, 1f, _nocked));
         }
 
-        /// <summary>Where the arrow lies over the bow at rest: on top of the fist (a bow's top is its attach point's -Z).</summary>
-        internal static readonly Vector3 ArrowRest = new Vector3(0f, 0f, -0.035f);
+        /// <summary>How far over the grip Elden Ring's idle (a014_000000) has the hand on the string (a bow's top is its attach point's -Z).</summary>
+        private static readonly Vector3 HandOver = new Vector3(0f, 0f, -0.15f);
 
         /// <summary>
-        /// Where the arrow is nocked on a held bow's string, in its attach point's space: level with the rest, square to the string.
+        /// Where the hand at rest is on a held bow's string, in its attach point's space, and the way down the string.
         /// (Valheim's bows lean in the hand, by up to 13 degrees: the string is found on the model.)
         /// </summary>
-        private Vector3 NockOf(GameObject bow)
+        private Vector3 OnString(GameObject bow, out Vector3 down)
         {
             const float apart = 0.2f;
             Vector3 top = Vector3.back * apart, bottom = Vector3.forward * apart;
@@ -135,9 +139,10 @@ namespace Eldenheim
                 Back(ref top);
                 Back(ref bottom);
             }
-            Vector3 nock = top + Vector3.Project(ArrowRest - top, bottom - top);
-            Plugin.Trace($"bow string: from {top:F2} to {bottom:F2}, nocked at {nock:F2}");
-            return nock;
+            down = (bottom - top).normalized;
+            Vector3 at = top + Vector3.Project(HandOver - top, down);
+            Plugin.Trace($"bow string: from {top:F2} to {bottom:F2}, held at {at:F2}");
+            return at;
         }
 
         private static void Store(ItemDrop.ItemData item, bool loaded)
@@ -155,7 +160,7 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Whether a held crossbow's model shows its bolt (WeaponLoadState): null where Eldenheim doesn't play it.</summary>
+        /// <summary>Whether a crossbow's model, in the hand or on the back, shows its bolt (WeaponLoadState): null where Eldenheim doesn't play it.</summary>
         public static bool? ShowsLoaded(WeaponLoadState state)
         {
             Controller c = state.GetComponentInParent<Controller>();
@@ -163,8 +168,54 @@ namespace Eldenheim
             {
                 return null;
             }
-            GameObject left = LeftInstance(c._vis);
-            return left != null && state.transform.IsChildOf(left.transform) ? c.Sim.LoadedLeft : c.Sim.LoadedRight;
+            bool In(GameObject model) => model != null && state.transform.IsChildOf(model.transform);
+            bool left = In(LeftInstance(c._vis)) || In(LeftBack(c._vis));
+            bool loaded = left ? c.Sim.LoadedLeft : c.Sim.LoadedRight;
+            if (loaded)
+            {
+                ItemDrop.ItemData weapon = c.Remote ? null : left ? c.Left ?? Hands.Sheathed(c._vp, true) : c.Right ?? Hands.Sheathed(c._vp, false);
+                GameObject bolt = weapon != null ? c.AmmoOn(weapon)?.m_shared.m_attack.m_attackProjectile : null;
+                (state.GetComponent<LoadedBolt>() ?? state.gameObject.AddComponent<LoadedBolt>()).Show(state.m_loaded.transform, bolt != null ? bolt.name : "arbalest_projectile_bone");
+            }
+            return loaded;
+        }
+
+        /// <summary>The bolt on a crossbow's model: the kind it shoots (others, who can't tell, see a bone one).</summary>
+        private class LoadedBolt : MonoBehaviour
+        {
+            /// <summary>The middle of the drawn string in the attach point's space: the same on each of Valheim's crossbows, which point along its Z.</summary>
+            private static readonly Vector3 OnString = new Vector3(0f, 0.065f, -0.27f);
+
+            private string _of;
+            private GameObject _bolt;
+
+            public void Show(Transform loaded, string projectile)
+            {
+                if (projectile == _of)
+                {
+                    return;
+                }
+                _of = projectile;
+                Destroy(_bolt);
+                _bolt = SkillFx.Kept(projectile);
+                if (_bolt == null)
+                {
+                    return;
+                }
+                foreach (ParticleSystem ps in _bolt.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    ps.gameObject.SetActive(false);
+                }
+                // By its tail. (Its model's own place in the projectile is off to a side.)
+                _bolt.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                Vector3 tail = Vector3.zero;
+                foreach (Renderer r in _bolt.GetComponentsInChildren<MeshRenderer>())
+                {
+                    tail = new Vector3(r.bounds.center.x, r.bounds.center.y, r.bounds.min.z);
+                }
+                _bolt.transform.SetParent(loaded, false);
+                _bolt.transform.SetPositionAndRotation(transform.TransformPoint(OnString - tail), transform.rotation);
+            }
         }
 
         // --- The sounds of the draw and the reload (every client its own) ------------------

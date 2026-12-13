@@ -741,8 +741,6 @@ namespace Eldenheim.Sim
             _stepWish = inp.Wish(out Vec3 stick) ? stick : (Vec3?)null;
             _stepLocked = target.HasValue;
             _skillHeld = inp.Skill.Held;
-            _lightHeld = inp.Light.Held;
-            _heavyHeld = inp.Heavy.Held;
             _sinceDodge = F.Min(_sinceDodge + Consts.DT, 1000f);
             if (State == StateKind.Dead)
             {
@@ -1133,7 +1131,7 @@ namespace Eldenheim.Sim
 
         /// <summary>The skills walked through as a held stance is (Spinning Weapon: from its spin to its end).</summary>
         public static bool Walks(ActionId id) =>
-            InStance(id) || WalksAiming(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Spinning Weapon";
+            InStance(id) && !StanceDraws(id.Skill) || WalksAiming(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Spinning Weapon";
 
         private bool DoAct(Act a, Input inp, ILevel level, Vec3? target)
         {
@@ -1835,6 +1833,8 @@ namespace Eldenheim.Sim
                 _aimYaw = _camYaw;
             }
             Spend(id.StartCost());
+            // (The heavy's kind of arrow is for its own shot: a dodge after one showed it on the bow again.)
+            AltAmmo &= id.IsAttack && (id.Skill < 0 || id.Kind >= AttackKind.SkillLight && id.Kind <= AttackKind.SkillHeavyWeak);
             ActFalling = false;
             State = StateKind.Act;
             Act = new Act { Id = id, F = 0f, Landed = 0, Paid = 0 };

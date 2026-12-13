@@ -119,6 +119,16 @@ namespace Eldenheim.Sim
                 {
                     Skills[i] = new SkillInfo { Name = Str(r), Stance = r.ReadByte() != 0, Fp = new[] { r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle() } };
                 }
+                for (int skill = 0; skill < Skills.Length; skill++)
+                {
+                    for (int weapon = 0; weapon < Weapons.Length && Player.StanceDraws(skill); weapon++)
+                    {
+                        if (Action(ActionId.SkillAction(weapon, skill, AttackKind.SkillLight)) is ActionDef shot)
+                        {
+                            Actions[ActionId.SkillAction(weapon, skill, AttackKind.SkillLoop).Key] = shot.AsStance();
+                        }
+                    }
+                }
                 DefaultSkills = new int[r.ReadUInt32()];
                 for (int i = 0; i < DefaultSkills.Length; i++)
                 {

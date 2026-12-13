@@ -194,7 +194,13 @@ namespace Eldenheim
             BowKind kind = crossbow ? new BowKind { Speed = 1f, Gravity = 1f, Stamina = 1f, Style = 0 } : KindOf(weaponClass);
             float damage = (crossbow ? 1f : ShotShare(weapon, weaponClass, skillFactor)) * s.Damage;
             float stagger = s.Stagger;
-            if (skill == null && (SkillName(p) == "Barrage" || SkillName(p) == "Rancor Shot"))
+            if (skill == null && SimPlayer.StanceDraws(p.State == StateKind.Act ? p.Act.Id.Skill : -1))
+            {
+                // Not paid for: less than a plain shot, and through nothing.
+                damage *= UnpaidStance;
+                stagger = UnpaidStance;
+            }
+            else if (skill == null && (SkillName(p) == "Barrage" || SkillName(p) == "Rancor Shot"))
             {
                 // Not paid for, it still shoots as quickly: for no more than it would have done.
                 damage *= SkillShot(SkillName(p)).Damage;

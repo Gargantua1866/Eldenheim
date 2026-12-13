@@ -13,7 +13,7 @@ namespace Eldenheim.Sim
         public float ReloadRight = 3.5f, ReloadLeft = 3.5f;
         /// <summary>The shot under way was asked for with the heavy button: the next kind of arrow.</summary>
         public bool AltAmmo;
-        private bool _skillHeld, _lightHeld, _heavyHeld;
+        private bool _skillHeld;
 
         private static int CategoryOf(int weapon) => weapon >= 0 && weapon < ErData.Weapons.Length ? ErData.Weapons[weapon].Category : 0;
 
@@ -56,18 +56,20 @@ namespace Eldenheim.Sim
         public float? Reloading() =>
             State == StateKind.Act && IsRangedAct(Act.Id) && IsReload(Act.Id.Kind) && Act.F < ReloadedAt ? Act.F / ReloadedAt : (float?)null;
 
-        /// <summary>The frame Through and Through is fully drawn at, and waits at while its button is held.</summary>
-        public const float ThroughDrawn = 50f;
+        /// <summary>The frame Through and Through's and Igon's Drake Hunt's shot is fully drawn at, where their stance holds it.</summary>
+        public const float FullyDrawn = 50f;
 
-        private bool HoldsDrawn(Act a) =>
-            a.Id.Skill >= 0 && ErData.Skills[a.Id.Skill].Name == "Through and Through" && a.F >= ThroughDrawn && a.F < ThroughDrawn + 2f
-            && ((a.Id.Kind == AttackKind.SkillLight || a.Id.Kind == AttackKind.SkillLightWeak) && _lightHeld
-                || (a.Id.Kind == AttackKind.SkillHeavy || a.Id.Kind == AttackKind.SkillHeavyWeak) && _heavyHeld);
+        /// <summary>The skills whose stance, standing still, is the whole draw (ErData gives its loop the shot's clip): light or heavy looses it.</summary>
+        public static bool StanceDraws(int skill) =>
+            skill >= 0 && skill < ErData.Skills.Length && (ErData.Skills[skill].Name == "Through and Through" || ErData.Skills[skill].Name == "Igon's Drake Hunt");
+
+        /// <summary>The act is such a stance's draw.</summary>
+        public static bool StanceDraw(ActionId id) => id.Kind == AttackKind.SkillLoop && StanceDraws(id.Skill);
 
         /// <summary>Frames an act's clip runs per frame of time: a reload's, for it to take its seconds; none while a drawn skill is held.</summary>
         public static float RangedRate(Player p, Act a)
         {
-            if (p.HoldsDrawn(a))
+            if (StanceDraw(a.Id) && a.F >= FullyDrawn)
             {
                 return 0f;
             }
@@ -176,6 +178,27 @@ namespace Eldenheim.Sim
                 }
                 return false;
             }
+            bool shoots = Buffer == Req.Light || Buffer == Req.Heavy;
+            if (StanceDraws(a.Id.Skill) && InStance(a.Id))
+            {
+                // A press before it is drawn waits for it; the shot (and its cost) starts there.
+                // (On its last tick: past it, the act is over and the press a plain shot's.)
+                if (shoots && k == AttackKind.SkillStance && a.F >= def.Total - Consts.DF)
+                {
+                    return GoOn(SkillId(AttackKind.SkillLoop));
+                }
+                if (shoots && k == AttackKind.SkillLoop && a.F >= FullyDrawn)
+                {
+                    AltAmmo = Buffer == Req.Heavy;
+                    Buffer = null;
+                    if (SkillAct(AttackKind.SkillLight, AttackKind.SkillLightWeak) is ActionId loose && GoOn(loose))
+                    {
+                        Act.F = a.F;
+                        return true;
+                    }
+                }
+                return false;
+            }
             bool light = k == AttackKind.SkillLight, heavy = k == AttackKind.SkillHeavy;
             // Barrage and Rancor Shot shoot on while the button is held (paid for: not their plain shots without the adrenaline).
             if ((light && inp.Light.Held || heavy && inp.Heavy.Held) && Buffer == null && a.F >= def.CancelLight && a.Id.Skill == Skill && ShootsOn()
@@ -184,7 +207,7 @@ namespace Eldenheim.Sim
                 return true;
             }
             // A skill's shot with the skill still held goes back to its stance.
-            if (a.Id.Skill == Skill && Skill >= 0 && _skillHeld && Buffer == null && a.F >= def.CancelLight && HasSkill(AttackKind.SkillLoop)
+            if (a.Id.Skill == Skill && Skill >= 0 && _skillHeld && (Buffer == null || shoots && StanceDraws(Skill)) && a.F >= def.CancelLight && HasSkill(AttackKind.SkillLoop)
                 && (light || heavy || k == AttackKind.SkillLightWeak || k == AttackKind.SkillHeavyWeak)
                 && !IsCrossbow(a.Id.A))
             {
@@ -207,13 +230,13 @@ namespace Eldenheim.Sim
             IsRangedAct(from) && IsBow(from.A) && from.Skill == Skill && Skill >= 0 && _skillHeld && from.Kind >= AttackKind.SkillLight && from.Kind <= AttackKind.SkillHeavyWeak
                 ? SkillAct(full, weak) : null;
 
-        /// <summary>When a button may cut into a held skill (a dodge or a jump) or a reload: the other hand's, and what moves away, at once; its own once the bolt is in.</summary>
+        /// <summary>When a button may cut into a stance that draws (its shots: RangedAct) or a reload: the other hand's, and what moves away, at once; its own once the bolt is in.</summary>
         private float RangedOpens(Act a, Req req, float opens)
         {
             ActionId id = a.Id;
-            if (HoldsDrawn(a) && (req == Req.Dodge || req == Req.Jump))
+            if (StanceDraws(id.Skill) && InStance(id) && (req == Req.Light || req == Req.Heavy))
             {
-                return 0f;
+                return float.MaxValue;
             }
             if (!IsRangedAct(id) || !IsReload(id.Kind))
             {

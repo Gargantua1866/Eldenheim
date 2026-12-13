@@ -1,6 +1,7 @@
 using Eldenheim.Sim;
 using UnityEngine;
 using SimPlayer = Eldenheim.Sim.Player;
+using VPlayer = Player;
 
 namespace Eldenheim
 {
@@ -87,6 +88,13 @@ namespace Eldenheim
                     Wake(arrow, PaleArrow, 0.08f, 0.35f, false);
                     break;
                 case Combat.ArrowRain: Wake(arrow, new Color(1.1f, 1.4f, 1.9f, 0.9f), 0.06f, 0.35f, false); break;
+                case Combat.ArrowRainSplits:
+                case Combat.ArrowRadahnSplits:
+                    bool radahn = style == Combat.ArrowRadahnSplits;
+                    Wake(arrow, radahn ? Gravity : new Color(1.1f, 1.4f, 1.9f, 0.9f), radahn ? 0.22f : 0.14f, 0.45f, false);
+                    Glimmer(arrow, radahn ? new Color(0.7f, 0.3f, 1f) : new Color(0.7f, 0.85f, 1f), 6f, 2f);
+                    arrow.gameObject.AddComponent<SplitBurst>().Radahn = radahn;
+                    break;
                 case Combat.ArrowRadahn:
                     Wake(arrow, Gravity, 0.1f, 0.45f, false);
                     Motes(arrow, Gravity, 0.12f, 0.5f, 1.5f);
@@ -105,6 +113,22 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>The burst in which a rain's one arrow becomes many.</summary>
+        internal static void Split(Vector3 at, bool radahn)
+        {
+            Color c = radahn ? new Color(0.75f, 0.35f, 1f, 0.8f) : new Color(0.75f, 0.88f, 1f, 0.7f);
+            var go = new GameObject("EldenheimSplit");
+            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.down));
+            Object.Destroy(go, 2f);
+            SoftFlash.Make(at, Vector2.one * (radahn ? 1.8f : 1.2f), radahn ? Gravity : PaleArrow, 0.2f);
+            WindShell.Ring(go.transform, Vector3.zero, radahn ? 1f : 0.7f, c, 14, 0.4f, 380f);
+            ParticleSystem ps = Puff(go.transform, "Spray", c, 0.1f, 0.4f, 5f, 16f, 50, 26f, 0.05f);
+            ps.transform.localRotation = Quaternion.identity;
+            Streaks(ps, 2.5f, 0.1f);
+            ps.Emit(50);
+            Flash(go.transform, c, 8f, 3f, 0.35f);
+        }
+
         private SimPlayer _sim;
         private GameObject _nocked;
         private string _nockedOf;
@@ -119,7 +143,9 @@ namespace Eldenheim
             if (p.State == StateKind.Act && SimPlayer.IsBow(p.Act.Id.A) && SimPlayer.IsRangedAct(p.Act.Id) && p.Act.Id.Kind != AttackKind.SkillStanceEnd && !SimPlayer.IsJumpLanding(p.Act.Id.Kind))
             {
                 Hit[] hits = p.Act.Id.Def().Hits;
-                shown |= hits.Length > 0 ? p.Act.F < hits[0].From : !(SimPlayer.IsDraw(p.Act.Id.Kind) || p.Act.Id.Kind == AttackKind.SkillStance) || p.Act.F > p.Act.Id.Def().Total * Controller.DrawNocked;
+                // (Barrage and Rancor Shot: one after another, each arrow only as it is shot.)
+                shown = ShotsInARow(p.Act.Id.Skill) ? hits.Length > 0 && p.Act.F < hits[0].From && p.Act.F >= hits[0].From - 4f
+                    : shown || (hits.Length > 0 ? p.Act.F < hits[0].From : !(SimPlayer.IsDraw(p.Act.Id.Kind) || p.Act.Id.Kind == AttackKind.SkillStance) || p.Act.F > p.Act.Id.Def().Total * Controller.DrawNocked);
             }
             else if (p.AirAttackState is AirAttack air && SimPlayer.IsBow(air.Moveset.Weapon))
             {
@@ -159,9 +185,18 @@ namespace Eldenheim
                     _nockedLength = Mathf.Max(_nockedLength, -r.bounds.min.z);
                 }
             }
-            Vector3 nock = _rightAttach.position, along = (_leftAttach.TransformPoint(Controller.ArrowRest * Nocked) - nock).normalized;
-            _nocked.transform.SetPositionAndRotation(nock + along * _nockedLength, Quaternion.LookRotation(along));
+            // At rest it is held along the string, its head to the bow's foot; drawn, it lies from the hand to the bow.
+            Vector3 nock = _rightAttach.position, along = Vector3.Slerp((_leftAttach.position - nock).normalized, _leftAttach.TransformDirection(AlongString), Nocked);
+            _nocked.transform.SetPositionAndRotation(nock + along * (_nockedLength - HeldBelowNock * Nocked), Quaternion.LookRotation(along));
         }
+
+        /// <summary>Down the string of the bow in hand, in its attach point's space.</summary>
+        public Vector3 AlongString = Vector3.forward;
+
+        /// <summary>How far under its nock an arrow at rest is held (m).</summary>
+        private const float HeldBelowNock = 0.12f;
+
+        private static bool ShotsInARow(int skill) => skill >= 0 && (ErData.Skills[skill].Name == "Barrage" || ErData.Skills[skill].Name == "Rancor Shot");
 
         private ParticleSystem _draught;
         private Light _draughtLight;
@@ -188,6 +223,7 @@ namespace Eldenheim
         {
             bool shooting = p.Act.Id.Kind == AttackKind.SkillLight || p.Act.Id.Kind == AttackKind.SkillHeavy;
             Hit[] hits = p.Act.Id.Def().Hits;
+            bool draws = SimPlayer.StanceDraw(p.Act.Id);
             bool before = hits.Length == 0 || f < hits[0].From;
             Color? glow = full && p.Act.Id.Kind != AttackKind.SkillStanceEnd && before ? DraughtOf(skill) : null;
             if (glow.HasValue && _rightAttach != null)
@@ -203,7 +239,7 @@ namespace Eldenheim
                     _draughtLight = Glimmer(_rightAttach, glow.Value, 3f, 0f);
                 }
                 // Brighter as the shot nears.
-                _draughtLight.intensity = shooting ? Mathf.Lerp(0.5f, 2.2f, f / Mathf.Max(hits[0].From, 1f)) : 0.5f;
+                _draughtLight.intensity = shooting || draws ? Mathf.Lerp(0.5f, 2.2f, f / Mathf.Max(draws ? SimPlayer.FullyDrawn : hits[0].From, 1f)) : 0.5f;
             }
             else
             {
@@ -216,10 +252,11 @@ namespace Eldenheim
             // Elden Ring's own sounds of the shot: the draw, what gathers, the string (loaded while it is still aimed).
             ActionId shot = p.Act.Id;
             shot.C = (byte)AttackKind.SkillLight;
-            // (Through and Through's clip, Igon's too, draws the string at frame 2, where the arrow is only nocked, and again where it is drawn.)
-            bool drawsTwice = skill == "Through and Through" || skill == "Igon's Drake Hunt";
-            ErSounds.PlayAll(_body.GetComponent<Character>(), shot.Def()?.Source, shooting ? f : -1f, drawsTwice ? Mathf.Max(from, 3f) : from);
-            if (!shooting)
+            // (A stance that draws has the clip's sounds till it is drawn, its shot the rest. The clip draws the string at frame 2 too, where the
+            // arrow is only nocked.)
+            from = draws ? Mathf.Max(from, 3f) : SimPlayer.StanceDraws(p.Act.Id.Skill) ? Mathf.Max(from, SimPlayer.FullyDrawn) : from;
+            ErSounds.PlayAll(_body.GetComponent<Character>(), shot.Def()?.Source, shooting || draws ? f : -1f, from);
+            if (!shooting && !draws)
             {
                 return;
             }
@@ -335,6 +372,21 @@ namespace Eldenheim
                     SoftFlash.Make(at, Vector2.one * 1.6f, new Color(1.5f, 1.2f, 2f, 1f), 0.22f);
                     Flash(go.transform, new Color(0.7f, 0.5f, 1f), 9f, 4f, 0.4f);
                     break;
+            }
+        }
+    }
+
+    /// <summary>On a rain's one arrow, on every client: it bursts where it ends.</summary>
+    public class SplitBurst : MonoBehaviour
+    {
+        public bool Radahn;
+
+        private void OnDestroy()
+        {
+            // (Not as the world is left.)
+            if (gameObject.scene.isLoaded && VPlayer.m_localPlayer != null)
+            {
+                SkillFx.Split(transform.position, Radahn);
             }
         }
     }

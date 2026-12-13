@@ -164,6 +164,16 @@ namespace Eldenheim.Sim
 
         public float SpeedAt(float frame) => SpeedAt(Speed, frame);
 
+        /// <summary>This shot's draw as a stance: it looses nothing, and a dodge or a jump leaves it at any time.</summary>
+        public ActionDef AsStance()
+        {
+            var d = (ActionDef)MemberwiseClone();
+            d.Hits = new Hit[0];
+            d.InputFrom = d.InputDodgeFrom = d.CancelDodge = d.CancelJump = 0f;
+            d.CancelMove = d.CancelGuard = d.CancelLeft = d.CancelSkill = Consts.NEVER;
+            return d;
+        }
+
         /// <summary>sim/data.rs speed_at(): the speed at a frame; 1 outside every window.</summary>
         public static float SpeedAt(float[][] windows, float frame)
         {

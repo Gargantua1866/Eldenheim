@@ -4845,7 +4845,10 @@ namespace Eldenheim
             _retarget.Solve(_chooser.Shown, _local, out Vector3 hips);
             int pelvis = Clips.Bone("Pelvis");
             Vector3 hipLine = _chooser.Shown.Rot[pelvis] * Quaternion.Inverse(Clips.Rest.Rot[pelvis]) * Vector3.right;
-            _pose.LegsTurn = Mathf.Atan2(-hipLine.z, hipLine.x) * Mathf.Rad2Deg;
+            // (Reloading isn't aiming: the body goes the way it faces, and the clip's hips, which turn as it reloads, skewed the walk.)
+            bool reloading = p.State == StateKind.Act && SimPlayer.IsRangedAct(p.Act.Id) && SimPlayer.IsReload(p.Act.Id.Kind);
+            float legsTurn = reloading ? 0f : Mathf.Atan2(-hipLine.z, hipLine.x) * Mathf.Rad2Deg;
+            _pose.LegsTurn = _pose.Legs <= 0f ? legsTurn : Mathf.MoveTowardsAngle(_pose.LegsTurn, legsTurn, 400f * dt);
 
             // The sim snaps the body up and down whole steps; the body eases
             // onto the new height instead, and each foot finds its own ground.

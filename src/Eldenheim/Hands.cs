@@ -28,6 +28,9 @@ namespace Eldenheim
 
         /// <summary>Put away with the sheathe key (it comes back out to the same hand).</summary>
         public static bool Sheathed(Humanoid h, ItemDrop.ItemData item) => item != null && (HiddenRight(h) == item || HiddenLeft(h) == item);
+
+        /// <summary>The weapon put away from that hand, or null.</summary>
+        public static ItemDrop.ItemData Sheathed(Humanoid h, bool left) => left ? HiddenLeft(h) : HiddenRight(h);
         private static readonly System.Reflection.MethodInfo ShowHandItems = AccessTools.Method(typeof(Humanoid), "ShowHandItems");
         private static readonly System.Reflection.MethodInfo SetupEquipment = AccessTools.Method(typeof(Humanoid), "SetupEquipment");
         private static readonly System.Reflection.MethodInfo TriggerEquipEffect = AccessTools.Method(typeof(Humanoid), "TriggerEquipEffect");
