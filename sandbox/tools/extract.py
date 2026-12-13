@@ -165,6 +165,8 @@ WEAPONS = [
     ("Bow", 41000000),
     ("Greatbow", 42010000),
     ("Soldier's Crossbow", 43000000),
+    ("Pulley Crossbow", 43050000),
+    ("Spread Crossbow", 43510000),
     ("Hand Ballista", 44000000),
     ("Shield", 30000000),
 ]
@@ -183,11 +185,23 @@ _ONE_HAND = [(kind, False, "a46", anim_id) for kind, anim_id in (
     ("DrawLeft", 37310), ("HoldLeft", 37320), ("DrawLeftLow", 37810), ("HoldLeftLow", 37820),
     ("ShotLeft", 37300), ("ReloadLeft", 37330), ("ShotLeftLow", 37800), ("ReloadLeftLow", 37830),
     ("JumpLightLand", 31070), ("JumpLightLandShort", 31071))]
+_XBOW = _ONE_HAND + [(k, t, "a46", a) for k, t, _f, a in _JUMP2] + [(k, True, "a46", 37100 + d) for k, d in _AIM + [("Reload", 30)]] + [(k + "Low", True, "a46", 37600 + d) for k, d in _AIM + [("Reload", 30)]]
+
+
+def _styled(style, kinds):
+    """The Soldier's Crossbow's attacks, with a crossbow's own clips for these kinds."""
+    return [(k, t, style if k.startswith(kinds) else f, a) for k, t, f, a in _XBOW]
+
+
 RANGED_ATTACKS = {
     "Light Bow": _BOW + _BOW_LOW + _JUMP2 + [("RunLight", True, None, 32200), ("RollAttack", True, None, 32300), ("BackstepAttack", True, None, 32300)],
     "Bow": _BOW + _BOW_LOW + _JUMP2,
     "Greatbow": _BOW,
     "Soldier's Crossbow": _ONE_HAND + _JUMP2 + [(k, True, None, 37100 + d) for k, d in _AIM + [("Reload", 30)]] + [(k + "Low", True, None, 37600 + d) for k, d in _AIM + [("Reload", 30)]],
+    # Three bolts a shot, one after another.
+    "Pulley Crossbow": _styled("a233", ("Shot", "Reload", "Jump")),
+    # Its ten bolts leave on one frame, in the Soldier's Crossbow's clips; only the reload is its own.
+    "Spread Crossbow": _styled("a235", ("Reload",)),
     # Its shot's clip goes on into the reload: the same clip is both.
     "Hand Ballista": _ONE_HAND + [(k, t, "a46", a) for k, t, _f, a in _JUMP2] + [(k, True, None, 37100 + d) for k, d in _AIM + [("Reload", 0)]],
 }
@@ -196,6 +210,8 @@ RANGED_AIR = {
     "Light Bow": [(True, None, 33030)],
     "Bow": [(True, None, 33030)],
     "Soldier's Crossbow": [(False, None, 31030), (True, None, 33030)],
+    "Pulley Crossbow": [(False, "a233", 31030), (True, "a233", 33030)],
+    "Spread Crossbow": [(False, "a46", 31030), (True, "a46", 33030)],
     "Hand Ballista": [(False, "a46", 31030), (True, "a46", 33030)],
 }
 
@@ -385,6 +401,8 @@ CHARGE_SP = {"charge": 100285, "chargechain": 100285}
 SKILL_FAMILY = {36: 300, 37: 300, 38: 300, 50: 300, 25: 200, 26: 200, 31: 200, 32: 200, 35: 200, 39: 200, 40: 200, 61: 200, 24: 2400}
 # No skills: torches, claws, fists, whips, the shield. (Throwing blades and beast claws have their own: Piercing Throw, Savage Claws.)
 NO_SKILLS = {21, 22, 42, 43, 48}
+# Skills bows and crossbows have beside their own, and which: Kick them all, Raptor of the Mists the light bows.
+RANGED_SKILLS = {503: [44, 45, 46, 51, 52], 802: [51]}
 # Rows every class has, those included (Kick: bare hands' skill, whatever moveset they play).
 KICKS = {503}
 
@@ -396,8 +414,8 @@ def skill_file(src, row):
 def skill_parts(src, row, layout, category):
     """(kind, file, anim id) of a skill's parts for a weapon category."""
     file = skill_file(src, row)
-    # Bows have the bows' skills and nothing else, crossbows theirs, and no other weapon has either.
-    if {44: "bow", 45: "bow", 51: "bow", 46: "crossbow", 52: "crossbow"}.get(category) != (layout if layout in ("bow", "crossbow") else None):
+    # Bows have the bows' skills (and RANGED_SKILLS) and nothing else, crossbows theirs, and no other weapon has either.
+    if category not in RANGED_SKILLS.get(row, ()) and {44: "bow", 45: "bow", 51: "bow", 46: "crossbow", 52: "crossbow"}.get(category) != (layout if layout in ("bow", "crossbow") else None):
         return []
     if layout in ("bow", "crossbow"):
         # Some shots have a greatbow's version, +4500 (Radahn's Rain only that).
@@ -508,7 +526,7 @@ BLADES = {
     "Lucerne": ((0.0, 0.6), (0.0, 1.9)),
     "Grave Scythe": ((0.0, 0.7), (0.5, 1.5)),
     # Nothing of theirs strikes; the line is where the bow is (ESTIMATES).
-    **{name: ((0.0, -0.5), (0.0, 0.5)) for name in ("Light Bow", "Bow", "Greatbow", "Soldier's Crossbow", "Hand Ballista")},
+    **{name: ((0.0, -0.5), (0.0, 0.5)) for name in ("Light Bow", "Bow", "Greatbow", "Soldier's Crossbow", "Pulley Crossbow", "Spread Crossbow", "Hand Ballista")},
     "Shield": ((-0.28, 0.0), (0.28, 0.0)),
 }
 

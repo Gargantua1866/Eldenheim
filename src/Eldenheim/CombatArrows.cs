@@ -42,8 +42,8 @@ namespace Eldenheim
         /// <summary>Through and Through's and Igon's Drake Hunt's shot without the adrenaline, of a plain one's damage and stagger. ESTIMATED.</summary>
         private const float UnpaidStance = 0.8f;
 
-        /// <summary>A rain without the adrenaline: one arrow of this much of a plain one's damage and stagger, down from above (Elden Ring's is one too). ESTIMATED.</summary>
-        private const float UnpaidRain = 0.5f;
+        /// <summary>Sky Shot and the rains without the adrenaline: one arrow of this much of a plain one's damage and stagger, down from above (Elden Ring's is one too). ESTIMATED.</summary>
+        private const float UnpaidLob = 0.5f;
 
         private static bool IsRain(string skill) => skill == "Rain of Arrows" || skill == "Radahn's Rain";
 
@@ -304,6 +304,41 @@ namespace Eldenheim
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, PiercingArrow> Piercing =
             new System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, PiercingArrow>();
 
+        // --- The crossbows that shoot several bolts ------------------------------------
+
+        // Each bolt's damage and stagger against the one of Valheim's shot. ESTIMATED: Elden Ring's do all of it each, which here would be three times Valheim's damage.
+        private const float PulleyBolt = 0.45f, SpreadBolt = 0.5f;
+        /// <summary>The bolts of a Spread Crossbow's shot one target can take (Elden Ring's), and how many it uses up.</summary>
+        private const int SpreadHits = 3;
+
+        /// <summary>The ten bolts' way from the aim, up and to the right (degrees; Bullet 20007040 to 20007042).</summary>
+        private static readonly (float Up, float Right)[] SpreadOf =
+        {
+            (5f, -10f), (5f, -3f), (5f, 4f), (5f, 11f), (0f, -10f), (0f, 0f), (0f, 10f), (-5f, -10f), (-5f, 0f), (-5f, 10f),
+        };
+
+        /// <summary>Whom a Spread Crossbow's shot has struck, and how often: shared by its bolts.</summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, Dictionary<GameObject, int>> Spread =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, Dictionary<GameObject, int>>();
+
+        /// <summary>The share of a plain shot each bolt of this crossbow does.</summary>
+        private static float BoltShare(int weapon) =>
+            ErData.Weapons[weapon].Name == "Pulley Crossbow" ? PulleyBolt : ErData.Weapons[weapon].Name == "Spread Crossbow" ? SpreadBolt : 1f;
+
+        private static void FireSpread(VPlayer vp, Arrow shot, Vector3 from, Vector3 dir)
+        {
+            var struck = new Dictionary<GameObject, int>();
+            Quaternion way = Quaternion.LookRotation(dir);
+            foreach ((float up, float right) in SpreadOf)
+            {
+                Projectile bolt = Fire(vp, shot, from, way * Quaternion.Euler(-up, right, 0f) * Vector3.forward);
+                if (bolt != null)
+                {
+                    Spread.Add(bolt, struck);
+                }
+            }
+        }
+
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, object> SkillArrows =
             new System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, object>();
 
@@ -324,6 +359,12 @@ namespace Eldenheim
             {
                 // A skill spends adrenaline and earns none, for a stagger either.
                 LastSkillBlow = Time.time;
+            }
+            if (creature && Spread.TryGetValue(arrow, out Dictionary<GameObject, int> struck))
+            {
+                struck.TryGetValue(hit, out int times);
+                struck[hit] = times + 1;
+                return times < SpreadHits;
             }
             if (collider == null || !Piercing.TryGetValue(arrow, out PiercingArrow pierce))
             {

@@ -93,18 +93,22 @@ namespace Eldenheim
             "Ancient Lightning Spear", "Regal Beastclaw", "Ice Lightning Sword", "Onyx Lords' Repulsion", "I Command Thee, Kneel!",
         };
 
-        /// <summary>The bows' skills, and the crossbows': theirs alone, and the only ones they have.</summary>
+        /// <summary>The bows' skills, and the crossbows': the only ones they have, and the ones that shoot theirs alone. (Raptor of the Mists: the Light Bow's.)</summary>
         public static readonly string[] BowSkills =
         {
             "Barrage", "Fan Shot", "Mighty Shot", "Sky Shot", "Enchanted Shot", "Through and Through", "Rain of Arrows", "Radahn's Rain", "Rancor Shot", "Igon's Drake Hunt",
+            "Kick", "Raptor of the Mists",
         };
-        public static readonly string[] CrossbowSkills = { "Repeating Fire" };
+        public static readonly string[] CrossbowSkills = { "Repeating Fire", "Kick" };
+
+        /// <summary>Those that shoot.</summary>
+        public static readonly string[] ShotSkills = BowSkills.Concat(CrossbowSkills).Except(SkillNames).ToArray();
 
         /// <summary>The skills a weapon type (a Movesets key) can have.</summary>
         public static string[] SkillsFor(string key) => key == "Bows" || key == "CrudeBow" ? BowSkills : key == "Crossbows" ? CrossbowSkills : SkillNames;
 
         /// <summary>Every skill, whichever weapons have it.</summary>
-        public static System.Collections.Generic.IEnumerable<string> AllSkills => SkillNames.Concat(BowSkills).Concat(CrossbowSkills);
+        public static System.Collections.Generic.IEnumerable<string> AllSkills => SkillNames.Concat(ShotSkills);
 
         private static readonly System.Collections.Generic.Dictionary<string, ConfigEntry<string>> Skills =
             new System.Collections.Generic.Dictionary<string, ConfigEntry<string>>();
@@ -209,8 +213,8 @@ namespace Eldenheim
         /// </summary>
         public static readonly string[] ErClasses = ErClassGroups.SelectMany(g => g.Skip(1)).ToArray();
 
-        /// <summary>The bows' classes, and the crossbows' one (Elden Ring's Soldier's Crossbow's).</summary>
-        private static readonly string[] BowClasses = { "Light Bow", "Bow", "Greatbow" }, CrossbowClasses = { "Crossbow" };
+        /// <summary>The bows' classes, and the crossbows' (Crossbow is Elden Ring's Soldier's Crossbow).</summary>
+        private static readonly string[] BowClasses = { "Light Bow", "Bow", "Greatbow" }, CrossbowClasses = { "Crossbow", "Pulley Crossbow", "Spread Crossbow" };
 
         /// <summary>The classes a weapon type (a Movesets key) can play.</summary>
         public static string[] ClassesFor(string key) => key == "Bows" || key == "CrudeBow" ? BowClasses : key == "Crossbows" ? CrossbowClasses : ErClasses;
@@ -262,7 +266,7 @@ namespace Eldenheim
             new[] { "Bows", "Bow", "Valheim's bows, other than the Crude Bow. Bow shoots as far as Valheim's bows do. Light Bow shoots quickly out of a roll, a backstep, a sprint or a jump, but not as far. " +
                                    "Greatbow is slow to draw, and its arrows fly furthest and hit hardest." },
             new[] { "CrudeBow", "Light Bow", "Valheim's Crude Bow. The choices are the same as for the other bows." },
-            new[] { "Crossbows", "Crossbow", "Valheim's crossbows. They can be held in either hand, or one in each hand." },
+            new[] { "Crossbows", "Crossbow", "Valheim's crossbows. They can be held in either hand, or one in each hand. Pulley Crossbow shoots three weaker bolts in a row. Spread Crossbow shoots ten in a cone, of which three can hit the same target, and reloads slower. Both use three bolts from your inventory a shot." },
             new[] { "ThrowingAxes", "Smithscript Axe", "Throwing axes from other mods, such as Therzie's Warfare. A pair uses the class's power stance. Smithscript Axe's heavy attacks throw one axe from the stack each time." },
         };
 
@@ -355,6 +359,8 @@ namespace Eldenheim
                 case "Light Bow": return "Elden Ring's light bows.\n\nShoots quickly out of a roll, a backstep, a sprint or a jump. Arrows fly slower and drop sooner, and each shot does less damage for less stamina.";
                 case "Bow": return "Elden Ring's bows.\n\nArrows fly as Valheim's do.";
                 case "Greatbow": return "Elden Ring's greatbows.\n\nSlow to draw, with no walking or jumping while drawn. Arrows fly furthest and straightest, and each shot does the most damage for the most stamina.";
+                case "Pulley Crossbow": return "Elden Ring's Pulley Crossbow.\n\nShoots three bolts one after another, each for 45% of a normal shot's damage. A shot uses three bolts from your inventory.";
+                case "Spread Crossbow": return "The Spread Crossbow from Shadow of the Erdtree.\n\nShoots ten bolts in a cone, each for 50% of a normal shot's damage. Up to three can hit the same target. A shot uses three bolts from your inventory, and it takes 30% longer to reload.";
                 case "Crossbow": return "Elden Ring's crossbows.\n\nHeld in either hand, one in each hand, or in both hands. Press attack to reload after a shot, as fast as your Crossbows skill allows.";
             }
             string[] group = ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menuName));
@@ -538,8 +544,8 @@ namespace Eldenheim
                 {
                     Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
                         (m[0] == "Crossbows" ? "The skill crossbows use. Class default is Repeating Fire for the Ripper and none for the others."
-                            : "The skill these bows use. Class default is Barrage for Light Bow, Mighty Shot for Bow and Through and Through for Greatbow.") +
-                        " Hold the skill button, then press light attack to shoot. A heavy attack shoots the next kind of arrow or bolt in your inventory.",
+                            : "The skill these bows use. Class default is Barrage for Light Bow, Mighty Shot for Bow and Through and Through for Greatbow. Raptor of the Mists only works with Light Bow.") +
+                        " To shoot with a skill, hold the skill button, then press light attack. A heavy attack shoots the next kind of arrow or bolt in your inventory.",
                         new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));
                     continue;
                 }

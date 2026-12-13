@@ -47,7 +47,7 @@ namespace Eldenheim
             if (Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && SimPlayer.IsReload(Sim.Act.Id.Kind))
             {
                 ItemDrop.ItemData item = Sim.LeftShoots(Sim.Act.Id) ? Left : Right;
-                if (item != null && Sim.Act.F < SimPlayer.ReloadedAt)
+                if (item != null && Sim.Act.F < SimPlayer.ReloadedAt(Sim.Act.Id))
                 {
                     _vp.UseStamina(item.m_shared.m_attack.m_reloadStaminaDrain * Consts.DT);
                 }
@@ -278,7 +278,7 @@ namespace Eldenheim
                 {
                     SkillFx.Sound(at, 3f, "sfx_reload_start");
                 }
-                if (was < SimPlayer.ReloadedAt && Sim.Act.F >= SimPlayer.ReloadedAt && !began)
+                if (was < SimPlayer.ReloadedAt(id) && Sim.Act.F >= SimPlayer.ReloadedAt(id) && !began)
                 {
                     SkillFx.Sound(at, 2f, "sfx_reload_done");
                 }

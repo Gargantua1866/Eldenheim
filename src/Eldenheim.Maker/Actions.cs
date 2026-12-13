@@ -235,13 +235,13 @@ namespace Eldenheim.Maker
         private List<(string Kind, string File, int Id)> SkillParts(int row, string layout, int category)
         {
             string file = SkillFile(row);
-            // Bows have the bows' skills and nothing else, crossbows theirs, and no other weapon has either.
+            // Bows have the bows' skills (and RangedSkills) and nothing else, crossbows theirs, and no other weapon has either.
             string own = category == 44 || category == 45 || category == 51 ? "bow" : category == 46 || category == 52 ? "crossbow" : null;
-            if (own != (Shot(layout) ? layout : null))
+            if (own != (Shot(layout) ? layout : null) && !(Tables.RangedSkills.TryGetValue(row, out int[] too) && too.Contains(category)))
             {
                 return new List<(string, string, int)>();
             }
-            if (own != null)
+            if (Shot(layout))
             {
                 // Some shots have a greatbow's version, +4500 (Radahn's Rain only that).
                 return Tables.Layouts[layout].Select(p =>

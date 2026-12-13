@@ -61,6 +61,7 @@ parts = [
     table("Layouts", "(string Kind, int Offset)[]", x.LAYOUTS),
     table("SkillFamily", "int", x.SKILL_FAMILY, "int"),
     array("NoSkills", "int", sorted(x.NO_SKILLS)),
+    table("RangedSkills", "int[]", x.RANGED_SKILLS, "int"),
     array("Throws", "string", x.THROWS),
     array("CategoryOnly", "string", sorted(x.CATEGORY_ONLY)),
     table("Blades", "((double X, double Y) A, (double X, double Y) B)", x.BLADES),

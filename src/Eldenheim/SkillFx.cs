@@ -811,7 +811,7 @@ namespace Eldenheim
                 _braceFrom = Time.time + (BraceFrom - f) / 30f;
                 _braceTo = Time.time + (BraceTo - f) / 30f;
             }
-            if (acting && p.Act.Id.Skill >= 0 && SimPlayer.IsRanged(p.Act.Id.A))
+            if (acting && p.Act.Id.Skill >= 0 && SimPlayer.IsRangedAct(p.Act.Id))
             {
                 bool held = SimPlayer.InStance(p.Act.Id);
                 RangedLook(p, skill, held ? !_dry : full, from, f);

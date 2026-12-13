@@ -1557,7 +1557,7 @@ namespace Eldenheim
             { "Guardian's Swordspear", 1.84f }, { "Cross-Naginata", 2.0f },
             { "Spear of the Impaler", 2.2f }, { "Messmer Soldier's Spear", 2.3f },
             // (A crossbow is held by its trigger, not under its bow as Valheim's left hand does.)
-            { "Soldier's Crossbow", 1.2f },
+            { "Soldier's Crossbow", 1.2f }, { "Pulley Crossbow", 1.2f }, { "Spread Crossbow", 1.2f },
             { "Swift Spear", 1.7f }, { "Lucerne", 1.9f }, { "Golem's Halberd", 2.2f },
         };
 
@@ -3917,7 +3917,8 @@ namespace Eldenheim
                 return -1;
             }
             // (One no longer offered: the default.)
-            if (choice != Settings.ClassDefaultSkill && Settings.SkillsFor(key).Contains(choice))
+            int weapon = MovesetClass(item) is string name ? Weapon(name) : -1;
+            if (choice != Settings.ClassDefaultSkill && Settings.SkillsFor(key).Contains(choice) && SkillSuits(weapon, choice))
             {
                 return ErData.SkillIndex(choice);
             }
@@ -3926,9 +3927,15 @@ namespace Eldenheim
             {
                 return ErData.SkillIndex(unique);
             }
-            int weapon = MovesetClass(item) is string name ? Weapon(name) : -1;
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
+
+        /// <summary>Only the light bows, of the bows, have Raptor of the Mists.</summary>
+        private static bool SkillSuits(int weapon, string skill) =>
+            skill != "Raptor of the Mists" || !SimPlayer.IsRanged(weapon) || ErData.Action(ActionId.SkillAction(weapon, ErData.SkillIndex(skill), AttackKind.Skill1)) != null;
+
+        /// <summary>Whether the weapon the wheel is for can play this skill.</summary>
+        public bool SkillSuits(string skill) => !(SkillItem is ItemDrop.ItemData item) || !(MovesetClass(item) is string name) || SkillSuits(Weapon(name), skill);
 
         /// <summary>Valheim's own weapons whose skill is one of these by default (the class's otherwise).</summary>
         private static readonly Dictionary<string, string> UniqueSkills = new Dictionary<string, string>

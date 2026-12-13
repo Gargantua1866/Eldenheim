@@ -468,7 +468,7 @@ namespace Eldenheim
             float k = Settings.AdrenalineCostScale.Value;
             string F(float v) => (Mathf.Max(v, 0f) * k).ToString("0.#");
             string main = F(fp[1]);
-            if (Settings.BowSkills.Contains(info.Name) || Settings.CrossbowSkills.Contains(info.Name))
+            if (Settings.ShotSkills.Contains(info.Name))
             {
                 // Aiming is free, and both buttons shoot the same.
                 return F(fp[2]);
@@ -630,7 +630,7 @@ namespace Eldenheim
                     choices.Add(Settings.ClassDefaultSkill);
                     choices.Add(Settings.NoSkill);
                     // In Elden Ring's own order (its Ashes of War's, skill_text.txt's), any it lacks after.
-                    choices.AddRange(Settings.SkillsFor(key).Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0).OrderBy(Order));
+                    choices.AddRange(Settings.SkillsFor(key).Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0 && ctl.SkillSuits(n)).OrderBy(Order));
                 }
                 else
                 {

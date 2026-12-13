@@ -1217,7 +1217,7 @@ namespace Eldenheim.Sim
             }
             // The game's speed windows (TAE 608): faster through the animation's own frames.
             a.F += Consts.DF * def.SpeedAt(a.F) * RangedRate(this, a);
-            if (IsRangedAct(a.Id) && IsReload(a.Id.Kind) && a.F >= ReloadedAt)
+            if (IsRangedAct(a.Id) && IsReload(a.Id.Kind) && a.F >= ReloadedAt(a.Id))
             {
                 // Now, not next tick: a step taken in between ended the reload with the bolt not in.
                 SetLoaded(LeftShoots(a.Id), true);
@@ -1431,7 +1431,7 @@ namespace Eldenheim.Sim
                 State = StateKind.Ground;
                 Speed = 0f;
             }
-            else if (IsRangedAct(a.Id) && (IsDraw(a.Id.Kind) || IsHold(a.Id.Kind) || IsReload(a.Id.Kind) && a.F < ReloadedAt))
+            else if (IsRangedAct(a.Id) && (IsDraw(a.Id.Kind) || IsHold(a.Id.Kind) || IsReload(a.Id.Kind) && a.F < ReloadedAt(a.Id)))
             {
                 // Left by shooting (RangedAct), or by what cuts in; a reload by its bolt, walking or not.
                 State = StateKind.Act;

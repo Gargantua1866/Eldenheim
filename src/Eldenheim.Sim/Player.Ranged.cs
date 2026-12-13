@@ -40,8 +40,8 @@ namespace Eldenheim.Sim
 
         public static bool IsLowRanged(ActionId id) => id.IsAttack && IsLow(id.Kind);
 
-        /// <summary>A bow's or crossbow's act.</summary>
-        public static bool IsRangedAct(ActionId id) => id.IsAttack && IsRanged(id.A);
+        /// <summary>A bow's or crossbow's act: its own, or a skill that shoots (those are stances; Kick and Raptor of the Mists aren't).</summary>
+        public static bool IsRangedAct(ActionId id) => id.IsAttack && IsRanged(id.A) && ChainPart(id) == 0;
 
         /// <summary>An act that looks where it shoots: every one of a bow or crossbow but the reload.</summary>
         public static bool Aims(ActionId id) => IsRangedAct(id) && !IsReload(id.Kind);
@@ -49,12 +49,12 @@ namespace Eldenheim.Sim
         /// <summary>The string is drawn or being drawn (with a skill too).</summary>
         public static bool Drawing(ActionId id) => IsRangedAct(id) && IsBow(id.A) && (IsDraw(id.Kind) || IsHold(id.Kind) || InStance(id));
 
-        /// <summary>The frame of a reload the bolt is in by.</summary>
-        public const float ReloadedAt = 30f;
+        /// <summary>The frame of a reload the bolt is in by: where moving ends it (30; the Spread Crossbow's 39, so it takes as much longer).</summary>
+        public static float ReloadedAt(ActionId id) => id.Def().CancelMove;
 
         /// <summary>How far a reload is (0..1); null when none is under way.</summary>
         public float? Reloading() =>
-            State == StateKind.Act && IsRangedAct(Act.Id) && IsReload(Act.Id.Kind) && Act.F < ReloadedAt ? Act.F / ReloadedAt : (float?)null;
+            State == StateKind.Act && IsRangedAct(Act.Id) && IsReload(Act.Id.Kind) && Act.F < ReloadedAt(Act.Id) ? Act.F / ReloadedAt(Act.Id) : (float?)null;
 
         /// <summary>The frame Through and Through's and Igon's Drake Hunt's shot is fully drawn at, where their stance holds it.</summary>
         public const float FullyDrawn = 50f;
@@ -77,7 +77,7 @@ namespace Eldenheim.Sim
             {
                 return 1f;
             }
-            return a.F >= ReloadedAt ? 1f : ReloadedAt / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f);
+            return a.F >= ReloadedAt(a.Id) ? 1f : 30f / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f);
         }
 
         /// <summary>The left hand's weapon is what this act uses: its own shot, or held in both hands.</summary>
@@ -171,7 +171,7 @@ namespace Eldenheim.Sim
             bool left = LeftShoots(a.Id);
             if (IsReload(k))
             {
-                if (a.F < ReloadedAt - 10f && (Buffer == Req.Left ? IsLeftRanged(k) : !IsLeftRanged(k) && (Buffer == Req.Light || Buffer == Req.Heavy)))
+                if (a.F < ReloadedAt(a.Id) - 10f && (Buffer == Req.Left ? IsLeftRanged(k) : !IsLeftRanged(k) && (Buffer == Req.Light || Buffer == Req.Heavy)))
                 {
                     // Pressed long before the bolt is in: not remembered until then.
                     Buffer = null;
@@ -243,7 +243,7 @@ namespace Eldenheim.Sim
                 return opens;
             }
             bool own = IsLeftRanged(id.Kind) ? req == Req.Left : req == Req.Light || req == Req.Heavy;
-            return own ? ReloadedAt : 0f;
+            return own ? ReloadedAt(id) : 0f;
         }
     }
 }

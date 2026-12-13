@@ -133,9 +133,20 @@ namespace Eldenheim
             return Physics.Linecast(chest, from, GroundMask, QueryTriggerInteraction.Ignore) ? chest : from;
         }
 
+        // The Pulley Crossbow's other two bolts of a shot in the air, landed by then or not (Elden Ring's frames: five apart).
+        private const float PulleyEvery = 5f / Consts.ANIM_FPS;
+        private int _airBolts, _airBow;
+        private float _airBoltAt;
+
         /// <summary>The shots of a bow or crossbow due this tick; true while one is what acts (nothing of it strikes by itself).</summary>
         private bool Shots(VPlayer vp, SimPlayer p, List<string> log)
         {
+            if (_airBolts > 0 && Time.time >= _airBoltAt)
+            {
+                _airBoltAt += PulleyEvery;
+                _airBolts--;
+                Shoot(vp, p, p.Grip == Grip.TwoHandLeft, _airBow, null, 2 - _airBolts, log);
+            }
             if (p.AirAttackState is AirAttack air)
             {
                 if (!SimPlayer.IsRanged(air.Moveset.Weapon))
@@ -146,6 +157,12 @@ namespace Eldenheim
                 {
                     p.MarkHit();
                     Shoot(vp, p, p.Grip == Grip.TwoHandLeft, air.Moveset.Weapon, null, 0, log);
+                    if (ErData.Weapons[air.Moveset.Weapon].Name == "Pulley Crossbow")
+                    {
+                        _airBow = air.Moveset.Weapon;
+                        _airBolts = 2;
+                        _airBoltAt = Time.time + PulleyEvery;
+                    }
                 }
                 return true;
             }
@@ -175,13 +192,16 @@ namespace Eldenheim
                 return;
             }
             bool crossbow = SimPlayer.IsCrossbow(weaponClass);
+            // A skill's bolts are the same from any crossbow.
+            float bolt = crossbow && SkillName(p) == null ? BoltShare(weaponClass) : 1f;
+            bool spread = bolt == SpreadBolt;
             if (crossbow)
             {
                 p.SetLoaded(left, false);
             }
             ItemDrop.ItemData ammo = AmmoFor(vp, weapon, p.AltAmmo);
             ShotSkill s = SkillShot(skill);
-            int arrows = ammo != null ? TakeAmmo(vp, ammo, s.Ammo) : 0;
+            int arrows = ammo != null ? TakeAmmo(vp, ammo, spread ? SpreadHits : s.Ammo) : 0;
             if (arrows == 0)
             {
                 if (index == 0)
@@ -192,8 +212,8 @@ namespace Eldenheim
             }
             float skillFactor = vp.GetSkillFactor(weapon.m_shared.m_skillType);
             BowKind kind = crossbow ? new BowKind { Speed = 1f, Gravity = 1f, Stamina = 1f, Style = 0 } : KindOf(weaponClass);
-            float damage = (crossbow ? 1f : ShotShare(weapon, weaponClass, skillFactor)) * s.Damage;
-            float stagger = s.Stagger;
+            float damage = (crossbow ? bolt : ShotShare(weapon, weaponClass, skillFactor)) * s.Damage;
+            float stagger = s.Stagger * bolt;
             if (skill == null && SimPlayer.StanceDraws(p.State == StateKind.Act ? p.Act.Id.Skill : -1))
             {
                 // Not paid for: less than a plain shot, and through nothing.
@@ -208,10 +228,10 @@ namespace Eldenheim
             }
             // Rains and Sky Shot shoot upward, paid for or not.
             bool upward = IsRain(SkillName(p)) || SkillName(p) == "Sky Shot";
-            if (skill == null && IsRain(SkillName(p)))
+            if (skill == null && upward)
             {
-                damage *= UnpaidRain;
-                stagger = UnpaidRain;
+                damage *= UnpaidLob;
+                stagger = UnpaidLob;
             }
             Attack attack = weapon.m_shared.m_attack;
             Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
@@ -257,6 +277,12 @@ namespace Eldenheim
             };
             if (skill != null && SkillShoots(vp, p, skill, shot, from, dir, arrows, log))
             {
+                return;
+            }
+            if (spread)
+            {
+                FireSpread(vp, shot, from, dir);
+                log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} spread, {SpreadOf.Length} x{damage:0.00}");
                 return;
             }
             Projectile flies = Fire(vp, shot, from, dir, s.Spread);
