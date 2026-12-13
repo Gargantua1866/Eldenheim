@@ -22,7 +22,7 @@ namespace Eldenheim
         /// <summary>The loaded data's folder; null until it's there.</summary>
         public static string Dir { get; private set; }
 
-        private enum Stage { Done, Making, NoGame, Failed }
+        private enum Stage { Done, Making, Made, NoGame, Failed }
 
         private static Stage _stage;
         private static string _message = "", _typed = "";
@@ -111,11 +111,12 @@ namespace Eldenheim
             }
             _problems?.ForEach(p => Plugin.Report("data: made without " + p));
             _problems = null;
-            // What it was made with is garbage now, some hundreds of MB of it.
+            // What it was made with is garbage now. (Valheim can use that memory again, but Mono never returns it to
+            // Windows, however often it collects: hence the panel's advice to restart.)
             GC.Collect();
             if (_error == null && Load(Cache))
             {
-                _stage = Stage.Done;
+                _stage = Stage.Made;
                 Plugin.Report("data: made");
                 return;
             }
@@ -202,7 +203,26 @@ namespace Eldenheim
 
         // ---- the panel ----
 
+        // Its words, to edit. (In "quotes", a \ is written \\.)
+        private const string
+            MAKING_TITLE = "Eldenheim is reading your copy of Elden Ring",
+            MAKING_TEXT = "Once only: it makes the mod's data from your own game files, changing nothing in them. Eldenheim turns on when it's done.",
+
+            MADE_TITLE = "Eldenheim is ready",
+            MADE_TEXT = "Restart Valheim before you play: making the data used about 1 GB of memory, which is only freed when the game closes. You won't need to do this again until an update.",
+            MADE_QUIT = "Quit Valheim",
+            MADE_CLOSE = "Play without restarting",
+
+            NO_GAME_TITLE = "Eldenheim needs your copy of Elden Ring",
+            NO_GAME_BUTTON = "Use this folder",
+            FAILED_TITLE = "Eldenheim couldn't make its data",
+            FAILED_BUTTON = "Try again",
+            FOLDER_TEXT = "Eldenheim's animations and data are made from your own installed Elden Ring. Paste the folder it's installed in "
+                + "(such as D:\\SteamLibrary\\steamapps\\common\\ELDEN RING; in Steam: right-click ELDEN RING > Manage > Browse local files), or leave it empty to look again:",
+            FOLDER_CLOSE = "Close (Eldenheim stays off)";
+
         private static GUIStyle _title, _text, _back;
+        private static Texture2D _icon;
 
         public static void OnGUI()
         {
@@ -213,12 +233,17 @@ namespace Eldenheim
             }
             if (_title == null)
             {
-                _title = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, wordWrap = true };
+                _title = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, wordWrap = true, alignment = TextAnchor.MiddleLeft, margin = new RectOffset() };
                 _text = new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true };
                 // (Kept through scene changes, which unload it otherwise.)
                 var dark = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
                 dark.SetPixel(0, 0, new Color(0.05f, 0.05f, 0.05f, 0.92f));
                 dark.Apply();
+                _icon = SkillWheel.PluginIcon("icon.png")?.texture;
+                if (_icon != null)
+                {
+                    _icon.hideFlags = HideFlags.HideAndDontSave;
+                }
                 _back = new GUIStyle(GUI.skin.box) { padding = new RectOffset(16, 16, 12, 12), normal = { background = dark } };
             }
             Matrix4x4 was = GUI.matrix;
@@ -228,23 +253,38 @@ namespace Eldenheim
             GUILayout.BeginVertical(_back);
             if (_stage == Stage.Making)
             {
-                GUILayout.Label("Eldenheim is reading your copy of Elden Ring", _title);
-                GUILayout.Label("Once only: it makes the mod's data from your own game files, changing nothing in them. Eldenheim turns on when it's done.", _text);
+                Title(MAKING_TITLE);
+                GUILayout.Label(MAKING_TEXT, _text);
                 Rect bar = GUILayoutUtility.GetRect(720f, 22f);
                 GUI.Box(bar, GUIContent.none);
                 GUI.DrawTexture(new Rect(bar.x + 2f, bar.y + 2f, (bar.width - 4f) * Mathf.Clamp01(_share), bar.height - 4f), Texture2D.whiteTexture);
                 GUILayout.Label($"{_doing}: {_share:0%}", _text);
             }
+            else if (_stage == Stage.Made)
+            {
+                Title(MADE_TITLE);
+                GUILayout.Label(MADE_TEXT, _text);
+                GUILayout.Space(6f);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button(MADE_QUIT, GUILayout.Height(28f)))
+                {
+                    Application.Quit();
+                }
+                if (GUILayout.Button(MADE_CLOSE, GUILayout.Height(28f)))
+                {
+                    _stage = Stage.Done;
+                }
+                GUILayout.EndHorizontal();
+            }
             else
             {
-                GUILayout.Label(_stage == Stage.NoGame ? "Eldenheim needs your copy of Elden Ring" : "Eldenheim couldn't make its data", _title);
+                Title(_stage == Stage.NoGame ? NO_GAME_TITLE : FAILED_TITLE);
                 GUILayout.Label(_message, _text);
-                GUILayout.Label("Eldenheim's animations and data are made from your own installed Elden Ring. Paste the folder it's installed in "
-                    + @"(such as D:\SteamLibrary\steamapps\common\ELDEN RING; in Steam: right-click ELDEN RING > Manage > Browse local files), or leave it empty to look again:", _text);
+                GUILayout.Label(FOLDER_TEXT, _text);
                 _typed = GUILayout.TextField(_typed);
                 GUILayout.Space(6f);
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button(_stage == Stage.NoGame ? "Use this folder" : "Try again", GUILayout.Height(28f)))
+                if (GUILayout.Button(_stage == Stage.NoGame ? NO_GAME_BUTTON : FAILED_BUTTON, GUILayout.Height(28f)))
                 {
                     if (_typed == Settings.EldenRingFolder.Value)
                     {
@@ -255,7 +295,7 @@ namespace Eldenheim
                         Settings.EldenRingFolder.Value = _typed;  // begins by itself
                     }
                 }
-                if (GUILayout.Button("Close (Eldenheim stays off)", GUILayout.Height(28f)))
+                if (GUILayout.Button(FOLDER_CLOSE, GUILayout.Height(28f)))
                 {
                     _closed = true;
                 }
@@ -264,6 +304,19 @@ namespace Eldenheim
             GUILayout.EndVertical();
             GUILayout.EndArea();
             GUI.matrix = was;
+        }
+
+        private static void Title(string words)
+        {
+            GUILayout.BeginHorizontal();
+            if (_icon != null)
+            {
+                GUILayout.Label(_icon, GUIStyle.none, GUILayout.Width(48f), GUILayout.Height(48f));
+                GUILayout.Space(10f);
+            }
+            GUILayout.Label(words, _title, GUILayout.Height(48f));
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4f);
         }
     }
 }
