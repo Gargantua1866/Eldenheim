@@ -23,8 +23,11 @@ Showcase video
 [![Eldenheim showcase video](https://img.youtube.com/vi/2Gdm8KkQkZU/maxresdefault.jpg)](https://youtu.be/2Gdm8KkQkZU)
 
 > [!IMPORTANT]
-> A copy of Elden Ring is required to install Eldenheim. The mod's animations
-> and data are made from your own installed game files; none are shipped.
+> **Eldenheim looks for the Elden Ring folder on your PC and reads your own game
+> files from it.** You need Elden Ring installed. The first time you start Valheim
+> with the mod, it makes its animations and data from those files (see
+> [Install](#install)). It changes nothing in Elden Ring, downloads and
+> uploads nothing, and no Elden Ring files come with the mod.
 
 ## Required mods
 
@@ -37,38 +40,43 @@ Optional but Recommended:
 - Eldenheim Manager by Igao for Server Owners to decide which Movesets and Skills are available
 - NoWeaponDust by Azumatt for cleaner weapon hits (disabled by default, don't forget to enable)
 
-## Easy install (EldenheimSetup.exe)
+## Install
 
-1. Install BepInEx and the required mods above
-2. Close your mod manager if using one
-3. Unzip `EldenheimSetup-<version>.zip` anywhere and run
-   `EldenheimSetup\EldenheimSetup.exe`.
-4. Check the two folders it found (Elden Ring's `Game` folder, and Valheim's
-   `BepInEx\plugins`, or a Gale or r2modman profile), then press Install.
+You need Elden Ring installed on the same PC, up to date (Shadow of the Erdtree
+isn't needed), and Windows.
 
-The installer reads your copy of Elden Ring to make the mod's data (a few minutes), and
-installs everything into `plugins\Eldenheim` (or updates an Eldenheim already
-there). In a Gale, r2modman or Thunderstore Mod Manager profile it also adds
-Eldenheim to the manager's mod list (Gale's database is backed up first,
-to `data.sqlite3.before-eldenheim`). Nothing is downloaded.
+1. Install Eldenheim with your mod manager, or unzip it into `BepInEx\plugins`.
+2. Start Valheim. In the main menu, a panel shows Eldenheim reading your copy of
+   Elden Ring. This takes about a minute, once; Eldenheim turns on when it's done.
 
-The same installer updates, repairs and uninstalls, for the plugins folder chosen:
+**Where it looks for Elden Ring:** the Steam library Valheim is in, every other
+library Steam lists, then `Steam` and `SteamLibrary` folders and `Games` on each
+drive. If yours is somewhere else, the panel asks for it: paste the folder Elden Ring
+is installed in, such as `D:\SteamLibrary\steamapps\common\ELDEN RING`. (In Steam:
+right-click ELDEN RING > Manage > Browse local files.) You can also set
+`EldenRingFolder` in F1 → 1 - General or in your mod manager's config editor.
 
-- **Update** (Install, once installed): installs this Setup's version and
-  keeps your settings. The data is made again only when it is missing, when
-  this Setup makes different data, or after a game patch; otherwise it takes a
-  second.
-- **Repair**: checks every installed file against what Setup installed,
-  replaces the plugin's files, makes the data again if any of it changed, removes
-  anything else from the mod's folder, and re-adds the mod manager's entry.
-- **Uninstall**: deletes the mod's folder (with any test files in it), its config
-  (`BepInEx\config\com.gargantua.eldenheim.cfg`, so your settings too), its
-  entry in the mod manager's list, and Setup's own work folder and backup.
+**What it does there:** it only reads: the player's animations, the weapon and skill
+tables, the skills' texts and icons, and the sounds it plays. To unpack them it loads
+Elden Ring's own decompression library, `oo2core_6_win64.dll`, from the same folder.
 
-To build the exe: `python installer/build.py [VALHEIM_DIR]` (needs the .NET SDK
-and `python -m pip install pyinstaller zstandard`). It writes
-`build/package/EldenheimSetup-<version>.zip`, which holds the plugin and the
-tools but nothing from Elden Ring, so it can be shared.
+**Where the data goes:** `BepInEx\cache\Eldenheim` (about 190 MB). It is made again
+when a new version of the mod needs other data, or when Elden Ring is patched.
+Deleting the folder is safe: the next start makes it again. Don't share it: it's
+made from Elden Ring.
+
+To uninstall, remove the mod and that folder.
+
+### EldenheimSetup.exe
+
+The installer does the same outside the game, for a plain BepInEx install or a mod
+manager's profile: unzip `EldenheimSetup-<version>.zip` anywhere, close Valheim and your mod
+manager, run `EldenheimSetup\EldenheimSetup.exe`, check the two folders it found and press
+Install. It takes longer (several minutes), puts everything in
+`plugins\Eldenheim`, and adds Eldenheim to the manager's mod list (Gale's database
+is backed up first, to `data.sqlite3.before-eldenheim`). It also updates, repairs and
+uninstalls (with your settings). Use it or a mod manager's download, not both in one
+profile.
 
 ### Movesets
 
@@ -399,10 +407,6 @@ The first three are the recordings that the matching Elden Ring animation plays 
 frame (`a000_019500` for the guard break, `a000_005800` for being parried).
 The skills' are what the game plays from their effects and bullets, by sound id
 (`EFFECT_SOUNDS` in `sandbox/tools/bake_sounds.py`, baked as clips `s<id>`).
-`tools/pick_sounds.py` copies those recordings from the sandbox's
-`assets/sounds/` into `build/sounds/`, and the build copies them and
-`assets/player_sounds.bin` to the plugin. Without those files, these moments play only Valheim's
-sounds.
 
 The F1 sections marked *(server)* (6 - Combat, 7 - Stamina & Movement) follow
 the server's values in multiplayer.
@@ -414,11 +418,31 @@ the server's values in multiplayer.
 | `sandbox/` | The sandbox itself (MIT, Funny-Bones and contributors), at the version Eldenheim's data is built from. Its tools read your game files. |
 | `src/Eldenheim.Sim` | The sandbox's `src/sim`, ported line for line to C#. Matches the Rust sim exactly over the whole 502 s demo (`tests/Eldenheim.Sim.Replay`). |
 | `src/Eldenheim` | The BepInEx plugin. It ticks the sim at 60 Hz inside Valheim's motion step, moves the body through PhysX, and plays the animations through a playable output that writes the whole pose. |
+| `src/Eldenheim.Maker` | Makes the mod's data from the player's Elden Ring, in game: the Python tools below in C#, giving the same files (`tests/Eldenheim.Maker.Check`). `GameData.cs` in the plugin finds the folder and runs it. |
+| `tools/maker_tables.py` | Writes the maker's `Tables.cs` from the Python tools' tables. Run it after changing any of them. |
 | `tools/export_data.py` | Exports the extracted data (`eldenheim_data.bin`) from the sandbox's generated `extracted.rs`, without Rust. |
 | `tools/simtrace` | A Rust harness that compiles the sandbox's own `sim` and `demo`. It records the demo, tick by tick, for the replay check (and exports the same data file as `export_data.py`). |
 | `tools/bake_unity.py` | Bakes every clip the sandbox plays as bone rotations, from your own game files. |
 
-## Manual setup (your own copy of Elden Ring)
+## Build from source
+
+```bash
+dotnet build src/Eldenheim -c Release
+```
+
+This needs the .NET SDK and Valheim with BepInEx. It copies the plugin to
+`C:\Program Files (x86)\Steam\steamapps\common\Valheim\BepInEx\plugins\Eldenheim`
+(`-p:ValheimDir=...` for elsewhere); Valheim must be closed. `python tools/package.py
+[VALHEIM_DIR]` builds the package for mod managers,
+`build/package/Gargantua1866-Eldenheim-<version>.zip`, and `python installer/build.py
+[VALHEIM_DIR]` the installer, `build/package/EldenheimSetup-<version>.zip` (needs `python -m
+pip install pyinstaller zstandard pillow`). Neither holds anything from Elden Ring.
+
+## The data tools (Python)
+
+The plugin makes its own data, so playing or building doesn't need these. They are
+where a new weapon class, skill or sound is worked out first, and what the C# maker
+is checked against.
 
 This repository contains no files from Elden Ring or Valheim, and none are
 shipped. The mod's data is generated from your own installed copy of Elden Ring.
@@ -426,8 +450,7 @@ Shadow of the Erdtree is not needed. Its weapon styles are in the base game's ow
 Data3 archive since patch 1.12, so every up-to-date copy has them.
 
 You need Python 3.10+ (`python -m pip install zstandard`; outside Windows also
-`pycryptodome`), the
-.NET SDK, and Valheim with BepInEx. Run everything from this folder. Rust is only needed for the replay check
+`pycryptodome`) and the .NET SDK. Run everything from this folder. Rust is only needed for the replay check
 below.
 
 1. Point the tools at the game's `Game` folder (the one holding
@@ -486,22 +509,17 @@ below.
    the game's menu textures: `build/skill_icons/`. Needs Pillow:
    `pip install pillow`.)
 
-5. Build the plugin:
+5. Give the C# maker any table you changed, and check that it makes the same files:
 
    ```bash
-   dotnet build src/Eldenheim -c Release
+   python tools/maker_tables.py
    ```
 
-The build copies the plugin and the generated files to
-`C:\Program Files (x86)\Steam\steamapps\common\Valheim\BepInEx\plugins\Eldenheim` (`-p:ValheimDir=...` for
-elsewhere). Valheim must be closed.
+   ```bash
+   dotnet run --project tests/Eldenheim.Maker.Check -c Release -- "C:/Program Files (x86)/Steam/steamapps/common/ELDEN RING" build/made build sandbox/assets/player_sounds.bin
+   ```
 
-That folder is also a Gale package: select everything inside it (not the
-folder itself, so `manifest.json` sits at the zip's root), zip it, and use
-Gale's "Import local mod". `python tools/package.py` does this for you: it
-builds into a clean folder and writes
-`build/package/Gargantua1866-Eldenheim-<version>.zip`. Never share the
-generated files: they are derived from Elden Ring.
+   Never share the generated files: they are derived from Elden Ring.
 
 To check the C# sim against the sandbox, record the sandbox's demo, then
 replay it through the C# sim:
@@ -526,8 +544,8 @@ dotnet run --project tests/Eldenheim.Sim.Replay -c Release -- build/eldenheim_da
 
    The row's category and style (byte 0xEE) pick the animations. A style
    with no animations in the game files plays its category's.
-3. Rebuild the data in the order under Manual setup (setup.py,
-   bake_unity, export_data, simtrace demo) and run the replay check.
+3. Rebuild the data in the order under The data tools (setup.py,
+   bake_unity, export_data, maker_tables, simtrace demo) and run both checks.
 4. Add the menu name to `Settings.ErClasses` (and a note to a Movesets entry
    if it suits a Valheim weapon type).
 
@@ -555,4 +573,7 @@ dotnet run --project tests/Eldenheim.Sim.Replay -c Release -- build/eldenheim_da
 ## License
 
 MIT (`LICENSE`). `sandbox/` and the sim port are under the sandbox's MIT
-license, Copyright (c) 2026 Funny-Bones and contributors.
+license, Copyright (c) 2026 Funny-Bones and contributors. The sound conversion
+(`sandbox/tools/wem.py`, `src/Eldenheim.Maker/Wem.cs`) is a port of ww2ogg,
+Copyright (c) 2002 Xiph.org Foundation, (c) 2009-2016 Adam Gashlin, BSD-3-Clause
+(`sandbox/tools/ww2ogg/COPYING`; `LICENSE-ww2ogg.txt` in the package).

@@ -12,6 +12,7 @@ namespace Eldenheim
     public static class Settings
     {
         public static ConfigEntry<bool> Enabled;
+        public static ConfigEntry<string> EldenRingFolder;
         public static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> ToggleKey;
 
         public static ConfigEntry<bool> SeparateSprint;
@@ -405,6 +406,8 @@ namespace Eldenheim
             }
 
             Enabled = Bind(c, GENERAL, "Enabled", true, "Turns Eldenheim on. When off, you play with Valheim's own combat.", "General");
+            EldenRingFolder = Bind(c, GENERAL, "EldenRingFolder", "", "The folder Elden Ring is installed in, such as D:\\SteamLibrary\\steamapps\\common\\ELDEN RING. "
+                + "Eldenheim makes its animations and data from your own Elden Ring files there (it only reads them). Empty: Steam's usual folders are searched.");
             // (Empty, not new(): reading the type's static field is what teaches BepInEx to save it. Without that, and with no mod
             // loaded before that had done so (the Configuration Manager does), this threw and nothing of Eldenheim loaded.)
             ToggleKey = Bind(c, GENERAL, "ToggleKey", BepInEx.Configuration.KeyboardShortcut.Empty, "Key that turns Eldenheim on and off. Not set by default.", "General");

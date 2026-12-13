@@ -45,7 +45,7 @@ namespace Eldenheim.Sim
             {
                 if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHDT" || r.ReadUInt32() != 7)
                 {
-                    throw new IOException("not an eldenheim_data.bin of version 7: make the data again (EldenheimSetup, or the README's steps)");
+                    throw new IOException("not an eldenheim_data.bin of version 7");
                 }
                 WALK_SPEED = r.ReadSingle();
                 RUN_SPEED = r.ReadSingle();

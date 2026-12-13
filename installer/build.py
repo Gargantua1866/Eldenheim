@@ -22,7 +22,7 @@ STAGE = ROOT / "build" / "installer"
 PLUGIN = STAGE / "plugin"
 SCRIPTS = sorted((ROOT / "sandbox" / "tools").glob("*.py")) + [
     ROOT / "tools" / n for n in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py", "hyperarmor.py", "skill_icons.py")]
-PLUGIN_FILES = ["Eldenheim.dll", "Eldenheim.Sim.dll", "manifest.json", "icon.png", "eldenheim_wheel.png", "README.md"]
+PLUGIN_FILES = ["Eldenheim.dll", "Eldenheim.Sim.dll", "Eldenheim.Maker.dll", "manifest.json", "icon.png", "eldenheim_wheel.png", "README.md", "LICENSE", "LICENSE-ww2ogg.txt"]
 
 version = re.search(r'BepInPlugin\(Guid, "Eldenheim", "([\d.]+)"\)',
                     (ROOT / "src" / "Eldenheim" / "Plugin.cs").read_text(encoding="utf-8")).group(1)
@@ -30,11 +30,10 @@ out = ROOT / "build" / "package" / f"EldenheimSetup-{version}.zip"
 if out.exists():
     sys.exit(f"{out} exists: bump the version in Plugin.cs first (old packages are kept)")
 
-# The plugin, built clean; only its own files are taken (the build also copies
-# any local game-derived data into the folder).
+# The plugin, built clean; only its own files are taken.
 shutil.rmtree(STAGE, ignore_errors=True)
 build_dir = STAGE / "built"  # not "dotnet": the .NET 10 CLI mangles a -p: value ending in \dotnet
-cmd = ["dotnet", "build", str(ROOT / "src" / "Eldenheim"), "-c", "Release", f"-p:PluginDir={build_dir}"]
+cmd = ["dotnet", "build", str(ROOT / "src" / "Eldenheim"), "-c", "Release", f"-p:PluginDir={build_dir}", "--no-incremental", "-p:DebugType=none"]  # (debug info names the build folder)
 valheim = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ValheimDir")
 if valheim:
     cmd.append(f"-p:ValheimDir={valheim}")

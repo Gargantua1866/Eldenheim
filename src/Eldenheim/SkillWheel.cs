@@ -12,7 +12,7 @@ namespace Eldenheim
     /// default, None) for the held weapon's type, picked there instead of in F1 (Weapon Skills). Its elements
     /// are Valheim's own item elements, so the page looks like Weapons &amp; Tools: the left box shows the
     /// skill's name, its adrenaline cost and Elden Ring's own description (skill_text.txt, from the game's
-    /// texts: tools/skill_text.py), and the chosen one shows as equipped. More skills than a ring holds wrap
+    /// texts: GameData), and the chosen one shows as equipped. More skills than a ring holds wrap
     /// round in layers, as the emotes do.
     ///
     /// Each element is an ItemElement on its own copy of the held weapon's item (so only the chosen one shows
@@ -369,19 +369,19 @@ namespace Eldenheim
         private static readonly Dictionary<string, Sprite> Icons = new Dictionary<string, Sprite>();
 
         /// <summary>
-        /// Elden Ring's icon for a skill (skill_icons/&lt;name&gt;.png beside the DLL, from tools/skill_icons.py), or
+        /// Elden Ring's icon for a skill (skill_icons/&lt;name&gt;.png: GameData), or
         /// "_ashofwar" for the Ash of War tab symbol; null without one.
         /// </summary>
         public static Sprite Icon(string name)
         {
-            if (name == null)
+            if (name == null || GameData.Dir == null)
             {
                 return null;
             }
             if (!Icons.TryGetValue(name, out Sprite sprite))
             {
-                // (Written without colons: tools/skill_icons.py.)
-                string path = Path.Combine(Plugin.Dir, "skill_icons", name.Replace(":", "") + ".png");
+                // (Written without colons: Eldenheim.Maker's IconFiles.)
+                string path = Path.Combine(GameData.Dir, "skill_icons", name.Replace(":", "") + ".png");
                 if (File.Exists(path))
                 {
                     var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -419,7 +419,7 @@ namespace Eldenheim
         }
 
         private static Dictionary<string, string> _texts;
-        private static Dictionary<string, int> _order;
+        private static readonly Dictionary<string, int> _order = new Dictionary<string, int>();
 
         /// <summary>A skill's place in Elden Ring's own order (skill_text.txt's lines); those it lacks after.</summary>
         private static int Order(string skill)
@@ -428,14 +428,13 @@ namespace Eldenheim
             return _order.TryGetValue(skill, out int i) ? i : 1000;
         }
 
-        /// <summary>Elden Ring's description of each skill (skill_text.txt beside the DLL), by name.</summary>
+        /// <summary>Elden Ring's description of each skill (skill_text.txt), by name.</summary>
         private static string Text(string skill)
         {
-            if (_texts == null)
+            if (_texts == null && GameData.Dir != null)
             {
                 _texts = new Dictionary<string, string>();
-                _order = new Dictionary<string, int>();
-                string path = Path.Combine(Plugin.Dir, "skill_text.txt");
+                string path = Path.Combine(GameData.Dir, "skill_text.txt");
                 if (File.Exists(path))
                 {
                     foreach (string line in File.ReadAllLines(path))
@@ -450,10 +449,10 @@ namespace Eldenheim
                 }
                 else
                 {
-                    Plugin.Report("skill wheel: no skill_text.txt (see README); the wheel shows names only");
+                    Plugin.Report("skill wheel: no skill_text.txt; the wheel shows names only");
                 }
             }
-            return _texts.TryGetValue(skill, out string t) ? t : "";
+            return _texts != null && _texts.TryGetValue(skill, out string t) ? t : "";
         }
 
         /// <summary>

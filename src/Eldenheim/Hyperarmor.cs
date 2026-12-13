@@ -7,7 +7,7 @@ namespace Eldenheim
 {
     /// <summary>
     /// Elden Ring's hyperarmor, simplified: through these frames of a skill (and of the roars' heavies) no blow knocks the
-    /// player down, however hard. The frames are the game's own (hyperarmor.txt beside the DLL: tools/hyperarmor.py).
+    /// player down, however hard. The frames are the game's own (hyperarmor.txt: GameData).
     /// </summary>
     public static class Hyperarmor
     {
@@ -24,10 +24,10 @@ namespace Eldenheim
                 return _windows;
             }
             _windows = new Dictionary<string, List<(float, float)>>();
-            string path = Path.Combine(Plugin.Dir, "hyperarmor.txt");
+            string path = Path.Combine(GameData.Dir, "hyperarmor.txt");
             if (!File.Exists(path))
             {
-                Plugin.Report("no hyperarmor.txt: make the data again (EldenheimSetup, or the README's steps); skills have no hyperarmor");
+                Plugin.Report("no hyperarmor.txt; skills have no hyperarmor");
                 return _windows;
             }
             foreach (string line in File.ReadAllLines(path))

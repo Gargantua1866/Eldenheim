@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Eldenheim
 {
-    [BepInPlugin(Guid, "Eldenheim", "0.8.14")]
+    [BepInPlugin(Guid, "Eldenheim", "0.9.2")]
     // Loaded first when installed, so its dropdown style can be patched (InputDrawer.PatchDropdowns).
     [BepInDependency("_shudnal.ConfigurationManager", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -19,7 +19,7 @@ namespace Eldenheim
         public const string Guid = "com.gargantua.eldenheim";
 
         internal static ManualLogSource Log;
-        internal static string Dir;
+        internal static string Dir, Version;
         /// <summary>Which data build this client has (0: none); sent with the pose state.</summary>
         internal static int DataHash;
         private static string _results;
@@ -30,11 +30,12 @@ namespace Eldenheim
         {
             Log = Logger;
             Dir = Path.GetDirectoryName(Info.Location);
+            Version = Info.Metadata.Version.ToString();
             _results = Path.Combine(Dir, "results.log");
             Settings.Bind(Config);
             _configRead = File.GetLastWriteTimeUtc(Config.ConfigFilePath);
             Application.runInBackground = true;
-            LoadData();
+            GameData.Start();
             var harmony = new Harmony(Guid);
             Patches.Apply(harmony);
             Hands.Apply(harmony);
@@ -45,41 +46,30 @@ namespace Eldenheim
             Report($"loaded {Info.Metadata.Version}");
         }
 
-        private static void LoadData()
+        /// <summary>Loads the data in a folder (GameData finds or makes it); false if it can't be.</summary>
+        internal static bool LoadData(string dir)
         {
-            // Generated from the user's own game files; never shipped.
-            string data = Path.Combine(Dir, "eldenheim_data.bin"), anims = Path.Combine(Dir, "eldenheim_anims_all.bin");
+            string data = Path.Combine(dir, "eldenheim_data.bin"), anims = Path.Combine(dir, "eldenheim_anims_all.bin");
             try
             {
-                if (File.Exists(data))
+                Clips clips = Clips.Load(anims);
+                Eldenheim.Sim.ErData.Load(data);
+                Combat.Tune33();
+                // Other players' poses index this build's weapons and actions: only the same build can show them.
+                uint h = 2166136261;
+                foreach (byte b in File.ReadAllBytes(data))
                 {
-                    Eldenheim.Sim.ErData.Load(data);
-                    Combat.Tune33();
-                    // Other players' poses index this build's weapons and actions: only the same build can show them.
-                    uint h = 2166136261;
-                    foreach (byte b in File.ReadAllBytes(data))
-                    {
-                        h = (h ^ b) * 16777619;
-                    }
-                    DataHash = (int)h ^ (File.Exists(anims) ? (int)new FileInfo(anims).Length : 0);
+                    h = (h ^ b) * 16777619;
                 }
-                else
-                {
-                    Report("missing eldenheim_data.bin: generate it (see README); Eldenheim stays off");
-                }
-                if (File.Exists(anims))
-                {
-                    Controller.Clips = Clips.Load(anims);
-                    Report($"data: {Eldenheim.Sim.ErData.Weapons?.Length} weapons, {Controller.Clips.Count} clips");
-                }
-                else
-                {
-                    Report("missing eldenheim_anims_all.bin: generate it (see README); Eldenheim stays off");
-                }
+                DataHash = (int)h ^ (int)new FileInfo(anims).Length;
+                Controller.Clips = clips;
+                Report($"data: {Eldenheim.Sim.ErData.Weapons.Length} weapons, {clips.Count} clips");
+                return true;
             }
             catch (Exception e)
             {
                 Report("data failed to load: " + e);
+                return false;
             }
         }
 
@@ -106,6 +96,7 @@ namespace Eldenheim
 
         private void Update()
         {
+            GameData.Update();
             if (Settings.ToggleKey.Value.IsDown())
             {
                 Settings.Enabled.Value = !Settings.Enabled.Value;
@@ -158,6 +149,7 @@ namespace Eldenheim
 
         private void OnGUI()
         {
+            GameData.OnGUI();
             CombatLog.OnGUI();
             if (Settings.IframeDebug.Value && Controller.Local is Controller c && c.Active && c.IframeStatus() is string iframes && iframes.Length > 0)
             {

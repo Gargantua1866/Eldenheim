@@ -378,12 +378,7 @@ namespace Eldenheim
             {
                 return c;
             }
-            string path = Path.Combine(Plugin.Dir, "sounds", file);
-            if (!File.Exists(path))
-            {
-                // Gale flattens a package's subfolders: the recordings then sit beside the DLL.
-                path = Path.Combine(Plugin.Dir, file);
-            }
+            string path = Path.Combine(GameData.Dir, "sounds", file);
             if (Pending.Add(file) && File.Exists(path))
             {
                 StartCoroutine(Fetch(file, path));
@@ -417,15 +412,15 @@ namespace Eldenheim
             {
                 return true;
             }
-            if (_tried)
+            if (_tried || GameData.Dir == null)
             {
                 return false;
             }
             _tried = true;
-            string path = Path.Combine(Plugin.Dir, "player_sounds.bin");
+            string path = Path.Combine(GameData.Dir, "player_sounds.bin");
             if (!File.Exists(path))
             {
-                Plugin.Report("sound: no player_sounds.bin (see README); the guard counter plays Valheim's swing only");
+                Plugin.Report("sound: no Elden Ring sounds were made (the log says why); the guard counter plays Valheim's swing only");
                 return false;
             }
             try
