@@ -205,11 +205,11 @@ namespace Eldenheim
 
         // Its words, to edit. (In "quotes", a \ is written \\.)
         private const string
-            MAKING_TITLE = "Eldenheim is reading your copy of Elden Ring",
-            MAKING_TEXT = "Once only: it makes the mod's data from your own game files, changing nothing in them. Eldenheim turns on when it's done.",
+            MAKING_TITLE = "Eldenheim is installing",
+            MAKING_TEXT = "Making the mod's data from your Elden Ring game files",
 
-            MADE_TITLE = "Eldenheim is ready",
-            MADE_TEXT = "Restart Valheim before you play: making the data used about 1 GB of memory, which is only freed when the game closes. You won't need to do this again until an update.",
+            MADE_TITLE = "Eldenheim installed successfully",
+            MADE_TEXT = "Restart Valheim before you play! Making the data used about 1 GB of memory which is only freed when the game closes. You won't need to do this again until an update.",
             MADE_QUIT = "Quit Valheim",
             MADE_CLOSE = "Play without restarting",
 
