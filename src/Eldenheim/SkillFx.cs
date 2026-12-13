@@ -750,17 +750,29 @@ namespace Eldenheim
             ("Zamor Ice Storm", AttackKind.Skill1, 48f, -104063200, 2.5f),
         };
 
+        private bool _local;
+
+        /// <summary>A prefab Valheim itself shows to every player (it has a ZNetView): made by the skill's owner alone, or each client would add one.</summary>
+        private void Shared(Vector3 at, string name)
+        {
+            if (_local)
+            {
+                Fx(at, name);
+            }
+        }
+
         private readonly Dictionary<int, (AttackKind Part, float Frame, float At)> _heard = new Dictionary<int, (AttackKind, float, float)>();
 
         /// <summary>
         /// Each frame, after the sim ticked. shoot makes strikes for the owner (null for others); boost is the
         /// owner's pending damage boost (null for others: then from the sim, a buff's part till the next attack);
-        /// aim the way the owner looks (shots go up or down with it; null: level).
+        /// aim the way the owner looks (shots go up or down with it: only its height counts).
         /// </summary>
         public void Update(SimPlayer p, Combat.Blade right, Combat.Blade left, bool local,
                            System.Func<Hit, float, System.Func<Collider, Vector3, bool>> shoot, float? boost, Vector3? aim)
         {
             _sim = p;
+            _local = local;
             bool acting = p != null && p.State == StateKind.Act && p.Act.Id.IsAttack;
             bool fresh = acting && (!_acting || p.Act.Id != _act || p.Act.F < _f);
             float from = fresh ? -1f : _f;
@@ -1799,7 +1811,7 @@ namespace Eldenheim
                     break;
                 // Raptor of the Mists' escape: a burst of feathers where the blow met it (a crow's end, silent: its cry is a splat).
                 case "Raptor of the Mists" when SimPlayer.ChainPart(id) == 2:
-                    GameObject feathers = Fx(_body.position + Vector3.up, "vfx_crow_death");
+                    GameObject feathers = Solid("vfx_crow_death", _body.position + Vector3.up);
                     if (feathers != null)
                     {
                         feathers.transform.localScale = Vector3.one * 1.5f;
@@ -1871,10 +1883,10 @@ namespace Eldenheim
                     Vector3 ground = Combat.GroundAt(Combat.MistCentre(_body));
                     bool poison = skill == "Poisonous Mist";
                     string blob = poison ? "vfx_blob_attack" : "vfx_blob_frost_attack";
-                    Fx(ground, blob);
+                    Shared(ground, blob);
                     if (poison)
                     {
-                        Fx(ground, "sfx_blob_attack");
+                        Shared(ground, "sfx_blob_attack");
                     }
                     Repeat.Make(at => Fog(blob, at), ground, 1f, poison ? Combat.PoisonPulses : Combat.MistPulses);
                     break;
@@ -2426,7 +2438,7 @@ namespace Eldenheim
         private Vector3 AimFrom(Vector3 from, Vector3? aim) =>
             Target != null && !Target.IsDead() ? (Target.GetCenterPoint() - from).normalized : Aimed(aim);
 
-        /// <summary>The body's forward, pitched as the owner looks (±45°); level for others.</summary>
+        /// <summary>The body's forward, pitched as the owner looks (±45°).</summary>
         private Vector3 Aimed(Vector3? aim)
         {
             Vector3 forward = _body.forward;
@@ -2769,7 +2781,7 @@ namespace Eldenheim
         /// </summary>
         private const float PhantomFollowAhead = 0.5f, PhantomReach = 1.4f;
 
-        /// <summary>The owner's locked-on target (the Controller's, each frame); null for none and for others' players.</summary>
+        /// <summary>The owner's locked-on target (the Controller's, each frame; synced for others' players); null for none.</summary>
         public Character Target;
 
         /// <summary>The owner's weapon coat (the Controller's, each frame): its weapon glows in the element.</summary>

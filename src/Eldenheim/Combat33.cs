@@ -621,11 +621,11 @@ namespace Eldenheim
                         if (skill == "The Poison Flower Blooms Twice")
                         {
                             // Its second bloom, far the greater.
-                            SkillFx.Bloom(target.transform.position, 3.4f);
+                            Controller.Show(Controller.Look.Bloom, target, target.transform.position);
                         }
                         else
                         {
-                            SkillFx.Visual("vfx_blob_attack", target.GetCenterPoint());
+                            Controller.Show(Controller.Look.PoisonBurst, target, target.GetCenterPoint());
                         }
                         Plugin.Trace($"skill: {skill} bursts {target.name}'s poison");
                     }
@@ -633,7 +633,7 @@ namespace Eldenheim
                 }
                 case "Flower Dragonbolt":
                     Marked[target] = (Time.time + DragonboltFor, p.Act.Id.Kind == AttackKind.Skill1 ? DragonboltCharged : DragonboltQuick);
-                    SkillFx.MarkRed(target, DragonboltFor);
+                    Controller.Show(Controller.Look.RedMark, target, target.GetCenterPoint());
                     break;
             }
         }
@@ -645,7 +645,7 @@ namespace Eldenheim
             bool black = Element33(skill) == Element.BlackFire || Coat == Element.BlackFire && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id));
             if (target != null && !target.IsDead() && black && data.m_damage.m_fire > 0f)
             {
-                SkillFx.BlackBurn(target, 3f);
+                Controller.Show(Controller.Look.BlackBurn, target, target.GetCenterPoint());
             }
         }
 
@@ -703,10 +703,7 @@ namespace Eldenheim
                 // (Locked on, at the target.)
                 Vector3 from = t.position + Vector3.up * 1.1f + t.forward * 0.3f;
                 // Up or down as aimed.
-                Shot.Cut(from, BeamPulse.Way(t, AimPitch(vp, from)) * Vector3.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f),
-                         26f, 8f, SkillFx.MoonlightCut, false, SkillFx.FrostTrail);
-                SoftFlash.Make(from + t.forward * 0.7f, new Vector2(3f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);
-                ErSounds.PlayEffect(vp, SkillFx.MoonWave, 0f, 2.5f);
+                Controller.Show(Controller.Look.Moonlight, null, from, BeamPulse.Way(t, AimPitch(vp, from)) * Vector3.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f));
                 log.Add($"moonlight: a wave off {p.Act.Id} at frame {p.Act.F:0}");
             }
         }

@@ -113,6 +113,7 @@ namespace Eldenheim
             _vis = GetComponent<VisEquipment>();
             _nview = GetComponent<ZNetView>();
             _animator = Traverse.Create(_vp).Field("m_animator").GetValue<Animator>();
+            _nview?.Register<int, ZDOID, Vector3, Vector3>(LookRpc, RemoteLook);
             All.Add(this);
         }
 
@@ -158,6 +159,56 @@ namespace Eldenheim
         private bool _sentInvincible;
         private static readonly int CoatKey = "eh_coat".GetStableHashCode(), CoatItemKey = "eh_coat_item".GetStableHashCode();
         private int _sentCoat, _sentCoatItem;
+        private const string TargetKey = "eh_target", LookRpc = "EldenheimLook";
+        private static readonly int AimKey = "eh_aim".GetStableHashCode();
+        private ZDOID _sentTarget = ZDOID.None;
+        private int _sentAim;
+
+        /// <summary>What only the owner's machine knows of (its blows' marks, Moonlight's waves): drawn here, and told to the others.</summary>
+        public enum Look { Blood, BlackBurn, RedMark, PoisonBurst, Bloom, Moonlight }
+
+        /// <summary>The local player's: draws it and tells the others. strike: a shot's, here alone.</summary>
+        public static void Show(Look look, Character target, Vector3 at, Vector3 way = default, System.Func<Collider, Vector3, bool> strike = null)
+        {
+            if (Local == null)
+            {
+                return;
+            }
+            Local.Draw(look, target, at, way, strike);
+            if (Local._nview != null && Local._nview.IsValid())
+            {
+                Local._nview.InvokeRPC(ZNetView.Everybody, LookRpc, (int)look, target != null ? target.GetZDOID() : ZDOID.None, at, way);
+            }
+        }
+
+        private void RemoteLook(long sender, int look, ZDOID target, Vector3 at, Vector3 way)
+        {
+            // (Its owner drew it already.)
+            if (Remote)
+            {
+                Draw((Look)look, Synced(target), at, way, null);
+            }
+        }
+
+        private static Character Synced(ZDOID id) =>
+            id.IsNone() ? null : ZNetScene.instance?.FindInstance(id)?.GetComponent<Character>();
+
+        private void Draw(Look look, Character target, Vector3 at, Vector3 way, System.Func<Collider, Vector3, bool> strike)
+        {
+            switch (look)
+            {
+                case Look.Blood: SkillFx.Visual(Combat.BloodMist, at); break;
+                case Look.BlackBurn when target != null: SkillFx.BlackBurn(target, 3f); break;
+                case Look.RedMark when target != null: SkillFx.MarkRed(target, Combat.DragonboltFor); break;
+                case Look.PoisonBurst: SkillFx.Visual("vfx_blob_attack", at); break;
+                case Look.Bloom: SkillFx.Bloom(at, 3.4f); break;
+                case Look.Moonlight:
+                    Shot.Cut(at, way, strike, 26f, 8f, SkillFx.MoonlightCut, false, SkillFx.FrostTrail);
+                    SoftFlash.Make(at + transform.forward * 0.7f, new Vector2(3f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);
+                    ErSounds.PlayEffect(_vp, SkillFx.MoonWave, 0f, 2.5f);
+                    break;
+            }
+        }
 
         /// <summary>The owner: the sim's pose state into the ZDO (empty while Eldenheim is off), only when it changed.</summary>
         private void Publish(bool on)
@@ -187,6 +238,22 @@ namespace Eldenheim
                 zdo.Set(CoatItemKey, coatItem);
             }
             PublishLook(zdo, on);
+            // What a skill is aimed at, for the others to draw its shots and strikes there: the locked target, else how far up the owner looks.
+            ZDOID target = on && LockTarget != null ? LockTarget.GetZDOID() : ZDOID.None;
+            if (target != _sentTarget)
+            {
+                _sentTarget = target;
+                zdo.Set(TargetKey, target);
+            }
+            if (on && Sim != null && Sim.State == StateKind.Act && SimPlayer.IsSkill(Sim.Act.Id))
+            {
+                int aim = Mathf.RoundToInt(Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)) * Mathf.Rad2Deg);
+                if (aim != _sentAim)
+                {
+                    _sentAim = aim;
+                    zdo.Set(AimKey, aim);
+                }
+            }
             byte[] now = on && Sim != null ? PoseState.Write(Sim) : System.Array.Empty<byte>();
             if (_sent != null && now.SequenceEqual(_sent))
             {
@@ -376,7 +443,8 @@ namespace Eldenheim
             Fx.CoatItem = coatHash == 0 ? null : coatHash == RightHash(_vis) ? _remoteRight : coatHash == LeftHash(_vis) ? _remoteLeft : null;
             Fx.Coat = coatHash != 0 && Fx.CoatItem == null ? Combat.Element.None : (Combat.Element)zdo.GetInt(CoatKey);
             Fx.Dry = zdo.GetBool(DryKey);
-            Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null, null);
+            Fx.Target = Synced(zdo.GetZDOID(TargetKey));
+            Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null, Quaternion.Euler(-zdo.GetInt(AimKey), 0f, 0f) * Vector3.forward);
             _combat.RemoteTrails(_vp, Sim, _rightBlade, _leftBlade);
             RemoteSounds();
             RangedSounds();

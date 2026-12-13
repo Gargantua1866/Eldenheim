@@ -210,9 +210,13 @@ namespace Eldenheim
                     HornThicket.Make(Combat.GroundAt(Target != null && !Target.IsDead() ? Target.GetCenterPoint() : _body.position + _body.forward * Combat.HornsAhead + Vector3.up), _body.forward);
                     break;
                 case "Flower Dragonbolt" when bullet:
-                    RedBolts(Combat.GroundAt(Target != null && !Target.IsDead() ? Target.GetCenterPoint()
-                                             : _body.position + _body.forward * Combat.ThunderboltAhead + Vector3.up), part == AttackKind.Skill1 ? 5 : 3);
+                {
+                    Vector3 onto = Combat.GroundAt(Target != null && !Target.IsDead() ? Target.GetCenterPoint()
+                                                   : _body.position + _body.forward * Combat.ThunderboltAhead + Vector3.up);
+                    RedBolts(onto, part == AttackKind.Skill1 ? 5 : 3);
+                    Shared(onto, "fx_redlightning_burst");
                     break;
+                }
                 case "Solitary Moon Slash" when bullet:
                     Shot.Cut(chest - Vector3.up * 0.2f, dir, strike, 32f, 9f, SolitaryCut, true, null);
                     StarBurst(right != null && right.Valid ? Vector3.Lerp(right.A, right.B, 0.6f) : chest + _body.forward, 1.3f, new Color(1.7f, 1.75f, 1.9f));
@@ -279,14 +283,14 @@ namespace Eldenheim
                     // (Not at its tip: the window opens with the blade still behind.)
                     float out1 = right != null && right.Valid ? (right.B - right.A).magnitude : 1f;
                     Vector3 ahead = _body.position + Vector3.up * 0.9f + _body.forward * (1f + out1);
-                    Fx(ahead, "vfx_blob_attack");
+                    Shared(ahead, "vfx_blob_attack");
                     Moths(ahead);
                     break;
                 }
                 case "Wolf's Assault" when bullet:
                     // (With the frost Valheim's own blob and dragon's ice burst in.)
-                    Fx(Combat.GroundAt(tip), "vfx_blob_frost_attack");
-                    Fx(Combat.GroundAt(tip), "vfx_dragon_ice_hit");
+                    Shared(Combat.GroundAt(tip), "vfx_blob_frost_attack");
+                    Shared(Combat.GroundAt(tip), "vfx_dragon_ice_hit");
                     RimSphere.Make(tip, 3f, new Color(1.6f, 2.2f, 2.8f, 0.8f));
                     FrostBurst(Combat.GroundAt(tip) + Vector3.up * 0.8f, 3f, 1f);
                     break;
@@ -911,7 +915,6 @@ namespace Eldenheim
                 TintAll(burst, RedLightning);
                 OneBolt(burst);
             }, at, 0.07f, count);
-            Fx(at, "fx_redlightning_burst");
         }
 
         /// <summary>Flower Dragonbolt's mark: the Thunderblood's red lightning crackling on the target while it lasts.</summary>

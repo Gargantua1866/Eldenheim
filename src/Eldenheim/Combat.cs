@@ -2024,7 +2024,7 @@ namespace Eldenheim
                 {
                     _bleeding[target] = (Time.time + BleedFor, _bleeding.TryGetValue(target, out var b) ? b.Next : Time.time + 1f);
                     // The blood weapons' red mist off the cut (and again each time it bleeds).
-                    SkillFx.Visual(BloodMist, target.GetCenterPoint());
+                    Controller.Show(Controller.Look.Blood, target, target.GetCenterPoint());
                 }
             }
             else if (Coat != Element.None && weapon == _coatItem && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id)))
@@ -2061,7 +2061,7 @@ namespace Eldenheim
         }
 
         /// <summary>Valheim's blood weapons' hit (the Berserkir's, the blood gold ones'): a burst of red mist.</summary>
-        private const string BloodMist = "fx_bloodweapon_hit";
+        public const string BloodMist = "fx_bloodweapon_hit";
 
         // Bleeding targets: (until, next tick).
         private readonly Dictionary<Character, (float Until, float Next)> _bleeding = new Dictionary<Character, (float, float)>();
@@ -2093,7 +2093,7 @@ namespace Eldenheim
                 bleed.m_damage.m_damage = c.GetMaxHealth() * (Boss(c) ? BossBleedShare : BleedShare);
                 bleed.SetAttacker(vp);
                 c.Damage(bleed);
-                SkillFx.Visual(BloodMist, c.GetCenterPoint());
+                Controller.Show(Controller.Look.Blood, c, c.GetCenterPoint());
             }
         }
 
