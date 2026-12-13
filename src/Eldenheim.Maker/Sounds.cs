@@ -1,0 +1,418 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Eldenheim.Maker
+{
+    /// <summary>What an event plays: a recording, one of several, or several at once.</summary>
+    internal sealed class SoundTree
+    {
+        public const byte Recording = 0, Random = 1, All = 2;
+
+        public byte Kind;
+        public uint Media;
+        /// <summary>A recording's level (dB) and pitch (cents), each with the range of its random offset.</summary>
+        public double[] Mix;
+        public List<SoundTree> Children;
+
+        public IEnumerable<uint> Every() => Kind == Recording ? new[] { Media } : Children.SelectMany(c => c.Every());
+
+        /// <summary>These as one tree: null for none, the only one itself.</summary>
+        public static SoundTree Of(byte kind, IEnumerable<SoundTree> trees)
+        {
+            List<SoundTree> some = trees.Where(t => t != null).ToList();
+            return some.Count == 0 ? null : some.Count == 1 ? some[0] : new SoundTree { Kind = kind, Children = some };
+        }
+
+        /// <summary>Without the recordings that aren't there.</summary>
+        public SoundTree Prune(HashSet<uint> have) => Kind != Recording ? Of(Kind, Children.Select(c => c.Prune(have))) : have.Contains(Media) ? this : null;
+    }
+
+    /// <summary>A Wwise sound bank (2019.2), as much of it as playing an event needs (sandbox/tools/wwise.py).</summary>
+    internal sealed class Bank
+    {
+        private const int Sound = 2, Action = 3, Container = 5, Switch = 6, Mixer = 7, Layer = 9, ActionPlay = 0x0403;
+
+        private sealed class Node
+        {
+            public int Kind;
+            public uint Id, Parent, Media;
+            public Blob Body;
+            public readonly List<uint> Children = new List<uint>();
+            // As SoundTree.Mix, relative to the parent.
+            public readonly double[] Mix = new double[6];
+        }
+
+        private readonly Dictionary<uint, Node> _nodes = new Dictionary<uint, Node>();
+        public readonly Dictionary<uint, Blob> Media = new Dictionary<uint, Blob>();
+
+        public Bank(Blob d)
+        {
+            Blob index = default, data = default;
+            for (long at = 0; at + 8 <= d.Length;)
+            {
+                string tag = d.Ascii(at, 4);
+                long size = d.U32(at + 4);
+                Blob body = d.Slice(at + 8, Math.Min(size, d.Length - at - 8));
+                if (tag == "DIDX")
+                {
+                    index = body;
+                }
+                else if (tag == "DATA")
+                {
+                    data = body;
+                }
+                else if (tag == "HIRC")
+                {
+                    long q = 4;
+                    for (uint n = body.U32(0); n > 0; n--)
+                    {
+                        long length = body.U32(q + 1);
+                        uint id = body.U32(q + 5);
+                        _nodes[id] = new Node { Kind = body.U8(q), Id = id, Body = body.Slice(q + 9, length - 4) };
+                        q += 5 + length;
+                    }
+                }
+                at += 8 + size;
+            }
+            for (int i = 0; data.Data != null && i < index.Length / 12; i++)
+            {
+                Media[index.U32(i * 12)] = data.Slice(index.U32(i * 12 + 4), index.U32(i * 12 + 8));
+            }
+            foreach (Node n in _nodes.Values)
+            {
+                try
+                {
+                    Link(n);
+                }
+                catch (InvalidDataException)
+                {
+                    // Cut short: what was read of it stands.
+                }
+            }
+            foreach (Node n in _nodes.Values)
+            {
+                if (_nodes.TryGetValue(n.Parent, out Node parent))
+                {
+                    parent.Children.Add(n.Id);
+                }
+            }
+        }
+
+        private static void Link(Node n)
+        {
+            Blob b = n.Body;
+            int at = 0;
+            if (n.Kind == Sound)
+            {
+                uint plugin = b.U32(0);
+                at = 14;
+                if ((plugin & 15) == 2)
+                {
+                    at += 4 + b.I32(at);  // a source plugin's parameters
+                }
+                // (Anything but a codec is a generator: silence, a tone.)
+                n.Media = (plugin & 15) == 1 ? b.U32(5) : 0;
+            }
+            else if (n.Kind != Container && n.Kind != Switch && n.Kind != Layer && n.Kind != Mixer)
+            {
+                return;
+            }
+            // The base parameters: effects, the parent, then fixed properties and random ones.
+            int effects = b.U8(at + 1);
+            at += 3 + (effects > 0 ? 1 + 7 * effects : 0);
+            n.Parent = b.U32(at + 4);
+            at += 9;
+            int count = b.U8(at);
+            for (int i = 0; i < count; i++)
+            {
+                int property = b.U8(at + 1 + i);
+                if (property == 0 || property == 2)
+                {
+                    n.Mix[property == 0 ? 0 : 3] = b.F32(at + 1 + count + 4 * i);
+                }
+            }
+            at += 1 + 5 * count;
+            count = b.U8(at);
+            for (int i = 0; i < count; i++)
+            {
+                int property = b.U8(at + 1 + i);
+                if (property == 0 || property == 2)
+                {
+                    int into = property == 0 ? 1 : 4;
+                    (n.Mix[into], n.Mix[into + 1]) = (b.F32(at + 1 + count + 8 * i), b.F32(at + 5 + count + 8 * i));
+                }
+            }
+        }
+
+        /// <summary>Wwise's hash of a name: 32-bit FNV-1, lower case.</summary>
+        public static uint Hash(string name) => name.ToLowerInvariant().Aggregate(2166136261u, (h, c) => h * 16777619 ^ c);
+
+        /// <summary>What the event plays, with each switch group set to its option here, else its default.</summary>
+        public SoundTree Event(string name, Dictionary<uint, uint> switches)
+        {
+            if (!_nodes.TryGetValue(Hash(name), out Node e))
+            {
+                return null;
+            }
+            var targets = new List<uint>();
+            for (int i = 0; i < e.Body.U8(0); i++)
+            {
+                if (_nodes.TryGetValue(e.Body.U32(1 + 4 * i), out Node a) && a.Kind == Action && a.Body.U16(0) == ActionPlay)
+                {
+                    targets.Add(a.Body.U32(2));
+                }
+            }
+            return SoundTree.Of(SoundTree.All, targets.Select(t => Tree(t, switches, 0)));
+        }
+
+        private SoundTree Tree(uint id, Dictionary<uint, uint> switches, int depth)
+        {
+            if (depth > 16 || !_nodes.TryGetValue(id, out Node n))
+            {
+                return null;
+            }
+            switch (n.Kind)
+            {
+                case Sound:
+                    return n.Media == 0 ? null : new SoundTree { Media = n.Media, Mix = MixOf(id) };
+                case Container:
+                case Layer:
+                case Mixer:
+                    return SoundTree.Of(n.Kind == Container ? SoundTree.Random : SoundTree.All, n.Children.Select(c => Tree(c, switches, depth + 1)));
+                case Switch:
+                    return SoundTree.Of(SoundTree.All, Chosen(n, switches).Select(c => Tree(c, switches, depth + 1)));
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>A node's level and pitch with every ancestor's.</summary>
+        private double[] MixOf(uint id)
+        {
+            var mix = new double[6];
+            var seen = new HashSet<uint>();
+            for (; _nodes.TryGetValue(id, out Node n) && seen.Add(id); id = n.Parent)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    mix[i] += n.Mix[i];
+                }
+            }
+            return mix;
+        }
+
+        /// <summary>The children a switch container plays for the option chosen.</summary>
+        private static IEnumerable<uint> Chosen(Node n, Dictionary<uint, uint> switches)
+        {
+            uint[] children = n.Children.OrderBy(c => c).ToArray();
+            Blob b = n.Body;
+            // The children's list sits just before the switches': a count, then the ids in order.
+            int at = 0;
+            bool Found() => b.U32(at) == children.Length && Enumerable.Range(0, children.Length).All(i => b.U32(at + 4 + 4 * i) == children[i]);
+            int size = 4 + 4 * children.Length;
+            while (at + size <= b.Length && !Found())
+            {
+                at++;
+            }
+            if (children.Length == 0 || at < 9 || at + size > b.Length)
+            {
+                return children.Take(1);
+            }
+            uint option = switches.TryGetValue(b.U32(at - 9), out uint chosen) ? chosen : b.U32(at - 5);
+            IEnumerable<uint> first = null;
+            int q = at + size + 4;
+            for (uint groups = b.U32(at + size); groups > 0; groups--)
+            {
+                int from = q + 8, items = b.I32(q + 4);
+                uint[] ids = Enumerable.Range(0, items).Select(i => b.U32(from + 4 * i)).ToArray();
+                if (b.U32(q) == option)
+                {
+                    return ids;
+                }
+                first = first ?? ids;
+                q = from + 4 * items;
+            }
+            return first ?? children.Take(1);
+        }
+    }
+
+    /// <summary>Writes player_sounds.bin and sounds/ (bake_sounds.py and pick_sounds.py; read by ErSounds.cs).</summary>
+    internal static class SoundFiles
+    {
+        // Which event a TAE sound is: its type's letter. Floor sounds take the floor's material (5: dirt) as their
+        // last digits, armour's add the armour's (55: leather, then the others).
+        private const int SoundEvent = 129, Character = 1, Effect = 5, Floor = 8, Armour = 15, FloorMaterial = 5;
+        private static readonly int[] ArmourMaterials = { 55, 56, 57, 58, 59 };
+
+        public static void Write(string directory, Archives archives, Source src, Actions actions, List<(string File, int Id)> wanted)
+        {
+            Blob? main = archives.Sound("/enus/cs_main.bnk"), small = archives.Sound("/cs_smain.bnk");
+            if (main == null || small == null)
+            {
+                return;  // without the banks, Eldenheim plays Valheim's sounds only
+            }
+            Bank[] banks = { new Bank(main.Value), new Bank(small.Value) };
+            // The feet are armoured: the soft steps, not the banks' hard default.
+            var switches = new Dictionary<uint, uint> { [Bank.Hash("PlayerShoes")] = Bank.Hash("Cloth") };
+
+            // EquipParamWeapon.wepSeIdOffset moves a class's swings by 100 each.
+            var offsets = new Dictionary<string, int>();
+            for (int i = 0; i < actions.Weapons.Length; i++)
+            {
+                string file = actions.Weapons[i].File;
+                if (!offsets.ContainsKey(file))
+                {
+                    offsets[file] = src.Weapons[Tables.Weapons[i].Row].I8(0x237);
+                }
+            }
+
+            var trees = new List<SoundTree>();
+            var known = new Dictionary<string, int>();
+            int Resolve(char letter, int sound)
+            {
+                string name = $"Play_{letter}{sound:000000000}";
+                if (!known.TryGetValue(name, out int index))
+                {
+                    SoundTree tree = banks.Select(b => b.Event(name, switches)).FirstOrDefault(t => t != null);
+                    known[name] = index = tree == null ? -1 : trees.Count;
+                    if (tree != null)
+                    {
+                        trees.Add(tree);
+                    }
+                }
+                return index;
+            }
+
+            var clips = new List<(string Name, (double At, int Tree)[] Events)>();
+            foreach ((string file, int id) in wanted.Concat(Tables.SoundClips))
+            {
+                offsets.TryGetValue(file, out int offset);
+                var events = new List<(double At, int Tree)>();
+                foreach (Event e in src.Anim(file, id)?.Events ?? new List<Event>())
+                {
+                    if (e.Type != SoundEvent || e.Params.Length < 8 || e.S32(1) < 0)
+                    {
+                        continue;
+                    }
+                    int kind = e.S32(0), sound = e.S32(1);
+                    IEnumerable<int> candidates;
+                    switch (kind)
+                    {
+                        // (The bows' own draws and shots exist by their surfaces only, from 1 on.)
+                        case Character: candidates = (offset != 0 ? new[] { sound + offset * 100, sound } : new[] { sound }).Concat(new[] { sound + 1 }); break;
+                        case Floor: candidates = new[] { sound - sound % 100 + FloorMaterial, sound }; break;
+                        case Armour: candidates = ArmourMaterials.Select(m => sound + m).Concat(new[] { sound + FloorMaterial, sound + 1 }); break;
+                        case Effect: candidates = new[] { sound }; break;
+                        default: continue;
+                    }
+                    int index = candidates.Select(c => Resolve(kind == Effect ? 's' : 'c', c)).Where(i => i >= 0).DefaultIfEmpty(-1).First();
+                    if (index >= 0)
+                    {
+                        events.Add((e.Start * 30.0, index));
+                    }
+                }
+                if (events.Count > 0)
+                {
+                    clips.Add((Source.ClipName(file, id), events.OrderBy(e => e.At).ThenBy(e => e.Tree).ToArray()));
+                }
+            }
+            // The skills' effect sounds, which ErSounds plays by id.
+            foreach ((char letter, int sound) in Tables.EffectSounds.Select(s => ('s', s)).Concat(Tables.CharacterSounds.Select(s => ('c', s))))
+            {
+                int index = Resolve(letter, sound);
+                if (index >= 0)
+                {
+                    clips.Add((letter.ToString() + sound, new[] { (0.0, index) }));
+                }
+            }
+
+            byte[] Convert(uint media)
+            {
+                Blob? wem = banks.Where(b => b.Media.ContainsKey(media)).Select(b => (Blob?)b.Media[media]).FirstOrDefault();
+                try
+                {
+                    return wem == null ? null : Wem.ToOgg(wem.Value);
+                }
+                catch (InvalidDataException)
+                {
+                    return null;  // streamed from elsewhere, or another format
+                }
+            }
+            // A tree keeps only the recordings that can be converted.
+            uint[] media = trees.SelectMany(t => t.Every()).Distinct().ToArray();
+            var can = new bool[media.Length];
+            Parallel.For(0, media.Length, i => can[i] = Convert(media[i]) != null);
+            var have = new HashSet<uint>(media.Where((_, i) => can[i]));
+            trees = trees.Select(t => t.Prune(have) ?? new SoundTree { Kind = SoundTree.All, Children = new List<SoundTree>() }).ToList();
+
+            using (var w = new BinaryWriter(File.Create(Path.Combine(directory, "player_sounds.bin"))))
+            {
+                void Tree(SoundTree t)
+                {
+                    w.Write(t.Kind);
+                    if (t.Kind == SoundTree.Recording)
+                    {
+                        w.Write(t.Media);
+                        foreach (double v in t.Mix)
+                        {
+                            w.Write((float)v);
+                        }
+                        return;
+                    }
+                    w.Write((ushort)t.Children.Count);
+                    t.Children.ForEach(Tree);
+                }
+                w.Write(Encoding.ASCII.GetBytes("ERSD"));
+                w.Write(2);
+                w.Write(trees.Count);
+                trees.ForEach(Tree);
+                w.Write(clips.Count);
+                foreach ((string name, (double At, int Tree)[] events) in clips)
+                {
+                    w.Write(name);
+                    w.Write((ushort)events.Length);
+                    foreach ((double at, int tree) in events)
+                    {
+                        w.Write((float)at);
+                        w.Write(tree);
+                    }
+                }
+            }
+
+            string into = Path.Combine(directory, "sounds");
+            Directory.CreateDirectory(into);
+            foreach (uint m in Played(trees, clips))
+            {
+                if (Convert(m) is byte[] ogg)
+                {
+                    File.WriteAllBytes(Path.Combine(into, m + ".ogg"), ogg);
+                }
+            }
+        }
+
+        /// <summary>The recordings the mod plays: the skills' effect sounds, whole clips', and each guard counter's own.</summary>
+        private static HashSet<uint> Played(List<SoundTree> trees, List<(string Name, (double At, int Tree)[] Events)> clips)
+        {
+            string Family(string clip) => clip.Substring(clip.Length - 3);
+            var families = clips.SelectMany(c => c.Events.SelectMany(e => trees[e.Tree].Every()).Select(m => (Media: m, Family: Family(c.Name))))
+                .ToLookup(x => x.Media, x => x.Family);
+            var played = new HashSet<uint>(Tables.FixedMedia);
+            foreach ((string name, (double At, int Tree)[] events) in clips)
+            {
+                bool all = Tables.AllSounds.Contains(name) || (name[0] == 's' || name[0] == 'c') && name.Skip(1).All(char.IsDigit);
+                foreach (uint[] sounds in events.Select(e => trees[e.Tree].Every().ToArray()))
+                {
+                    if (all || Family(name) == "700" && name.EndsWith("700") && sounds.All(m => families[m].All(f => f == "700")))
+                    {
+                        played.UnionWith(sounds);
+                    }
+                }
+            }
+            return played;
+        }
+    }
+}

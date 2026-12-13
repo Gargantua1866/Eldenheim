@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Makes the mod's data from the player's own Elden Ring, in game (see Maker.cs): the Python tools
+       (sandbox/tools, tools) in C#. No Unity reference, so it builds and is tested outside the game. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Eldenheim.Maker</RootNamespace>
+    <!-- The module id marks the data made (Maker.Stamp): without a pdb it changes only with the code. -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <!-- (Nor with each commit: the version would hold the commit id.) -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\sandbox\tools\ww2ogg\packed_codebooks_aoTuV_603.bin" LogicalName="codebooks" />
+  </ItemGroup>
+
+</Project>
