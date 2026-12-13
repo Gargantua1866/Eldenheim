@@ -41,6 +41,7 @@ namespace Eldenheim
         public static ConfigEntry<float> DamageScale;
         public static ConfigEntry<float> PoiseScale;
         public static ConfigEntry<bool> SwingTrails;
+        public static ConfigEntry<bool> IdleArrow;
         public static ConfigEntry<bool> HitStop;
         public static ConfigEntry<int> KnockdownPercent;
         public static ConfigEntry<bool> GearPenalties;
@@ -664,6 +665,7 @@ namespace Eldenheim
                 "Where the name and symbol of your weapon's skill are shown. AboveHotbar: above the first hotbar slot. ByForsakenPower: to the right of the Forsaken power. " +
                 "UnderFood: in the bottom left corner, under the food icons. Off: hidden.");
             SwingTrails = Bind(c, VISUALS, "SwingTrails", true, "Shows a white trail behind your weapon while its swing can hit.", visuals);
+            IdleArrow = Bind(c, VISUALS, "IdleArrow", false, "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn.", visuals);
             // Was a share (0-1) named SprintLean: carried over as a percent.
             if (_orphans != null && _orphans.TryGetValue(new ConfigDefinition(VISUALS, "SprintLean"), out string lean)
                 && float.TryParse(lean, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float share))

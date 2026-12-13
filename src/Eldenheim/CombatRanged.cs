@@ -206,6 +206,13 @@ namespace Eldenheim
                 damage *= SkillShot(SkillName(p)).Damage;
                 stagger = SkillShot(SkillName(p)).Stagger;
             }
+            // Rains and Sky Shot shoot upward, paid for or not.
+            bool upward = IsRain(SkillName(p)) || SkillName(p) == "Sky Shot";
+            if (skill == null && IsRain(SkillName(p)))
+            {
+                damage *= UnpaidRain;
+                stagger = UnpaidRain;
+            }
             Attack attack = weapon.m_shared.m_attack;
             Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
             if (Vector3.Dot(dir, vp.transform.forward) < 0.1f)
@@ -217,7 +224,7 @@ namespace Eldenheim
             {
                 dir = Quaternion.AngleAxis(attack.m_launchAngle, Vector3.Cross(Vector3.up, dir)) * dir;
             }
-            Quaternion facing = Quaternion.LookRotation(dir);
+            Quaternion facing = Quaternion.LookRotation(upward ? dir + Vector3.up * 1.4f : dir);
             if (skill == "Repeating Fire" && index % 4 != 0)
             {
                 // Twelve bolts' smoke hid the shooter: only every fourth's, the sound for the rest.
@@ -252,7 +259,11 @@ namespace Eldenheim
             {
                 return;
             }
-            Fire(vp, shot, from, dir, s.Spread);
+            Projectile flies = Fire(vp, shot, from, dir, s.Spread);
+            if (upward)
+            {
+                Lob(flies, from, aim);
+            }
             log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name}{(skill != null ? " " + skill : "")} x{damage:0.00} → {(AimAt.HasValue ? "target" : "look")} {Vector3.Distance(from, aim):0} m");
         }
 

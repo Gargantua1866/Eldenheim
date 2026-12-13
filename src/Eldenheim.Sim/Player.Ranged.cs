@@ -100,9 +100,9 @@ namespace Eldenheim.Sim
         /// <summary>With a bow, or a crossbow and nothing else to guard with, the guard button aims.</summary>
         public bool AimsWithGuard() => Grip != Grip.OneHand ? IsRanged(Moveset().Weapon) : IsCrossbow(Weapon) && Left == ErData.FIST;
 
-        /// <summary>Walked through, slowly: aiming and reloading, but for the greatbow.</summary>
+        /// <summary>Walked through, slowly: aiming, shooting and reloading, but for the greatbow.</summary>
         private static bool WalksAiming(ActionId id) =>
-            IsRangedAct(id) && (IsDraw(id.Kind) || IsHold(id.Kind) || IsReload(id.Kind)) && CategoryOf(id.A) != 45;
+            IsRangedAct(id) && (IsDraw(id.Kind) || IsHold(id.Kind) || IsShot(id.Kind) || IsReload(id.Kind)) && CategoryOf(id.A) != 45;
 
         /// <summary>Upright with a bow or crossbow up, where the walk's legs are the host's own. (Crouched: Elden Ring's crouched walk.)</summary>
         public static bool WalksAimed(Player p) => p.State == StateKind.Act && IsRangedAct(p.Act.Id) && Walks(p.Act.Id) && !IsLow(p.Act.Id.Kind);

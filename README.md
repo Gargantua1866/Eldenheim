@@ -183,12 +183,12 @@ A roar on the left hand's weapon works together with a buff on the right's.
 
 ### Bows and crossbows
 
-- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory. Hold guard to aim over the shoulder.
+- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory. Hold guard to aim over the shoulder. You can walk while you aim and shoot, except with Greatbow.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's.
 - **Light Bow** (the Crude Bow's default) shoots quickly out of a roll, a backstep, a sprint or a jump, with less range. **Bow** is the default for the others. **Greatbow** is slow to draw and can't shoot in the air, but flies furthest and hits hardest.
 - **Locked on**, arrows fly straight at the middle of the target. They still drop, so aim by hand at long range.
 - **Crossbows** shoot once, then need reloading: press that hand's attack button (light attack for the right hand, guard for the left). You can walk while reloading, and a bar shows how far it is. The Crossbows skill makes it faster, as in Valheim. Hold one in either hand, one in each, or one in both hands. A crossbow stays loaded when it is sheathed or when the other weapon is two-handed, and not when it is unequipped.
-- **Skills:** hold the skill button, then press light attack. Hold the attack to keep shooting with Barrage and Rancor Shot. Through and Through and Igon's Drake Hunt draw and hold while you hold the skill; light or heavy looses the arrow and pays for it. Skill shots earn no adrenaline, for staggering either. Any bow can have any of the ten bow skills. Repeating Fire is for crossbows only. Fan Shot uses 8 arrows, Rain of Arrows 5, Radahn's Rain 8 and Repeating Fire 12 bolts.
+- **Skills:** hold the skill button, then press light attack. Hold the attack to keep shooting with Barrage and Rancor Shot. Through and Through and Igon's Drake Hunt draw and hold while you hold the skill; light or heavy looses the arrow and pays for it. Without the adrenaline, Rain of Arrows and Radahn's Rain shoot one weak arrow in an arc. Skill shots earn no adrenaline, for staggering either. Any bow can have any of the ten bow skills. Repeating Fire is for crossbows only. Fan Shot uses 8 arrows, Rain of Arrows 5, Radahn's Rain 8 and Repeating Fire 12 bolts.
 
 ### Attacks list for players new to Elden Ring
 

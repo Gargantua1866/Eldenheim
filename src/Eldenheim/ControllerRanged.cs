@@ -110,7 +110,7 @@ namespace Eldenheim
         private GameObject _strungBow;
         private Vector3 _onString;
 
-        /// <summary>A bow at rest, standing or on the move, and on into its draw: the free hand is on the string and holds the next arrow along it.</summary>
+        /// <summary>A bow at rest, standing or on the move, and on into its draw: the free hand is on the string (with the next arrow along it, with IdleArrow on).</summary>
         private void NockIdle(SimPlayer p, Vector3 hips, float dt)
         {
             bool idle = (p.State == StateKind.Ground || p.State == StateKind.Air && !p.AirAttackState.HasValue

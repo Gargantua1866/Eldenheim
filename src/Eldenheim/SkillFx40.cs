@@ -141,10 +141,10 @@ namespace Eldenheim
         /// <summary>How far the hand is on the string of a bow at rest (Controller.NockIdle).</summary>
         public float Nocked;
 
-        /// <summary>After the pose: the arrow from the drawing hand to the bow, till it is shot (others see a wooden one).</summary>
+        /// <summary>After the pose: the arrow from the drawing hand to the bow, till it is shot.</summary>
         private void NockArrow(SimPlayer p)
         {
-            bool shown = Nocked > 0.7f;
+            bool shown = Nocked > 0.7f && Settings.IdleArrow.Value;
             if (p.State == StateKind.Act && SimPlayer.IsBow(p.Act.Id.A) && SimPlayer.IsRangedAct(p.Act.Id) && p.Act.Id.Kind != AttackKind.SkillStanceEnd && !SimPlayer.IsJumpLanding(p.Act.Id.Kind))
             {
                 Hit[] hits = p.Act.Id.Def().Hits;

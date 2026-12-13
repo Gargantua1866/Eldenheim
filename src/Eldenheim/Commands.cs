@@ -1202,6 +1202,7 @@ namespace Eldenheim
                         case "ThrowSpears": Settings.ThrowSpears.Value = bool.Parse(a[2]); break;
                         case "SkillsFree": Settings.SkillsFree.Value = bool.Parse(a[2]); break;
                         case "NoDamageRoll": Settings.NoDamageRoll.Value = bool.Parse(a[2]); break;
+                        case "IdleArrow": Settings.IdleArrow.Value = bool.Parse(a[2]); break;
                         case "SwingTrails": Settings.SwingTrails.Value = bool.Parse(a[2]); break;
                         case "PerWeaponSkills": Settings.PerWeaponSkills.Value = bool.Parse(a[2]); break;
                         case "PerWeaponMovesets": Settings.PerWeaponMovesets.Value = bool.Parse(a[2]); break;

@@ -42,6 +42,11 @@ namespace Eldenheim
         /// <summary>Through and Through's and Igon's Drake Hunt's shot without the adrenaline, of a plain one's damage and stagger. ESTIMATED.</summary>
         private const float UnpaidStance = 0.8f;
 
+        /// <summary>A rain without the adrenaline: one arrow of this much of a plain one's damage and stagger, down from above (Elden Ring's is one too). ESTIMATED.</summary>
+        private const float UnpaidRain = 0.5f;
+
+        private static bool IsRain(string skill) => skill == "Rain of Arrows" || skill == "Radahn's Rain";
+
         private static ShotSkill SkillShot(string skill) => skill != null && ShotSkills.TryGetValue(skill, out ShotSkill s) ? s : Plain;
 
         /// <summary>Rain of Arrows' and Radahn's Rain's arrows, the ground their cone covers (radius, m) and how long it goes on (s).</summary>
@@ -67,15 +72,7 @@ namespace Eldenheim
                     return true;
                 case "Sky Shot":
                     Vector3 aim = ShotAim(vp);
-                    Projectile sky = Fire(vp, shot, from, dir);
-                    if (sky != null)
-                    {
-                        // Up over whatever is between and down onto the aim: 55 degrees, at the speed that takes it there.
-                        Velocity(sky) = Arc(from, aim, sky.m_gravity = 20f, 55f);
-                        sky.m_drag = 0f;
-                        sky.m_ttl = Mathf.Max(sky.m_ttl, 8f);
-                        sky.transform.rotation = Quaternion.LookRotation(Velocity(sky));
-                    }
+                    Lob(Fire(vp, shot, from, dir), from, aim);
                     log.Add($"shot: {skill} x{shot.Damage:0.00} over {Vector3.Distance(from, aim):0} m");
                     return true;
                 case "Enchanted Shot":
@@ -213,6 +210,19 @@ namespace Eldenheim
             }
             float v2 = gravity * far * far / (2f * cos * cos * (far * Mathf.Tan(a) - rise));
             return (flat.normalized * cos + Vector3.up * Mathf.Sin(a)) * Mathf.Sqrt(v2);
+        }
+
+        /// <summary>Sends an arrow up over whatever is between and down onto the aim: 55 degrees, at the speed that takes it there.</summary>
+        private static void Lob(Projectile arrow, Vector3 from, Vector3 aim)
+        {
+            if (arrow == null)
+            {
+                return;
+            }
+            Velocity(arrow) = Arc(from, aim, arrow.m_gravity = 20f, 55f);
+            arrow.m_drag = 0f;
+            arrow.m_ttl = Mathf.Max(arrow.m_ttl, 8f);
+            arrow.transform.rotation = Quaternion.LookRotation(Velocity(arrow));
         }
 
         private static Character NearestAhead(VPlayer vp, Vector3 dir)
