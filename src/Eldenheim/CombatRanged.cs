@@ -341,6 +341,8 @@ namespace Eldenheim
                 }
             }
             go.GetComponent<IProjectile>()?.Setup(vp, dir * speed, attack.m_attackHitNoise + its.m_attackHitNoise, data, weapon, ammo);
+            // Now, not at its first Update: it was drawn once without.
+            ShowArrow(projectile);
             if (projectile != null && attack.m_spawnOnHit != null && attack.m_spawnOnHitChance > 0f)
             {
                 projectile.m_spawnOnHit = attack.m_spawnOnHit;

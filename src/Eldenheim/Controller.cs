@@ -186,6 +186,7 @@ namespace Eldenheim
                 zdo.Set(CoatKey, coat);
                 zdo.Set(CoatItemKey, coatItem);
             }
+            PublishLook(zdo, on);
             byte[] now = on && Sim != null ? PoseState.Write(Sim) : System.Array.Empty<byte>();
             if (_sent != null && now.SequenceEqual(_sent))
             {
@@ -374,6 +375,7 @@ namespace Eldenheim
             int coatHash = zdo.GetInt(CoatItemKey);
             Fx.CoatItem = coatHash == 0 ? null : coatHash == RightHash(_vis) ? _remoteRight : coatHash == LeftHash(_vis) ? _remoteLeft : null;
             Fx.Coat = coatHash != 0 && Fx.CoatItem == null ? Combat.Element.None : (Combat.Element)zdo.GetInt(CoatKey);
+            Fx.Dry = zdo.GetBool(DryKey);
             Fx.Update(Sim, _rightBlade, _leftBlade, false, null, null, null);
             _combat.RemoteTrails(_vp, Sim, _rightBlade, _leftBlade);
             RemoteSounds();

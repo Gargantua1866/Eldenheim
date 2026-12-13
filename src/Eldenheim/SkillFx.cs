@@ -24,6 +24,9 @@ namespace Eldenheim
         // The stance was entered without enough for its light. (Others' adrenaline isn't known here: theirs always shows.)
         private bool _dry;
 
+        /// <summary>The stance was entered with too little adrenaline for its attack: no glow. Its player knows and tells the others.</summary>
+        public bool Dry { get => _dry; set => _dry = value; }
+
         /// <summary>The stances lit up while they are held.</summary>
         private static bool Lit(string skill) => skill == "Moon-and-Fire Stance" || skill == "Night-and-Flame Stance" || DraughtOf(skill).HasValue;
 
@@ -781,12 +784,12 @@ namespace Eldenheim
                 DamageTaken = 1f - 0.1f * p.RoarBrags;
             }
             string skill = acting ? SkillOf(p.Act.Id) : null;
-            if (fresh && (p.Act.Id.Kind == AttackKind.SkillStance || p.Act.Id.Kind == AttackKind.SkillLoop))
+            if (local && fresh && (p.Act.Id.Kind == AttackKind.SkillStance || p.Act.Id.Kind == AttackKind.SkillLoop))
             {
                 // A stance entered (or gone back to) with too little for its light: only the pose, till it ends.
                 ActionId light = p.Act.Id;
                 light.C = (byte)AttackKind.SkillLight;
-                _dry = local && Lit(skill) && !Settings.SkillsFree.Value && _body.GetComponent<VPlayer>() is VPlayer owner && owner.GetAdrenaline() < Controller.SkillFp(light);
+                _dry = Lit(skill) && !Settings.SkillsFree.Value && _body.GetComponent<VPlayer>() is VPlayer owner && owner.GetAdrenaline() < Controller.SkillFp(light);
             }
             bool dry = _dry && acting && Lit(skill)
                        && (p.Act.Id.Kind == AttackKind.SkillStance || p.Act.Id.Kind == AttackKind.SkillLoop || p.Act.Id.Kind == AttackKind.SkillStanceEnd);

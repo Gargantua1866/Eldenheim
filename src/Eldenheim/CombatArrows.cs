@@ -48,7 +48,7 @@ namespace Eldenheim
         public static (int Arrows, float Radius, float Seconds) RainOf(string skill) => skill == "Radahn's Rain" ? (24, 3f, 0.7f) : (14, 2.3f, 0.45f);
 
         /// <summary>The one arrow comes down from this high, after this long, this fast, and splits this far over what it comes down on (m, s).</summary>
-        private const float RainHeight = 24f, RainDelay = 0.9f, RainFall = 45f, RainSplit = 5f, RainReach = 45f;
+        private const float RainHeight = 32f, RainDelay = 0.8f, RainFall = 50f, RainSplit = 11f, RainReach = 45f;
 
         /// <summary>The skills that shoot otherwise than one arrow the way it aims; true if it did.</summary>
         private bool SkillShoots(VPlayer vp, SimPlayer p, string skill, Arrow shot, Vector3 from, Vector3 dir, int arrows, List<string> log)

@@ -87,7 +87,10 @@ namespace Eldenheim
                     Wake(arrow, new Color(1.3f, 1.35f, 1.5f, 0.9f), 0.35f, 0.5f, true);
                     Wake(arrow, PaleArrow, 0.08f, 0.35f, false);
                     break;
-                case Combat.ArrowRain: Wake(arrow, new Color(1.1f, 1.4f, 1.9f, 0.9f), 0.06f, 0.35f, false); break;
+                case Combat.ArrowRain:
+                    arrow.gameObject.AddComponent<UnseenTillAway>();
+                    Wake(arrow, new Color(1.1f, 1.4f, 1.9f, 0.9f), 0.06f, 0.35f, false);
+                    break;
                 case Combat.ArrowRainSplits:
                 case Combat.ArrowRadahnSplits:
                     bool radahn = style == Combat.ArrowRadahnSplits;
@@ -96,6 +99,7 @@ namespace Eldenheim
                     arrow.gameObject.AddComponent<SplitBurst>().Radahn = radahn;
                     break;
                 case Combat.ArrowRadahn:
+                    arrow.gameObject.AddComponent<UnseenTillAway>();
                     Wake(arrow, Gravity, 0.1f, 0.45f, false);
                     Motes(arrow, Gravity, 0.12f, 0.5f, 1.5f);
                     break;
@@ -132,7 +136,8 @@ namespace Eldenheim
         private SimPlayer _sim;
         private GameObject _nocked;
         private string _nockedOf;
-        private float _nockedLength;
+        /// <summary>How far behind its model's origin the arrow's tail and middle are (m).</summary>
+        private float _nockedLength, _nockedMiddle;
         /// <summary>How far the hand is on the string of a bow at rest (Controller.NockIdle).</summary>
         public float Nocked;
 
@@ -159,11 +164,7 @@ namespace Eldenheim
                 }
                 return;
             }
-            string prefab = "bow_projectile";
-            if (_body == global::Player.m_localPlayer?.transform && Controller.Local?.NockedAmmo() is ItemDrop.ItemData ammo && ammo.m_shared.m_attack.m_attackProjectile != null)
-            {
-                prefab = ammo.m_shared.m_attack.m_attackProjectile.name;
-            }
+            string prefab = _body.GetComponent<Controller>()?.ShotModel(true) ?? "bow_projectile";
             if (_nocked == null || _nockedOf != prefab)
             {
                 Object.Destroy(_nocked);
@@ -178,23 +179,25 @@ namespace Eldenheim
                     // Its trail is for the flight.
                     ps.gameObject.SetActive(false);
                 }
+                // (Valheim's arrows are as long as a man's leg: smaller in the hand than in flight.)
+                _nocked.transform.localScale *= 0.67f;
                 _nocked.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 _nockedLength = 0f;
+                float head = -9f;
                 foreach (Renderer r in _nocked.GetComponentsInChildren<MeshRenderer>())
                 {
                     _nockedLength = Mathf.Max(_nockedLength, -r.bounds.min.z);
+                    head = Mathf.Max(head, r.bounds.max.z);
                 }
+                _nockedMiddle = (_nockedLength - head) / 2f;
             }
-            // At rest it is held along the string, its head to the bow's foot; drawn, it lies from the hand to the bow.
+            // At rest it is held by its middle along the string, its head to the bow's foot; drawn, it lies from the hand to the bow.
             Vector3 nock = _rightAttach.position, along = Vector3.Slerp((_leftAttach.position - nock).normalized, _leftAttach.TransformDirection(AlongString), Nocked);
-            _nocked.transform.SetPositionAndRotation(nock + along * (_nockedLength - HeldBelowNock * Nocked), Quaternion.LookRotation(along));
+            _nocked.transform.SetPositionAndRotation(nock + along * Mathf.Lerp(_nockedLength, _nockedMiddle, Nocked), Quaternion.LookRotation(along));
         }
 
         /// <summary>Down the string of the bow in hand, in its attach point's space.</summary>
         public Vector3 AlongString = Vector3.forward;
-
-        /// <summary>How far under its nock an arrow at rest is held (m).</summary>
-        private const float HeldBelowNock = 0.12f;
 
         private static bool ShotsInARow(int skill) => skill >= 0 && (ErData.Skills[skill].Name == "Barrage" || ErData.Skills[skill].Name == "Rancor Shot");
 
@@ -387,6 +390,42 @@ namespace Eldenheim
             if (gameObject.scene.isLoaded && VPlayer.m_localPlayer != null)
             {
                 SkillFx.Split(transform.position, Radahn);
+            }
+        }
+    }
+
+    /// <summary>On a rain's arrows, on every client: not seen until they are away (one after another, they hung in the air where they split).</summary>
+    public class UnseenTillAway : MonoBehaviour
+    {
+        private Vector3 _from;
+        private float _since;
+        private Renderer[] _hidden;
+
+        private void Awake()
+        {
+            _from = transform.position;
+            _since = Time.time;
+            _hidden = System.Array.FindAll(GetComponentsInChildren<Renderer>(), r => r.enabled);
+            Show(false);
+        }
+
+        private void LateUpdate()
+        {
+            if ((transform.position - _from).sqrMagnitude > 2.25f || Time.time - _since > 0.3f)
+            {
+                Show(true);
+                Destroy(this);
+            }
+        }
+
+        private void Show(bool on)
+        {
+            foreach (Renderer r in _hidden)
+            {
+                if (r != null)
+                {
+                    r.enabled = on;
+                }
             }
         }
     }

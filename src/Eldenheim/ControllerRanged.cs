@@ -63,8 +63,42 @@ namespace Eldenheim
             return name != null;
         }
 
-        /// <summary>The arrow on the bow.</summary>
-        public ItemDrop.ItemData NockedAmmo() => AmmoOn(Left);
+        private static readonly int LeftAmmoKey = "eh_ammo_left".GetStableHashCode(), RightAmmoKey = "eh_ammo_right".GetStableHashCode(), DryKey = "eh_dry".GetStableHashCode();
+        private int _sentLeftAmmo, _sentRightAmmo;
+        private bool _sentDry;
+
+        /// <summary>The owner: what its bow or crossbows hold, and whether its skill has no adrenaline behind it, for the others to show.</summary>
+        private void PublishLook(ZDO zdo, bool on)
+        {
+            void Send(int key, bool left, ref int sent)
+            {
+                int now = on && ShotModel(left) is string model ? model.GetStableHashCode() : 0;
+                if (now != sent)
+                {
+                    sent = now;
+                    zdo.Set(key, now);
+                }
+            }
+            Send(LeftAmmoKey, true, ref _sentLeftAmmo);
+            Send(RightAmmoKey, false, ref _sentRightAmmo);
+            if (Fx.Dry != _sentDry)
+            {
+                _sentDry = Fx.Dry;
+                zdo.Set(DryKey, _sentDry);
+            }
+        }
+
+        /// <summary>The projectile prefab of the arrow or bolt that hand's bow or crossbow (held or sheathed) shoots next, or null.</summary>
+        public string ShotModel(bool left)
+        {
+            if (Remote)
+            {
+                return ZNetScene.instance?.GetPrefab(_nview.GetZDO().GetInt(left ? LeftAmmoKey : RightAmmoKey))?.name;
+            }
+            ItemDrop.ItemData weapon = (left ? Left : Right) ?? Hands.Sheathed(_vp, left);
+            GameObject model = IsBow(weapon) || IsCrossbow(weapon) ? AmmoOn(weapon)?.m_shared.m_attack.m_attackProjectile : null;
+            return model != null ? model.name : null;
+        }
 
         private ItemDrop.ItemData AmmoOn(ItemDrop.ItemData weapon) =>
             Combat.AmmoFor(_vp, weapon, Sim != null && Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && Sim.AltAmmo);
@@ -84,7 +118,7 @@ namespace Eldenheim
                     && !p.Guarding && !_chooser.Resting && _chooser.PickupAt < 0f
                 || _nocked > 0f && p.State == StateKind.Act && SimPlayer.Drawing(p.Act.Id) && p.Act.F < p.Act.Id.Def().Total * DrawNocked;
             GameObject bow = LeftInstance(_vis);
-            idle &= BowHeld(p) && !p.SwapState.HasValue && bow != null && (Remote || NockedAmmo() != null);
+            idle &= BowHeld(p) && !p.SwapState.HasValue && bow != null && ShotModel(true) != null;
             _nocked = Mathf.MoveTowards(_nocked, idle ? 1f : 0f, dt / 0.2f);
             Fx.Nocked = _nocked;
             if (_nocked <= 0f || bow == null || !(BowRotation(p) is Quaternion held))
@@ -173,14 +207,12 @@ namespace Eldenheim
             bool loaded = left ? c.Sim.LoadedLeft : c.Sim.LoadedRight;
             if (loaded)
             {
-                ItemDrop.ItemData weapon = c.Remote ? null : left ? c.Left ?? Hands.Sheathed(c._vp, true) : c.Right ?? Hands.Sheathed(c._vp, false);
-                GameObject bolt = weapon != null ? c.AmmoOn(weapon)?.m_shared.m_attack.m_attackProjectile : null;
-                (state.GetComponent<LoadedBolt>() ?? state.gameObject.AddComponent<LoadedBolt>()).Show(state.m_loaded.transform, bolt != null ? bolt.name : "arbalest_projectile_bone");
+                (state.GetComponent<LoadedBolt>() ?? state.gameObject.AddComponent<LoadedBolt>()).Show(state.m_loaded.transform, c.ShotModel(left) ?? "arbalest_projectile_bone");
             }
             return loaded;
         }
 
-        /// <summary>The bolt on a crossbow's model: the kind it shoots (others, who can't tell, see a bone one).</summary>
+        /// <summary>The bolt on a crossbow's model: the kind it shoots (a bone one once there are no more).</summary>
         private class LoadedBolt : MonoBehaviour
         {
             /// <summary>The middle of the drawn string in the attach point's space: the same on each of Valheim's crossbows, which point along its Z.</summary>
