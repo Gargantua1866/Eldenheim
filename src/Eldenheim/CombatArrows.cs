@@ -92,7 +92,11 @@ namespace Eldenheim
                     Projectile igon = Fire(vp, shot, from, dir);
                     if (igon != null)
                     {
-                        PendingSlams[igon] = (collider, at) => Blast(vp, shot, collider, at, 3f, 0.5f);
+                        PendingSlams[igon] = (collider, at) =>
+                        {
+                            Controller.Show(Controller.Look.IgonLands, null, at);
+                            Blast(vp, shot, collider, at, 3f, 0.5f);
+                        };
                     }
                     log.Add($"shot: {skill} x{shot.Damage:0.00}");
                     return true;

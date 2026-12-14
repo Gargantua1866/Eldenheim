@@ -67,6 +67,10 @@ namespace Eldenheim.Sim
         /// <summary>The act is such a stance's draw.</summary>
         public static bool StanceDraw(ActionId id) => id.Kind == AttackKind.SkillLoop && StanceDraws(id.Skill);
 
+        /// <summary>The bow skills held with the bow down and no arrow on it yet: light or heavy draws, then shoots.</summary>
+        public static bool DrawsLate(ActionId id) =>
+            id.Skill >= 0 && id.Skill < ErData.Skills.Length && (ErData.Skills[id.Skill].Name == "Mighty Shot" || ErData.Skills[id.Skill].Name == "Enchanted Shot");
+
         /// <summary>Frames an act's clip runs per frame of time: a reload's, for it to take its seconds; none while a drawn skill is held.</summary>
         public static float RangedRate(Player p, Act a)
         {
@@ -107,6 +111,9 @@ namespace Eldenheim.Sim
 
         /// <summary>With a bow, or a crossbow and nothing else to guard with, the guard button aims.</summary>
         public bool AimsWithGuard() => !RangedGuards && RangedAlone();
+
+        /// <summary>Guarding with a bow or crossbow (RangedGuards), a blocked hit's recoil too.</summary>
+        public bool GuardsRanged() => RangedGuards && RangedAlone() && (Guarding || State == StateKind.Act && Act.Id == ActionId.GuardHit);
 
         private bool RangedAlone() => Grip != Grip.OneHand ? IsRanged(Moveset().Weapon) : IsCrossbow(Weapon) && Left == ErData.FIST;
 

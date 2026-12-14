@@ -102,8 +102,35 @@ namespace Eldenheim.Anim
             return $"{name} {worst:0}deg";
         }
 
+        /// <summary>The attach point an item is on, the one it is to be shown on instead, how far over (0..1), and how far it was slid along its own.</summary>
+        public Transform Held, Hand;
+        public float InHand;
+        public Vector3 HeldSlid;
+        private Transform _moved;
+        private Vector3 _movedFrom;
+        private Quaternion _movedTurn;
+
         /// <summary>After the animator (LateUpdate): the pose onto the bones, over Valheim's by Weight.</summary>
         public void Write()
+        {
+            if (_moved != null)
+            {
+                _moved.localPosition = _movedFrom;
+                _moved.localRotation = _movedTurn;
+                _moved = null;
+            }
+            WriteBones();
+            if (InHand > 0f && Held != null && Hand != null)
+            {
+                _moved = Held;
+                _movedFrom = Held.localPosition;
+                _movedTurn = Held.localRotation;
+                Held.rotation = Quaternion.Slerp(Held.rotation, Hand.rotation, InHand);
+                Held.position = Vector3.Lerp(Held.position, Hand.position - Held.TransformVector(HeldSlid), InHand);
+            }
+        }
+
+        private void WriteBones()
         {
             float w = Weight;
             if (w <= 0f)

@@ -171,7 +171,7 @@ play Elden Ring's slower variant where it has one.
 
 **FP is adrenaline:** Skills spend adrenaline equivalent to their FP cost in
 Elden Ring. Without enough adrenaline, skills use their weaker version: less damage,
-no special effects, weaker audio.
+no special effects, no hyperarmor, weaker audio.
 With Eldenheim on, the adrenaline bar shows and holds up to 50 units without a
 trinket. Trinkets keep their own maximum and effect.
 
@@ -183,8 +183,8 @@ A roar on the left hand's weapon works together with a buff on the right's.
 
 ### Bows and crossbows
 
-- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory. Hold guard to aim over the shoulder, or to block with `BowBlock` on (F1 → 2 - Controls). You can walk while you aim and shoot, except with Greatbow.
-- **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow: they go by Valheim's own shot.
+- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory. Hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 2 - Controls). You can walk while you aim and shoot, except with Greatbow.
+- **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow: they go by Valheim's own shot. Plain shots earn adrenaline by how fast the bow shoots: 1.4 with Light Bow, 2 with Bow, 4.4 with Greatbow.
 - **Light Bow** (the Crude Bow's default) shoots quickly out of a roll, a backstep, a sprint or a jump, with less range. **Bow** is the default for the others. **Greatbow** is slow to draw and can't shoot in the air, but flies furthest and hits hardest.
 - **Locked on**, arrows fly straight at the middle of the target. They still drop, so aim by hand at long range.
 - **Crossbows** shoot once, then need reloading: press that hand's attack button (light attack for the right hand, guard for the left). You can walk while reloading, and a bar shows how far it is. The Crossbows skill makes it faster, as in Valheim. Hold one in either hand, one in each, or one in both hands. A crossbow stays loaded when it is sheathed or when the other weapon is two-handed, and not when it is unequipped, changed to another crossbow type or out of bolts. **Arbalest** (the default) shoots one bolt. **Pulley Crossbow** shoots three weaker bolts in a row, uses three and reloads 15% slower. **Spread Crossbow** shoots ten at random in a cone, of which three can hit the same target, uses six (with fewer left, it shoots those) and reloads 30% slower.

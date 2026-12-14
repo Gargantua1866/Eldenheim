@@ -297,6 +297,8 @@ namespace Eldenheim
             {
                 Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
                 Style = flare ? ArrowFlare : s.Style != 0 ? s.Style : kind.Style, Skill = skill != null || flare, Stock = new[] { arrows },
+                // (As much over time from any bow: the Bow class's is Valheim's own, 2 a shot.)
+                Adrenaline = crossbow ? 1f : kind.Cycle / KindOf(PlainBow).Cycle,
             };
             if (flare)
             {
@@ -332,7 +334,7 @@ namespace Eldenheim
         private class Arrow
         {
             public ItemDrop.ItemData Weapon, Ammo;
-            public float Damage = 1f, Stagger = 1f, Push = 1f, Speed = 1f, Gravity = 1f;
+            public float Damage = 1f, Stagger = 1f, Push = 1f, Speed = 1f, Gravity = 1f, Adrenaline = 1f;
             public int Style;
             public bool Blockable = true, Skill;
             /// <summary>The arrows paid for this shot that can still stick in an archery target (which gives them back), for all of its projectiles.</summary>
@@ -410,6 +412,7 @@ namespace Eldenheim
             if (projectile != null)
             {
                 projectile.m_gravity *= s.Gravity;
+                projectile.m_adrenaline *= s.Adrenaline;
                 if (s.Stock != null)
                 {
                     Stocks.Add(projectile, s.Stock);

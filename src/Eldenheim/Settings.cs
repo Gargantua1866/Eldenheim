@@ -442,7 +442,7 @@ namespace Eldenheim
                 "On (Valheim): you guard with the right-hand weapon, held in both hands."), behaviour);
             BowBlock = Bind(c, CONTROLS, "BowBlock", false, Controls(
                 "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
-                "On (Valheim): you block with the bow or crossbow."));
+                "On: you block with the bow or crossbow, as in Valheim."));
             ValheimEmptyHanded = Bind(c, CONTROLS, "ValheimEmptyHanded", false, Controls(
                 "On: with both hands empty, you move, jump and fight as in Valheim. " +
                 "Off: you fight with Elden Ring's fists, using the BareHands moveset."));

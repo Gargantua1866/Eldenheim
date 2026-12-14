@@ -191,7 +191,7 @@ namespace Eldenheim
             {
                 Hit[] hits = p.Act.Id.Def().Hits;
                 // (Barrage and Rancor Shot: one after another, each arrow only as it is shot.)
-                shown = ShotsInARow(p.Act.Id.Skill) ? hits.Length > 0 && p.Act.F < hits[0].From && p.Act.F >= hits[0].From - 4f
+                shown = SimPlayer.DrawsLate(p.Act.Id) && SimPlayer.InStance(p.Act.Id) ? shown : ShotsInARow(p.Act.Id.Skill) ? hits.Length > 0 && p.Act.F < hits[0].From && p.Act.F >= hits[0].From - 4f
                     : shown || (hits.Length > 0 ? p.Act.F < hits[0].From : !(SimPlayer.IsDraw(p.Act.Id.Kind) || p.Act.Id.Kind == AttackKind.SkillStance) || p.Act.F > p.Act.Id.Def().Total * Controller.DrawNocked);
             }
             else if (p.AirAttackState is AirAttack air && SimPlayer.IsBow(air.Moveset.Weapon))
@@ -272,7 +272,7 @@ namespace Eldenheim
             Hit[] hits = p.Act.Id.Def().Hits;
             bool draws = SimPlayer.StanceDraw(p.Act.Id);
             bool before = hits.Length == 0 || f < hits[0].From;
-            Color? glow = full && p.Act.Id.Kind != AttackKind.SkillStanceEnd && before ? DraughtOf(skill) : null;
+            Color? glow = full && p.Act.Id.Kind != AttackKind.SkillStanceEnd && before && !(SimPlayer.DrawsLate(p.Act.Id) && SimPlayer.InStance(p.Act.Id)) ? DraughtOf(skill) : null;
             if (glow.HasValue && _rightAttach != null)
             {
                 if (_draught == null || _draughtOf != skill)
@@ -302,7 +302,7 @@ namespace Eldenheim
             // (A stance that draws has the clip's sounds till it is drawn, its shot the rest. The clip draws the string at frame 2 too, where the
             // arrow is only nocked.)
             from = draws ? Mathf.Max(from, 3f) : SimPlayer.StanceDraws(p.Act.Id.Skill) ? Mathf.Max(from, SimPlayer.FullyDrawn) : from;
-            ErSounds.PlayAll(_body.GetComponent<Character>(), shot.Def()?.Source, shooting || draws ? f : -1f, from);
+            ErSounds.PlayAll(_body.GetComponent<Character>(), shot.Def()?.Source, shooting || draws ? f : -1f, from, skill == "Igon's Drake Hunt" ? IgonGain : 1f);
             if (!shooting && !draws)
             {
                 return;
@@ -328,6 +328,10 @@ namespace Eldenheim
                 }
             }
         }
+
+        /// <summary>Igon's arrow on its way and where it lands (its bullet's effects'), and how much louder his shot's Elden Ring sounds are: his yell drowned them.</summary>
+        internal const int IgonFlies = 5100001, IgonHit = 5100002;
+        internal const float IgonGain = 2.5f;
 
         private void EndDraught()
         {
@@ -414,6 +418,7 @@ namespace Eldenheim
                     break;
                 case "Rancor Shot": Spray(new Color(0.85f, 0.95f, 1f, 0.6f), 0.14f, 30, 40f, 6f); break;
                 case "Igon's Drake Hunt":
+                    ErSounds.PlayEffect(_body.GetComponent<Character>(), IgonFlies, 0f, 2.5f, null, IgonGain * 2f);
                     Ring(new Color(0.7f, 0.45f, 1.2f, 0.8f), 1.1f, 18);
                     Spray(new Color(0.75f, 0.6f, 1f, 0.8f), 0.14f, 60, 20f, 18f);
                     SoftFlash.Make(at, Vector2.one * 1.6f, new Color(1.5f, 1.2f, 2f, 1f), 0.22f);

@@ -17,16 +17,17 @@ namespace Eldenheim
             p != null && p.State == StateKind.Act && !p.AirAttackState.HasValue && !Unpaid(p) && Windows().TryGetValue(p.Act.Id.Def().Source, out var windows)
             && windows.Exists(w => p.Act.F >= w.From && p.Act.F < w.To);
 
-        /// <summary>The skills whose hyperarmor is the adrenaline's: Lightning Ram, and Igon's Drake Hunt (paid for only as it looses: while it draws, whether it could be).</summary>
+        /// <summary>A skill used without its adrenaline has none. In a stance, which is paid for only as it strikes or looses: one that couldn't be.</summary>
         private static bool Unpaid(SimPlayer p)
         {
             ActionId id = p.Act.Id;
-            switch (Combat.SkillName(p))
+            if (!SimPlayer.IsSkill(id))
             {
-                case "Lightning Ram": return !SimPlayer.FullSkill(id);
-                case "Igon's Drake Hunt": return SimPlayer.StanceDraw(id) && p.SkillPaid != null && !p.SkillPaid(ActionId.SkillAction(id.A, id.Skill, AttackKind.SkillLight));
-                default: return false;
+                return false;
             }
+            AttackKind? pays = SimPlayer.StanceDraw(id) ? AttackKind.SkillLight
+                : id.Kind == AttackKind.SkillStance || id.Kind == AttackKind.SkillStanceEnd ? AttackKind.SkillLoop : (AttackKind?)null;
+            return pays.HasValue ? p.SkillPaid != null && !p.SkillPaid(ActionId.SkillAction(id.A, id.Skill, pays.Value)) : !SimPlayer.FullSkill(id);
         }
 
         private static Dictionary<string, List<(float From, float To)>> Windows()

@@ -87,14 +87,14 @@ namespace Eldenheim
         // (Volume: a share, its setting's when queued.)
         private readonly List<(float At, int Tree, float Volume, float Keep)> _due = new List<(float, int, float, float)>();
         // A skill's effect sounds, due at their times: (when, tree, seconds kept, where; null: on the body).
-        private readonly List<(float At, int Tree, float Keep, Vector3? Where)> _effects = new List<(float, int, float, Vector3?)>();
+        private readonly List<(float At, int Tree, float Keep, Vector3? Where, float Gain)> _effects = new List<(float, int, float, Vector3?, float)>();
 
         /// <summary>
         /// One of a skill's effect sounds (tools: bake_sounds.EFFECT_SOUNDS, clip "s<id>"), after a delay,
         /// cut with a fade after keep seconds (several are long loops the game stops with their effect).
         /// At a point, or on the body. Every client plays its own.
         /// </summary>
-        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null)
+        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null, float gain = 1f)
         {
             // A negative id is a character sound (bake_sounds.EFFECT_CHARACTER_SOUNDS, clip "c<id>").
             if (who == null || !Load() || !Clips.TryGetValue(id >= 0 ? "s" + id : "c" + -id, out var events))
@@ -106,7 +106,7 @@ namespace Eldenheim
             {
                 if (tree >= 0 && tree < _trees.Length)
                 {
-                    s._effects.Add((Time.time + delay + t, tree, keep, at));
+                    s._effects.Add((Time.time + delay + t, tree, keep, at, gain));
                     foreach (int media in _trees[tree].All())
                     {
                         s.Clip(media + ".ogg");
@@ -176,7 +176,7 @@ namespace Eldenheim
         /// the clip's start: the Stamp's stomp and brace, a607_040000. With a frame it is played from, only those due since
         /// (called as the clip goes on: a bow skill's shot, which may be broken off). Any it can play start loading.
         /// </summary>
-        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null)
+        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f)
         {
             if (who == null || !Load() || !Clips.TryGetValue(clip, out var events))
             {
@@ -189,7 +189,7 @@ namespace Eldenheim
                 {
                     if (at * 30f <= toFrame && (since == null || at * 30f > since))
                     {
-                        s._due.Add((Time.time + (since == null ? at : 0f), tree, Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : LongestShotSound));
+                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : LongestShotSound));
                         Plugin.Trace($"skill sound: {clip} at {at * 30f:0}, {_trees[tree].All().Count(m => Loaded.ContainsKey(m + ".ogg"))} of {_trees[tree].All().Count()} recordings loaded");
                     }
                     foreach (int media in _trees[tree].All())
@@ -295,7 +295,7 @@ namespace Eldenheim
                     AudioClip clip = Clip(sound.Media + ".ogg");
                     if (clip != null)
                     {
-                        AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * Settings.SkillVolume.Value / 100f,
+                        AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * e.Gain * Settings.SkillVolume.Value / 100f,
                             Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where);
                         source.gameObject.AddComponent<FadeOut>().Begin(source, Mathf.Min(e.Keep, clip.length / Mathf.Max(0.05f, source.pitch)));
                     }

@@ -40,6 +40,11 @@ namespace Eldenheim
                     LoadedItems.Remove(i);
                 }
             }
+            // (Flare, O Serpent is the Arbalest's alone: given another class, it goes out.)
+            if (_combat.CoatItem is ItemDrop.ItemData coated && IsCrossbow(coated) && MovesetClass(coated) != "Arbalest")
+            {
+                _combat.ClearBuffs(coated);
+            }
             // (Sheathed too: its bolt is seen on the back, by others as well.)
             Sim.LoadedRight = (Right ?? Hands.Sheathed(_vp, false)) is ItemDrop.ItemData right && LoadedItems.ContainsKey(right);
             Sim.LoadedLeft = (Left ?? Hands.Sheathed(_vp, true)) is ItemDrop.ItemData left && LoadedItems.ContainsKey(left);
@@ -276,12 +281,21 @@ namespace Eldenheim
         private ActionId _rangedAct;
         private float _rangedF;
 
+        private static bool LooseKind(AttackKind k) =>
+            k == AttackKind.SkillLight || k == AttackKind.SkillLightWeak || k == AttackKind.SkillHeavy || k == AttackKind.SkillHeavyWeak;
+
         private void RangedSounds()
         {
             bool acting = Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id);
             ActionId id = acting ? Sim.Act.Id : default;
             bool began = acting && (id != _rangedAct || Sim.Act.F < _rangedF && !SimPlayer.IsHold(id.Kind));
             float was = began ? -1f : _rangedF;
+            // (Moving ends a reload on the very tick its bolt is in.)
+            if (_rangedF >= 0f && (began || !acting) && SimPlayer.IsReload(_rangedAct.Kind) && _rangedF < SimPlayer.ReloadedAt(_rangedAct)
+                && (Sim.LeftShoots(_rangedAct) ? Sim.LoadedLeft : Sim.LoadedRight))
+            {
+                SkillFx.Sound(transform.position + Vector3.up * 1.3f, 2f, "sfx_reload_done");
+            }
             _rangedAct = id;
             _rangedF = acting ? Sim.Act.F : -1f;
             if (!acting)
@@ -289,7 +303,7 @@ namespace Eldenheim
                 return;
             }
             Vector3 at = transform.position + Vector3.up * 1.3f;
-            if (began && SimPlayer.IsBow(id.A) && (SimPlayer.IsDraw(id.Kind) || id.Kind == AttackKind.SkillStance))
+            if (began && SimPlayer.IsBow(id.A) && (SimPlayer.IsDraw(id.Kind) || (SimPlayer.DrawsLate(id) ? LooseKind(id.Kind) : id.Kind == AttackKind.SkillStance)))
             {
                 SkillFx.Sound(at, 2f, "sfx_bow_draw");
             }
@@ -338,7 +352,16 @@ namespace Eldenheim
         /// <summary>How far the bow is drawn (0..1), for Valheim's crosshair.</summary>
         public float Drawn()
         {
-            if (!Active || Sim == null || Sim.State != StateKind.Act || !SimPlayer.Drawing(Sim.Act.Id))
+            if (!Active || Sim == null || Sim.State != StateKind.Act)
+            {
+                return 0f;
+            }
+            if (SimPlayer.DrawsLate(Sim.Act.Id))
+            {
+                Hit[] hits = Sim.Act.Id.Def().Hits;
+                return hits.Length > 0 && Sim.Act.F < hits[0].From ? Mathf.Clamp01(Sim.Act.F / hits[0].From) : 0f;
+            }
+            if (!SimPlayer.Drawing(Sim.Act.Id))
             {
                 return 0f;
             }
@@ -405,6 +428,43 @@ namespace Eldenheim
                     sky.fieldOfView = camera.fieldOfView;
                 }
             }
+        }
+
+        // --- Blocking (BowBlock) ----------------------------------------------------------
+
+        private static readonly int StateI = ZSyncAnimation.GetHash("statei");
+        private float _onLeft;
+
+        /// <summary>
+        /// Blocking with a bow or crossbow, Valheim's own block shows (its animator is blocking already: IsBlocking). Not while that
+        /// stands for another weapon, as with a sword put away in the left hand: then Eldenheim's own guard.
+        /// </summary>
+        private bool ValheimBlocks(SimPlayer p)
+        {
+            if (p == null || !p.GuardsRanged() || _animator == null || !_animator.isInitialized)
+            {
+                return false;
+            }
+            int state = _animator.GetInteger(StateI);
+            return state == (int)ItemDrop.ItemData.AnimationState.Bow || state == (int)ItemDrop.ItemData.AnimationState.Crossbow;
+        }
+
+        /// <summary>Valheim holds a crossbow in the left hand, under its bow: there while its block shows.</summary>
+        private void BlockHold(SimPlayer p, bool blocks, float dt)
+        {
+            _onLeft = Mathf.MoveTowards(_onLeft, blocks && !BowHeld(p) ? 1f : 0f, dt / 0.15f);
+            Transform held = _retarget.RightAttach, hand = _retarget.LeftAttach;
+            _pose.Held = held;
+            _pose.Hand = hand;
+            _pose.InHand = held != null && hand != null ? _onLeft : 0f;
+            if (_pose.InHand <= 0f)
+            {
+                return;
+            }
+            // (Less how far SlidePole moved it.)
+            GameObject model = p.Grip == Grip.TwoHandLeft ? LeftInstance(_vis) : RightInstance(_vis);
+            _pose.HeldSlid = model != null && _poleRest.TryGetValue(model, out Vector3 rest)
+                ? held.InverseTransformVector(model.transform.parent.TransformVector(model.transform.localPosition - rest)) : Vector3.zero;
         }
 
         // --- How they sit in the hands ---------------------------------------------------

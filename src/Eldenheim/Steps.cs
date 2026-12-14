@@ -65,18 +65,20 @@ namespace Eldenheim
 
         /// <summary>
         /// Keeps vanilla's footstep curve silent (its speed gate shut), but for a walk with a bow or crossbow up: there the legs
-        /// are Valheim's own (PoseOutput.Legs), so its animator walks, and steps, at the sim's speed.
+        /// are Valheim's own (PoseOutput.Legs), so its animator walks, and steps, at the sim's speed. blocks: the whole body is (BowBlock).
         /// </summary>
-        public void Silence(SimPlayer p = null, float hipsTurn = 0f)
+        public void Silence(SimPlayer p = null, float hipsTurn = 0f, bool blocks = false)
         {
             if (_zanim == null)
             {
                 return;
             }
-            bool walks = p != null && SimPlayer.WalksAimed(p) && p.StanceWalk.Length() > 0.05f;
+            Vec3 walk = p == null ? Vec3.Zero : blocks ? p.Guarding ? p.MoveDir * p.Speed : Vec3.Zero : p.StanceWalk;
+            bool walks = p != null && (blocks || SimPlayer.WalksAimed(p) && walk.Length() > 0.05f);
+            hipsTurn = blocks ? 0f : hipsTurn;
             // Along and across the way the hips face, which they are turned to (PoseOutput.LegsTurn).
             Vec3 facing = walks ? p.Facing() : Vec3.Zero;
-            float ahead = p != null ? p.StanceWalk.Dot(facing) : 0f, right = p != null ? p.StanceWalk.Dot(new Vec3(-facing.Z, 0f, facing.X)) : 0f;
+            float ahead = walk.Dot(facing), right = walk.Dot(new Vec3(-facing.Z, 0f, facing.X));
             float cos = Mathf.Cos(hipsTurn * Mathf.Deg2Rad), sin = Mathf.Sin(hipsTurn * Mathf.Deg2Rad);
             _zanim.SetFloat(ForwardSpeed, ahead * cos + right * sin);
             _zanim.SetFloat(SidewaySpeed, right * cos - ahead * sin);
