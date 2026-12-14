@@ -219,6 +219,21 @@ namespace Eldenheim.Anim
             return Quaternion.Inverse(hand) * want;
         }
 
+        /// <summary>From the right hand's attach point to the left one's, in character space: a drawn arrow's line. After Solve.</summary>
+        public Vector3 HandsLine(Vector3 hips)
+        {
+            Transform right = RightAttach.parent, left = LeftAttach.parent;
+            return CharPos(left, hips) + _model[left] * _leftAttachOffset - CharPos(right, hips) - _model[right] * _rightAttachOffset;
+        }
+
+        /// <summary>The left attach point's rotation turned so that its axis (its space) comes to point that way (character space), as much as weight.</summary>
+        public Quaternion LeftToward(Quaternion attach, Vector3 axis, Vector3 way, float weight)
+        {
+            Quaternion hand = _model[LeftAttach.parent];
+            Quaternion turn = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(hand * attach * axis, way), weight);
+            return Quaternion.Inverse(hand) * turn * hand * attach;
+        }
+
         public Quaternion RightAttachRest => _rightAttachLocal;
         public Quaternion LeftAttachRest => _leftAttachLocal;
 

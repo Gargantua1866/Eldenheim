@@ -820,24 +820,28 @@ namespace Eldenheim.Anim
         /// <summary>The sim's AimPitch (free aim): the upper body tilted up or down about the hips, as its blade path is.</summary>
         private void Aim(float pitch)
         {
-            if (Mathf.Abs(pitch) < 1e-4f)
+            if (Mathf.Abs(pitch) >= 1e-4f)
             {
-                return;
+                // Character space: +z forward, +y up.
+                TurnUpper(Quaternion.FromToRotation(Vector3.forward, new Vector3(0f, Mathf.Sin(pitch), Mathf.Cos(pitch))));
             }
+        }
+
+        /// <summary>Turns the upper body (of Shown) about the hips.</summary>
+        public void TurnUpper(Quaternion turn)
+        {
             UpperBones();
             if (_pelvis < 0)
             {
                 return;
             }
             Vector3 pivot = Shown.Pos[_pelvis];
-            // Character space: +z forward, +y up.
-            Quaternion tilt = Quaternion.FromToRotation(Vector3.forward, new Vector3(0f, Mathf.Sin(pitch), Mathf.Cos(pitch)));
             for (int i = 0; i < _upper.Length; i++)
             {
                 if (_upper[i])
                 {
-                    Shown.Rot[i] = tilt * Shown.Rot[i];
-                    Shown.Pos[i] = pivot + tilt * (Shown.Pos[i] - pivot);
+                    Shown.Rot[i] = turn * Shown.Rot[i];
+                    Shown.Pos[i] = pivot + turn * (Shown.Pos[i] - pivot);
                 }
             }
         }

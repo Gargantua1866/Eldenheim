@@ -318,6 +318,8 @@ namespace Eldenheim.Sim
         /// the attack's blade path is tilted about the hips, as the drawn upper body is.
         /// </summary>
         public float AimPitch;
+        /// <summary>Set by the host: the way to face for a shot to go where it aims (the camera isn't behind the bow), or null: the camera's.</summary>
+        public float? ShotYaw;
         /// <summary>Height above the feet the aim tilts about (about the hips).</summary>
         public const float AIM_PIVOT = 1f;
         /// <summary>
@@ -1279,10 +1281,11 @@ namespace Eldenheim.Sim
             }
             // (With no blow of its own, a stance or a buff, until it can be left.)
             bool aimed = !target.HasValue && (Aims(a.Id) || AttacksFaceCamera && a.Id.IsAttack && !IsRangedAct(a.Id) && a.F < (def.Hits.Length > 0 ? def.LastHitEnd : def.CancelMove));
+            float look = Aims(a.Id) ? ShotYaw ?? inp.CamYaw : inp.CamYaw;
             if (Aims(a.Id))
             {
                 // A bow or crossbow follows the look (or the target) all through.
-                float? at = target.HasValue ? YawTo(target.Value) : inp.CamYaw;
+                float? at = target.HasValue ? YawTo(target.Value) : look;
                 Yaw = SimMath.TurnToward(Yaw, at ?? Yaw, F.ToRadians(Consts.TURN_LOCKED) * Consts.DT);
                 _aimYaw = null;
             }
@@ -1294,14 +1297,16 @@ namespace Eldenheim.Sim
             {
                 _aimYaw = null;
             }
-            bool fixedFacing = airAimed || target.HasValue && (a.Id.IsRollLike || a.Id.Tag == ActionTag.Backstep);
-            if (a.Id.Tag == ActionTag.Jump && a.F <= JumpTurnFrames && hasWish && !target.HasValue)
+            // (Begun facing a target that is gone by now, as the camera's way while guarding: sideways or backward it goes on as it began.)
+            bool sideways = a.Id.IsRollLike && (Dir)a.Id.B != Dir.Front || a.Id.Tag == ActionTag.Jump && JumpsSideways((JumpKind)a.Id.A);
+            bool fixedFacing = airAimed || sideways || target.HasValue && (a.Id.IsRollLike || a.Id.Tag == ActionTag.Backstep);
+            if (a.Id.Tag == ActionTag.Jump && a.F <= JumpTurnFrames && hasWish && !target.HasValue && !sideways)
             {
                 Yaw = SimMath.YawOf(wish);
             }
             if (def.CanTurn(a.F) && !fixedFacing)
             {
-                float? goal = target.HasValue ? YawTo(target.Value) : aimed ? inp.CamYaw : hasWish ? SimMath.YawOf(wish) : (float?)null;
+                float? goal = target.HasValue ? YawTo(target.Value) : aimed ? look : hasWish ? SimMath.YawOf(wish) : (float?)null;
                 if (goal.HasValue)
                 {
                     Yaw = SimMath.TurnToward(Yaw, goal.Value, F.ToRadians(def.TurnRate(a.F)) * Consts.DT);
@@ -1329,7 +1334,7 @@ namespace Eldenheim.Sim
             StanceWalk = Vec3.Zero;
             if (Walks(a.Id) && aimed)
             {
-                Yaw = SimMath.TurnToward(Yaw, inp.CamYaw, F.ToRadians(StanceTurnRate) * Consts.DT);
+                Yaw = SimMath.TurnToward(Yaw, look, F.ToRadians(StanceTurnRate) * Consts.DT);
             }
             if (Walks(a.Id) && hasWish)
             {
@@ -1885,6 +1890,9 @@ namespace Eldenheim.Sim
             }
             return side;
         }
+
+        private static bool JumpsSideways(JumpKind k) =>
+            k == JumpKind.WalkBack || k == JumpKind.RunBack || k == JumpKind.WalkLeft || k == JumpKind.RunLeft || k == JumpKind.WalkRight || k == JumpKind.RunRight;
 
         private void StartJump(Input inp, Vec3? target)
         {

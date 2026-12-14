@@ -123,7 +123,7 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Flare, O Serpent's fire at an arrow's tip, while it burns.</summary>
+        /// <summary>Fire at an arrow's tip (a fire arrow's, Flare, O Serpent's), while it burns.</summary>
         internal static void TipFlame(ref GameObject flame, bool on, Transform arrow, Vector3 tip)
         {
             if (!on)
@@ -186,7 +186,8 @@ namespace Eldenheim
         private void NockArrow(SimPlayer p)
         {
             // (Its tip alight, the next arrow is in the hand at rest too, to be seen.)
-            bool burns = _body.GetComponent<Controller>()?.TipBurns(true) == true, shown = Nocked > 0.7f && (Settings.IdleArrow.Value || burns);
+            Controller body = _body.GetComponent<Controller>();
+            bool burns = body?.TipBurns(true) == true, shown = Nocked > 0.7f && (Settings.IdleArrow.Value || body?.TipCoated(true) == true);
             if (p.State == StateKind.Act && SimPlayer.IsBow(p.Act.Id.A) && SimPlayer.IsRangedAct(p.Act.Id) && p.Act.Id.Kind != AttackKind.SkillStanceEnd && !SimPlayer.IsJumpLanding(p.Act.Id.Kind))
             {
                 Hit[] hits = p.Act.Id.Def().Hits;
@@ -206,7 +207,7 @@ namespace Eldenheim
                 }
                 return;
             }
-            string prefab = _body.GetComponent<Controller>()?.ShotModel(true) ?? "bow_projectile";
+            string prefab = body?.ShotModel(true) ?? "bow_projectile";
             if (_nocked == null || _nockedOf != prefab)
             {
                 Object.Destroy(_nocked);
@@ -331,7 +332,7 @@ namespace Eldenheim
 
         /// <summary>Igon's arrow on its way and where it lands (its bullet's effects'), and how much louder his shot's Elden Ring sounds are: his yell drowned them.</summary>
         internal const int IgonFlies = 5100001, IgonHit = 5100002;
-        internal const float IgonGain = 2.5f;
+        internal const float IgonGain = 1.75f;
 
         private void EndDraught()
         {

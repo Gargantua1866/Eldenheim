@@ -3173,7 +3173,7 @@ namespace Eldenheim
             Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value ? null : ThrowFacing()) ?? GuardFacing(inp) ?? AimFacing();
             AimInput(inp);
             LoadsIn();
-            Sim.AimPitch = RangedPitch() ?? FreeAim(aim);
+            Sim.AimPitch = RangedPitch(inp.CamYaw) ?? FreeAim(aim);
             bool wasActing = Sim.State == StateKind.Act;
             ActionId wasAct = Sim.Act.Id;
             float wasF = Sim.Act.F;
@@ -4948,6 +4948,10 @@ namespace Eldenheim
                 return;
             }
             _retarget.Solve(_chooser.Shown, _local, out Vector3 hips);
+            if (StraightenBow(p, hips, dt))
+            {
+                _retarget.Solve(_chooser.Shown, _local, out hips);
+            }
             int pelvis = Clips.Bone("Pelvis");
             Vector3 hipLine = _chooser.Shown.Rot[pelvis] * Quaternion.Inverse(Clips.Rest.Rot[pelvis]) * Vector3.right;
             // (Reloading isn't aiming: the body goes the way it faces, and the clip's hips, which turn as it reloads, skewed the walk.)

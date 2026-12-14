@@ -224,8 +224,12 @@ namespace Eldenheim
             return true;
         }
 
-        /// <summary>Flare, O Serpent burns on that hand's bow or crossbow: its next arrow's tip is alight.</summary>
-        internal bool TipBurns(bool left) => Fx.Coat != Combat.Element.None && Fx.CoatItem != null && Fx.CoatItem == (left ? Left : Right);
+        /// <summary>That hand's next arrow has its tip alight: a fire arrow (by its projectile, all other clients know of it), or Flare, O Serpent burns on the bow or crossbow.</summary>
+        internal bool TipBurns(bool left) => FireArrow(left) || TipCoated(left);
+
+        internal bool FireArrow(bool left) => ShotModel(left)?.IndexOf("fire", System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+        internal bool TipCoated(bool left) => Fx.Coat != Combat.Element.None && Fx.CoatItem != null && Fx.CoatItem == (left ? Left : Right);
 
         /// <summary>The bolt on a crossbow's model: the kind it shoots.</summary>
         private class LoadedBolt : MonoBehaviour
@@ -368,20 +372,31 @@ namespace Eldenheim
             return SimPlayer.IsDraw(Sim.Act.Id.Kind) || Sim.Act.Id.Kind == AttackKind.SkillStance ? Mathf.Clamp01(Sim.Act.F / Sim.Act.Id.Def().Total) : 1f;
         }
 
-        /// <summary>The upper body leans up or down to where a bow or crossbow shoots (lock-on or not).</summary>
-        private float? RangedPitch()
+        private static bool ShootsUp(int skill) =>
+            skill >= 0 && ErData.Skills[skill].Name is string name && (name == "Sky Shot" || name == "Rain of Arrows" || name == "Radahn's Rain");
+
+        private float _shotOff;
+
+        /// <summary>The upper body leans up or down to where a bow or crossbow shoots (lock-on or not), and the body faces it.</summary>
+        private float? RangedPitch(float camYaw)
         {
             bool air = Sim.AirAttackState is AirAttack a && SimPlayer.IsRanged(a.Moveset.Weapon);
             if (!air && !(Sim.State == StateKind.Act && SimPlayer.Aims(Sim.Act.Id)))
             {
+                Sim.ShotYaw = null;
                 return null;
             }
-            if (Sim.Act.Id.Skill >= 0 && !air && ErData.Skills[Sim.Act.Id.Skill].Name is string skill && (skill == "Sky Shot" || skill == "Rain of Arrows" || skill == "Radahn's Rain"))
+            Vector3 aim = Combat.ShotAim(_vp);
+            // The camera looks past the shoulder: what its middle is on isn't quite the way it faces. (Eased: from a tree's edge to what is behind it, that leaps.)
+            float off = Mathf.Clamp(SimMath.AngleDiff(camYaw, SimMath.YawOf(Space.ToSim(aim) - Sim.Pos)), -0.35f, 0.35f);
+            _shotOff = Sim.ShotYaw.HasValue ? Mathf.Lerp(off, _shotOff, Mathf.Exp(-Consts.DT / 0.06f)) : off;
+            Sim.ShotYaw = camYaw + _shotOff;
+            if (!air && ShootsUp(Sim.Act.Id.Skill))
             {
                 // Its clip shoots up already.
                 return 0f;
             }
-            Vector3 from = Combat.ShotOrigin(_vp, ShotFrom(false)), to = Combat.ShotAim(_vp) - from;
+            Vector3 from = Combat.ShotOrigin(_vp, ShotFrom(false)), to = aim - from;
             return Mathf.Clamp(Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude), -1.1f, 1.1f);
         }
 
@@ -473,7 +488,63 @@ namespace Eldenheim
         // the prefabs). Elden Ring's weapon bones: the bow's arrow is the left one's X, its limbs down its Y; a crossbow's bolt the right
         // one's Y (the left one's -Y), its underside X. (The baked bones' X and Z are turned round: bake_unity.py.)
         private Quaternion? BowRotation(SimPlayer p) =>
-            BowHeld(p) ? _retarget.HeldRotation(_chooser.Shown, true, Vector3.right, Vector3.back, Vector3.left, Vector3.down) : (Quaternion?)null;
+            BowHeld(p) ? _retarget.LeftToward(_retarget.HeldRotation(_chooser.Shown, true, Vector3.right, Vector3.back, Vector3.left, Vector3.down), Vector3.right, ShotWay, _straight)
+                : (Quaternion?)null;
+
+        private Quaternion _straighten = Quaternion.identity;
+        private float _straight;
+
+        /// <summary>Where the shot aims, in character space.</summary>
+        private Vector3 ShotWay => new Vector3(0f, Mathf.Sin(_chooser.AimShown), Mathf.Cos(_chooser.AimShown));
+
+        /// <summary>
+        /// A drawn bow's arrow lies between the hands, and neither Elden Ring's clips (the greatbow's least) nor Valheim's arms have those quite in
+        /// line with the aim: the upper body turns so they are, and the bow with the arrow. From late in the draw till the shot. True: Shown changed.
+        /// </summary>
+        private bool StraightenBow(SimPlayer p, Vector3 hips, float dt)
+        {
+            float drawn = BowHeld(p) && _retarget.LeftAttach != null && _retarget.RightAttach != null ? DrawnShare(p) : 0f;
+            Quaternion turn = Quaternion.identity;
+            if (drawn > 0f)
+            {
+                // (The most it may turn: an odd frame of a skill's clip isn't an aim.)
+                turn = Quaternion.RotateTowards(turn, Quaternion.FromToRotation(_retarget.HandsLine(hips), ShotWay), 15f * drawn);
+            }
+            float ease = 1f - Mathf.Exp(-dt / 0.05f);
+            _straighten = Quaternion.Slerp(_straighten, turn, ease);
+            _straight = Mathf.Lerp(_straight, drawn, ease);
+            if (Quaternion.Angle(_straighten, Quaternion.identity) < 0.05f)
+            {
+                return false;
+            }
+            _chooser.TurnUpper(_straighten);
+            return true;
+        }
+
+        /// <summary>How near an arrow on the string is to being shot at the aim (0..1): 1 while it is held drawn, 0 once away.</summary>
+        private static float DrawnShare(SimPlayer p)
+        {
+            float By(float f, float full) => f < full ? Mathf.InverseLerp(0.6f, 0.95f, f / full) : 0f;
+            if (p.AirAttackState is AirAttack air)
+            {
+                return SimPlayer.IsBow(air.Moveset.Weapon) ? By(air.F, air.Def.From) : 0f;
+            }
+            ActionId id = p.Act.Id;
+            if (p.State != StateKind.Act || !SimPlayer.Aims(id) || ShootsUp(id.Skill))
+            {
+                return 0f;
+            }
+            if (SimPlayer.IsHold(id.Kind) || SimPlayer.StanceDraw(id) && p.Act.F >= SimPlayer.FullyDrawn)
+            {
+                return 1f;
+            }
+            if (SimPlayer.IsDraw(id.Kind) || SimPlayer.StanceDraw(id))
+            {
+                return By(p.Act.F, SimPlayer.StanceDraw(id) ? SimPlayer.FullyDrawn : id.Def().Total);
+            }
+            Hit[] hits = id.Def().Hits;
+            return hits.Length == 0 ? 0f : !SimPlayer.IsShot(id.Kind) && !SimPlayer.StanceDraws(id.Skill) ? By(p.Act.F, hits[0].From) : p.Act.F < hits[0].From ? 1f : 0f;
+        }
 
         private Quaternion? CrossbowRotation(SimPlayer p, bool leftHand)
         {
