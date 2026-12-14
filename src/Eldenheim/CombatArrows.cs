@@ -141,7 +141,7 @@ namespace Eldenheim
         private readonly List<RainUnderWay> _rains = new List<RainUnderWay>();
 
         /// <summary>A rain's one arrow, up and down again.</summary>
-        private static Arrow Shown(Arrow shot, int style) => new Arrow { Weapon = shot.Weapon, Ammo = shot.Ammo, Damage = 0f, Gravity = 0.2f, Style = style, Skill = true };
+        private static Arrow Shown(Arrow shot, int style) => new Arrow { Weapon = shot.Weapon, Ammo = shot.Ammo, Damage = 0f, Gravity = 0.2f, Style = style, Skill = true, Stock = new int[1] };
 
         /// <summary>The arrows of the rains under way that are due: the one that comes down, then the cone it splits into.</summary>
         private void Rains(VPlayer vp)
@@ -242,8 +242,23 @@ namespace Eldenheim
             return best;
         }
 
-        /// <summary>The blast where Igon's arrow strikes: what is round it takes part of the arrow's damage.</summary>
-        private static void Blast(VPlayer vp, Arrow shot, Collider struck, Vector3 at, float radius, float share)
+        /// <summary>Flare, O Serpent's explosion where the arrow lands: once, however many bolts the shot has; who it struck is in it too.</summary>
+        private static System.Action<Collider, Vector3> FlareShot(VPlayer vp, Arrow shot)
+        {
+            bool gone = false;
+            return (collider, at) =>
+            {
+                if (!gone)
+                {
+                    gone = true;
+                    SkillFx.FlareBurst(at);
+                    Blast(vp, shot, null, at, FlareRadius, FlareShare, Element.Fire);
+                }
+            };
+        }
+
+        /// <summary>The blast where an arrow strikes: what is round it (but what it struck itself) takes part of the arrow's damage.</summary>
+        private static void Blast(VPlayer vp, Arrow shot, Collider struck, Vector3 at, float radius, float share, Element element = Element.None)
         {
             GameObject direct = struck != null ? Projectile.FindHitObject(struck) : null;
             var done = new HashSet<GameObject> { vp.gameObject };
@@ -265,6 +280,10 @@ namespace Eldenheim
                 };
                 hit.m_damage.Add(shot.Ammo.GetDamage());
                 hit.m_damage.Modify(vp.GetRandomSkillFactor(hit.m_skill) * shot.Damage * share * Settings.DamageScale.Value);
+                if (element == Element.Fire)
+                {
+                    Split(ref hit, element, hit.m_damage.m_blunt + hit.m_damage.m_slash + hit.m_damage.m_pierce, FireKeep, FireAdd);
+                }
                 hit.SetAttacker(vp);
                 LastSkillBlow = Time.time;
                 enemy.Damage(hit);
@@ -337,6 +356,9 @@ namespace Eldenheim
             }
         }
 
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, int[]> Stocks =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, int[]>();
+
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, object> SkillArrows =
             new System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, object>();
 
@@ -350,6 +372,12 @@ namespace Eldenheim
             {
                 GameObject what = collider != null ? Projectile.FindHitObject(collider) : null;
                 Plugin.Trace($"  arrow: {(what != null ? what.name : "nothing")} at {Vector3.Distance(at, VPlayer.m_localPlayer.transform.position):0.0} m, {at.y - VPlayer.m_localPlayer.transform.position.y:+0.00;-0.00} m");
+            }
+            if (collider != null && Stocks.TryGetValue(arrow, out int[] stock) && collider.GetComponent<ArcheryTarget>() != null && stock[0]-- <= 0)
+            {
+                // It gives back every arrow that sticks in it: no more than were used up.
+                ZNetScene.instance.Destroy(arrow.gameObject);
+                return false;
             }
             GameObject hit = collider != null ? Projectile.FindHitObject(collider) : null;
             bool creature = hit != null && hit.GetComponent<Character>() != null;
@@ -415,7 +443,7 @@ namespace Eldenheim
         /// <summary>The projectile ZDO's look.</summary>
         public const string ArrowKey = "eldenheim.arrow";
         public const int ArrowLight = 1, ArrowHeavy = 2, ArrowFan = 3, ArrowMighty = 4, ArrowSky = 5, ArrowEnchanted = 6, ArrowThrough = 7, ArrowRain = 8, ArrowRadahn = 9,
-            ArrowRancor = 10, ArrowIgon = 11, ArrowRepeat = 12, ArrowRainSplits = 13, ArrowRadahnSplits = 14;
+            ArrowRancor = 10, ArrowIgon = 11, ArrowRepeat = 12, ArrowRainSplits = 13, ArrowRadahnSplits = 14, ArrowFlare = 15;
 
         /// <summary>Each projectile's first frames (Projectile.UpdateVisual): a bow's arrow takes the trail its kind of shot leaves.</summary>
         public static void ShowArrow(Projectile projectile)

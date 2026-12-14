@@ -1951,7 +1951,9 @@ namespace Eldenheim.Sim
         private ActionId? NextLight(ActionId from, float f)
         {
             // After a Blinkbolt's dash a light attack is the rolling attack (Elden Ring lets it in during the last i-frames).
-            if (from.Skill >= 0 && ChainPart(from) == 1 && from.Skill < ErData.Skills.Length && ErData.Skills[from.Skill].Name.StartsWith("Blinkbolt"))
+            // (The bows that have none draw as ever.)
+            if (from.Skill >= 0 && ChainPart(from) == 1 && from.Skill < ErData.Skills.Length && ErData.Skills[from.Skill].Name.StartsWith("Blinkbolt")
+                && (!IsRanged(from.A) || Moveset().Has(AttackKind.RollAttack)))
             {
                 return Pick(AttackKind.RollAttack, AttackKind.Light1);
             }

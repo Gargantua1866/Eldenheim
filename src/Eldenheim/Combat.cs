@@ -2682,7 +2682,8 @@ namespace Eldenheim
             {
                 _sounded.Clear();
             }
-            if (opens != null)
+            // (A bow's shots have their own sounds and trails; a skill of the body's, with one in hand, isn't a swing of it.)
+            if (opens != null && (_kicking || !SimPlayer.IsRanged(air ? p.AirAttackState.Value.Moveset.Weapon : act.A)))
             {
                 // A fully charged heavy sounds heavier.
                 bool charged = !air && act.IsAttack && (SimPlayer.Unroared(act.Kind) == AttackKind.Heavy1Charge || SimPlayer.Unroared(act.Kind) == AttackKind.Heavy2Charge

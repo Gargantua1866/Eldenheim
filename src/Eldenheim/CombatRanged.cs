@@ -245,6 +245,12 @@ namespace Eldenheim
                 }
             }
             damage *= _shotBoost * RoarDamage(weapon);
+            // Flare, O Serpent: the next plain shot's arrow (its first bolt, or whichever of a spread's lands first) explodes.
+            bool flare = skill == null && index == 0 && Time.time < _flareUntil && _flareItem == weapon;
+            if (flare)
+            {
+                ClearBuffs(weapon);
+            }
             Attack attack = weapon.m_shared.m_attack;
             Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
             if (Vector3.Dot(dir, vp.transform.forward) < 0.1f)
@@ -285,8 +291,13 @@ namespace Eldenheim
             var shot = new Arrow
             {
                 Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
-                Style = s.Style != 0 ? s.Style : kind.Style, Skill = skill != null,
+                Style = flare ? ArrowFlare : s.Style != 0 ? s.Style : kind.Style, Skill = skill != null, Stock = new[] { arrows },
             };
+            if (flare)
+            {
+                // (Of a whole shot, whatever share of one each bolt is.)
+                shot.Lands = FlareShot(vp, new Arrow { Weapon = weapon, Ammo = ammo, Damage = damage / bolt });
+            }
             if (skill != null && SkillShoots(vp, p, skill, shot, from, dir, arrows, log))
             {
                 return;
@@ -312,6 +323,10 @@ namespace Eldenheim
             public float Damage = 1f, Stagger = 1f, Push = 1f, Speed = 1f, Gravity = 1f;
             public int Style;
             public bool Blockable = true, Skill;
+            /// <summary>The arrows paid for this shot that can still stick in an archery target (which gives them back), for all of its projectiles.</summary>
+            public int[] Stock;
+            /// <summary>What happens where it lands.</summary>
+            public System.Action<Collider, Vector3> Lands;
         }
 
         /// <summary>As Attack.FireProjectileBurst, fully drawn.</summary>
@@ -383,6 +398,14 @@ namespace Eldenheim
             if (projectile != null)
             {
                 projectile.m_gravity *= s.Gravity;
+                if (s.Stock != null)
+                {
+                    Stocks.Add(projectile, s.Stock);
+                }
+                if (s.Lands != null)
+                {
+                    PendingSlams[projectile] = s.Lands;
+                }
                 if (s.Skill)
                 {
                     projectile.m_adrenaline = 0f;

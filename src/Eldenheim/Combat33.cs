@@ -676,7 +676,7 @@ namespace Eldenheim
         }
 
         /// <summary>Flare's explosion: this wide, this much of the blow, as fire.</summary>
-        private const float FlareRadius = 2.8f, FlareShare = 1.2f;
+        public const float FlareRadius = 2.8f, FlareShare = 1.2f;
 
         /// <summary>Moonlight's wave, this much of the blow.</summary>
         private const float MoonShare = 0.6f;

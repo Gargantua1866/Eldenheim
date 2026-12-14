@@ -27,15 +27,22 @@ namespace Eldenheim
 
         // --- Which crossbows are loaded -------------------------------------------------
 
-        // Kept by the weapon itself: sheathed, or put on the back for the other hand's, it stays loaded; unequipped, it isn't.
-        private static readonly HashSet<ItemDrop.ItemData> LoadedItems = new HashSet<ItemDrop.ItemData>();
+        // Kept by the weapon itself, with the class it was loaded as: sheathed, or put on the back for the other hand's, it stays loaded;
+        // unequipped, given another class, or with no bolts left, it isn't.
+        private static readonly Dictionary<ItemDrop.ItemData, string> LoadedItems = new Dictionary<ItemDrop.ItemData, string>();
 
         private void LoadsIn()
         {
-            LoadedItems.RemoveWhere(i => i != Right && i != Left && !Hands.Sheathed(_vp, i));
+            foreach (ItemDrop.ItemData i in LoadedItems.Keys.ToList())
+            {
+                if (i != Right && i != Left && !Hands.Sheathed(_vp, i) || MovesetClass(i) != LoadedItems[i] || Combat.AmmoFor(_vp, i, false) == null)
+                {
+                    LoadedItems.Remove(i);
+                }
+            }
             // (Sheathed too: its bolt is seen on the back, by others as well.)
-            Sim.LoadedRight = (Right ?? Hands.Sheathed(_vp, false)) is ItemDrop.ItemData right && LoadedItems.Contains(right);
-            Sim.LoadedLeft = (Left ?? Hands.Sheathed(_vp, true)) is ItemDrop.ItemData left && LoadedItems.Contains(left);
+            Sim.LoadedRight = (Right ?? Hands.Sheathed(_vp, false)) is ItemDrop.ItemData right && LoadedItems.ContainsKey(right);
+            Sim.LoadedLeft = (Left ?? Hands.Sheathed(_vp, true)) is ItemDrop.ItemData left && LoadedItems.ContainsKey(left);
             Sim.ReloadRight = IsCrossbow(Right) ? Right.GetWeaponLoadingTime() : 1f;
             Sim.ReloadLeft = IsCrossbow(Left) ? Left.GetWeaponLoadingTime() : 1f;
         }
@@ -183,11 +190,11 @@ namespace Eldenheim
         {
             if (IsCrossbow(item))
             {
-                if (loaded)
+                if (loaded && !LoadedItems.ContainsKey(item))
                 {
-                    LoadedItems.Add(item);
+                    LoadedItems.Add(item, MovesetClass(item));
                 }
-                else
+                else if (!loaded)
                 {
                     LoadedItems.Remove(item);
                 }
@@ -204,24 +211,37 @@ namespace Eldenheim
             }
             bool In(GameObject model) => model != null && state.transform.IsChildOf(model.transform);
             bool left = In(LeftInstance(c._vis)) || In(LeftBack(c._vis));
-            bool loaded = left ? c.Sim.LoadedLeft : c.Sim.LoadedRight;
-            if (loaded)
+            if (!(left ? c.Sim.LoadedLeft : c.Sim.LoadedRight) || !(c.ShotModel(left) is string bolt))
             {
-                (state.GetComponent<LoadedBolt>() ?? state.gameObject.AddComponent<LoadedBolt>()).Show(state.m_loaded.transform, c.ShotModel(left) ?? "arbalest_projectile_bone");
+                return false;
             }
-            return loaded;
+            (state.GetComponent<LoadedBolt>() ?? state.gameObject.AddComponent<LoadedBolt>()).Show(state.m_loaded.transform, bolt, c.TipBurns(left));
+            return true;
         }
 
-        /// <summary>The bolt on a crossbow's model: the kind it shoots (a bone one once there are no more).</summary>
+        /// <summary>Flare, O Serpent burns on that hand's bow or crossbow: its next arrow's tip is alight.</summary>
+        internal bool TipBurns(bool left) => Fx.Coat != Combat.Element.None && Fx.CoatItem != null && Fx.CoatItem == (left ? Left : Right);
+
+        /// <summary>The bolt on a crossbow's model: the kind it shoots.</summary>
         private class LoadedBolt : MonoBehaviour
         {
             /// <summary>The middle of the drawn string in the attach point's space: the same on each of Valheim's crossbows, which point along its Z.</summary>
             private static readonly Vector3 OnString = new Vector3(0f, 0.065f, -0.27f);
 
             private string _of;
-            private GameObject _bolt;
+            private GameObject _bolt, _flame;
+            private float _head;
 
-            public void Show(Transform loaded, string projectile)
+            public void Show(Transform loaded, string projectile, bool burns)
+            {
+                Model(loaded, projectile);
+                if (_bolt != null)
+                {
+                    SkillFx.TipFlame(ref _flame, burns, _bolt.transform, _bolt.transform.position + _bolt.transform.forward * _head);
+                }
+            }
+
+            private void Model(Transform loaded, string projectile)
             {
                 if (projectile == _of)
                 {
@@ -244,6 +264,7 @@ namespace Eldenheim
                 foreach (Renderer r in _bolt.GetComponentsInChildren<MeshRenderer>())
                 {
                     tail = new Vector3(r.bounds.center.x, r.bounds.center.y, r.bounds.min.z);
+                    _head = r.bounds.max.z;
                 }
                 _bolt.transform.SetParent(loaded, false);
                 _bolt.transform.SetPositionAndRotation(transform.TransformPoint(OnString - tail), transform.rotation);
@@ -291,11 +312,11 @@ namespace Eldenheim
         internal void PayShot(ItemDrop.ItemData weapon, int weaponClass) =>
             UseAttack($"shot ({weapon.m_shared.m_name})", weaponClass >= 0 ? Combat.ShotStamina(_vp, weapon, weaponClass) : WeaponStamina(weapon));
 
-        /// <summary>A bow's draw or a shot without an arrow for it: Valheim's message, and nothing starts.</summary>
+        /// <summary>A bow's draw, a shot or a reload without an arrow for it: Valheim's message, and nothing starts.</summary>
         private bool HasAmmo(ActionId id)
         {
             ItemDrop.ItemData weapon = Sim.LeftShoots(id) ? Left : Right;
-            if (SimPlayer.IsReload(id.Kind) || id.Kind == AttackKind.SkillStanceEnd || SimPlayer.IsJumpLanding(id.Kind) || weapon == null
+            if (id.Kind == AttackKind.SkillStanceEnd || SimPlayer.IsJumpLanding(id.Kind) || weapon == null
                 || string.IsNullOrEmpty(weapon.m_shared.m_ammoType) || Combat.AmmoFor(_vp, weapon, false) != null)
             {
                 return true;

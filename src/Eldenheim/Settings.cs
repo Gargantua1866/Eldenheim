@@ -93,16 +93,20 @@ namespace Eldenheim
             "Ancient Lightning Spear", "Regal Beastclaw", "Ice Lightning Sword", "Onyx Lords' Repulsion", "I Command Thee, Kneel!",
         };
 
+        /// <summary>The skills that are the body's own, not a blade's: bows and crossbows have them too (extract.py's RANGED_SKILLS).</summary>
+        private static readonly string[] BodySkills =
+        {
+            "Kick", "Storm Stomp", "Hoarfrost Stomp", "Divine Beast Frost Stomp", "Flame of the Redmanes", "Ground Slam", "Hoarah Loux's Earthshaker", "Blinkbolt", "Lightning Ram",
+            "Beast's Roar", "War Cry", "Braggart's Roar", "Determination", "Royal Knight's Resolve", "Flare, O Serpent",
+        };
+
         /// <summary>The bows' skills, and the crossbows': the only ones they have (its own body's, not a blade's, beside those that shoot), and the ones that shoot theirs alone. (Raptor of the Mists: the Light Bow's.)</summary>
-        public static readonly string[] BowSkills =
+        public static readonly string[] BowSkills = new[]
         {
             "Barrage", "Fan Shot", "Mighty Shot", "Sky Shot", "Enchanted Shot", "Through and Through", "Rain of Arrows", "Radahn's Rain", "Rancor Shot", "Igon's Drake Hunt",
-            "Kick", "Raptor of the Mists", "Storm Stomp", "Hoarfrost Stomp", "Beast's Roar", "War Cry", "Braggart's Roar", "Determination", "Royal Knight's Resolve",
-        };
-        public static readonly string[] CrossbowSkills =
-        {
-            "Repeating Fire", "Kick", "Storm Stomp", "Hoarfrost Stomp", "Beast's Roar", "War Cry", "Braggart's Roar", "Determination", "Royal Knight's Resolve",
-        };
+            "Raptor of the Mists",
+        }.Concat(BodySkills).ToArray();
+        public static readonly string[] CrossbowSkills = new[] { "Repeating Fire" }.Concat(BodySkills).ToArray();
 
         /// <summary>Those that shoot.</summary>
         public static readonly string[] ShotSkills = BowSkills.Concat(CrossbowSkills).Except(SkillNames).ToArray();

@@ -488,10 +488,16 @@ namespace Eldenheim
         private static string Buff(string skill)
         {
             string element;
+            bool bow = Controller.Local?.SkillItem is ItemDrop.ItemData held && held.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow;
+            if (bow && skill == "Flare, O Serpent")
+            {
+                return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the next shot explodes where it lands: {Combat.FlareShare * 100f:0}% of its damage to every enemy " +
+                       $"within {Combat.FlareRadius:0.#} m, set ablaze.";
+            }
             if (Combat.RoarSeconds(skill) > 0f)
             {
                 string roar = $"\n\n<color=orange>Buff:</color> for {Combat.RoarSeconds(skill):0} seconds, ";
-                if (Controller.Local?.SkillItem is ItemDrop.ItemData held && held.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow)
+                if (bow)
                 {
                     // (A bow's strong attack stays the next arrow.)
                     return roar + (skill == "Braggart's Roar" ? "shots deal 10% more damage, damage taken is 10% less and stamina recovers 20% faster." : "shots deal 7.5% more damage.");
@@ -637,8 +643,9 @@ namespace Eldenheim
                     list.Add(Toggle(held, Settings.PerWeaponSkills, "skills", Icon("_ashofwar"), radial));
                     choices.Add(Settings.ClassDefaultSkill);
                     choices.Add(Settings.NoSkill);
-                    // In Elden Ring's own order (its Ashes of War's, skill_text.txt's), any it lacks after.
-                    choices.AddRange(Settings.SkillsFor(key).Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0 && ctl.SkillSuits(n)).OrderBy(Order));
+                    // A bow's own shots first, then in Elden Ring's own order (its Ashes of War's, skill_text.txt's), any it lacks after.
+                    choices.AddRange(Settings.SkillsFor(key).Where(n => Eldenheim.Sim.ErData.SkillIndex(n) >= 0 && ctl.SkillSuits(n))
+                        .OrderBy(n => Settings.ShotSkills.Contains(n) ? 0 : 1).ThenBy(Order));
                 }
                 else
                 {

@@ -974,6 +974,11 @@ namespace Eldenheim
                 MoonFire(dry ? AttackKind.SkillLoopWeak : p.Act.Id.Kind, out coat, out coatCopy);
                 coatItem = right?.Item;
             }
+            if (coatItem?.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow)
+            {
+                // A bow's or crossbow's fire is its arrow's tip's (TipFlame).
+                coat = coatCopy = Combat.Element.None;
+            }
             HeldLeft(left, right);
             bool rightHand = right != null && right.Item != null && right.Instance == null;
             bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, right, rightHand ? _rightAttach : null);

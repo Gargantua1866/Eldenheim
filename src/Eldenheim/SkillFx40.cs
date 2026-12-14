@@ -113,8 +113,48 @@ namespace Eldenheim
                     Wake(arrow, PaleArrow, 0.14f, 0.45f, false);
                     Glimmer(arrow, new Color(0.7f, 0.5f, 1f), 6f, 1.5f);
                     break;
+                case Combat.ArrowFlare:
+                    GameObject flame = null;
+                    Renderer mesh = arrow.GetComponentInChildren<MeshRenderer>();
+                    TipFlame(ref flame, true, arrow, mesh != null ? mesh.bounds.center + arrow.forward * mesh.bounds.extents.magnitude * 0.9f : arrow.position);
+                    Wake(arrow, Ember, 0.1f, 0.35f, false);
+                    break;
                 case Combat.ArrowRepeat: Wake(arrow, Ember, 0.05f, 0.18f, false); break;
             }
+        }
+
+        /// <summary>Flare, O Serpent's fire at an arrow's tip, while it burns.</summary>
+        internal static void TipFlame(ref GameObject flame, bool on, Transform arrow, Vector3 tip)
+        {
+            if (!on)
+            {
+                Object.Destroy(flame);
+                return;
+            }
+            if (flame == null)
+            {
+                ParticleSystem fire = TorchFire("EldenheimTipFlame");
+                if (fire == null)
+                {
+                    return;
+                }
+                flame = fire.gameObject;
+                flame.transform.SetParent(arrow, true);
+                ParticleSystem.MainModule main = fire.main;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.5f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.35f);
+                main.startSizeMultiplier *= 0.3f;
+                main.maxParticles = 200;
+                // (A crossbow's loaded model goes off and on.)
+                main.playOnAwake = true;
+                ParticleSystem.ShapeModule shape = fire.shape;
+                shape.radius = 0.02f;
+                ParticleSystem.EmissionModule e = fire.emission;
+                e.rateOverTime = 70f;
+                Glimmer(flame.transform, new Color(1f, 0.45f, 0.1f), 3f, 1.2f);
+                fire.Play(true);
+            }
+            flame.transform.SetPositionAndRotation(tip, Quaternion.LookRotation(Vector3.up));
         }
 
         /// <summary>The burst in which a rain's one arrow becomes many.</summary>
@@ -137,14 +177,16 @@ namespace Eldenheim
         private GameObject _nocked;
         private string _nockedOf;
         /// <summary>How far behind its model's origin the arrow's tail and middle are (m).</summary>
-        private float _nockedLength, _nockedMiddle;
+        private float _nockedLength, _nockedMiddle, _nockedHead;
+        private GameObject _nockedFlame;
         /// <summary>How far the hand is on the string of a bow at rest (Controller.NockIdle).</summary>
         public float Nocked;
 
         /// <summary>After the pose: the arrow from the drawing hand to the bow, till it is shot.</summary>
         private void NockArrow(SimPlayer p)
         {
-            bool shown = Nocked > 0.7f && Settings.IdleArrow.Value;
+            // (Its tip alight, the next arrow is in the hand at rest too, to be seen.)
+            bool burns = _body.GetComponent<Controller>()?.TipBurns(true) == true, shown = Nocked > 0.7f && (Settings.IdleArrow.Value || burns);
             if (p.State == StateKind.Act && SimPlayer.IsBow(p.Act.Id.A) && SimPlayer.IsRangedAct(p.Act.Id) && p.Act.Id.Kind != AttackKind.SkillStanceEnd && !SimPlayer.IsJumpLanding(p.Act.Id.Kind))
             {
                 Hit[] hits = p.Act.Id.Def().Hits;
@@ -190,10 +232,12 @@ namespace Eldenheim
                     head = Mathf.Max(head, r.bounds.max.z);
                 }
                 _nockedMiddle = (_nockedLength - head) / 2f;
+                _nockedHead = head;
             }
             // At rest it is held by its middle along the string, its head to the bow's foot; drawn, it lies from the hand to the bow.
             Vector3 nock = _rightAttach.position, along = Vector3.Slerp((_leftAttach.position - nock).normalized, _leftAttach.TransformDirection(AlongString), Nocked);
             _nocked.transform.SetPositionAndRotation(nock + along * Mathf.Lerp(_nockedLength, _nockedMiddle, Nocked), Quaternion.LookRotation(along));
+            TipFlame(ref _nockedFlame, burns, _nocked.transform, _nocked.transform.position + along * _nockedHead);
         }
 
         /// <summary>Down the string of the bow in hand, in its attach point's space.</summary>

@@ -40,8 +40,9 @@ namespace Eldenheim.Sim
 
         public static bool IsLowRanged(ActionId id) => id.IsAttack && IsLow(id.Kind);
 
-        /// <summary>A bow's or crossbow's act: its own, or a skill that shoots (those are stances; Kick and Raptor of the Mists aren't).</summary>
-        public static bool IsRangedAct(ActionId id) => id.IsAttack && IsRanged(id.A) && ChainPart(id) == 0;
+        /// <summary>A bow's or crossbow's act: its own, or a skill that shoots (those are stances; the body's own, as Kick, aren't).</summary>
+        public static bool IsRangedAct(ActionId id) =>
+            id.IsAttack && IsRanged(id.A) && ChainPart(id) == 0 && id.Kind != AttackKind.SkillRelease && id.Kind != AttackKind.SkillReleaseWeak;
 
         /// <summary>An act that looks where it shoots: every one of a bow or crossbow but the reload.</summary>
         public static bool Aims(ActionId id) => IsRangedAct(id) && !IsReload(id.Kind);
