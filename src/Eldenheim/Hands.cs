@@ -110,7 +110,8 @@ namespace Eldenheim
             {
                 return false;
             }
-            if (item == _showingLeft || _loading && item.m_customData.ContainsKey(LeftMark))
+            // (A crossbow put away while Eldenheim was off was in the left hand only as Valheim holds it.)
+            if (item == _showingLeft && (!Controller.IsCrossbow(item) || item.m_customData.ContainsKey(LeftMark)) || _loading && item.m_customData.ContainsKey(LeftMark))
             {
                 return true;
             }
@@ -293,6 +294,16 @@ namespace Eldenheim
             return true;
         }
 
+        /// <summary>Eldenheim switched on: a crossbow Valheim equipped, in its left hand, goes to the right one (unmarked: not put in the left by the player).</summary>
+        public static void TakeCrossbow(Player p)
+        {
+            ItemDrop.ItemData left = LeftItem(p);
+            if (Controller.IsCrossbow(left) && RightItem(p) == null && !left.m_customData.ContainsKey(LeftMark) && IsHandWeapon(left))
+            {
+                EquipRight(p, left, false);
+            }
+        }
+
         /// <summary>
         /// Eldenheim switched off: put back what vanilla Valheim can't hold: a
         /// weapon in the left hand, or an off-hand beside a two-hander.
@@ -302,9 +313,16 @@ namespace Eldenheim
             ItemDrop.ItemData left = LeftItem(p), right = RightItem(p);
             if (Controller.IsCrossbow(right))
             {
+                // Valheim holds it in the left hand, alone.
                 p.UnequipItem(right, false);
+                p.EquipItem(right, false);
+                return;
             }
-            if (IsLeftWeapon(left))
+            if (Controller.IsCrossbow(left) && right == null)
+            {
+                left.m_customData.Remove(LeftMark);
+            }
+            else if (IsLeftWeapon(left))
             {
                 p.UnequipItem(left, false);
                 left.m_customData.Remove(LeftMark);

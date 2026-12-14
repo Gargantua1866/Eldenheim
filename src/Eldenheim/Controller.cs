@@ -2495,6 +2495,7 @@ namespace Eldenheim
             }
             else
             {
+                Hands.TakeCrossbow(_vp);
                 Game.m_staminaRegenRate = Settings.StaminaRegenRate.Value / 100f;
             }
             bool wanted = Wanted(out Why);
@@ -3356,6 +3357,10 @@ namespace Eldenheim
             Sim.MoveScale = Mathf.Max(1f + GearMovement(), 0.1f) * speed;
             Sim.SprintScale *= Wading(ErData.SPRINT_SPEED * Sim.SprintScale);
             Sim.MoveScale *= Wading(ErData.RUN_SPEED * Sim.MoveScale);
+            // Valheim's own speeds: drawing a bow doesn't slow its jog (encumbered, speed is already the crouch's).
+            bool own = Settings.BowWalkSpeed.Value;
+            Sim.AimWalk = own ? (_vp.IsEncumbered() ? ErData.RUN_SPEED : _vp.m_speed) * Sim.MoveScale : 0f;
+            Sim.AimWalkLow = own ? (_vp.IsEncumbered() ? ErData.RUN_SPEED : _vp.m_crouchSpeed) * speed : 0f;
             var jump = new Vector3(0f, _vp.m_jumpForce * (1f + _vp.GetSkillFactor(Skills.SkillType.Jump) * 0.4f), 0f);
             _vp.GetSEMan().ApplyStatusEffectJumpMods(ref jump);
             // As high as Valheim's own jump (Character.Jump, then gravity alone: v² / 2g; 1.8 m at Jump 15).

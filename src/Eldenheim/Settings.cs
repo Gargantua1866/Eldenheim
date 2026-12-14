@@ -25,6 +25,7 @@ namespace Eldenheim
 
         public static ConfigEntry<bool> EmptyHandGuard;
         public static ConfigEntry<bool> BowBlock;
+        public static ConfigEntry<bool> BowWalkSpeed;
         public static ConfigEntry<bool> ValheimEmptyHanded;
         public static ConfigEntry<bool> GuardTowardCamera;
         public static ConfigEntry<bool> AttackTowardCamera;
@@ -443,6 +444,9 @@ namespace Eldenheim
             BowBlock = Bind(c, CONTROLS, "BowBlock", false, Controls(
                 "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
                 "On: you block with the bow or crossbow, as in Valheim."));
+            BowWalkSpeed = Bind(c, CONTROLS, "BowWalkSpeed", false, Controls(
+                "How fast you move while you draw, aim and shoot a bow or crossbow. Off (Elden Ring): a slow walk. " +
+                "On (Valheim): your normal jogging speed. Greatbow still can't move while it shoots, and skills keep their own speed."));
             ValheimEmptyHanded = Bind(c, CONTROLS, "ValheimEmptyHanded", false, Controls(
                 "On: with both hands empty, you move, jump and fight as in Valheim. " +
                 "Off: you fight with Elden Ring's fists, using the BareHands moveset."));

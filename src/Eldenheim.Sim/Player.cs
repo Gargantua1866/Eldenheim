@@ -788,6 +788,10 @@ namespace Eldenheim.Sim
             {
                 case StateKind.Ground:
                     regen = Ground(inp, level, target);
+                    if (State == StateKind.Act && PacesAiming(Act.Id))
+                    {
+                        level.Slide(ref Pos, StanceWalk * Consts.DT);
+                    }
                     break;
                 case StateKind.Act:
                     regen = DoAct(Act, inp, level, target);
@@ -1143,6 +1147,10 @@ namespace Eldenheim.Sim
 
             if (IsRangedAct(a.Id) && RangedAct(ref a, def, inp))
             {
+                if (State == StateKind.Act && PacesAiming(Act.Id))
+                {
+                    level.Slide(ref Pos, StanceWalk * Consts.DT);
+                }
                 return false;
             }
             // A dodge in the charge window, for the classes that have one, feints.
@@ -1331,12 +1339,17 @@ namespace Eldenheim.Sim
             Yaw = turned;
             // Eldenheim: a held stance walks where the stick points (ER's stand), at a slow walk,
             // turning that way unless locked on.
-            StanceWalk = Vec3.Zero;
+            bool paces = PacesAiming(a.Id);
+            StanceWalk = paces ? AimPace(a.Id, inp, hasWish, wish) : Vec3.Zero;
+            if (paces)
+            {
+                step += StanceWalk * Consts.DT;
+            }
             if (Walks(a.Id) && aimed)
             {
                 Yaw = SimMath.TurnToward(Yaw, look, F.ToRadians(StanceTurnRate) * Consts.DT);
             }
-            if (Walks(a.Id) && hasWish)
+            if (Walks(a.Id) && hasWish && !paces)
             {
                 StanceWalk = wish * (ErData.WALK_SPEED * StanceWalkScale * F.Max(inp.Tilt(), 0.5f));
                 step += StanceWalk * Consts.DT;
@@ -1447,7 +1460,7 @@ namespace Eldenheim.Sim
             {
                 State = StateKind.Ground;
                 MoveDir = wish;
-                Speed = a.Id == ActionId.LandSprint && !SprintHeld(inp) ? ErData.RUN_SPEED : a.Id.ExitSpeed();
+                Speed = a.Id == ActionId.LandSprint && !SprintHeld(inp) ? ErData.RUN_SPEED : paces ? StanceWalk.Length() : a.Id.ExitSpeed();
             }
             else if (a.F >= def.Total
                      // A running landing let go of ends at its move-cancel frame (it ran on, sliding, to its end).
@@ -1841,6 +1854,11 @@ namespace Eldenheim.Sim
             // (The heavy's kind of arrow is for its own shot: a dodge after one showed it on the bow again.)
             AltAmmo &= id.IsAttack && (id.Skill < 0 || id.Kind >= AttackKind.SkillLight && id.Kind <= AttackKind.SkillHeavyWeak);
             ActFalling = false;
+            if (State != StateKind.Act)
+            {
+                // On the move as a bow or crossbow is raised: on from that speed.
+                StanceWalk = State == StateKind.Ground && PacesAiming(id) ? MoveDir * F.Min(Speed, AimWalk) : Vec3.Zero;
+            }
             State = StateKind.Act;
             Act = new Act { Id = id, F = 0f, Landed = 0, Paid = 0 };
             Speed = 0f;

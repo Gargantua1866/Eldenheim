@@ -183,7 +183,7 @@ A roar on the left hand's weapon works together with a buff on the right's.
 
 ### Bows and crossbows
 
-- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory. Hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 2 - Controls). You can walk while you aim and shoot, except with Greatbow.
+- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory. Hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 2 - Controls). You can walk while you aim and shoot, except with Greatbow: slowly, or at Valheim's speed with `BowWalkSpeed` on.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow: they go by Valheim's own shot. Plain shots earn adrenaline by how fast the bow shoots: 1.4 with Light Bow, 2 with Bow, 4.4 with Greatbow.
 - **Light Bow** (the Crude Bow's default) shoots quickly out of a roll, a backstep, a sprint or a jump, with less range. **Bow** is the default for the others. **Greatbow** is slow to draw and can't shoot in the air, but flies furthest and hits hardest.
 - **Locked on**, arrows fly straight at the middle of the target. They still drop, so aim by hand at long range.

@@ -124,6 +124,20 @@ namespace Eldenheim.Sim
         /// <summary>Upright with a bow or crossbow up, where the walk's legs are the host's own. (Crouched: Elden Ring's crouched walk.)</summary>
         public static bool WalksAimed(Player p) => p.State == StateKind.Act && IsRangedAct(p.Act.Id) && Walks(p.Act.Id) && !IsLow(p.Act.Id.Kind);
 
+        /// <summary>Set by the host: how fast one walks with a bow or crossbow up, standing and crouched (m/s); 0: Elden Ring's slow walk.</summary>
+        public float AimWalk, AimWalkLow;
+
+        /// <summary>Walked at the host's speed: aiming and shooting (a reload is a slow walk in Valheim too).</summary>
+        private bool PacesAiming(ActionId id) => AimWalk > 0f && WalksAiming(id) && !IsReload(id.Kind);
+
+        private Vec3 AimPace(ActionId id, Input inp, bool hasWish, Vec3 wish)
+        {
+            float pace = IsLow(id.Kind) ? AimWalkLow : AimWalk;
+            Vec3 goal = hasWish ? wish * (F.Max(inp.Tilt(), 0.5f) * (inp.Walk ? F.Min(pace, ErData.WALK_SPEED) : pace)) : Vec3.Zero, by = goal - StanceWalk;
+            float most = (goal.Length() > StanceWalk.Length() ? Consts.ACCEL : Consts.DECEL) * Consts.DT;
+            return by.Length() <= most ? goal : StanceWalk + by * (most / by.Length());
+        }
+
         private ActionId? RangedPick(bool left, AttackKind kind, AttackKind low)
         {
             var m = left ? new Moveset(Left, false) : Moveset();
