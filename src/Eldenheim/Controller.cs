@@ -138,7 +138,8 @@ namespace Eldenheim
         public ItemDrop.ItemData Right => Remote ? _remoteRight : RightItem(_vp);
 
         /// <summary>In an attack (grounded or in the air): no equipping, sheathing or drawing.</summary>
-        public bool Attacking => Active && Sim != null && (Sim.State == StateKind.Act && Sim.Act.Id.IsAttack || Sim.AirAttackState.HasValue);
+        /// <summary>(Not reloading: the crossbow can be put away from that.)</summary>
+        public bool Attacking => Active && Sim != null && (Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && !IsReloading(Sim) || Sim.AirAttackState.HasValue);
 
         public ItemDrop.ItemData Left => Remote ? _remoteLeft : LeftItem(_vp);
 
@@ -4960,7 +4961,7 @@ namespace Eldenheim
             int pelvis = Clips.Bone("Pelvis");
             Vector3 hipLine = _chooser.Shown.Rot[pelvis] * Quaternion.Inverse(Clips.Rest.Rot[pelvis]) * Vector3.right;
             // (Reloading isn't aiming: the body goes the way it faces, and the clip's hips, which turn as it reloads, skewed the walk.)
-            bool reloading = p.State == StateKind.Act && SimPlayer.IsRangedAct(p.Act.Id) && SimPlayer.IsReload(p.Act.Id.Kind);
+            bool reloading = IsReloading(p);
             float legsTurn = reloading ? 0f : Mathf.Atan2(-hipLine.z, hipLine.x) * Mathf.Rad2Deg;
             _pose.LegsTurn = _pose.Legs <= 0f ? legsTurn : Mathf.MoveTowardsAngle(_pose.LegsTurn, legsTurn, 400f * dt);
 

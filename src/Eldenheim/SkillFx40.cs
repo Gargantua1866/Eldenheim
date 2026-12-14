@@ -262,7 +262,7 @@ namespace Eldenheim
         /// <summary>Down the string of the bow in hand, and a place on it, in its attach point's space.</summary>
         public Vector3 AlongString = Vector3.forward, StringAt;
 
-        private static bool ShotsInARow(int skill) => skill >= 0 && (ErData.Skills[skill].Name == "Barrage" || ErData.Skills[skill].Name == "Rancor Shot");
+        internal static bool ShotsInARow(int skill) => skill >= 0 && (ErData.Skills[skill].Name == "Barrage" || ErData.Skills[skill].Name == "Rancor Shot");
 
         private ParticleSystem _draught;
         private Light _draughtLight;

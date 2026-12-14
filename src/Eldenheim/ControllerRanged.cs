@@ -31,8 +31,17 @@ namespace Eldenheim
         // unequipped, given another class, or with no bolts left, it isn't.
         private static readonly Dictionary<ItemDrop.ItemData, string> LoadedItems = new Dictionary<ItemDrop.ItemData, string>();
 
+        private ItemDrop.ItemData _reloads;
+
+        private static bool IsReloading(SimPlayer p) => p.State == StateKind.Act && SimPlayer.IsRangedAct(p.Act.Id) && SimPlayer.IsReload(p.Act.Id.Kind);
+
         private void LoadsIn()
         {
+            if (IsReloading(Sim) && _reloads != null && (Sim.LeftShoots(Sim.Act.Id) ? Left : Right) != _reloads)
+            {
+                // Put away meanwhile.
+                Sim.State = StateKind.Ground;
+            }
             foreach (ItemDrop.ItemData i in LoadedItems.Keys.ToList())
             {
                 if (i != Right && i != Left && !Hands.Sheathed(_vp, i) || MovesetClass(i) != LoadedItems[i] || Combat.AmmoFor(_vp, i, false) == null)
@@ -60,9 +69,10 @@ namespace Eldenheim
         {
             Store(Right, Sim.LoadedRight);
             Store(Left, Sim.LoadedLeft);
-            if (Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && SimPlayer.IsReload(Sim.Act.Id.Kind))
+            _reloads = null;
+            if (IsReloading(Sim))
             {
-                ItemDrop.ItemData item = Sim.LeftShoots(Sim.Act.Id) ? Left : Right;
+                ItemDrop.ItemData item = _reloads = Sim.LeftShoots(Sim.Act.Id) ? Left : Right;
                 if (item != null && Sim.Act.F < SimPlayer.ReloadedAt(Sim.Act.Id))
                 {
                     _vp.UseStamina(item.m_shared.m_attack.m_reloadStaminaDrain * Consts.DT);
@@ -298,6 +308,7 @@ namespace Eldenheim
             bool acting = Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id);
             ActionId id = acting ? Sim.Act.Id : default;
             bool began = acting && (id != _rangedAct || Sim.Act.F < _rangedF && !SimPlayer.IsHold(id.Kind));
+            bool onward = began && _rangedF >= 0f && SkillFx.ShotsInARow(id.Skill) && LooseKind(id.Kind) && LooseKind(_rangedAct.Kind);
             float was = began ? -1f : _rangedF;
             // (Moving ends a reload on the very tick its bolt is in.)
             if (_rangedF >= 0f && (began || !acting) && SimPlayer.IsReload(_rangedAct.Kind) && _rangedF < SimPlayer.ReloadedAt(_rangedAct)
@@ -312,7 +323,8 @@ namespace Eldenheim
                 return;
             }
             Vector3 at = transform.position + Vector3.up * 1.3f;
-            if (began && SimPlayer.IsBow(id.A) && (SimPlayer.IsDraw(id.Kind) || (SimPlayer.DrawsLate(id) ? LooseKind(id.Kind) : id.Kind == AttackKind.SkillStance)))
+            // (One shot straight after another, as Barrage's, has it once.)
+            if (began && !onward && SimPlayer.IsBow(id.A) && (SimPlayer.IsDraw(id.Kind) || (SimPlayer.DrawsLate(id) ? LooseKind(id.Kind) : id.Kind == AttackKind.SkillStance)))
             {
                 SkillFx.Sound(at, 2f, "sfx_bow_draw");
             }

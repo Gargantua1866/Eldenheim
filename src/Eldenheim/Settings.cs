@@ -589,20 +589,6 @@ namespace Eldenheim
                 "What Smithscript Spear's heavy attacks throw. Off (Elden Ring): a copy, so your spear stays in your hand. " +
                 "On (Valheim): the spear itself. It leaves your inventory and you pick it up where it lands.", weapons);
 
-            int ranged = 100;
-            ConfigDescription Ranged(string text) => new ConfigDescription(text, null, new ConfigurationManagerAttributes { Order = ranged-- });
-            AutoReload = Bind(c, RANGED, "AutoReload", false, Ranged(
-                "Off: press attack to reload a crossbow. On (Valheim): a crossbow in your hands reloads by itself after each shot. " +
-                "Blocking, sprinting, dodging or attacking with your other hand stops the reload. It starts over once you finish."));
-            BowBlock = Bind(c, RANGED, "BowBlock", false, Ranged(
-                "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
-                "On: you block with the bow or crossbow, as in Valheim."), CONTROLS);
-            BowWalkSpeed = Bind(c, RANGED, "BowWalkSpeed", true, Ranged(
-                "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
-                "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."), CONTROLS);
-            IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
-                "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals);
-
             // Listed in this order: the sliders, then the checkboxes.
             int combat = 100;
             ConfigDescription Combat(string text, AcceptableValueBase range = null) =>
@@ -661,6 +647,21 @@ namespace Eldenheim
             ValheimIframes = Bind(c, COMBAT, "ValheimIframes", false,
                 Combat("How long dodges are invincible. Off (Elden Ring): 0.43 seconds for a roll, slightly less when heavily loaded, and 0.23 seconds for a backstep. " +
                        "On (Valheim): 0.44 seconds for both, and you must wait 0.92 seconds between dodges."));
+
+            // (After Combat's: the F1 menu lists the sections as they are bound.)
+            int ranged = 100;
+            ConfigDescription Ranged(string text) => new ConfigDescription(text, null, new ConfigurationManagerAttributes { Order = ranged-- });
+            AutoReload = Bind(c, RANGED, "AutoReload", false, Ranged(
+                "Off: press attack to reload a crossbow. On (Valheim): a crossbow in your hands reloads by itself after each shot. " +
+                "Blocking, sprinting, dodging or attacking with your other hand stops the reload. It starts over once you finish."));
+            BowBlock = Bind(c, RANGED, "BowBlock", false, Ranged(
+                "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
+                "On: you block with the bow or crossbow, as in Valheim."), CONTROLS);
+            BowWalkSpeed = Bind(c, RANGED, "BowWalkSpeed", true, Ranged(
+                "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
+                "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."), CONTROLS);
+            IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
+                "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals);
 
             // Listed in this order.
             int stamina = 100;

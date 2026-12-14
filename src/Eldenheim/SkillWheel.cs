@@ -484,7 +484,7 @@ namespace Eldenheim
             return fp[3] >= 0f && info.Name != "Palm Blast" ? $"{main} ( {F(fp[3])} )" : main;
         }
 
-        /// <summary>The arrows or bolts a bow or crossbow skill takes, paid for; "" for the others.</summary>
+        /// <summary>The arrows or bolts a bow or crossbow skill takes, paid for, where that is more than one.</summary>
         private static string Ammo(int skill)
         {
             string name = Eldenheim.Sim.ErData.Skills[skill].Name;
@@ -493,7 +493,7 @@ namespace Eldenheim
                 return "";
             }
             int uses = Combat.AmmoUsed(skill);
-            return $"\n{(name == "Repeating Fire" ? "Bolts" : "Arrows")} Used: <color=orange>{uses}</color>{(name == "Barrage" || name == "Rancor Shot" ? " per shot" : "")}";
+            return uses > 1 ? $"\n{(name == "Repeating Fire" ? "Bolts" : "Arrows")} Used: <color=orange>{uses}</color>" : "";
         }
 
         /// <summary>An elemental skill's buff, as Eldenheim plays it (Combat: ElementAdd, CoatFor); "" for others.</summary>
