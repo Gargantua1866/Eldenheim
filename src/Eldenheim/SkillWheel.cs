@@ -484,6 +484,18 @@ namespace Eldenheim
             return fp[3] >= 0f && info.Name != "Palm Blast" ? $"{main} ( {F(fp[3])} )" : main;
         }
 
+        /// <summary>The arrows or bolts a bow or crossbow skill takes, paid for; "" for the others.</summary>
+        private static string Ammo(int skill)
+        {
+            string name = Eldenheim.Sim.ErData.Skills[skill].Name;
+            if (!Settings.ShotSkills.Contains(name))
+            {
+                return "";
+            }
+            int uses = Combat.AmmoUsed(skill);
+            return $"\n{(name == "Repeating Fire" ? "Bolts" : "Arrows")} Used: <color=orange>{uses}</color>{(name == "Barrage" || name == "Rancor Shot" ? " per shot" : "")}";
+        }
+
         /// <summary>An elemental skill's buff, as Eldenheim plays it (Combat: ElementAdd, CoatFor); "" for others.</summary>
         private static string Buff(string skill)
         {
@@ -491,8 +503,8 @@ namespace Eldenheim
             bool bow = Controller.Local?.SkillItem is ItemDrop.ItemData held && held.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow;
             if (bow && skill == "Flare, O Serpent")
             {
-                return $"\n\n<color=orange>Buff:</color> for {Combat.CoatSeconds(skill):0} seconds, the next shot explodes where it lands: {Combat.FlareShare * 100f:0}% of its damage to every enemy " +
-                       $"within {Combat.FlareRadius:0.#} m, set ablaze.";
+                return $"\n\n<color=orange>Buff:</color> your next shot within {Combat.CoatSeconds(skill):0} seconds explodes where it lands. The explosion deals {Combat.FlareShare * 100f:0}% of the shot's damage " +
+                       $"to every enemy within {Combat.FlareRadius:0.#} m and sets them ablaze.";
             }
             if (Combat.RoarSeconds(skill) > 0f)
             {
@@ -668,7 +680,7 @@ namespace Eldenheim
                     string title = c == Settings.ClassDefaultSkill ? $"Class default: {skillName ?? "No Skill"}" : label;
                     // (The buff first: the box cuts a long text short.)
                     string description = skill >= 0
-                        ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>{Buff(skillName)}\n\n{Text(skillName)}"
+                        ? $"Adrenaline Cost: <color=orange>{Cost(skill)}</color>{Ammo(skill)}{Buff(skillName)}\n\n{Text(skillName)}"
                         : Text("No Skill") is string none && none.Length > 0 ? none
                         : "This armament has no skill.\nIf the armament in the other hand has a skill, that skill will be used instead.";
                     string pick = c;

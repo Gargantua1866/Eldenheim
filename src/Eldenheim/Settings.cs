@@ -25,6 +25,7 @@ namespace Eldenheim
 
         public static ConfigEntry<bool> EmptyHandGuard;
         public static ConfigEntry<bool> BowBlock;
+        public static ConfigEntry<bool> AutoReload;
         public static ConfigEntry<bool> BowWalkSpeed;
         public static ConfigEntry<bool> ValheimEmptyHanded;
         public static ConfigEntry<bool> GuardTowardCamera;
@@ -365,13 +366,13 @@ namespace Eldenheim
         {
             switch (menuName)
             {
-                case "Light Bow": return "Elden Ring's light bows.\n\nShoots quickly out of a roll, a backstep, a sprint or a jump. Arrows fly slower and drop sooner, and each shot does less damage for less stamina.";
-                case "Bow": return "Elden Ring's bows.\n\nArrows fly as Valheim's do.";
-                case "Greatbow": return "Elden Ring's greatbows.\n\nSlow to draw, with no walking or jumping while drawn. Arrows fly furthest and straightest, and each shot does the most damage for the most stamina.";
+                case "Light Bow": return "Elden Ring's light bows.\n\nShoots quickly out of a roll, a backstep, a sprint or a jump. Arrows fly slower and drop sooner. Each shot does less damage and costs less stamina.";
+                case "Bow": return "Elden Ring's bows.\n\nArrows fly as fast and as far as in Valheim.";
+                case "Greatbow": return "Elden Ring's greatbows.\n\nSlow to draw. You can't walk or jump while you draw or shoot. Arrows fly furthest and straightest. Each shot does the most damage and costs the most stamina.";
                 // (After Elden Ring's own text: SkillWheel.)
                 case "Arbalest": return "Shoots one bolt.";
-                case "Pulley Crossbow": return "Shoots three bolts one after another, each for 45% of a normal shot's damage, and uses three bolts. Takes 15% longer to reload.";
-                case "Spread Crossbow": return "Shoots ten bolts in a cone, each for 50% of a normal shot's damage, and uses six bolts. With fewer than six left, it shoots only those. Up to three can hit the same target. Takes 30% longer to reload.";
+                case "Pulley Crossbow": return "Shoots three bolts one after another. Each does 45% of a normal shot's damage. A shot uses three bolts from your inventory, and reloading takes 15% longer than with Arbalest.";
+                case "Spread Crossbow": return "Shoots ten bolts in a cone. Each does 50% of a normal shot's damage, and up to three can hit the same target. A shot uses six bolts from your inventory. With fewer than six left, it shoots only those. Reloading takes 30% longer than with Arbalest.";
             }
             string[] group = ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menuName));
             return group == null ? "" : $"Elden Ring's {menuName} moveset ({group[0]}).\n\nThe held weapon plays its attacks, guard and power stance.";
@@ -389,7 +390,7 @@ namespace Eldenheim
         // The F1 menu's sections, numbered so they list in this order. Those
         // marked (server) follow the server's values in multiplayer (BalanceSync).
         public const string GENERAL = "1 - General", CONTROLS = "2 - Controls", KEYBOARD = "3 - Keyboard & Mouse", GAMEPAD = "4 - Gamepad",
-            MOVESETS = "5 - Movesets", SKILLS = "5b - Weapon Skills", COMBAT = "6 - Combat (server)", STAMINA = "7 - Stamina & Movement (server)", VISUALS = "8 - Visuals",
+            MOVESETS = "5 - Movesets", SKILLS = "5b - Weapon Skills", COMBAT = "6 - Combat (server)", RANGED = "6b - Ranged Weapon", STAMINA = "7 - Stamina & Movement (server)", VISUALS = "8 - Visuals",
             SOUND = "9 - Sound", DEBUG = "Debug";
 
         private static System.Collections.Generic.Dictionary<ConfigDefinition, string> _orphans;
@@ -460,12 +461,6 @@ namespace Eldenheim
                 "On (Valheim): you leave the ground as soon as you jump, and keep running or sprinting when you land with a direction held. " +
                 "Off (Elden Ring): you crouch before each jump and stop for each landing. " +
                 "Long falls and jump attacks land the same way with either setting."));
-            BowBlock = Bind(c, CONTROLS, "BowBlock", false, Controls(
-                "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
-                "On: you block with the bow or crossbow, as in Valheim."));
-            BowWalkSpeed = Bind(c, CONTROLS, "BowWalkSpeed", true, Controls(
-                "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
-                "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."));
             FreeAimVertical = Bind(c, CONTROLS, "FreeAimVertical", 10, Controls(
                 "Without lock-on, attacks tilt up or down with the camera by up to this many degrees, as in Elden Ring. 0 turns it off.", new AcceptableValueRange<int>(0, 30)));
             LockOnRange = Bind(c, CONTROLS, "LockOnRange", 30, Controls(
@@ -594,6 +589,20 @@ namespace Eldenheim
                 "What Smithscript Spear's heavy attacks throw. Off (Elden Ring): a copy, so your spear stays in your hand. " +
                 "On (Valheim): the spear itself. It leaves your inventory and you pick it up where it lands.", weapons);
 
+            int ranged = 100;
+            ConfigDescription Ranged(string text) => new ConfigDescription(text, null, new ConfigurationManagerAttributes { Order = ranged-- });
+            AutoReload = Bind(c, RANGED, "AutoReload", false, Ranged(
+                "Off: press attack to reload a crossbow. On (Valheim): a crossbow in your hands reloads by itself after each shot. " +
+                "Blocking, sprinting, dodging or attacking with your other hand stops the reload. It starts over once you finish."));
+            BowBlock = Bind(c, RANGED, "BowBlock", false, Ranged(
+                "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
+                "On: you block with the bow or crossbow, as in Valheim."), CONTROLS);
+            BowWalkSpeed = Bind(c, RANGED, "BowWalkSpeed", true, Ranged(
+                "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
+                "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."), CONTROLS);
+            IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
+                "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals);
+
             // Listed in this order: the sliders, then the checkboxes.
             int combat = 100;
             ConfigDescription Combat(string text, AcceptableValueBase range = null) =>
@@ -687,7 +696,6 @@ namespace Eldenheim
                 "Where the name and symbol of your weapon's skill are shown. AboveHotbar: above the first hotbar slot. ByForsakenPower: to the right of the Forsaken power. " +
                 "UnderFood: in the bottom left corner, under the food icons. Off: hidden.");
             SwingTrails = Bind(c, VISUALS, "SwingTrails", true, "Shows a white trail behind your weapon while its swing can hit.", visuals);
-            IdleArrow = Bind(c, VISUALS, "IdleArrow", false, "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn.", visuals);
             // Was a share (0-1) named SprintLean: carried over as a percent.
             if (_orphans != null && _orphans.TryGetValue(new ConfigDefinition(VISUALS, "SprintLean"), out string lean)
                 && float.TryParse(lean, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float share))

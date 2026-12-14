@@ -904,6 +904,12 @@ namespace Eldenheim.Sim
             if (SwapBusy())
             {
             }
+            else if (AutoReloads(inp, out ActionId reload))
+            {
+                AltAmmo = false;
+                Start(reload);
+                return false;
+            }
             else if (Buffer is Req req)
             {
                 Buffer = null;

@@ -184,13 +184,13 @@ A roar on the left hand's weapon works together with a buff on the right's.
 ### Bows and crossbows
 
 - **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory.
-- **Aiming and moving:** hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 2 - Controls). You jog at Valheim's speed while you draw, aim, shoot and reload. With `BowWalkSpeed` off, you walk slowly instead. With Greatbow you can't move while you draw or shoot.
+- **Aiming and moving:** hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 6b - Ranged Weapon). Scroll while aiming to change the zoom. You jog at Valheim's speed while you draw, aim, shoot and reload. With `BowWalkSpeed` off, you walk slowly instead. With Greatbow you can't move while you draw or shoot.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow, based on Valheim's own shot.
 - **Adrenaline:** a plain shot that hits earns 1.4 with Light Bow, 2 with Bow and 4.4 with Greatbow. Slower bows earn more per shot, so all three earn about the same over time. Skill shots earn none, even when they stagger.
 - **Light Bow** (the Crude Bow's default) shoots quickly out of a roll, a backstep, a sprint or a jump, with less range. **Bow** is the default for the others. **Greatbow** is slow to draw and can't shoot in the air, but its arrows fly furthest and hit hardest.
 - **Locked on**, arrows fly straight at the middle of the target. They still drop, so aim by hand at long range.
 - **Crossbows** can be held in either hand, one in each, or one in both hands.
-  - Each shoots once, then needs reloading. Press that hand's attack button to reload: light attack for the right hand, guard for the left. A bar shows the progress, and the Crossbows skill makes it faster, as in Valheim.
+  - Each shoots once, then needs reloading. Press that hand's attack button to reload: light attack for the right hand, guard for the left. With `AutoReload` on, it reloads by itself. A bar shows the progress, and the Crossbows skill makes it faster, as in Valheim.
   - A crossbow stays loaded when you sheathe it or two-hand the other weapon. It unloads when you unequip it, change its crossbow type or run out of bolts.
   - **Arbalest** (the default) shoots one bolt.
   - **Pulley Crossbow** shoots three weaker bolts in a row, uses three and reloads 15% slower.

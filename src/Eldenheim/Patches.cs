@@ -55,8 +55,8 @@ namespace Eldenheim
             Try(h, typeof(WeaponLoadState), "Update", prefix: nameof(LoadShown));
             Try(h, typeof(Humanoid), nameof(Humanoid.GetAttackDrawPercentage), postfix: nameof(BowDrawn));
             Try(h, typeof(Hud), "UpdateActionProgress", postfix: nameof(ReloadBar));
-            Try(h, typeof(GameCamera), "GetCameraPosition", postfix: nameof(CameraAims));
-            Try(h, typeof(GameCamera), "UpdateCamera", postfix: nameof(CameraZooms));
+            Try(h, typeof(GameCamera), "GetCameraPosition", prefix: nameof(CameraStays), postfix: nameof(CameraAims));
+            Try(h, typeof(GameCamera), "UpdateCamera", prefix: nameof(CameraScrolls), postfix: nameof(CameraZooms));
             Try(h, typeof(Projectile), "IsValidTarget", postfix: nameof(ProjectileTarget));
             Try(h, typeof(MonoUpdaters), "FixedUpdate", prefix: nameof(PhysicsStep));
             Try(h, typeof(Attack), "AddHitPoint", prefix: nameof(AttackHitPoint));
@@ -242,6 +242,10 @@ namespace Eldenheim
                 __result = Controller.Local.Drawn();
             }
         }
+
+        private static void CameraScrolls(float dt, float ___m_distance) => Controller.AimScroll(dt, ___m_distance);
+
+        private static void CameraStays(ref float ___m_distance) => Controller.KeepDistance(ref ___m_distance);
 
         private static void CameraAims(float dt, ref Vector3 pos, Quaternion rot) => Controller.AimCamera(dt, ref pos, rot);
 

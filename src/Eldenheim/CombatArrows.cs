@@ -47,6 +47,13 @@ namespace Eldenheim
 
         private static bool IsRain(string skill) => skill == "Rain of Arrows" || skill == "Radahn's Rain";
 
+        /// <summary>The arrows or bolts one use of a bow's or crossbow's skill takes.</summary>
+        public static int AmmoUsed(int skill)
+        {
+            int weapon = System.Array.FindIndex(ErData.Weapons, w => w.Name == (ErData.Skills[skill].Name == "Repeating Fire" ? "Arbalest" : "Bow"));
+            return SkillShot(ErData.Skills[skill].Name).Ammo * Mathf.Max(ActionId.SkillAction((byte)weapon, skill, AttackKind.SkillLight).Def()?.Hits.Length ?? 1, 1);
+        }
+
         private static ShotSkill SkillShot(string skill) => skill != null && ShotSkills.TryGetValue(skill, out ShotSkill s) ? s : Plain;
 
         /// <summary>Rain of Arrows' and Radahn's Rain's arrows, the ground their cone covers (radius, m) and how long it goes on (s).</summary>

@@ -139,6 +139,31 @@ namespace Eldenheim.Sim
             return by.Length() <= most ? goal : StanceWalk + by * (most / by.Length());
         }
 
+        /// <summary>Set by the host: that hand's crossbow reloads by itself when it is empty (it has bolts).</summary>
+        public bool AutoReloadRight, AutoReloadLeft;
+
+        /// <summary>The reload a crossbow starts by itself, unless something else is wanted.</summary>
+        private bool AutoReloads(Input inp, out ActionId reload)
+        {
+            reload = default;
+            if (!(AutoReloadRight || AutoReloadLeft) || Buffer != null || Stamina <= 0f || Sprinting || inp.Guard.Held && LeftButtonDoes() == LeftButton.Guard || inp.Dodge.Held || inp.Skill.Held || SkillFromLeft)
+            {
+                return false;
+            }
+            ActionId? next = null;
+            if (Grip == Grip.OneHand)
+            {
+                next = AutoReloadRight && IsCrossbow(Weapon) && !LoadedRight ? RangedPick(false, AttackKind.Reload, AttackKind.ReloadLow)
+                    : AutoReloadLeft && IsCrossbow(Left) && !LoadedLeft ? RangedPick(true, AttackKind.ReloadLeft, AttackKind.ReloadLeftLow) : null;
+            }
+            else if (IsCrossbow(Moveset().Weapon) && (Grip == Grip.TwoHandLeft ? AutoReloadLeft && !LoadedLeft : AutoReloadRight && !LoadedRight))
+            {
+                next = RangedPick(false, AttackKind.Reload, AttackKind.ReloadLow);
+            }
+            reload = next ?? default;
+            return next.HasValue;
+        }
+
         private ActionId? RangedPick(bool left, AttackKind kind, AttackKind low)
         {
             var m = left ? new Moveset(Left, false) : Moveset();
@@ -209,8 +234,19 @@ namespace Eldenheim.Sim
                 return false;
             }
             bool left = LeftShoots(a.Id);
+            if (IsShot(k) && IsCrossbow(a.Id.A) && a.F >= def.CancelLight && AutoReloads(inp, out ActionId reload))
+            {
+                AltAmmo = false;
+                return GoOn(reload);
+            }
             if (IsReload(k))
             {
+                if ((AutoReloadRight || AutoReloadLeft) && _stepWish.HasValue && inp.Dodge.Held && _dodgeHold >= Consts.SPRINT_HOLD_FRAMES)
+                {
+                    // (Nobody asked for it: running off comes first.)
+                    State = StateKind.Ground;
+                    return true;
+                }
                 if (a.F < ReloadedAt(a.Id) - 10f && (Buffer == Req.Left ? IsLeftRanged(k) : !IsLeftRanged(k) && (Buffer == Req.Light || Buffer == Req.Heavy)))
                 {
                     // Pressed long before the bolt is in: not remembered until then.

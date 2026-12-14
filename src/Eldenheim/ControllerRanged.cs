@@ -50,6 +50,10 @@ namespace Eldenheim
             Sim.LoadedLeft = (Left ?? Hands.Sheathed(_vp, true)) is ItemDrop.ItemData left && LoadedItems.ContainsKey(left);
             Sim.ReloadRight = IsCrossbow(Right) ? Right.GetWeaponLoadingTime() : 1f;
             Sim.ReloadLeft = IsCrossbow(Left) ? Left.GetWeaponLoadingTime() : 1f;
+            // (Only with bolts for it: asked for without, it says so each time.)
+            bool Reloads(ItemDrop.ItemData i) => Settings.AutoReload.Value && !Picking && IsCrossbow(i) && Combat.AmmoFor(_vp, i, false) != null;
+            Sim.AutoReloadRight = Reloads(Right);
+            Sim.AutoReloadLeft = Reloads(Left);
         }
 
         private void LoadsOut()
@@ -425,12 +429,36 @@ namespace Eldenheim
 
         // --- The camera (Patches: GameCamera.GetCameraPosition and UpdateCamera, after) -------
 
-        private const float AimFov = 0.62f;
+        // Of the field of view, by the scroll wheel: as it is, and as it is going to be.
+        private const float ClosestAim = 0.25f;
+        private static float _aimFov = 0.62f, _aimFovTo = 0.62f;
+        private static float? _cameraStays;
+
+        /// <summary>Before the camera reads the wheel (or the gamepad's zoom): aiming in, that is the aim's zoom, and the camera's own distance stays.</summary>
+        public static void AimScroll(float dt, float distance)
+        {
+            _cameraStays = null;
+            if (AimIn <= 0f || Local == null || !Local.AimingIn || Hud.InRadial())
+            {
+                return;
+            }
+            _cameraStays = distance;
+            float by = Mathf.Clamp(ZInput.GetMouseScrollWheel(), -0.05f, 0.05f) * 10f;
+            if (ZInput.GetButton("JoyAltKeys"))
+            {
+                by += ((ZInput.GetButton("JoyCamZoomIn") ? 1f : 0f) - (ZInput.GetButton("JoyCamZoomOut") ? 1f : 0f)) * dt * 3f;
+            }
+            _aimFovTo = Mathf.Clamp(_aimFovTo * Mathf.Exp(-0.35f * by), ClosestAim, 1f);
+        }
+
+        public static void KeepDistance(ref float distance) => distance = _cameraStays ?? distance;
+
         private static readonly Vector3 AimOffset = new Vector3(0.55f, 0.12f, -1.5f);
 
         public static void AimCamera(float dt, ref Vector3 pos, Quaternion rot)
         {
             Controller c = Local;
+            _aimFov = Mathf.Lerp(_aimFovTo, _aimFov, Mathf.Exp(-dt / 0.06f));
             AimIn = Mathf.MoveTowards(AimIn, c != null && c.Active && c.AimingIn ? 1f : 0f, dt / 0.18f);
             if (AimIn <= 0f || c == null)
             {
@@ -448,7 +476,7 @@ namespace Eldenheim
         {
             if (AimIn > 0f && camera != null)
             {
-                camera.fieldOfView = Mathf.Lerp(fov, fov * AimFov, Mathf.SmoothStep(0f, 1f, AimIn));
+                camera.fieldOfView = Mathf.Lerp(fov, fov * _aimFov, Mathf.SmoothStep(0f, 1f, AimIn));
                 if (sky != null)
                 {
                     sky.fieldOfView = camera.fieldOfView;
