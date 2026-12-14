@@ -460,6 +460,7 @@ namespace Eldenheim
             {
                 FirePillars(from, f);
             }
+            PalmBlastGathers(full && skill == "Palm Blast" ? p : null, f, right);
             NightAndFlame(full && skill == "Night-and-Flame Stance" ? p.Act.Id.Kind : AttackKind.Light1, from, f, right);
             if (full && skill == "Horn Calling" && from < HornMarks && f >= HornMarks)
             {

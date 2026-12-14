@@ -440,14 +440,22 @@ namespace Eldenheim
         private Mesh _mesh;
         private Material _mat;
         private Color _colour;
-        private float _start, _radius, _life, _spin;
+        private float _start, _radius, _life, _spin, _out = -1f;
 
         public static void Make(Vector3 at, float radius, Color colour, int strokes, float life) => Make(null, at, radius, colour, strokes, life, 0f);
 
         /// <summary>Strokes in a loose ring about the z of what it is on, turning (degrees a second): a whirl that keeps its size.</summary>
         public static void Ring(Transform on, Vector3 at, float radius, Color colour, int strokes, float life, float spin) => Make(on, at, radius, colour, strokes, life, spin);
 
-        private static void Make(Transform on, Vector3 at, float radius, Color colour, int strokes, float life, float spin)
+        /// <summary>As Ring, but springing out from this share of its radius; its strokes from inner (a share too) to the edge.</summary>
+        public static void RingOut(Transform on, Vector3 at, float radius, Color colour, int strokes, float life, float spin, float from, float inner)
+        {
+            WindShell w = Make(on, at, radius, colour, strokes, life, spin, inner);
+            w._out = from;
+            w.Update();
+        }
+
+        private static WindShell Make(Transform on, Vector3 at, float radius, Color colour, int strokes, float life, float spin, float inner = 0.6f)
         {
             WindShell w = new GameObject("EldenheimWindShell").AddComponent<WindShell>();
             w.transform.SetParent(on, false);
@@ -465,7 +473,7 @@ namespace Eldenheim
             {
                 // Each its own stretch of a great circle, leaning its own way.
                 Quaternion turn = spin == 0f ? Random.rotationUniform : Quaternion.Euler(90f + Random.Range(-14f, 14f), Random.Range(-14f, 14f), 0f);
-                float from = Random.Range(0f, 360f), arc = Random.Range(45f, 120f), wide = Random.Range(0.03f, 0.1f), bright = Random.Range(0.35f, 1f), off = Random.Range(spin == 0f ? 0.86f : 0.6f, 1.04f), row = Random.value;
+                float from = Random.Range(0f, 360f), arc = Random.Range(45f, 120f), wide = Random.Range(0.03f, 0.1f), bright = Random.Range(0.35f, 1f), off = Random.Range(spin == 0f ? 0.86f : inner, 1.04f), row = Random.value;
                 for (int i = 0; i < Points; i++)
                 {
                     float u = i / (Points - 1f), thin = Mathf.Sin(u * Mathf.PI);
@@ -495,6 +503,7 @@ namespace Eldenheim
             w._mat.mainTexture = SkillFx.Torn();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             w.Update();
+            return w;
         }
 
         private void Update()
@@ -507,7 +516,7 @@ namespace Eldenheim
                 Destroy(_mat);
                 return;
             }
-            transform.localScale = Vector3.one * (_radius * (_spin != 0f ? 0.8f + 0.2f * t : 1f - 0.8f * (1f - t) * (1f - t)));
+            transform.localScale = Vector3.one * (_radius * (_out >= 0f ? Mathf.Lerp(1f, _out, (1f - t) * (1f - t)) : _spin != 0f ? 0.8f + 0.2f * t : 1f - 0.8f * (1f - t) * (1f - t)));
             if (_spin != 0f)
             {
                 transform.localRotation = Quaternion.AngleAxis(_spin * (Time.time - _start), Vector3.forward);

@@ -1975,11 +1975,9 @@ namespace Eldenheim
                     break;
                 }
                 case "Palm Blast":
-                    // A golden shockwave a metre past the right palm: the charged one as wide as its blast reaches,
-                    // the quick one smaller.
-                    // (Combat strikes the same sphere.)
+                    // Rings of wind off the right palm, as wide as Combat strikes.
                     Combat.PalmBlast(_body, right, p.Act.Id.Kind, out Vector3 centre, out float size);
-                    Shockwave.Make(centre, size, new Color(2.8f, 2f, 0.6f, 0.3f), _body.forward);
+                    PalmWind(centre, size, _body.forward, p.Act.Id.Kind == AttackKind.SkillHeavy);
                     break;
             }
         }
@@ -3113,6 +3111,7 @@ namespace Eldenheim
         {
             EndPhantom();
             EndDraught();
+            PalmGather(false, 0f, default);
             Object.Destroy(_nocked);
             foreach (ParticleSystem ps in _smoke ?? new List<ParticleSystem>())
             {
@@ -3367,16 +3366,11 @@ namespace Eldenheim
         /// <summary>
         /// A ring at a point after a delay; inward: it closes in (a pull) once out. With motes: glowing motes off its
         /// edge, drawn in to the middle (inward) or thrown up and out with the wave, and a dark pool under a pull.
-        /// facing: the ring's plane faces this way (default: flat on the ground).
         /// </summary>
-        public static void Make(Vector3 at, float radius, Color color, float delay, float life, bool inward, bool motes = false, Vector3? facing = null)
+        public static void Make(Vector3 at, float radius, Color color, float delay, float life, bool inward, bool motes = false)
         {
             var go = new GameObject("EldenheimGroundRing");
-            go.transform.position = at + (facing.HasValue ? Vector3.zero : Vector3.up * 0.06f);
-            if (facing.HasValue)
-            {
-                go.transform.rotation = Quaternion.FromToRotation(Vector3.up, facing.Value);
-            }
+            go.transform.position = at + Vector3.up * 0.06f;
             GroundRing r = go.AddComponent<GroundRing>();
             r._start = Time.time + delay;
             r._radius = radius;
@@ -3558,77 +3552,6 @@ namespace Eldenheim
             float fade = Mathf.Clamp01((_life - t) / (_life * 0.5f));
             _mat.color = new Color(_color.r, _color.g, _color.b, _color.a * fade);
             _light.intensity = 1.2f * fade;
-        }
-    }
-
-    /// <summary>Palm Blast's blast: a glowing sphere swelling out to its radius in 0.3 s and fading, with a flash of light.</summary>
-    public class Shockwave : MonoBehaviour
-    {
-        private const float Life = 0.45f;
-        private float _start, _radius;
-        private Material _mat;
-        private Color _color;
-        private Light _light;
-
-        /// <summary>The sphere, a bright ring racing out across the blast's way (facing) past the sphere's edge, and a spray of sparks.</summary>
-        public static void Make(Vector3 at, float radius, Color color, Vector3 facing)
-        {
-            GroundRing.Make(at, radius * 1.4f, new Color(color.r, color.g, color.b, 0.9f), 0f, 0.35f, false, facing: facing);
-            var sparks = new GameObject("EldenheimShockwaveSparks");
-            sparks.transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing));
-            ParticleSystem ps = SkillFx.Particles(sparks.transform, "Sparks", new Color(3f, 2.2f, 0.8f, 1f), 0.09f, 0.45f, 0f);
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            ParticleSystem.MainModule main = ps.main;
-            main.loop = false;
-            main.duration = 0.5f;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(radius * 3f, radius * 6f);
-            main.gravityModifier = 0.4f;
-            ParticleSystem.ShapeModule shape = ps.shape;
-            // Mostly onward, the blast's way: a wide cone.
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 55f;
-            shape.radius = 0.15f;
-            ParticleSystem.EmissionModule emission = ps.emission;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(radius * 25f)) });
-            ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.2f));
-            ps.Play();
-            Destroy(sparks, 1.5f);
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(go.GetComponent<Collider>());
-            go.name = "EldenheimShockwave";
-            go.transform.position = at;
-            go.transform.localScale = Vector3.zero;
-            Shockwave w = go.AddComponent<Shockwave>();
-            w._start = Time.time;
-            w._radius = radius;
-            w._color = color;
-            MeshRenderer r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = w._mat = SkillFx.Unlit(color, false);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            w._light = new GameObject("Light").AddComponent<Light>();
-            w._light.transform.SetParent(go.transform, false);
-            w._light.type = LightType.Point;
-            w._light.color = new Color(1f, 0.8f, 0.35f);
-            w._light.range = radius * 3f;
-        }
-
-        private void Update()
-        {
-            float t = (Time.time - _start) / Life;
-            if (t >= 1f)
-            {
-                Destroy(gameObject);
-                Destroy(_mat);
-                return;
-            }
-            // Out fast, easing; fading as it goes.
-            float u = 1f - Mathf.Min(t / 0.65f, 1f);
-            transform.localScale = Vector3.one * (_radius * 2f * (1f - u * u));
-            float fade = 1f - t;
-            _mat.color = new Color(_color.r, _color.g, _color.b, _color.a * fade * fade * fade);
-            _light.intensity = 3f * fade;
         }
     }
 
