@@ -177,7 +177,7 @@ namespace Eldenheim
         private GameObject _nocked;
         private string _nockedOf;
         /// <summary>How far behind its model's origin the arrow's tail and middle are (m).</summary>
-        private float _nockedLength, _nockedMiddle, _nockedHead;
+        private float _nockedLength, _nockedMiddle, _nockedHead, _nockedSize;
         private GameObject _nockedFlame;
         /// <summary>How far the hand is on the string of a bow at rest (Controller.NockIdle).</summary>
         public float Nocked;
@@ -208,11 +208,13 @@ namespace Eldenheim
                 return;
             }
             string prefab = body?.ShotModel(true) ?? "bow_projectile";
-            if (_nocked == null || _nockedOf != prefab)
+            float size = SimPlayer.IsGreatbow(p.Left) ? Combat.GreatArrow : 1f;
+            if (_nocked == null || _nockedOf != prefab || _nockedSize != size)
             {
                 Object.Destroy(_nocked);
                 _nocked = Kept(prefab);
                 _nockedOf = prefab;
+                _nockedSize = size;
                 if (_nocked == null)
                 {
                     return;
@@ -223,7 +225,7 @@ namespace Eldenheim
                     ps.gameObject.SetActive(false);
                 }
                 // (Valheim's arrows are as long as a man's leg: smaller in the hand than in flight.)
-                _nocked.transform.localScale *= 0.67f;
+                _nocked.transform.localScale *= 0.67f * size;
                 _nocked.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 _nockedLength = 0f;
                 float head = -9f;

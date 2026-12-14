@@ -298,7 +298,7 @@ namespace Eldenheim
                 Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
                 Style = flare ? ArrowFlare : s.Style != 0 ? s.Style : kind.Style, Skill = skill != null || flare, Stock = new[] { arrows },
                 // (As much over time from any bow: the Bow class's is Valheim's own, 2 a shot.)
-                Adrenaline = crossbow ? 1f : kind.Cycle / KindOf(PlainBow).Cycle,
+                Adrenaline = crossbow ? 1f : kind.Cycle / KindOf(PlainBow).Cycle, Great = SimPlayer.IsGreatbow(weaponClass),
             };
             if (flare)
             {
@@ -336,7 +336,7 @@ namespace Eldenheim
             public ItemDrop.ItemData Weapon, Ammo;
             public float Damage = 1f, Stagger = 1f, Push = 1f, Speed = 1f, Gravity = 1f, Adrenaline = 1f;
             public int Style;
-            public bool Blockable = true, Skill;
+            public bool Blockable = true, Skill, Great;
             /// <summary>The arrows paid for this shot that can still stick in an archery target (which gives them back), for all of its projectiles.</summary>
             public int[] Stock;
             /// <summary>What happens where it lands (Flare, O Serpent's explosion).</summary>
@@ -360,6 +360,10 @@ namespace Eldenheim
             if (s.Style != 0)
             {
                 go.GetComponent<ZNetView>()?.GetZDO()?.Set(ArrowKey, s.Style);
+            }
+            if (s.Great)
+            {
+                go.GetComponent<ZNetView>()?.GetZDO()?.Set(GreatArrowKey, true);
             }
             float factor = vp.GetRandomSkillFactor(weapon.m_shared.m_skillType) * s.Damage * Settings.DamageScale.Value;
             HitData data = new HitData

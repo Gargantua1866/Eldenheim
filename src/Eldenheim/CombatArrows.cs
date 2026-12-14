@@ -145,7 +145,7 @@ namespace Eldenheim
         private readonly List<RainUnderWay> _rains = new List<RainUnderWay>();
 
         /// <summary>A rain's one arrow, up and down again.</summary>
-        private static Arrow Shown(Arrow shot, int style) => new Arrow { Weapon = shot.Weapon, Ammo = shot.Ammo, Damage = 0f, Gravity = 0.2f, Style = style, Skill = true, Stock = new int[1] };
+        private static Arrow Shown(Arrow shot, int style) => new Arrow { Weapon = shot.Weapon, Ammo = shot.Ammo, Damage = 0f, Gravity = 0.2f, Style = style, Skill = true, Great = shot.Great, Stock = new int[1] };
 
         /// <summary>The arrows of the rains under way that are due: the one that comes down, then the cone it splits into.</summary>
         private void Rains(VPlayer vp)
@@ -430,7 +430,9 @@ namespace Eldenheim
         // --- How an arrow looks in flight, on every client -----------------------------
 
         /// <summary>The projectile ZDO's look.</summary>
-        public const string ArrowKey = "eldenheim.arrow";
+        public const string ArrowKey = "eldenheim.arrow", GreatArrowKey = "eldenheim.greatarrow";
+        /// <summary>A greatbow's arrow, of any other bow's: on the string and in flight.</summary>
+        public const float GreatArrow = 1.33f;
         public const int ArrowLight = 1, ArrowHeavy = 2, ArrowFan = 3, ArrowMighty = 4, ArrowSky = 5, ArrowEnchanted = 6, ArrowThrough = 7, ArrowRain = 8, ArrowRadahn = 9,
             ArrowRancor = 10, ArrowIgon = 11, ArrowRepeat = 12, ArrowRainSplits = 13, ArrowRadahnSplits = 14, ArrowFlare = 15;
 
@@ -453,6 +455,10 @@ namespace Eldenheim
                 return;
             }
             Dressed.Add(projectile, projectile);
+            if (nview.GetZDO().GetBool(GreatArrowKey))
+            {
+                projectile.transform.localScale *= GreatArrow;
+            }
             SkillFx.DressArrow(projectile.transform, style);
         }
 

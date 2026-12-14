@@ -441,12 +441,6 @@ namespace Eldenheim
             EmptyHandGuard = Bind(c, CONTROLS, "EmptyHandGuard", false, Controls(
                 "What the guard button does when your left hand is empty. Off (Elden Ring): it throws a left punch. " +
                 "On (Valheim): you guard with the right-hand weapon, held in both hands."), behaviour);
-            BowBlock = Bind(c, CONTROLS, "BowBlock", false, Controls(
-                "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
-                "On: you block with the bow or crossbow, as in Valheim."));
-            BowWalkSpeed = Bind(c, CONTROLS, "BowWalkSpeed", false, Controls(
-                "How fast you move while you draw, aim and shoot a bow or crossbow. Off (Elden Ring): a slow walk. " +
-                "On (Valheim): your normal jogging speed. Greatbow still can't move while it shoots, and skills keep their own speed."));
             ValheimEmptyHanded = Bind(c, CONTROLS, "ValheimEmptyHanded", false, Controls(
                 "On: with both hands empty, you move, jump and fight as in Valheim. " +
                 "Off: you fight with Elden Ring's fists, using the BareHands moveset."));
@@ -466,6 +460,12 @@ namespace Eldenheim
                 "On (Valheim): you leave the ground as soon as you jump, and keep running or sprinting when you land with a direction held. " +
                 "Off (Elden Ring): you crouch before each jump and stop for each landing. " +
                 "Long falls and jump attacks land the same way with either setting."));
+            BowBlock = Bind(c, CONTROLS, "BowBlock", false, Controls(
+                "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
+                "On: you block with the bow or crossbow, as in Valheim."));
+            BowWalkSpeed = Bind(c, CONTROLS, "BowWalkSpeed", true, Controls(
+                "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
+                "On (Valheim): your normal jogging speed. Greatbow still can't move while it draws and shoots, and skills keep their own speed."));
             FreeAimVertical = Bind(c, CONTROLS, "FreeAimVertical", 10, Controls(
                 "Without lock-on, attacks tilt up or down with the camera by up to this many degrees, as in Elden Ring. 0 turns it off.", new AcceptableValueRange<int>(0, 30)));
             LockOnRange = Bind(c, CONTROLS, "LockOnRange", 30, Controls(

@@ -137,11 +137,6 @@ namespace Eldenheim
             {
                 return;
             }
-            if (_strungBow != bow)
-            {
-                _strungBow = bow;
-                _onString = OnString(bow, out Fx.AlongString);
-            }
             _retarget.HandToString(_local, hips, held, _onString, Mathf.SmoothStep(0f, 1f, _nocked));
         }
 
@@ -487,9 +482,22 @@ namespace Eldenheim
         // In Valheim's attach points a bow's limbs run along Z and its arrow along X; a crossbow's bolt runs along Z, its top Y (measured over
         // the prefabs). Elden Ring's weapon bones: the bow's arrow is the left one's X, its limbs down its Y; a crossbow's bolt the right
         // one's Y (the left one's -Y), its underside X. (The baked bones' X and Z are turned round: bake_unity.py.)
-        private Quaternion? BowRotation(SimPlayer p) =>
-            BowHeld(p) ? _retarget.LeftToward(_retarget.HeldRotation(_chooser.Shown, true, Vector3.right, Vector3.back, Vector3.left, Vector3.down), Vector3.right, ShotWay, _straight)
-                : (Quaternion?)null;
+        private Quaternion? BowRotation(SimPlayer p)
+        {
+            if (!BowHeld(p))
+            {
+                return null;
+            }
+            GameObject bow = LeftInstance(_vis);
+            if (bow != null && _strungBow != bow)
+            {
+                _strungBow = bow;
+                _onString = OnString(bow, out Fx.AlongString);
+            }
+            // By its string, upright as Elden Ring's is: the models lean in the hand.
+            Vector3 up = -Fx.AlongString, ahead = Vector3.ProjectOnPlane(Vector3.right, up).normalized;
+            return _retarget.LeftToward(_retarget.HeldRotation(_chooser.Shown, true, ahead, up, Vector3.left, Vector3.down), ahead, ShotWay, _straight);
+        }
 
         private Quaternion _straighten = Quaternion.identity;
         private float _straight;

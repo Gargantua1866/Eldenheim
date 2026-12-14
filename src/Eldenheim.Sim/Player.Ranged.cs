@@ -18,6 +18,7 @@ namespace Eldenheim.Sim
         private static int CategoryOf(int weapon) => weapon >= 0 && weapon < ErData.Weapons.Length ? ErData.Weapons[weapon].Category : 0;
 
         public static bool IsBow(int weapon) => CategoryOf(weapon) == 44 || CategoryOf(weapon) == 45 || CategoryOf(weapon) == 51;
+        public static bool IsGreatbow(int weapon) => CategoryOf(weapon) == 45;
         public static bool IsCrossbow(int weapon) => CategoryOf(weapon) == 46 || CategoryOf(weapon) == 52;
         public static bool IsRanged(int weapon) => IsBow(weapon) || IsCrossbow(weapon);
 
@@ -119,7 +120,7 @@ namespace Eldenheim.Sim
 
         /// <summary>Walked through, slowly: aiming, shooting and reloading, but for the greatbow.</summary>
         private static bool WalksAiming(ActionId id) =>
-            IsRangedAct(id) && (IsDraw(id.Kind) || IsHold(id.Kind) || IsShot(id.Kind) || IsReload(id.Kind)) && CategoryOf(id.A) != 45;
+            IsRangedAct(id) && (IsDraw(id.Kind) || IsHold(id.Kind) || IsShot(id.Kind) || IsReload(id.Kind)) && !IsGreatbow(id.A);
 
         /// <summary>Upright with a bow or crossbow up, where the walk's legs are the host's own. (Crouched: Elden Ring's crouched walk.)</summary>
         public static bool WalksAimed(Player p) => p.State == StateKind.Act && IsRangedAct(p.Act.Id) && Walks(p.Act.Id) && !IsLow(p.Act.Id.Kind);
@@ -127,8 +128,8 @@ namespace Eldenheim.Sim
         /// <summary>Set by the host: how fast one walks with a bow or crossbow up, standing and crouched (m/s); 0: Elden Ring's slow walk.</summary>
         public float AimWalk, AimWalkLow;
 
-        /// <summary>Walked at the host's speed: aiming and shooting (a reload is a slow walk in Valheim too).</summary>
-        private bool PacesAiming(ActionId id) => AimWalk > 0f && WalksAiming(id) && !IsReload(id.Kind);
+        /// <summary>Walked at the host's speed: aiming, shooting and reloading.</summary>
+        private bool PacesAiming(ActionId id) => AimWalk > 0f && WalksAiming(id);
 
         private Vec3 AimPace(ActionId id, Input inp, bool hasWish, Vec3 wish)
         {
