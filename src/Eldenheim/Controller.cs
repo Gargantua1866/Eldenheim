@@ -4714,7 +4714,7 @@ namespace Eldenheim
                     Log.Add($"Incoming on Raptor of the Mists' crouch: escaped ({Sim.Act.Id})");
                     return false;
                 }
-                // Too little adrenaline: the blow hurts, and the crouch plays on.
+                // Too little adrenaline: the blow hurts (a heavy one knocks down), else the crouch plays on.
                 Patches.AdrenalineShort();
             }
             HitResult result = Sim.ReceiveHit(new Incoming { Damage = 0f, Stamina = 0f, From = _hitFrom, Low = low, Level = HurtLevel.Small }, _level);
@@ -4873,7 +4873,7 @@ namespace Eldenheim
                 Log.Add($"heavy landing: fall took {lost:0} of {_vp.GetMaxHealth():0}");
                 return;
             }
-            if (Hyperarmor.On(Sim) || RaptorCrouching())
+            if (Hyperarmor.On(Sim))
             {
                 Log.Add($"hyperarmor: no knockdown, lost {lost:0} of {_vp.GetMaxHealth():0} in {Sim.Act.Id} at frame {Sim.Act.F:0}");
                 return;
