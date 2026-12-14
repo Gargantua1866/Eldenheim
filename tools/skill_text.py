@@ -31,6 +31,8 @@ NOTES = {"Raging Beast": "The step has 6 frames of invulnerability as it begins.
          # (Combat.cs: BleedShare, BleedFor.)
          "Bloody Slash": "Enemies bleed 5% of their maximum health per second for 5 seconds. Bosses bleed less.",
          "Black Flame Tornado": "The tornadoes are as wide as the weapon is long, plus 1.5 m: a longer weapon makes a larger tornado."}
+# Movesets with their weapon's own text on the wheel (WeaponCaption, by EquipParamWeapon row).
+WEAPON_TEXT = {"Arbalest": 43080000, "Pulley Crossbow": 43050000, "Spread Crossbow": 43510000}
 REWORD = {"Stamp": [("that prevents recoil from most enemy attacks.", "that briefly reduces damage taken by 40%."),
                     ("Follow up with a strong attack for a sweeping strike.",
                      "Follow up with a normal attack for a sweeping strike, or a strong attack for an upward cut.")]}
@@ -70,13 +72,15 @@ def binder():
 
 
 def main():
-    captions, names = {}, {}
+    captions, names, weapons = {}, {}, {}
     for _i, name, content in erfmt.bnd4(binder()):
         base = Path(name.replace("\\", "/")).name
         if base.startswith("ArtsCaption"):
             captions.update({k: v for k, v in fmg(content).items() if v and v.strip()})
         elif base.startswith("ArtsName"):
             names.update({v: k for k, v in fmg(content).items() if v})
+        elif base.startswith("WeaponCaption"):
+            weapons.update({k: v for k, v in fmg(content).items() if v and v.strip()})
     # In Elden Ring's own order: its Ashes of War's (EquipParamGem's sortId, the i32 at 40, beside the skill's row
     # at 24; the wheel lists them so). Loretta's Slash is its Ash of War's row 118; one without any goes last.
     gems = param.rows("EquipParamGem")
@@ -107,6 +111,9 @@ def main():
         if Path(name.replace("\\", "/")).name == "ArtsCaption.fmg" and fmg(content).get(10):
             body = fmg(content)[10].split("\n\n", 1)[-1]
             lines.append("No Skill\t" + body.strip().replace("\r", "").replace("\n", "\\n"))
+    for name, row in WEAPON_TEXT.items():
+        if row in weapons:
+            lines.append("moveset " + name + "\t" + weapons[row].strip().replace("\r", "").replace("\n", "\\n"))
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {OUT}: {len(lines)} skills" + (f", none for {missing}" if missing else ""))
 

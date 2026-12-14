@@ -2577,13 +2577,14 @@ namespace Eldenheim
         {
             ActionDef light = SwingMoveset(p).Attack(AttackKind.Light1);
             float total = light != null ? light.Hits.Sum(h => h.Mv) : 0f;
-            return total > 0f ? hit.Mv / total : 1f;
+            // (A bow has no light attack to go by: an Elden Ring one's is about 1.)
+            return total > 0f ? hit.Mv / total : hit.Mv;
         }
 
         private static float GuardScale(SimPlayer p, ActiveHit hit)
         {
             Hit first = SwingMoveset(p).Attack(AttackKind.Light1)?.FirstHit;
-            return first != null && first.GuardDamage > 0f ? hit.GuardDamage / first.GuardDamage : 1f;
+            return first != null && first.GuardDamage > 0f ? hit.GuardDamage / first.GuardDamage : hit.GuardDamage;
         }
 
         /// <summary>The moveset the current attack comes from (the left weapon's, for a left-hand attack).</summary>

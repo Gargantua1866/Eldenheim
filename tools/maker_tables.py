@@ -84,6 +84,7 @@ parts = [
     table("TextOrderRow", "int", skill_text.ORDER_ROW),
     table("TextNotes", "string", skill_text.NOTES),
     table("TextReword", "(string Old, string New)[]", skill_text.REWORD),
+    table("WeaponText", "int", skill_text.WEAPON_TEXT),
     table("IconWeapon", "int", skill_icons.UNIQUE),
     table("IconRow", "int", skill_icons.ICON_ROW),
     table("MovesetIcon", "int", skill_icons.MOVESET_ICON),

@@ -43,7 +43,7 @@ namespace Eldenheim
         private const float UnpaidStance = 0.8f;
 
         /// <summary>Sky Shot and the rains without the adrenaline: one arrow of this much of a plain one's damage and stagger, down from above (Elden Ring's is one too). ESTIMATED.</summary>
-        private const float UnpaidLob = 0.5f;
+        private const float UnpaidSky = 0.8f, UnpaidRain = 0.5f;
 
         private static bool IsRain(string skill) => skill == "Rain of Arrows" || skill == "Radahn's Rain";
 
@@ -308,14 +308,11 @@ namespace Eldenheim
 
         // Each bolt's damage and stagger against the one of Valheim's shot. ESTIMATED: Elden Ring's do all of it each, which here would be three times Valheim's damage.
         private const float PulleyBolt = 0.45f, SpreadBolt = 0.5f;
-        /// <summary>The bolts of a Spread Crossbow's shot one target can take (Elden Ring's), and how many it uses up.</summary>
-        private const int SpreadHits = 3;
+        /// <summary>A Spread Crossbow's shot: its bolts, how many one target can take (both Elden Ring's), and how many it uses up.</summary>
+        private const int SpreadBolts = 10, SpreadHits = 3, SpreadAmmo = 6;
 
-        /// <summary>The ten bolts' way from the aim, up and to the right (degrees; Bullet 20007040 to 20007042).</summary>
-        private static readonly (float Up, float Right)[] SpreadOf =
-        {
-            (5f, -10f), (5f, -3f), (5f, 4f), (5f, 11f), (0f, -10f), (0f, 0f), (0f, 10f), (-5f, -10f), (-5f, 0f), (-5f, 10f),
-        };
+        /// <summary>The cone its bolts fly in, at random: this far up or down and to either side (degrees; about Elden Ring's, Bullet 20007040 to 20007042).</summary>
+        private const float SpreadUp = 6f, SpreadSide = 11f;
 
         /// <summary>Whom a Spread Crossbow's shot has struck, and how often: shared by its bolts.</summary>
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, Dictionary<GameObject, int>> Spread =
@@ -329,9 +326,10 @@ namespace Eldenheim
         {
             var struck = new Dictionary<GameObject, int>();
             Quaternion way = Quaternion.LookRotation(dir);
-            foreach ((float up, float right) in SpreadOf)
+            for (int i = 0; i < SpreadBolts; i++)
             {
-                Projectile bolt = Fire(vp, shot, from, way * Quaternion.Euler(-up, right, 0f) * Vector3.forward);
+                Vector2 off = Random.insideUnitCircle;
+                Projectile bolt = Fire(vp, shot, from, way * Quaternion.Euler(off.y * SpreadUp, off.x * SpreadSide, 0f) * Vector3.forward);
                 if (bolt != null)
                 {
                     Spread.Add(bolt, struck);

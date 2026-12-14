@@ -1573,7 +1573,7 @@ namespace Eldenheim
             { "Guardian's Swordspear", 1.84f }, { "Cross-Naginata", 2.0f },
             { "Spear of the Impaler", 2.2f }, { "Messmer Soldier's Spear", 2.3f },
             // (A crossbow is held by its trigger, not under its bow as Valheim's left hand does.)
-            { "Soldier's Crossbow", 1.2f }, { "Pulley Crossbow", 1.2f }, { "Spread Crossbow", 1.2f },
+            { "Arbalest", 1.2f }, { "Pulley Crossbow", 1.2f }, { "Spread Crossbow", 1.2f },
             { "Swift Spear", 1.7f }, { "Lucerne", 1.9f }, { "Golem's Halberd", 2.2f },
         };
 

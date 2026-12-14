@@ -78,7 +78,7 @@ namespace Eldenheim.Maker
             ("Light Bow", 40000000),
             ("Bow", 41000000),
             ("Greatbow", 42010000),
-            ("Soldier's Crossbow", 43000000),
+            ("Arbalest", 43080000),
             ("Pulley Crossbow", 43050000),
             ("Spread Crossbow", 43510000),
             ("Hand Ballista", 44000000),
@@ -90,9 +90,9 @@ namespace Eldenheim.Maker
             ["Light Bow"] = new (string Kind, bool Two, string File, int Id)[] { ("Draw", true, null, 36010), ("Hold", true, null, 36020), ("Shot", true, null, 36000), ("DrawLow", true, null, 36510), ("HoldLow", true, null, 36520), ("ShotLow", true, null, 36500), ("JumpLightLand", true, null, 33070), ("JumpLightLandShort", true, null, 33071), ("RunLight", true, null, 32200), ("RollAttack", true, null, 32300), ("BackstepAttack", true, null, 32300) },
             ["Bow"] = new (string Kind, bool Two, string File, int Id)[] { ("Draw", true, null, 36010), ("Hold", true, null, 36020), ("Shot", true, null, 36000), ("DrawLow", true, null, 36510), ("HoldLow", true, null, 36520), ("ShotLow", true, null, 36500), ("JumpLightLand", true, null, 33070), ("JumpLightLandShort", true, null, 33071) },
             ["Greatbow"] = new (string Kind, bool Two, string File, int Id)[] { ("Draw", true, null, 36010), ("Hold", true, null, 36020), ("Shot", true, null, 36000) },
-            ["Soldier's Crossbow"] = new (string Kind, bool Two, string File, int Id)[] { ("Shot", false, "a46", 37000), ("Reload", false, "a46", 37030), ("ShotLow", false, "a46", 37500), ("ReloadLow", false, "a46", 37530), ("Draw", false, "a46", 37010), ("Hold", false, "a46", 37020), ("DrawLow", false, "a46", 37510), ("HoldLow", false, "a46", 37520), ("DrawLeft", false, "a46", 37310), ("HoldLeft", false, "a46", 37320), ("DrawLeftLow", false, "a46", 37810), ("HoldLeftLow", false, "a46", 37820), ("ShotLeft", false, "a46", 37300), ("ReloadLeft", false, "a46", 37330), ("ShotLeftLow", false, "a46", 37800), ("ReloadLeftLow", false, "a46", 37830), ("JumpLightLand", false, "a46", 31070), ("JumpLightLandShort", false, "a46", 31071), ("JumpLightLand", true, null, 33070), ("JumpLightLandShort", true, null, 33071), ("Draw", true, null, 37110), ("Hold", true, null, 37120), ("Shot", true, null, 37100), ("Reload", true, null, 37130), ("DrawLow", true, null, 37610), ("HoldLow", true, null, 37620), ("ShotLow", true, null, 37600), ("ReloadLow", true, null, 37630) },
-            ["Pulley Crossbow"] = new (string Kind, bool Two, string File, int Id)[] { ("Shot", false, "a233", 37000), ("Reload", false, "a233", 37030), ("ShotLow", false, "a233", 37500), ("ReloadLow", false, "a233", 37530), ("Draw", false, "a46", 37010), ("Hold", false, "a46", 37020), ("DrawLow", false, "a46", 37510), ("HoldLow", false, "a46", 37520), ("DrawLeft", false, "a46", 37310), ("HoldLeft", false, "a46", 37320), ("DrawLeftLow", false, "a46", 37810), ("HoldLeftLow", false, "a46", 37820), ("ShotLeft", false, "a233", 37300), ("ReloadLeft", false, "a233", 37330), ("ShotLeftLow", false, "a233", 37800), ("ReloadLeftLow", false, "a233", 37830), ("JumpLightLand", false, "a233", 31070), ("JumpLightLandShort", false, "a233", 31071), ("JumpLightLand", true, "a233", 33070), ("JumpLightLandShort", true, "a233", 33071), ("Draw", true, "a46", 37110), ("Hold", true, "a46", 37120), ("Shot", true, "a233", 37100), ("Reload", true, "a233", 37130), ("DrawLow", true, "a46", 37610), ("HoldLow", true, "a46", 37620), ("ShotLow", true, "a233", 37600), ("ReloadLow", true, "a233", 37630) },
-            ["Spread Crossbow"] = new (string Kind, bool Two, string File, int Id)[] { ("Shot", false, "a46", 37000), ("Reload", false, "a235", 37030), ("ShotLow", false, "a46", 37500), ("ReloadLow", false, "a235", 37530), ("Draw", false, "a46", 37010), ("Hold", false, "a46", 37020), ("DrawLow", false, "a46", 37510), ("HoldLow", false, "a46", 37520), ("DrawLeft", false, "a46", 37310), ("HoldLeft", false, "a46", 37320), ("DrawLeftLow", false, "a46", 37810), ("HoldLeftLow", false, "a46", 37820), ("ShotLeft", false, "a46", 37300), ("ReloadLeft", false, "a235", 37330), ("ShotLeftLow", false, "a46", 37800), ("ReloadLeftLow", false, "a235", 37830), ("JumpLightLand", false, "a46", 31070), ("JumpLightLandShort", false, "a46", 31071), ("JumpLightLand", true, "a46", 33070), ("JumpLightLandShort", true, "a46", 33071), ("Draw", true, "a46", 37110), ("Hold", true, "a46", 37120), ("Shot", true, "a46", 37100), ("Reload", true, "a235", 37130), ("DrawLow", true, "a46", 37610), ("HoldLow", true, "a46", 37620), ("ShotLow", true, "a46", 37600), ("ReloadLow", true, "a235", 37630) },
+            ["Arbalest"] = new (string Kind, bool Two, string File, int Id)[] { ("Shot", false, "a46", 37000), ("Reload", false, "a46", 37030), ("ShotLow", false, "a46", 37500), ("ReloadLow", false, "a46", 37530), ("Draw", false, "a46", 37010), ("Hold", false, "a46", 37020), ("DrawLow", false, "a46", 37510), ("HoldLow", false, "a46", 37520), ("DrawLeft", false, "a46", 37310), ("HoldLeft", false, "a46", 37320), ("DrawLeftLow", false, "a46", 37810), ("HoldLeftLow", false, "a46", 37820), ("ShotLeft", false, "a46", 37300), ("ReloadLeft", false, "a46", 37330), ("ShotLeftLow", false, "a46", 37800), ("ReloadLeftLow", false, "a46", 37830), ("JumpLightLand", false, "a46", 31070), ("JumpLightLandShort", false, "a46", 31071), ("JumpLightLand", true, "a46", 33070), ("JumpLightLandShort", true, "a46", 33071), ("Draw", true, "a46", 37110), ("Hold", true, "a46", 37120), ("Shot", true, "a46", 37100), ("Reload", true, "a46", 37130), ("DrawLow", true, "a46", 37610), ("HoldLow", true, "a46", 37620), ("ShotLow", true, "a46", 37600), ("ReloadLow", true, "a46", 37630) },
+            ["Pulley Crossbow"] = new (string Kind, bool Two, string File, int Id)[] { ("Shot", false, "a233", 37000), ("Reload", false, "a46", 37030), ("ShotLow", false, "a233", 37500), ("ReloadLow", false, "a46", 37530), ("Draw", false, "a46", 37010), ("Hold", false, "a46", 37020), ("DrawLow", false, "a46", 37510), ("HoldLow", false, "a46", 37520), ("DrawLeft", false, "a46", 37310), ("HoldLeft", false, "a46", 37320), ("DrawLeftLow", false, "a46", 37810), ("HoldLeftLow", false, "a46", 37820), ("ShotLeft", false, "a233", 37300), ("ReloadLeft", false, "a46", 37330), ("ShotLeftLow", false, "a233", 37800), ("ReloadLeftLow", false, "a46", 37830), ("JumpLightLand", false, "a233", 31070), ("JumpLightLandShort", false, "a233", 31071), ("JumpLightLand", true, "a233", 33070), ("JumpLightLandShort", true, "a233", 33071), ("Draw", true, "a46", 37110), ("Hold", true, "a46", 37120), ("Shot", true, "a233", 37100), ("Reload", true, "a46", 37130), ("DrawLow", true, "a46", 37610), ("HoldLow", true, "a46", 37620), ("ShotLow", true, "a233", 37600), ("ReloadLow", true, "a46", 37630) },
+            ["Spread Crossbow"] = new (string Kind, bool Two, string File, int Id)[] { ("Shot", false, "a46", 37000), ("Reload", false, "a46", 37030), ("ShotLow", false, "a46", 37500), ("ReloadLow", false, "a46", 37530), ("Draw", false, "a46", 37010), ("Hold", false, "a46", 37020), ("DrawLow", false, "a46", 37510), ("HoldLow", false, "a46", 37520), ("DrawLeft", false, "a46", 37310), ("HoldLeft", false, "a46", 37320), ("DrawLeftLow", false, "a46", 37810), ("HoldLeftLow", false, "a46", 37820), ("ShotLeft", false, "a46", 37300), ("ReloadLeft", false, "a46", 37330), ("ShotLeftLow", false, "a46", 37800), ("ReloadLeftLow", false, "a46", 37830), ("JumpLightLand", false, "a46", 31070), ("JumpLightLandShort", false, "a46", 31071), ("JumpLightLand", true, "a46", 33070), ("JumpLightLandShort", true, "a46", 33071), ("Draw", true, "a46", 37110), ("Hold", true, "a46", 37120), ("Shot", true, "a46", 37100), ("Reload", true, "a46", 37130), ("DrawLow", true, "a46", 37610), ("HoldLow", true, "a46", 37620), ("ShotLow", true, "a46", 37600), ("ReloadLow", true, "a46", 37630) },
             ["Hand Ballista"] = new (string Kind, bool Two, string File, int Id)[] { ("Shot", false, "a46", 37000), ("Reload", false, "a46", 37030), ("ShotLow", false, "a46", 37500), ("ReloadLow", false, "a46", 37530), ("Draw", false, "a46", 37010), ("Hold", false, "a46", 37020), ("DrawLow", false, "a46", 37510), ("HoldLow", false, "a46", 37520), ("DrawLeft", false, "a46", 37310), ("HoldLeft", false, "a46", 37320), ("DrawLeftLow", false, "a46", 37810), ("HoldLeftLow", false, "a46", 37820), ("ShotLeft", false, "a46", 37300), ("ReloadLeft", false, "a46", 37330), ("ShotLeftLow", false, "a46", 37800), ("ReloadLeftLow", false, "a46", 37830), ("JumpLightLand", false, "a46", 31070), ("JumpLightLandShort", false, "a46", 31071), ("JumpLightLand", true, "a46", 33070), ("JumpLightLandShort", true, "a46", 33071), ("Draw", true, null, 37110), ("Hold", true, null, 37120), ("Shot", true, null, 37100), ("Reload", true, null, 37100) },
         };
 
@@ -100,7 +100,7 @@ namespace Eldenheim.Maker
         {
             ["Light Bow"] = new (bool Two, string File, int Id)[] { (true, null, 33030) },
             ["Bow"] = new (bool Two, string File, int Id)[] { (true, null, 33030) },
-            ["Soldier's Crossbow"] = new (bool Two, string File, int Id)[] { (false, null, 31030), (true, null, 33030) },
+            ["Arbalest"] = new (bool Two, string File, int Id)[] { (false, null, 31030), (true, null, 33030) },
             ["Pulley Crossbow"] = new (bool Two, string File, int Id)[] { (false, "a233", 31030), (true, "a233", 33030) },
             ["Spread Crossbow"] = new (bool Two, string File, int Id)[] { (false, "a46", 31030), (true, "a46", 33030) },
             ["Hand Ballista"] = new (bool Two, string File, int Id)[] { (false, "a46", 31030), (true, "a46", 33030) },
@@ -279,6 +279,13 @@ namespace Eldenheim.Maker
         public static readonly Dictionary<int, int[]> RangedSkills = new Dictionary<int, int[]>
         {
             [503] = new int[] { 44, 45, 46, 51, 52 },
+            [502] = new int[] { 44, 45, 46, 51, 52 },
+            [501] = new int[] { 44, 45, 46, 51, 52 },
+            [652] = new int[] { 44, 45, 46, 51, 52 },
+            [651] = new int[] { 44, 45, 46, 51, 52 },
+            [654] = new int[] { 44, 45, 46, 51, 52 },
+            [600] = new int[] { 44, 45, 46, 51, 52 },
+            [601] = new int[] { 44, 45, 46, 51, 52 },
             [802] = new int[] { 51 },
         };
 
@@ -369,7 +376,7 @@ namespace Eldenheim.Maker
             ["Light Bow"] = ((0.0, -0.5), (0.0, 0.5)),
             ["Bow"] = ((0.0, -0.5), (0.0, 0.5)),
             ["Greatbow"] = ((0.0, -0.5), (0.0, 0.5)),
-            ["Soldier's Crossbow"] = ((0.0, -0.5), (0.0, 0.5)),
+            ["Arbalest"] = ((0.0, -0.5), (0.0, 0.5)),
             ["Pulley Crossbow"] = ((0.0, -0.5), (0.0, 0.5)),
             ["Spread Crossbow"] = ((0.0, -0.5), (0.0, 0.5)),
             ["Hand Ballista"] = ((0.0, -0.5), (0.0, 0.5)),
@@ -1182,6 +1189,13 @@ namespace Eldenheim.Maker
         public static readonly Dictionary<string, (string Old, string New)[]> TextReword = new Dictionary<string, (string Old, string New)[]>
         {
             ["Stamp"] = new (string Old, string New)[] { ("that prevents recoil from most enemy attacks.", "that briefly reduces damage taken by 40%."), ("Follow up with a strong attack for a sweeping strike.", "Follow up with a normal attack for a sweeping strike, or a strong attack for an upward cut.") },
+        };
+
+        public static readonly Dictionary<string, int> WeaponText = new Dictionary<string, int>
+        {
+            ["Arbalest"] = 43080000,
+            ["Pulley Crossbow"] = 43050000,
+            ["Spread Crossbow"] = 43510000,
         };
 
         public static readonly Dictionary<string, int> IconWeapon = new Dictionary<string, int>

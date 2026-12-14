@@ -33,6 +33,7 @@ namespace Eldenheim.Maker
         {
             var captions = new Dictionary<int, string>();
             var names = new Dictionary<string, int>();
+            var weapons = new Dictionary<int, string>();
             string none = null;
             foreach (Packed f in Archives.Bnd4(archives.Unpack(archives.ReadFile("/msg/engus/item_dlc02.msgbnd.dcx"))))
             {
@@ -50,6 +51,13 @@ namespace Eldenheim.Maker
                     foreach (var t in Fmg(f.Data))
                     {
                         names[t.Value] = t.Key;
+                    }
+                }
+                else if (f.File.StartsWith("WeaponCaption"))
+                {
+                    foreach (var t in Fmg(f.Data).Where(t => t.Value.Trim().Length > 0))
+                    {
+                        weapons[t.Key] = t.Value;
                     }
                 }
             }
@@ -90,6 +98,10 @@ namespace Eldenheim.Maker
             if (none != null)
             {
                 lines.Add(Line("No Skill", Body(none, true)));
+            }
+            foreach (var moveset in Tables.WeaponText.Where(m => weapons.ContainsKey(m.Value)))
+            {
+                lines.Add(Line("moveset " + moveset.Key, weapons[moveset.Value]));
             }
             File.WriteAllText(path, string.Concat(lines.Select(l => l + "\n")));
         }

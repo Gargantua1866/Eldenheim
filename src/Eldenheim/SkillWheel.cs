@@ -455,6 +455,9 @@ namespace Eldenheim
             return _texts != null && _texts.TryGetValue(skill, out string t) ? t : "";
         }
 
+        /// <summary>A moveset's Elden Ring text, where skill_text.txt has one (the crossbows'), then Eldenheim's.</summary>
+        private static string MovesetText(string menuName) => (Text("moveset " + Settings.DataClass(menuName)) + "\n\n" + Settings.MovesetDescription(menuName)).Trim();
+
         /// <summary>
         /// A skill's adrenaline cost as Controller.SkillFp spends it: the skill button's, then each follow-up's in
         /// its own brackets (a stance's or the Stamp's light, then heavy; a chain's next part), even when it costs
@@ -488,6 +491,11 @@ namespace Eldenheim
             if (Combat.RoarSeconds(skill) > 0f)
             {
                 string roar = $"\n\n<color=orange>Buff:</color> for {Combat.RoarSeconds(skill):0} seconds, ";
+                if (Controller.Local?.SkillItem is ItemDrop.ItemData held && held.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow)
+                {
+                    // (A bow's strong attack stays the next arrow.)
+                    return roar + (skill == "Braggart's Roar" ? "shots deal 10% more damage, damage taken is 10% less and stamina recovers 20% faster." : "shots deal 7.5% more damage.");
+                }
                 return skill == "Braggart's Roar"
                     ? roar + "the armament deals 10% more damage, its strong attacks change to charging attacks, damage taken is 10% less and stamina recovers 20% faster. Used on both held weapons, the last two stack."
                     : roar + "the armament deals 7.5% more damage and its strong attacks change.";
@@ -731,7 +739,7 @@ namespace Eldenheim
                     string label = c == TypeDefault ? "Class Default" : c;
                     string title = c == TypeDefault ? $"Class Default: {typeChoice}" : c;
                     string pick = c;
-                    list.Add(Star(Entry(held, label, title, Settings.MovesetDescription(c == TypeDefault ? typeChoice : c), Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
+                    list.Add(Star(Entry(held, label, title, MovesetText(c == TypeDefault ? typeChoice : c), Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
                     {
                         Controller now = Controller.Local;
                         ItemDrop.ItemData nowItem = now?.SkillItem;

@@ -137,6 +137,7 @@ namespace Eldenheim
         private const float PulleyEvery = 5f / Consts.ANIM_FPS;
         private int _airBolts, _airBow;
         private float _airBoltAt;
+        private float _shotBoost = 1f;
 
         /// <summary>The shots of a bow or crossbow due this tick; true while one is what acts (nothing of it strikes by itself).</summary>
         private bool Shots(VPlayer vp, SimPlayer p, List<string> log)
@@ -201,7 +202,7 @@ namespace Eldenheim
             }
             ItemDrop.ItemData ammo = AmmoFor(vp, weapon, p.AltAmmo);
             ShotSkill s = SkillShot(skill);
-            int arrows = ammo != null ? TakeAmmo(vp, ammo, spread ? SpreadHits : s.Ammo) : 0;
+            int arrows = ammo != null ? TakeAmmo(vp, ammo, spread ? SpreadAmmo : s.Ammo) : 0;
             if (arrows == 0)
             {
                 if (index == 0)
@@ -230,9 +231,20 @@ namespace Eldenheim
             bool upward = IsRain(SkillName(p)) || SkillName(p) == "Sky Shot";
             if (skill == null && upward)
             {
-                damage *= UnpaidLob;
-                stagger = UnpaidLob;
+                damage *= IsRain(SkillName(p)) ? UnpaidRain : UnpaidSky;
+                stagger = IsRain(SkillName(p)) ? UnpaidRain : UnpaidSky;
             }
+            if (index == 0)
+            {
+                // Determination's and Royal Knight's Resolve's one blow is this whole shot.
+                _shotBoost = Boosting > 0f && _boostItem == weapon ? _boost : 1f;
+                if (_shotBoost > 1f)
+                {
+                    _boost = 1f;
+                    _boostItem = null;
+                }
+            }
+            damage *= _shotBoost * RoarDamage(weapon);
             Attack attack = weapon.m_shared.m_attack;
             Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
             if (Vector3.Dot(dir, vp.transform.forward) < 0.1f)
@@ -282,7 +294,7 @@ namespace Eldenheim
             if (spread)
             {
                 FireSpread(vp, shot, from, dir);
-                log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} spread, {SpreadOf.Length} x{damage:0.00}");
+                log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} spread, {SpreadBolts} x{damage:0.00}");
                 return;
             }
             Projectile flies = Fire(vp, shot, from, dir, s.Spread);

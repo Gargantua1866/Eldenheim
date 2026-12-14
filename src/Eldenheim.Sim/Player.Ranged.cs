@@ -49,7 +49,7 @@ namespace Eldenheim.Sim
         /// <summary>The string is drawn or being drawn (with a skill too).</summary>
         public static bool Drawing(ActionId id) => IsRangedAct(id) && IsBow(id.A) && (IsDraw(id.Kind) || IsHold(id.Kind) || InStance(id));
 
-        /// <summary>The frame of a reload the bolt is in by: where moving ends it (30; the Spread Crossbow's 39, so it takes as much longer).</summary>
+        /// <summary>The frame of a reload the bolt is in by: where moving ends it.</summary>
         public static float ReloadedAt(ActionId id) => id.Def().CancelMove;
 
         /// <summary>How far a reload is (0..1); null when none is under way.</summary>
@@ -77,8 +77,12 @@ namespace Eldenheim.Sim
             {
                 return 1f;
             }
-            return a.F >= ReloadedAt(a.Id) ? 1f : 30f / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f);
+            return a.F >= ReloadedAt(a.Id) ? 1f : 30f / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f) / ReloadShare(a.Id.A);
         }
+
+        /// <summary>How long a crossbow takes to reload, of the Arbalest's time (the Spread Crossbow's is Elden Ring's, 39 frames to 30).</summary>
+        private static float ReloadShare(int weapon) =>
+            ErData.Weapons[weapon].Name == "Pulley Crossbow" ? 1.15f : ErData.Weapons[weapon].Name == "Spread Crossbow" ? 1.3f : 1f;
 
         /// <summary>The left hand's weapon is what this act uses: its own shot, or held in both hands.</summary>
         public bool LeftShoots(ActionId id) => IsLeftRanged(id.Kind) || Grip == Grip.TwoHandLeft;
