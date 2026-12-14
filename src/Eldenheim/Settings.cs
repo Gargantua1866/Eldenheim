@@ -275,7 +275,7 @@ namespace Eldenheim
             new[] { "Bows", "Bow", "Valheim's bows, other than the Crude Bow. Bow shoots as far as Valheim's bows do. Light Bow shoots quickly out of a roll, a backstep, a sprint or a jump, but not as far. " +
                                    "Greatbow is slow to draw, and its arrows fly furthest and hit hardest." },
             new[] { "CrudeBow", "Light Bow", "Valheim's Crude Bow. The choices are the same as for the other bows." },
-            new[] { "Crossbows", "Arbalest", "Valheim's crossbows. They can be held in either hand, or one in each hand. Arbalest shoots one bolt. Pulley Crossbow shoots three weaker bolts in a row, uses three bolts and reloads 15% slower. Spread Crossbow shoots ten in a cone, of which three can hit the same target, uses six bolts and reloads 30% slower." },
+            new[] { "Crossbows", "Arbalest", "Valheim's crossbows. They can be held in either hand, or one in each hand. Arbalest shoots one bolt. Pulley Crossbow shoots three weaker bolts in a row, uses three bolts and reloads 15% slower. Spread Crossbow shoots ten weaker bolts in a cone, uses six bolts and reloads 30% slower. Up to three of the ten can hit the same target." },
             new[] { "ThrowingAxes", "Smithscript Axe", "Throwing axes from other mods, such as Therzie's Warfare. A pair uses the class's power stance. Smithscript Axe's heavy attacks throw one axe from the stack each time." },
         };
 
@@ -371,7 +371,7 @@ namespace Eldenheim
                 // (After Elden Ring's own text: SkillWheel.)
                 case "Arbalest": return "Shoots one bolt.";
                 case "Pulley Crossbow": return "Shoots three bolts one after another, each for 45% of a normal shot's damage, and uses three bolts. Takes 15% longer to reload.";
-                case "Spread Crossbow": return "Shoots ten bolts in a cone, each for 50% of a normal shot's damage, and uses six bolts. With fewer than six left, it shoots those. Up to three can hit the same target. Takes 30% longer to reload.";
+                case "Spread Crossbow": return "Shoots ten bolts in a cone, each for 50% of a normal shot's damage, and uses six bolts. With fewer than six left, it shoots only those. Up to three can hit the same target. Takes 30% longer to reload.";
             }
             string[] group = ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menuName));
             return group == null ? "" : $"Elden Ring's {menuName} moveset ({group[0]}).\n\nThe held weapon plays its attacks, guard and power stance.";
@@ -465,7 +465,7 @@ namespace Eldenheim
                 "On: you block with the bow or crossbow, as in Valheim."));
             BowWalkSpeed = Bind(c, CONTROLS, "BowWalkSpeed", true, Controls(
                 "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
-                "On (Valheim): your normal jogging speed. Greatbow still can't move while it draws and shoots, and skills keep their own speed."));
+                "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."));
             FreeAimVertical = Bind(c, CONTROLS, "FreeAimVertical", 10, Controls(
                 "Without lock-on, attacks tilt up or down with the camera by up to this many degrees, as in Elden Ring. 0 turns it off.", new AcceptableValueRange<int>(0, 30)));
             LockOnRange = Bind(c, CONTROLS, "LockOnRange", 30, Controls(
