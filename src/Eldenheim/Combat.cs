@@ -911,6 +911,12 @@ namespace Eldenheim
             };
             data.SetAttacker(vp);
             data.m_damage.Modify(factor);
+            if (skill == Skills.SkillType.Crossbows && CrossbowWeak.Contains(_asSkill ?? SkillName(p)))
+            {
+                // (Valheim's stagger is the damage times this: as much as before.)
+                data.m_damage.Modify(CrossbowBody);
+                data.m_staggerMultiplier /= CrossbowBody;
+            }
             // The weapon's own on-hit powers, as Attack.DoMeleeAttack gives them (the Berserkir axes' chain lightning, roots and
             // fury, the Thunderblood Atgeir's two): its status (by chance), the attack's damage for health missing, health and
             // eitr back, what it spawns where it hits; the item's own spawn once a swing.
@@ -1130,6 +1136,13 @@ namespace Eldenheim
                 stagger = s33;
             }
         }
+
+        /// <summary>The body's skills that strike do this much of their damage with a crossbow: one bolt's is far more than a bow's or a blade's blow.</summary>
+        private const float CrossbowBody = 0.7f;
+        private static readonly HashSet<string> CrossbowWeak = new HashSet<string>
+        {
+            "Ground Slam", "Hoarah Loux's Earthshaker", "Beast's Roar", "Flame of the Redmanes", "Blinkbolt", "Lightning Ram", "Storm Stomp", "Hoarfrost Stomp", "Divine Beast Frost Stomp",
+        };
 
         /// <summary>Blinkbolt: Twinaxe's spinning follow-up's blows, of its data's.</summary>
         private const float TwinaxeSpin = 0.9f;

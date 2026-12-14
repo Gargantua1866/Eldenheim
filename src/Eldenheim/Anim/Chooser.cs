@@ -149,6 +149,9 @@ namespace Eldenheim.Anim
             return id == 19500 || id == GUARD ? ClipName(0, id + 10u * (uint)style) : name;
         }
 
+        /// <summary>Elden Ring has no guard with a bow or crossbow: the bow's arm is held up as a shield's, a crossbow as a sword in both hands.</summary>
+        private static int GuardStance(int weapon, int stance) => SimPlayer.IsBow(weapon) ? 0 : SimPlayer.IsCrossbow(weapon) ? 10 : stance;
+
         private bool ShieldGuards(SimPlayer p) => p.Grip == Grip.OneHand && p.Left == ErData.SHIELD && !p.GuardsWithRight();
 
         /// <summary>
@@ -314,8 +317,8 @@ namespace Eldenheim.Anim
                     {
                         name = ShieldClip(name, ShieldStyle);
                     }
-                    // Inside the game's speed windows the frame runs ahead faster too.
-                    frame = p.Act.F + ahead * p.Act.Id.Def().SpeedAt(p.Act.F);
+                    // As fast as the sim will: faster inside the game's speed windows, a reload slower (at its clip's own speed, it jumped back each tick).
+                    frame = p.Act.F + ahead * p.Act.Id.Def().SpeedAt(p.Act.F) * SimPlayer.RangedRate(p, p.Act);
                     return;
             }
             looped = true;
@@ -462,7 +465,7 @@ namespace Eldenheim.Anim
             bool fists = Controller.Handless(p.Weapon);
             if (twoHanded && !fists)
             {
-                guardClip = ClipName(stance, GUARD);
+                guardClip = ClipName(GuardStance(p.Moveset().Weapon, stance), GUARD);
                 Overlay(guardClip, null, time, _leftArm, _rightArm, _guard);
             }
             else if (p.GuardsWithRight())
@@ -470,7 +473,7 @@ namespace Eldenheim.Anim
                 // No shield and nothing in the left hand (Eldenheim's option):
                 // the weapon's two-handed guard, the free hand on the handle.
                 // Paired weapons (a weapon in each hand) guard one-handed.
-                guardClip = ClipName(ErData.Weapons[p.Weapon].Stance[p.Left == p.Weapon ? 0 : 1], GUARD);
+                guardClip = ClipName(GuardStance(p.Weapon, ErData.Weapons[p.Weapon].Stance[p.Left == p.Weapon ? 0 : 1]), GUARD);
                 Overlay(guardClip, null, time, _leftArm, _rightArm, _guard);
             }
             else

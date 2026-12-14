@@ -102,8 +102,13 @@ namespace Eldenheim.Sim
             }
         }
 
+        /// <summary>Set by the host: the guard button guards with a bow or crossbow too, instead of aiming.</summary>
+        public bool RangedGuards;
+
         /// <summary>With a bow, or a crossbow and nothing else to guard with, the guard button aims.</summary>
-        public bool AimsWithGuard() => Grip != Grip.OneHand ? IsRanged(Moveset().Weapon) : IsCrossbow(Weapon) && Left == ErData.FIST;
+        public bool AimsWithGuard() => !RangedGuards && RangedAlone();
+
+        private bool RangedAlone() => Grip != Grip.OneHand ? IsRanged(Moveset().Weapon) : IsCrossbow(Weapon) && Left == ErData.FIST;
 
         /// <summary>Walked through, slowly: aiming, shooting and reloading, but for the greatbow.</summary>
         private static bool WalksAiming(ActionId id) =>

@@ -14,8 +14,20 @@ namespace Eldenheim
         private static Dictionary<string, List<(float From, float To)>> _windows;
 
         public static bool On(SimPlayer p) =>
-            p != null && p.State == StateKind.Act && !p.AirAttackState.HasValue && Windows().TryGetValue(p.Act.Id.Def().Source, out var windows)
+            p != null && p.State == StateKind.Act && !p.AirAttackState.HasValue && !Unpaid(p) && Windows().TryGetValue(p.Act.Id.Def().Source, out var windows)
             && windows.Exists(w => p.Act.F >= w.From && p.Act.F < w.To);
+
+        /// <summary>The skills whose hyperarmor is the adrenaline's: Lightning Ram, and Igon's Drake Hunt (paid for only as it looses: while it draws, whether it could be).</summary>
+        private static bool Unpaid(SimPlayer p)
+        {
+            ActionId id = p.Act.Id;
+            switch (Combat.SkillName(p))
+            {
+                case "Lightning Ram": return !SimPlayer.FullSkill(id);
+                case "Igon's Drake Hunt": return SimPlayer.StanceDraw(id) && p.SkillPaid != null && !p.SkillPaid(ActionId.SkillAction(id.A, id.Skill, AttackKind.SkillLight));
+                default: return false;
+            }
+        }
 
         private static Dictionary<string, List<(float From, float To)>> Windows()
         {

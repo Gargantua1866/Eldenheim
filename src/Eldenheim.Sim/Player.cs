@@ -405,10 +405,10 @@ namespace Eldenheim.Sim
 
         /// <summary>
         /// The right weapon guards: one-handed with nothing in the left hand and
-        /// EmptyHandGuards on, or paired weapons (PairedOnLight).
+        /// EmptyHandGuards on, or paired weapons (PairedOnLight); a crossbow with RangedGuards on.
         /// </summary>
-        public bool GuardsWithRight() => Grip == Grip.OneHand && Weapon != ErData.FIST && !IsRanged(Weapon) &&
-            (EmptyHandGuards && Left == ErData.FIST || PairedOnLight && Left == Weapon);
+        public bool GuardsWithRight() => Grip == Grip.OneHand && Weapon != ErData.FIST &&
+            (IsRanged(Weapon) ? RangedGuards && RangedAlone() : EmptyHandGuards && Left == ErData.FIST || PairedOnLight && Left == Weapon);
 
         private ActionId? PickLeft(AttackKind[] paired, AttackKind[] single)
         {

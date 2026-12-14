@@ -3124,6 +3124,7 @@ namespace Eldenheim
                 inp.TwoHandLeft = false;
             }
             Sim.EmptyHandGuards = Settings.EmptyHandGuard.Value;
+            Sim.RangedGuards = Settings.BowBlock.Value;
             Sim.BetterJumping = Settings.BetterJumping.Value;
             Sim.ShortRunLandings = true;
             Sim.InstantSprint = Settings.SeparateSprint.Value;
@@ -3946,9 +3947,9 @@ namespace Eldenheim
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
 
-        /// <summary>Only the light bows, of the bows, have Raptor of the Mists.</summary>
+        /// <summary>Only the light bows, of the bows, have Raptor of the Mists; only the Arbalest, of the crossbows, Flare, O Serpent.</summary>
         private static bool SkillSuits(int weapon, string skill) =>
-            skill != "Raptor of the Mists" || !SimPlayer.IsRanged(weapon) || ErData.Action(ActionId.SkillAction(weapon, ErData.SkillIndex(skill), AttackKind.Skill1)) != null;
+            skill == "Flare, O Serpent" ? !SimPlayer.IsCrossbow(weapon) || ErData.Weapons[weapon].Name == "Arbalest" : skill != "Raptor of the Mists" || !SimPlayer.IsRanged(weapon) || ErData.Action(ActionId.SkillAction(weapon, ErData.SkillIndex(skill), AttackKind.Skill1)) != null;
 
         /// <summary>Whether the weapon the wheel is for can play this skill.</summary>
         public bool SkillSuits(string skill) => !(SkillItem is ItemDrop.ItemData item) || !(MovesetClass(item) is string name) || SkillSuits(Weapon(name), skill);

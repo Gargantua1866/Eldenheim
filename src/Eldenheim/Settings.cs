@@ -24,6 +24,7 @@ namespace Eldenheim
             new System.Collections.Generic.Dictionary<string, ConfigEntry<string>>();
 
         public static ConfigEntry<bool> EmptyHandGuard;
+        public static ConfigEntry<bool> BowBlock;
         public static ConfigEntry<bool> ValheimEmptyHanded;
         public static ConfigEntry<bool> GuardTowardCamera;
         public static ConfigEntry<bool> AttackTowardCamera;
@@ -369,7 +370,7 @@ namespace Eldenheim
                 // (After Elden Ring's own text: SkillWheel.)
                 case "Arbalest": return "Shoots one bolt.";
                 case "Pulley Crossbow": return "Shoots three bolts one after another, each for 45% of a normal shot's damage, and uses three bolts. Takes 15% longer to reload.";
-                case "Spread Crossbow": return "Shoots ten bolts in a cone, each for 50% of a normal shot's damage, and uses six bolts. Up to three can hit the same target. Takes 30% longer to reload.";
+                case "Spread Crossbow": return "Shoots ten bolts in a cone, each for 50% of a normal shot's damage, and uses six bolts. With fewer than six left, it shoots those. Up to three can hit the same target. Takes 30% longer to reload.";
             }
             string[] group = ErClassGroups.FirstOrDefault(g => g.Skip(1).Contains(menuName));
             return group == null ? "" : $"Elden Ring's {menuName} moveset ({group[0]}).\n\nThe held weapon plays its attacks, guard and power stance.";
@@ -439,6 +440,9 @@ namespace Eldenheim
             EmptyHandGuard = Bind(c, CONTROLS, "EmptyHandGuard", false, Controls(
                 "What the guard button does when your left hand is empty. Off (Elden Ring): it throws a left punch. " +
                 "On (Valheim): you guard with the right-hand weapon, held in both hands."), behaviour);
+            BowBlock = Bind(c, CONTROLS, "BowBlock", false, Controls(
+                "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
+                "On (Valheim): you block with the bow or crossbow."));
             ValheimEmptyHanded = Bind(c, CONTROLS, "ValheimEmptyHanded", false, Controls(
                 "On: with both hands empty, you move, jump and fight as in Valheim. " +
                 "Off: you fight with Elden Ring's fists, using the BareHands moveset."));
@@ -551,7 +555,7 @@ namespace Eldenheim
                 if (SkillsFor(m[0]) != SkillNames)
                 {
                     Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
-                        (m[0] == "Crossbows" ? "The skill crossbows use. Class default is Repeating Fire for the Ripper and none for the others."
+                        (m[0] == "Crossbows" ? "The skill crossbows use. Class default is Repeating Fire for the Ripper and none for the others. Flare O Serpent only works with Arbalest."
                             : "The skill these bows use. Class default is Barrage for Light Bow, Mighty Shot for Bow and Through and Through for Greatbow. Raptor of the Mists only works with Light Bow.") +
                         " To shoot with a skill, hold the skill button, then press light attack. A heavy attack shoots the next kind of arrow or bolt in your inventory.",
                         new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));

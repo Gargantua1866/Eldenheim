@@ -32,7 +32,7 @@ namespace Eldenheim.Sim
                 w.Write(p.MoveDir.Z);
                 // The owner's guard options decide which hand guards (GuardsWithRight).
                 w.Write((byte)((p.Sprinting ? 1 : 0) | (p.Crouching ? 2 : 0) | (p.Guarding ? 4 : 0)
-                               | (p.EmptyHandGuards ? 8 : 0) | (p.PairedOnLight ? 16 : 0) | (p.Air.Thrown ? 32 : 0) | (p.SkillFromLeft ? 64 : 0)));
+                               | (p.EmptyHandGuards ? 8 : 0) | (p.PairedOnLight ? 16 : 0) | (p.Air.Thrown ? 32 : 0) | (p.SkillFromLeft ? 64 : 0) | (p.RangedGuards ? 128 : 0)));
                 w.Write((byte)p.Weapon);
                 w.Write((byte)p.Left);
                 w.Write((byte)p.Grip);
@@ -136,6 +136,7 @@ namespace Eldenheim.Sim
                     p.Guarding = (flags & 4) != 0;
                     p.EmptyHandGuards = (flags & 8) != 0;
                     p.SkillFromLeft = (flags & 64) != 0;
+                    p.RangedGuards = (flags & 128) != 0;
                     p.PairedOnLight = (flags & 16) != 0;
                     p.Weapon = weapon;
                     p.Left = left;

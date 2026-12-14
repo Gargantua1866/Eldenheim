@@ -45,6 +45,9 @@ namespace Eldenheim
             return ErData.Weapons[weapon].Category == 45 ? 1.2f + 0.65f * (share - 1.2f) : share;
         }
 
+        private static int _plainBow = -1;
+        private static int PlainBow => _plainBow >= 0 ? _plainBow : _plainBow = System.Array.FindIndex(ErData.Weapons, w => w.Name == "Bow");
+
         private static float DrawSeconds(ItemDrop.ItemData bow, float skill) =>
             bow.m_shared.m_attack.m_drawDurationMin * Mathf.Lerp(1f, 0.2f, skill);
 
@@ -213,7 +216,9 @@ namespace Eldenheim
             }
             float skillFactor = vp.GetSkillFactor(weapon.m_shared.m_skillType);
             BowKind kind = crossbow ? new BowKind { Speed = 1f, Gravity = 1f, Stamina = 1f, Style = 0 } : KindOf(weaponClass);
-            float damage = (crossbow ? bolt : ShotShare(weapon, weaponClass, skillFactor)) * s.Damage;
+            // A skill's arrows do Valheim's own shot's damage whatever the bow's class; unpaid, no more than a plain shot of the Bow class.
+            float damage = (crossbow ? bolt : SkillName(p) == null ? ShotShare(weapon, weaponClass, skillFactor)
+                            : skill != null ? 1f : Mathf.Min(1f, ShotShare(weapon, PlainBow, skillFactor))) * s.Damage;
             float stagger = s.Stagger * bolt;
             if (skill == null && SimPlayer.StanceDraws(p.State == StateKind.Act ? p.Act.Id.Skill : -1))
             {
@@ -245,8 +250,8 @@ namespace Eldenheim
                 }
             }
             damage *= _shotBoost * RoarDamage(weapon);
-            // Flare, O Serpent: the next plain shot's arrow (its first bolt, or whichever of a spread's lands first) explodes.
-            bool flare = skill == null && index == 0 && Time.time < _flareUntil && _flareItem == weapon;
+            // Flare, O Serpent: the next plain shot's arrow explodes. (Not from a Pulley or Spread Crossbow, its class changed since.)
+            bool flare = skill == null && bolt == 1f && Time.time < _flareUntil && _flareItem == weapon;
             if (flare)
             {
                 ClearBuffs(weapon);
@@ -291,12 +296,17 @@ namespace Eldenheim
             var shot = new Arrow
             {
                 Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
-                Style = flare ? ArrowFlare : s.Style != 0 ? s.Style : kind.Style, Skill = skill != null, Stock = new[] { arrows },
+                Style = flare ? ArrowFlare : s.Style != 0 ? s.Style : kind.Style, Skill = skill != null || flare, Stock = new[] { arrows },
             };
             if (flare)
             {
-                // (Of a whole shot, whatever share of one each bolt is.)
-                shot.Lands = FlareShot(vp, new Arrow { Weapon = weapon, Ammo = ammo, Damage = damage / bolt });
+                // (Of Valheim's own shot, as the bows' skills.)
+                var blast = new Arrow { Weapon = weapon, Ammo = ammo, Damage = _shotBoost * RoarDamage(weapon) };
+                shot.Lands = (_, at) =>
+                {
+                    SkillFx.FlareBurst(at);
+                    Blast(vp, blast, null, at, FlareRadius, FlareShare, Element.Fire);
+                };
             }
             if (skill != null && SkillShoots(vp, p, skill, shot, from, dir, arrows, log))
             {
@@ -304,8 +314,10 @@ namespace Eldenheim
             }
             if (spread)
             {
-                FireSpread(vp, shot, from, dir);
-                log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} spread, {SpreadBolts} x{damage:0.00}");
+                // (Short of bolts, only those there are.)
+                int bolts = arrows < SpreadAmmo ? arrows : SpreadBolts;
+                FireSpread(vp, shot, from, dir, bolts);
+                log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} spread, {bolts} x{damage:0.00}");
                 return;
             }
             Projectile flies = Fire(vp, shot, from, dir, s.Spread);
@@ -325,7 +337,7 @@ namespace Eldenheim
             public bool Blockable = true, Skill;
             /// <summary>The arrows paid for this shot that can still stick in an archery target (which gives them back), for all of its projectiles.</summary>
             public int[] Stock;
-            /// <summary>What happens where it lands.</summary>
+            /// <summary>What happens where it lands (Flare, O Serpent's explosion).</summary>
             public System.Action<Collider, Vector3> Lands;
         }
 

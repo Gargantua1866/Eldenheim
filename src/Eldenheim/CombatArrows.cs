@@ -242,21 +242,6 @@ namespace Eldenheim
             return best;
         }
 
-        /// <summary>Flare, O Serpent's explosion where the arrow lands: once, however many bolts the shot has; who it struck is in it too.</summary>
-        private static System.Action<Collider, Vector3> FlareShot(VPlayer vp, Arrow shot)
-        {
-            bool gone = false;
-            return (collider, at) =>
-            {
-                if (!gone)
-                {
-                    gone = true;
-                    SkillFx.FlareBurst(at);
-                    Blast(vp, shot, null, at, FlareRadius, FlareShare, Element.Fire);
-                }
-            };
-        }
-
         /// <summary>The blast where an arrow strikes: what is round it (but what it struck itself) takes part of the arrow's damage.</summary>
         private static void Blast(VPlayer vp, Arrow shot, Collider struck, Vector3 at, float radius, float share, Element element = Element.None)
         {
@@ -341,11 +326,11 @@ namespace Eldenheim
         private static float BoltShare(int weapon) =>
             ErData.Weapons[weapon].Name == "Pulley Crossbow" ? PulleyBolt : ErData.Weapons[weapon].Name == "Spread Crossbow" ? SpreadBolt : 1f;
 
-        private static void FireSpread(VPlayer vp, Arrow shot, Vector3 from, Vector3 dir)
+        private static void FireSpread(VPlayer vp, Arrow shot, Vector3 from, Vector3 dir, int bolts)
         {
             var struck = new Dictionary<GameObject, int>();
             Quaternion way = Quaternion.LookRotation(dir);
-            for (int i = 0; i < SpreadBolts; i++)
+            for (int i = 0; i < bolts; i++)
             {
                 Vector2 off = Random.insideUnitCircle;
                 Projectile bolt = Fire(vp, shot, from, way * Quaternion.Euler(off.y * SpreadUp, off.x * SpreadSide, 0f) * Vector3.forward);
