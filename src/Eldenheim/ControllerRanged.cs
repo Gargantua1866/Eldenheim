@@ -283,6 +283,12 @@ namespace Eldenheim
         private static bool LooseKind(AttackKind k) =>
             k == AttackKind.SkillLight || k == AttackKind.SkillLightWeak || k == AttackKind.SkillHeavy || k == AttackKind.SkillHeavyWeak;
 
+        /// <summary>Elden Ring's greatbow letting go (a character sound, from its shot's clip).</summary>
+        private const int GreatbowRelease = -104560001;
+
+        /// <summary>The skills whose own clip has the greatbow's release among the sounds it plays (SkillFx.RangedLook).</summary>
+        private static bool OwnRelease(string skill) => skill == "Through and Through" || skill == "Igon's Drake Hunt" || skill == "Radahn's Rain";
+
         private void RangedSounds()
         {
             bool acting = Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id);
@@ -305,6 +311,16 @@ namespace Eldenheim
             if (began && SimPlayer.IsBow(id.A) && (SimPlayer.IsDraw(id.Kind) || (SimPlayer.DrawsLate(id) ? LooseKind(id.Kind) : id.Kind == AttackKind.SkillStance)))
             {
                 SkillFx.Sound(at, 2f, "sfx_bow_draw");
+            }
+            if (SimPlayer.IsGreatbow(id.A) && !(SimPlayer.FullSkill(id) && OwnRelease(ErData.Skills[id.Skill].Name)))
+            {
+                foreach (Hit hit in id.Def().Hits)
+                {
+                    if (was < hit.From && Sim.Act.F >= hit.From)
+                    {
+                        ErSounds.PlayEffect(_vp, GreatbowRelease, 0f, 2.5f, null, SkillFx.IgonGain);
+                    }
+                }
             }
             if (SimPlayer.IsReload(id.Kind))
             {
@@ -492,7 +508,7 @@ namespace Eldenheim
             if (bow != null && _strungBow != bow)
             {
                 _strungBow = bow;
-                _onString = OnString(bow, out Fx.AlongString);
+                _onString = Fx.StringAt = OnString(bow, out Fx.AlongString);
             }
             // By its string, upright as Elden Ring's is: the models lean in the hand.
             Vector3 up = -Fx.AlongString, ahead = Vector3.ProjectOnPlane(Vector3.right, up).normalized;
@@ -528,6 +544,13 @@ namespace Eldenheim
             _chooser.TurnUpper(_straighten);
             return true;
         }
+
+        /// <summary>The bow in hand's model, or null.</summary>
+        internal GameObject HeldBow() => BowHeld(Sim) && _vis != null ? LeftInstance(_vis) : null;
+
+        /// <summary>The clip has the hand on the string, drawing it.</summary>
+        internal static bool Draws(SimPlayer p) =>
+            DrawnShare(p) > 0f || p.State == StateKind.Act && SimPlayer.IsDraw(p.Act.Id.Kind) && p.Act.F > p.Act.Id.Def().Total * DrawNocked;
 
         /// <summary>How near an arrow on the string is to being shot at the aim (0..1): 1 while it is held drawn, 0 once away.</summary>
         private static float DrawnShare(SimPlayer p)

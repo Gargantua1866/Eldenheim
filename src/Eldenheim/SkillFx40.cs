@@ -199,6 +199,10 @@ namespace Eldenheim
             {
                 shown = air.F < air.Def.From;
             }
+            if (_rightAttach != null && _leftAttach != null && body?.HeldBow() is GameObject bow)
+            {
+                PullString(p, bow, shown);
+            }
             if (!shown || _rightAttach == null || _leftAttach == null)
             {
                 if (_nocked != null)
@@ -243,8 +247,20 @@ namespace Eldenheim
             TipFlame(ref _nockedFlame, burns, _nocked.transform, _nocked.transform.position + along * _nockedHead);
         }
 
-        /// <summary>Down the string of the bow in hand, in its attach point's space.</summary>
-        public Vector3 AlongString = Vector3.forward;
+        /// <summary>The string goes with the hand from where that takes hold of it till the shot.</summary>
+        private void PullString(SimPlayer p, GameObject bow, bool arrow)
+        {
+            bool on = arrow && (p.AirAttackState.HasValue || p.State == StateKind.Act && SimPlayer.IsRangedAct(p.Act.Id) && !(SimPlayer.DrawsLate(p.Act.Id) && SimPlayer.InStance(p.Act.Id)));
+            if (on && !Controller.Draws(p) && !Bowstring.Pulled(bow))
+            {
+                // (A skill's clip that nocks on its way: once the hand is at the string.)
+                on = Vector3.ProjectOnPlane(_leftAttach.InverseTransformPoint(_rightAttach.position) - StringAt, AlongString).magnitude < 0.12f;
+            }
+            Bowstring.Pull(bow, _leftAttach, AlongString, on, _rightAttach.position);
+        }
+
+        /// <summary>Down the string of the bow in hand, and a place on it, in its attach point's space.</summary>
+        public Vector3 AlongString = Vector3.forward, StringAt;
 
         private static bool ShotsInARow(int skill) => skill >= 0 && (ErData.Skills[skill].Name == "Barrage" || ErData.Skills[skill].Name == "Rancor Shot");
 

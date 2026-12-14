@@ -180,6 +180,14 @@ namespace Eldenheim.Sim
         {
             AttackKind k = a.Id.Kind;
             bool low = IsLow(k);
+            if ((Buffer == Req.Light || Buffer == Req.Heavy) && IsBow(a.Id.A) && (IsDraw(k) || IsHold(k)
+                // A greatbow's shot is slow: pressed long before it is done, and let go, isn't a wish for another.
+                || IsGreatbow(a.Id.A) && !ShootsOn() && (IsShot(k) || k >= AttackKind.SkillLight && k <= AttackKind.SkillHeavyWeak)
+                    && a.F < def.CancelLight - 10f && !(Buffer == Req.Light ? inp.Light.Held : inp.Heavy.Held)))
+            {
+                // (Pressed again while the arrow is being drawn: this shot is already on its way.)
+                Buffer = null;
+            }
             if (IsDraw(k) || IsHold(k))
             {
                 bool its = IsLeftRanged(k);
