@@ -138,17 +138,16 @@ namespace Eldenheim
         private Light _palmLight;
         private float _palmNext;
 
-        /// <summary>Till its blast, white wisps curling round the right palm and a warm light growing on the body.</summary>
-        private void PalmBlastGathers(SimPlayer p, float f, Combat.Blade right)
+        /// <summary>Till its blast, white wisps curling round the right fist and a warm light growing on the body.</summary>
+        private void PalmBlastGathers(SimPlayer p, float f)
         {
             float blast = 0f;
             foreach (Hit h in p != null ? p.Act.Id.Def().Hits : new Hit[0])
             {
                 blast = Mathf.Max(blast, h.From);
             }
-            bool held = right != null && right.Valid;
             // (f is -1 outside an attack.)
-            PalmGather(p != null && held && f < blast, f, held ? right.B : default);
+            PalmGather(p != null && _rightAttach != null && f < blast, f, _rightAttach != null ? _rightAttach.position : default);
         }
 
         private void PalmGather(bool on, float f, Vector3 at)

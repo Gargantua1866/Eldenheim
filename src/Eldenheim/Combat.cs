@@ -1370,13 +1370,14 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Palm Blast's blast: a sphere ahead of the palm, the charged one's larger and further.</summary>
-        public static void PalmBlast(Transform body, Blade palm, AttackKind kind, out Vector3 centre, out float radius)
+        /// <summary>
+        /// Palm Blast's blast: a sphere ahead of the body, the charged one's larger. Both about one point, not the hand's: as they
+        /// go off the quick one's hand has crossed to the left, the charged one's is still out to the right (about 0.35 m each way).
+        /// </summary>
+        public static void PalmBlast(Transform body, AttackKind kind, out Vector3 centre, out float radius)
         {
-            bool charged = kind == AttackKind.SkillHeavy || kind == AttackKind.SkillHeavyWeak;
-            Vector3 at = palm != null && palm.Valid ? palm.B : body.position + Vector3.up * 1.2f + body.forward * 0.3f;
-            centre = at + body.forward * (charged ? 1.2f : 0.8f);
-            radius = charged ? 1.8f : 1f;
+            centre = body.position + Vector3.up * 1.5f + body.forward * 1.7f + body.right * 0.1f;
+            radius = kind == AttackKind.SkillHeavy || kind == AttackKind.SkillHeavyWeak ? 1.8f : 1f;
         }
 
         /// <summary>Lightning Slash's ground bolt comes this long after the blade meets the ground (Himminafl's burst's own wait).</summary>
@@ -1410,7 +1411,7 @@ namespace Eldenheim
             if (skill == "Palm Blast")
             {
                 // The blast's sphere as drawn (SkillFx's shockwave), not a line ahead.
-                PalmBlast(vp.transform, blade, p.Act.Id.Kind, out a, out radius);
+                PalmBlast(vp.transform, p.Act.Id.Kind, out a, out radius);
                 b = a;
             }
             if (skill == "Lightning Slash")
