@@ -1371,13 +1371,14 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Palm Blast's blast: a sphere ahead of the body, the charged one's larger. Both about one point, not the hand's: as they
+        /// Palm Blast's blast: a sphere ahead of the body, the charged one's larger and 1 m further. Both on one line, not the hand's: as they
         /// go off the quick one's hand has crossed to the left, the charged one's is still out to the right (about 0.35 m each way).
         /// </summary>
         public static void PalmBlast(Transform body, AttackKind kind, out Vector3 centre, out float radius)
         {
-            centre = body.position + Vector3.up * 1.5f + body.forward * 1.7f + body.right * 0.1f;
-            radius = kind == AttackKind.SkillHeavy || kind == AttackKind.SkillHeavyWeak ? 1.8f : 1f;
+            bool charged = kind == AttackKind.SkillHeavy || kind == AttackKind.SkillHeavyWeak;
+            centre = body.position + Vector3.up * 1.5f + body.forward * (charged ? 2.7f : 1.7f) + body.right * 0.1f;
+            radius = charged ? 1.8f : 1f;
         }
 
         /// <summary>Lightning Slash's ground bolt comes this long after the blade meets the ground (Himminafl's burst's own wait).</summary>
