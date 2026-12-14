@@ -2206,10 +2206,13 @@ namespace Eldenheim.Sim
         private bool Rolling() =>
             State == StateKind.Act && Act.Id.Skill == Skill && Skill >= 0 && ErData.Skills[Skill].Name == "Lightning Ram";
 
-        /// <summary>Eldenheim: plays the skill's follow-up (its weaker copy without the FP) at once: Raptor of the Mists' escape.</summary>
+        /// <summary>
+        /// Eldenheim: plays the skill's follow-up at once, if its FP is there: Raptor of the Mists' escape. (Its copy without the FP leaps in
+        /// the pose alone, with nothing to cut it short: the player was stuck in it.)
+        /// </summary>
         public bool Escape()
         {
-            if (!(SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak) is ActionId escape))
+            if (!(SkillAct(AttackKind.Skill2, AttackKind.Skill2Weak) is ActionId escape) || !FullSkill(escape))
             {
                 return false;
             }

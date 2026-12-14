@@ -287,7 +287,8 @@ namespace Eldenheim
         /// <summary>
         /// The body is low while crouched or rolling, whoever moves it (Eldenheim or Valheim) and for other
         /// players too (a creature's blows are judged on its owner's machine), until there is room to stand.
-        /// Blows find it a little taller crouched, and at its full height in a roll (whose i-frames are its defence).
+        /// Blows find it a little taller crouched, and at its full height in a roll (whose i-frames are its defence). In Raptor of the
+        /// Mists' crouch they find it as high as the head is drawn, down to the crouched height.
         /// </summary>
         private void FitCapsule()
         {
@@ -307,9 +308,10 @@ namespace Eldenheim
             LowCeiling = low && !_vp.IsDead() && !RoomToStand();
             bool crouched = LowCeiling || Settings.Enabled.Value && (Remote && Active ? Sim.Crouching : _vp.IsCrouching());
             bool rolling = Settings.Enabled.Value && (Active ? Sim != null && Sim.State == StateKind.Act && Sim.Act.Id.IsRollLike : _vp.InDodge());
-            low = crouched || rolling;
+            bool raptor = Settings.Enabled.Value && Active && Sim != null && InRaptor();
+            low = crouched || rolling || raptor;
             Stand(_capsule, low ? CrouchHeight : _standHeight);
-            Stand(_hitCapsule, crouched ? CrouchHitHeight : _standHeight);
+            Stand(_hitCapsule, crouched ? CrouchHitHeight : raptor ? Mathf.Clamp(HeadHeight() + HeadTop, CrouchHitHeight, _standHeight) : _standHeight);
             _hitCapsule.gameObject.layer = gameObject.layer;
             _hitCapsule.enabled = low;
             _level.Low = low;
@@ -317,6 +319,20 @@ namespace Eldenheim
             {
                 Sim.LowCeiling = LowCeiling && !Remote;
             }
+        }
+
+        /// <summary>The head bone's way to the top of the body's capsule, standing (m). ESTIMATED.</summary>
+        private const float HeadTop = 0.25f;
+        private Transform _head;
+
+        /// <summary>The drawn head over the feet (m); as if standing without a pose.</summary>
+        private float HeadHeight()
+        {
+            if (_head == null)
+            {
+                _head = _retarget?.Bones.Find(t => t != null && t.name == "Head");
+            }
+            return _head != null ? _head.position.y - transform.position.y : _standHeight;
         }
 
         /// <summary>A capsule of this height, its foot where the standing body's is.</summary>
@@ -4691,10 +4707,15 @@ namespace Eldenheim
                 return true;
             }
             // Raptor of the Mists: a blow landing on its crouch is escaped (no hit), up into the air on wings.
-            if (RaptorCrouching() && Sim.Escape())
+            if (RaptorCrouching())
             {
-                Log.Add($"Incoming on Raptor of the Mists' crouch: escaped ({Sim.Act.Id})");
-                return false;
+                if (Sim.Escape())
+                {
+                    Log.Add($"Incoming on Raptor of the Mists' crouch: escaped ({Sim.Act.Id})");
+                    return false;
+                }
+                // Too little adrenaline: the blow hurts, and the crouch plays on.
+                Patches.AdrenalineShort();
             }
             HitResult result = Sim.ReceiveHit(new Incoming { Damage = 0f, Stamina = 0f, From = _hitFrom, Low = low, Level = HurtLevel.Small }, _level);
             Log.Add($"Incoming {hit.GetTotalDamage():0} at {(hips != null ? hit.m_point.y - hips.position.y : 0f):+0.00;-0.00} m from the hips → {result}");
@@ -4747,9 +4768,11 @@ namespace Eldenheim
         private float _catchUpUntil;
         private bool _raptorUp;
 
-        private bool RaptorCrouching() =>
-            Sim.State == StateKind.Act && SimPlayer.ChainPart(Sim.Act.Id) == 1 && ErData.Skills[Sim.Act.Id.Skill].Name == "Raptor of the Mists"
-            && Sim.Act.F >= RaptorFrom && Sim.Act.F < RaptorTo;
+        /// <summary>In Raptor of the Mists' crouch, from going down to up again.</summary>
+        private bool InRaptor() =>
+            Sim.State == StateKind.Act && SimPlayer.ChainPart(Sim.Act.Id) == 1 && ErData.Skills[Sim.Act.Id.Skill].Name == "Raptor of the Mists";
+
+        private bool RaptorCrouching() => InRaptor() && Sim.Act.F >= RaptorFrom && Sim.Act.F < RaptorTo;
 
         /// <summary>
         /// Raptor of the Mists' escape (paid in full), at the top of its lift: left in the air there, falling as after a jump,
@@ -4850,7 +4873,7 @@ namespace Eldenheim
                 Log.Add($"heavy landing: fall took {lost:0} of {_vp.GetMaxHealth():0}");
                 return;
             }
-            if (Hyperarmor.On(Sim))
+            if (Hyperarmor.On(Sim) || RaptorCrouching())
             {
                 Log.Add($"hyperarmor: no knockdown, lost {lost:0} of {_vp.GetMaxHealth():0} in {Sim.Act.Id} at frame {Sim.Act.F:0}");
                 return;
