@@ -1975,9 +1975,9 @@ namespace Eldenheim
                     break;
                 }
                 case "Palm Blast":
-                    // Rings of wind off the right palm, as wide as Combat strikes.
+                    // A sphere of wind off the right palm, as wide as Combat strikes.
                     Combat.PalmBlast(_body, right, p.Act.Id.Kind, out Vector3 centre, out float size);
-                    PalmWind(centre, size, _body.forward, p.Act.Id.Kind == AttackKind.SkillHeavy);
+                    PalmWind(centre, size, p.Act.Id.Kind == AttackKind.SkillHeavy);
                     break;
             }
         }

@@ -147,7 +147,8 @@ namespace Eldenheim
                 blast = Mathf.Max(blast, h.From);
             }
             bool held = right != null && right.Valid;
-            PalmGather(held && f < blast, f, held ? right.B : default);
+            // (f is -1 outside an attack.)
+            PalmGather(p != null && held && f < blast, f, held ? right.B : default);
         }
 
         private void PalmGather(bool on, float f, Vector3 at)
@@ -179,34 +180,30 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Its blast, after the wiki's GIF: a pale ring of wind springing out across the palm's way and breaking up, warm light on the ground. The
-        /// charged one's races out past its edge, thin broken arcs, ring in ring, spinning out wide after it among faint rays.
+        /// Its blast: a sphere of pale wind bursting out to what it strikes, shell in shell of torn strokes under a bright rim, rays and soft
+        /// smoke out of it every way, warm light on the ground. (The GIF's strokes and colours, well over 1 to stand out by day.)
         /// </summary>
-        private static void PalmWind(Vector3 at, float radius, Vector3 way, bool charged)
+        private static void PalmWind(Vector3 at, float radius, bool charged)
         {
             var go = new GameObject("EldenheimPalmWind");
-            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
+            go.transform.position = at;
             Object.Destroy(go, 2f);
-            Flash(go.transform, new Color(1f, 0.74f, 0.36f), charged ? 8f : 5f, charged ? 3.5f : 2f, charged ? 0.5f : 0.35f);
-            // The front: thin, bright, whole at first.
-            WindShell.RingOut(go.transform, Vector3.zero, radius * (charged ? 1.3f : 1f), new Color(1.6f, 1.52f, 1.3f, 0.95f), 9, charged ? 0.24f : 0.32f, 200f, 0.3f, 0.93f);
-            WindShell.RingOut(go.transform, Vector3.back * 0.15f, radius * 0.75f, new Color(1.2f, 1.18f, 1.1f, charged ? 0.8f : 0.45f), charged ? 26 : 9, charged ? 0.45f : 0.4f, 340f, 0.35f, 0.3f);
-            // Soft smoke where it broke from the palm.
-            ParticleSystem mist = PuffRound(go.transform, "Mist", new Color(0.95f, 0.93f, 0.88f, 0.16f), radius * 0.6f, 0.5f, radius * 0.5f, radius * 1.2f, 24, radius * 0.2f);
-            Slowing(mist);
-            mist.Emit(charged ? 18 : 8);
-            if (!charged)
+            Flash(go.transform, new Color(1f, 0.74f, 0.36f), radius * 5f, charged ? 5f : 3f, charged ? 0.5f : 0.35f);
+            SoftFlash.Make(at, Vector2.one * (radius * 2.2f), new Color(2.6f, 2.2f, 1.5f, 0.85f), 0.25f);
+            RimSphere.Make(at, radius, new Color(2.4f, 2.15f, 1.6f, 1f));
+            WindShell.Make(at, radius, new Color(2.4f, 2.25f, 1.85f, 1f), charged ? 44 : 28, charged ? 0.6f : 0.45f);
+            WindShell.Make(at, radius * 0.8f, new Color(2.2f, 2.15f, 2f, 1f), charged ? 34 : 20, charged ? 0.5f : 0.4f);
+            if (charged)
             {
-                return;
+                WindShell.Make(at, radius * 0.55f, new Color(2.6f, 2.3f, 1.7f, 1f), 24, 0.45f);
             }
-            WindShell.RingOut(go.transform, Vector3.forward * 0.1f, radius, new Color(1.25f, 1.22f, 1.12f, 0.85f), 24, 0.5f, -260f, 0.4f, 0.55f);
-            WindShell.RingOut(go.transform, Vector3.forward * 0.3f, radius * 0.9f, new Color(1.15f, 1.12f, 1.02f, 0.6f), 16, 0.55f, 180f, 0.3f, 0.5f);
-            ParticleSystem rays = Puff(go.transform, "Rays", new Color(1.3f, 1.15f, 0.85f, 0.3f), 0.07f, 0.35f, radius * 2.5f, radius * 4.5f, 50, 84f, radius * 0.25f);
-            // (Out across the way, not up.)
-            rays.transform.localRotation = Quaternion.identity;
-            Streaks(rays, 5f, 0.1f);
+            ParticleSystem mist = PuffRound(go.transform, "Mist", new Color(1.2f, 1.16f, 1.05f, 0.35f), radius * 0.7f, 0.55f, radius * 0.4f, radius * 0.8f, 30, radius * 0.2f);
+            Slowing(mist);
+            mist.Emit(charged ? 26 : 14);
+            ParticleSystem rays = PuffRound(go.transform, "Rays", new Color(2.4f, 2f, 1.3f, 0.8f), 0.07f, 0.3f, radius * 2f, radius * 3.5f, 60, radius * 0.2f);
+            Streaks(rays, 4f, 0.1f);
             Slowing(rays);
-            rays.Emit(40);
+            rays.Emit(charged ? 50 : 24);
         }
     }
 }
