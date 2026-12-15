@@ -205,7 +205,7 @@ namespace Eldenheim
 
         // Its words, to edit. (In "quotes", a \ is written \\.)
         private const string
-            MAKING_TITLE = "Eldenheim is installing",
+            MAKING_TITLE = "Eldenheim is installing. Don't load a world yet.",
             MAKING_TEXT = "Making the mod's data from your Elden Ring game files",
 
             MADE_TITLE = "Eldenheim installed successfully",
