@@ -62,7 +62,7 @@ namespace Eldenheim
         // Ours are added to that list, with their own choices, before any of its code has run: its config, its panel, what it
         // sends the players and its limits all go by the list. A version that has them itself is left alone.
 
-        private static readonly string[] Ranged = { "Bows", "CrudeBow", "Crossbows" }, RangedNames = { "Bows", "Crude Bow", "Crossbows" };
+        private static readonly string[] Ranged = { "Bows", "Crossbows" };
 
         /// <summary>Its weapon types, with ours.</summary>
         private static string[] _types;
@@ -116,7 +116,7 @@ namespace Eldenheim
             {
                 f.SetValue(null, Array.CreateInstance(f.FieldType.GetElementType(), _types.Length));
             }
-            names.SetValue(null, ((string[])names.GetValue(null)).Concat(RangedNames).ToArray());
+            names.SetValue(null, ((string[])names.GetValue(null)).Concat(Ranged).ToArray());
             shown.SetValue(null, new string[_types.Length]);
 
             var h = new Harmony(Plugin.Guid + ".manager");

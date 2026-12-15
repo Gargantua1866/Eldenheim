@@ -114,7 +114,7 @@ namespace Eldenheim
         public static readonly string[] ShotSkills = BowSkills.Concat(CrossbowSkills).Except(SkillNames).ToArray();
 
         /// <summary>The skills a weapon type (a Movesets key) can have.</summary>
-        public static string[] SkillsFor(string key) => key == "Bows" || key == "CrudeBow" ? BowSkills : key == "Crossbows" ? CrossbowSkills : SkillNames;
+        public static string[] SkillsFor(string key) => key == "Bows" ? BowSkills : key == "Crossbows" ? CrossbowSkills : SkillNames;
 
         /// <summary>Every skill, whichever weapons have it.</summary>
         public static System.Collections.Generic.IEnumerable<string> AllSkills => SkillNames.Concat(ShotSkills);
@@ -226,7 +226,7 @@ namespace Eldenheim
         private static readonly string[] BowClasses = { "Light Bow", "Bow", "Greatbow" }, CrossbowClasses = { "Arbalest", "Pulley Crossbow", "Spread Crossbow" };
 
         /// <summary>The classes a weapon type (a Movesets key) can play.</summary>
-        public static string[] ClassesFor(string key) => key == "Bows" || key == "CrudeBow" ? BowClasses : key == "Crossbows" ? CrossbowClasses : ErClasses;
+        public static string[] ClassesFor(string key) => key == "Bows" ? BowClasses : key == "Crossbows" ? CrossbowClasses : ErClasses;
 
         /// <summary>
         /// The F1 dropdown's entries: each type's divider ("---Straight Swords---", bold light blue:
@@ -272,9 +272,8 @@ namespace Eldenheim
                                         "Beast Claw is from Shadow of the Erdtree. Fist is the Caestus's moveset." },
             new[] { "PairedSwords", "Scimitar", "Paired swords from other mods, such as the Blackmetal Scimitar Swords in Therzie's Warfare. They use the class's power stance." },
             new[] { "Scythes", "Scythe", "Scythes from other mods, such as Therzie's Warfare. Dual scythes use the class's power stance. Grave Scythe is Elden Ring's standard reaper. Scythe has some attacks of its own." },
-            new[] { "Bows", "Bow", "Valheim's bows, other than the Crude Bow. Bow shoots as far as Valheim's bows do. Light Bow shoots quickly out of a roll, a backstep, a sprint or a jump, but not as far. " +
+            new[] { "Bows", "Bow", "Valheim's bows. Bow shoots as far as Valheim's bows do. Light Bow shoots quickly out of a roll, a backstep, a sprint or a jump, but not as far. " +
                                    "Greatbow is slow to draw, and its arrows fly furthest and hit hardest." },
-            new[] { "CrudeBow", "Light Bow", "Valheim's Crude Bow. The choices are the same as for the other bows." },
             new[] { "Crossbows", "Arbalest", "Valheim's crossbows. They can be held in either hand, or one in each hand. Arbalest shoots one bolt. Pulley Crossbow shoots three weaker bolts in a row, uses three bolts and reloads 15% slower. Spread Crossbow shoots ten weaker bolts in a cone, uses six bolts and reloads 30% slower. Up to three of the ten can hit the same target." },
             new[] { "ThrowingAxes", "Smithscript Axe", "Throwing axes from other mods, such as Therzie's Warfare. A pair uses the class's power stance. Smithscript Axe's heavy attacks throw one axe from the stack each time." },
         };
@@ -417,7 +416,8 @@ namespace Eldenheim
             // Where each setting was before the sections were numbered.
             const string behaviour = "Input - Behaviour", balance = "Balance", visuals = "Visuals", sound = "Sound", weapons = "Weapons";
             // Settings that are gone (renamed with no carry-over, or replaced): out of the file.
-            foreach (ConfigDefinition gone in new[] { new ConfigDefinition(balance, "KnockdownShare"), new ConfigDefinition(balance, "GuardBlowAt"), new ConfigDefinition(CONTROLS, "Auto-Target") })
+            foreach (ConfigDefinition gone in new[] { new ConfigDefinition(balance, "KnockdownShare"), new ConfigDefinition(balance, "GuardBlowAt"), new ConfigDefinition(CONTROLS, "Auto-Target"),
+                         new ConfigDefinition(MOVESETS, "CrudeBow"), new ConfigDefinition(SKILLS, "CrudeBow") })
             {
                 _orphans?.Remove(gone);
             }

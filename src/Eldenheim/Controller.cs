@@ -469,6 +469,7 @@ namespace Eldenheim
             {
                 Active = false;
                 _combat.StopTrails();
+                _fx?.End();
                 RestoreHandVisuals();
                 RestorePoles();
             }
@@ -575,7 +576,7 @@ namespace Eldenheim
                 case Skills.SkillType.Polearms: return "Polearms";
                 case Skills.SkillType.Spears: return "Spears";
                 // (The grappling hook is of a bow's type too, and neither of these.)
-                case Skills.SkillType.Bows: return !IsBow(item) ? null : item.m_dropPrefab != null && item.m_dropPrefab.name == "Bow" ? "CrudeBow" : "Bows";
+                case Skills.SkillType.Bows: return IsBow(item) ? "Bows" : null;
                 case Skills.SkillType.Crossbows: return IsCrossbow(item) ? "Crossbows" : null;
                 // Knuckles and claws (bare hands stay Fist).
                 case Skills.SkillType.Unarmed: return "Knuckles";

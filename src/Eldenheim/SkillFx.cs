@@ -1157,9 +1157,14 @@ namespace Eldenheim
             return grey;
         }
 
-        /// <summary>Eldenheim off mid-skill: the body shown again, the left hand's copy and the coats gone.</summary>
+        /// <summary>Eldenheim off mid-skill: the body shown again, the left hand's copy, the coats and the arrow in hand gone.</summary>
         public void End()
         {
+            // (LateUpdate goes on while Eldenheim is off, and would nock the arrow again.)
+            _sim = null;
+            Nocked = 0f;
+            Object.Destroy(_nocked);
+            EndDraught();
             Blink(false);
             LeftCopy(null);
             _copyBlade.Clear();
