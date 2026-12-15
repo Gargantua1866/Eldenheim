@@ -204,7 +204,7 @@ A roar on the left hand's weapon works together with a buff on the right's.
   - Any bow can have any of the ten bow skills. Repeating Fire is for crossbows only.
   - Bows and crossbows can also have Kick, Storm Stomp, Hoarfrost Stomp, Divine Beast Frost Stomp, Flame of the Redmanes, Ground Slam, Hoarah Loux's Earthshaker, Blinkbolt, Lightning Ram, Beast's Roar, War Cry, Braggart's Roar, Determination, Royal Knight's Resolve and Flare, O Serpent.
   - Flare, O Serpent makes the next shot explode where it lands. Of the crossbows, only Arbalest can use it.
-  - Raptor of the Mists works with Light Bow and Bow only.
+  - Raptor of the Mists works with every bow and crossbow except Greatbow.
 
 ### Attacks list for players new to Elden Ring
 

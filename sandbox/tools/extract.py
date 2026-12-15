@@ -395,8 +395,8 @@ CHARGE_SP = {"charge": 100285, "chargechain": 100285}
 SKILL_FAMILY = {36: 300, 37: 300, 38: 300, 50: 300, 25: 200, 26: 200, 31: 200, 32: 200, 35: 200, 39: 200, 40: 200, 61: 200, 24: 2400}
 # No skills: torches, claws, fists, whips, the shield. (Throwing blades and beast claws have their own: Piercing Throw, Savage Claws.)
 NO_SKILLS = {21, 22, 42, 43, 48}
-# Skills bows and crossbows have beside their own, and which: the body's own (Settings.cs's BodySkills, in its order) them all, Raptor of the Mists the bows that shoot in the air.
-RANGED_SKILLS = {**{row: [44, 45, 46, 51, 52] for row in (503, 502, 501, 4160, 505, 506, 509, 4130, 504, 652, 651, 654, 600, 601, 5500)}, 802: [44, 51]}
+# Skills bows and crossbows have beside their own, and which: the body's own (Settings.cs's BodySkills, in its order) them all, Raptor of the Mists those that shoot in the air.
+RANGED_SKILLS = {**{row: [44, 45, 46, 51, 52] for row in (503, 502, 501, 4160, 505, 506, 509, 4130, 504, 652, 651, 654, 600, 601, 5500)}, 802: [44, 46, 51, 52]}
 # Rows every class has, those included (Kick: bare hands' skill, whatever moveset they play).
 KICKS = {503}
 

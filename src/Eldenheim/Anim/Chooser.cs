@@ -495,6 +495,15 @@ namespace Eldenheim.Anim
             // Walking in a held stance (Eldenheim): the walk's legs under the stance's upper body.
             bool stanceWalk = p.State == StateKind.Act && SimPlayer.Walks(p.Act.Id) && !SimPlayer.WalksAimed(p) && p.StanceWalk.Length() > 0.05f;
             _stanceLegs = Mathf.Clamp01(_stanceLegs + (stanceWalk ? step : -step));
+            // Walking on as it reloads, the whole body turns to bring the clip's hips (up to 58 degrees to the right) to the legs': the waist keeps the clip's own twist.
+            bool reloadWalk = stanceWalk && SimPlayer.IsRangedAct(p.Act.Id) && SimPlayer.IsReload(p.Act.Id.Kind);
+            _reloadTurn = Mathf.Clamp01(_reloadTurn + (reloadWalk ? step : -step));
+            UpperBones();
+            if (_reloadTurn > 0f && _pelvis >= 0)
+            {
+                Vector3 across = Shown.Rot[_pelvis] * Quaternion.Inverse(_clips.Rest.Rot[_pelvis]) * Vector3.right;
+                TurnUpper(Quaternion.AngleAxis(Mathf.Atan2(across.z, across.x) * Mathf.Rad2Deg * _reloadTurn, Vector3.up));
+            }
             if (_stanceLegs > 0f)
             {
                 if (stanceWalk)
@@ -502,9 +511,16 @@ namespace Eldenheim.Anim
                     Vec3 facing = p.Facing();
                     float along = p.StanceWalk.Dot(facing), across = p.StanceWalk.Dot(new Vec3(facing.Z, 0f, -facing.X));
                     _stanceDir = Mathf.Abs(along) >= Mathf.Abs(across) ? (along < 0f ? 1u : 0u) : (across < 0f ? 3u : 2u);
-                    _stancePhase += p.StanceWalk.Length() / ErData.WALK_SPEED * Consts.ANIM_FPS * dt;
+                    float speed = p.StanceWalk.Length();
+                    _stanceLow = SimPlayer.IsLowRanged(p.Act.Id);
+                    bool runs = speed > (_stanceLow ? ErData.CROUCH_WALK_SPEED + ErData.CROUCH_RUN_SPEED : ErData.WALK_SPEED + ErData.RUN_SPEED) / 2f;
+                    _stanceRun = _stanceLegs <= step ? (runs ? 1f : 0f) : Mathf.Clamp01(_stanceRun + (runs ? step : -step));
+                    float native = runs ? (_stanceLow ? ErData.CROUCH_RUN_SPEED : ErData.RUN_SPEED) : _stanceLow ? ErData.CROUCH_WALK_SPEED : ErData.WALK_SPEED;
+                    // (In step with the walk before and after it.)
+                    _phase = Frac(_phase + speed / native * Consts.ANIM_FPS * dt / LastFrame((runs ? StanceRun : StanceWalk) + _stanceDir));
                 }
-                LegsOverlay(ClipName(0, (p.State == StateKind.Act && SimPlayer.IsLowRanged(p.Act.Id) ? CROUCH_WALK : WALK) + _stanceDir), time, _stanceLegs, _stancePhase);
+                LegsOverlay(ClipName(0, StanceWalk + _stanceDir), time, _stanceLegs, _phase * LastFrame(StanceWalk + _stanceDir));
+                LegsOverlay(ClipName(0, StanceRun + _stanceDir), time, _stanceLegs * _stanceRun, _phase * LastFrame(StanceRun + _stanceDir));
             }
             bool pickupArms = PickupAt >= 0f && p.State == StateKind.Ground && Clip != PICKUP;
             _pickupArms = Mathf.Clamp01(_pickupArms + (pickupArms ? step : -step));
@@ -648,7 +664,11 @@ namespace Eldenheim.Anim
         private int[] _legs;
         private Quaternion _seat = Quaternion.identity;
 
-        private float _stanceLegs, _stancePhase, _looseLeft;
+        private float _stanceLegs, _stanceRun, _reloadTurn, _looseLeft;
+        private bool _stanceLow;
+        private uint StanceWalk => _stanceLow ? CROUCH_WALK : WALK;
+        private uint StanceRun => _stanceLow ? CROUCH_RUN : RUN;
+        private float LastFrame(uint legs) => Mathf.Max((_clips.Get(ClipName(0, legs))?.Frames ?? 2) - 1, 1);
         private const float LooseLeft = 0.55f;
         private uint _stanceDir;
 

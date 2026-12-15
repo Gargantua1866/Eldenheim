@@ -100,14 +100,13 @@ namespace Eldenheim
         private static readonly string[] BodySkills =
         {
             "Kick", "Storm Stomp", "Hoarfrost Stomp", "Divine Beast Frost Stomp", "Flame of the Redmanes", "Ground Slam", "Hoarah Loux's Earthshaker", "Blinkbolt", "Lightning Ram",
-            "Beast's Roar", "War Cry", "Braggart's Roar", "Determination", "Royal Knight's Resolve", "Flare, O Serpent",
+            "Beast's Roar", "War Cry", "Braggart's Roar", "Determination", "Royal Knight's Resolve", "Flare, O Serpent", "Raptor of the Mists",
         };
 
         /// <summary>The bows' skills, and the crossbows': the only ones they have (its own body's, not a blade's, beside those that shoot), and the ones that shoot theirs alone. (Raptor of the Mists: not the Greatbow's, which can't shoot in the air.)</summary>
         public static readonly string[] BowSkills = new[]
         {
             "Barrage", "Fan Shot", "Mighty Shot", "Sky Shot", "Enchanted Shot", "Through and Through", "Rain of Arrows", "Radahn's Rain", "Rancor Shot", "Igon's Drake Hunt",
-            "Raptor of the Mists",
         }.Concat(BodySkills).ToArray();
         public static readonly string[] CrossbowSkills = new[] { "Repeating Fire" }.Concat(BodySkills).ToArray();
 

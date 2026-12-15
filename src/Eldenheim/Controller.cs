@@ -448,7 +448,12 @@ namespace Eldenheim
             }
             _clock += dt;
             // Where the synced transform is: a two-handed window's trail goes to the hand nearer its sweep.
-            Sim.Pos = Space.ToSim(transform.position);
+            Vec3 at = Space.ToSim(transform.position), went = (at - Sim.Pos) * (1f / dt);
+            went = new Vec3(went.X, 0f, went.Z);
+            // How it walks in a stance isn't sent: from how the body moves (a leap: teleported).
+            Sim.StanceWalk = Sim.State == StateKind.Act && SimPlayer.Walks(Sim.Act.Id) && went.Length() < 12f
+                ? Sim.StanceWalk + (went - Sim.StanceWalk) * (1f - Mathf.Exp(-dt / 0.1f)) : Vec3.Zero;
+            Sim.Pos = at;
             Sim.Yaw = Space.YawToSim(transform.eulerAngles.y);
             _remoteRight = RemoteItem(_remoteRight, RightHash(_vis), RightQuality(_vis), 0);
             _remoteLeft = RemoteItem(_remoteLeft, LeftHash(_vis), LeftQuality(_vis), LeftVariant(_vis));
@@ -3955,7 +3960,7 @@ namespace Eldenheim
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
 
-        /// <summary>All bows but the greatbow, and no crossbow, have Raptor of the Mists; only the Arbalest, of the crossbows, Flare, O Serpent.</summary>
+        /// <summary>Every bow and crossbow but the greatbow has Raptor of the Mists; only the Arbalest, of the crossbows, Flare, O Serpent.</summary>
         private static bool SkillSuits(int weapon, string skill) =>
             skill == "Flare, O Serpent" ? !SimPlayer.IsCrossbow(weapon) || ErData.Weapons[weapon].Name == "Arbalest" : skill != "Raptor of the Mists" || !SimPlayer.IsRanged(weapon) || ErData.Action(ActionId.SkillAction(weapon, ErData.SkillIndex(skill), AttackKind.Skill1)) != null;
 
@@ -4960,9 +4965,7 @@ namespace Eldenheim
             }
             int pelvis = Clips.Bone("Pelvis");
             Vector3 hipLine = _chooser.Shown.Rot[pelvis] * Quaternion.Inverse(Clips.Rest.Rot[pelvis]) * Vector3.right;
-            // (Reloading isn't aiming: the body goes the way it faces, and the clip's hips, which turn as it reloads, skewed the walk.)
-            bool reloading = IsReloading(p);
-            float legsTurn = reloading ? 0f : Mathf.Atan2(-hipLine.z, hipLine.x) * Mathf.Rad2Deg;
+            float legsTurn = Mathf.Atan2(-hipLine.z, hipLine.x) * Mathf.Rad2Deg;
             _pose.LegsTurn = _pose.Legs <= 0f ? legsTurn : Mathf.MoveTowardsAngle(_pose.LegsTurn, legsTurn, 400f * dt);
 
             // The sim snaps the body up and down whole steps; the body eases

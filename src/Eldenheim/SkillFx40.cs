@@ -181,6 +181,8 @@ namespace Eldenheim
         private GameObject _nockedFlame;
         /// <summary>How far the hand is on the string of a bow at rest (Controller.NockIdle).</summary>
         public float Nocked;
+        /// <summary>How far the arrow in that hand lies along the string (1), not on it to be shot (0).</summary>
+        private float _alongString;
 
         /// <summary>After the pose: the arrow from the drawing hand to the bow, till it is shot.</summary>
         private void NockArrow(SimPlayer p)
@@ -199,6 +201,9 @@ namespace Eldenheim
             {
                 shown = air.F < air.Def.From;
             }
+            // To be shot the moment a draw or a skill's shot begins, before the hand leaves the string.
+            bool draws = p.AirAttackState.HasValue || p.State == StateKind.Act && SimPlayer.IsRangedAct(p.Act.Id) && !(SimPlayer.DrawsLate(p.Act.Id) && SimPlayer.InStance(p.Act.Id));
+            _alongString = draws ? Mathf.MoveTowards(_alongString, 0f, Time.deltaTime / 0.1f) : Nocked;
             if (_rightAttach != null && _leftAttach != null && body?.HeldBow() is GameObject bow)
             {
                 PullString(p, bow, shown);
@@ -242,8 +247,8 @@ namespace Eldenheim
                 _nockedHead = head;
             }
             // At rest it is held by its middle along the string, its head to the bow's foot; drawn, it lies from the hand to the bow.
-            Vector3 nock = _rightAttach.position, along = Vector3.Slerp((_leftAttach.position - nock).normalized, _leftAttach.TransformDirection(AlongString), Nocked);
-            _nocked.transform.SetPositionAndRotation(nock + along * Mathf.Lerp(_nockedLength, _nockedMiddle, Nocked), Quaternion.LookRotation(along));
+            Vector3 nock = _rightAttach.position, along = Vector3.Slerp((_leftAttach.position - nock).normalized, _leftAttach.TransformDirection(AlongString), _alongString);
+            _nocked.transform.SetPositionAndRotation(nock + along * Mathf.Lerp(_nockedLength, _nockedMiddle, _alongString), Quaternion.LookRotation(along));
             TipFlame(ref _nockedFlame, burns, _nocked.transform, _nocked.transform.position + along * _nockedHead);
             TipGathers(p, _nocked.transform.position + along * _nockedHead);
         }

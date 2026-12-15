@@ -132,6 +132,10 @@ namespace Eldenheim
         /// <summary>The share of a draw by which its own clip has the hand on the string.</summary>
         internal const float DrawNocked = 0.35f;
 
+        /// <summary>How far into a draw the hand at rest stays on the string: with the arrow already there, not for the clip's reach for one, till it draws.</summary>
+        private float HandStays(SimPlayer p) =>
+            !SimPlayer.IsDraw(p.Act.Id.Kind) || !(Settings.IdleArrow.Value || TipCoated(true)) ? DrawNocked : SimPlayer.IsGreatbow(p.Act.Id.A) ? 0.69f : ErData.Weapons[p.Act.Id.A].Category == 51 ? 0.43f : 0.55f;
+
         private float _nocked;
         private GameObject _strungBow;
         private Vector3 _onString;
@@ -142,7 +146,7 @@ namespace Eldenheim
             bool idle = (p.State == StateKind.Ground || p.State == StateKind.Air && !p.AirAttackState.HasValue
                          || p.State == StateKind.Act && (p.Act.Id.Tag == ActionTag.SprintStop || IsJumpAct(p.Act.Id.Tag) && !p.AirAttackState.HasValue))
                     && !p.Guarding && !_chooser.Resting && _chooser.PickupAt < 0f
-                || _nocked > 0f && p.State == StateKind.Act && SimPlayer.Drawing(p.Act.Id) && p.Act.F < p.Act.Id.Def().Total * DrawNocked;
+                || _nocked > 0f && p.State == StateKind.Act && SimPlayer.Drawing(p.Act.Id) && p.Act.F < p.Act.Id.Def().Total * HandStays(p);
             GameObject bow = LeftInstance(_vis);
             idle &= BowHeld(p) && !p.SwapState.HasValue && bow != null && ShotModel(true) != null;
             _nocked = Mathf.MoveTowards(_nocked, idle ? 1f : 0f, dt / 0.2f);

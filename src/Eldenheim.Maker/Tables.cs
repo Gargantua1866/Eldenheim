@@ -293,7 +293,7 @@ namespace Eldenheim.Maker
             [600] = new int[] { 44, 45, 46, 51, 52 },
             [601] = new int[] { 44, 45, 46, 51, 52 },
             [5500] = new int[] { 44, 45, 46, 51, 52 },
-            [802] = new int[] { 44, 51 },
+            [802] = new int[] { 44, 46, 51, 52 },
         };
 
         public static readonly string[] Throws =
