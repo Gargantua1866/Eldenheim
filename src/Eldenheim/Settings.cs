@@ -389,7 +389,7 @@ namespace Eldenheim
         // The F1 menu's sections, numbered so they list in this order. Those
         // marked (server) follow the server's values in multiplayer (BalanceSync).
         public const string GENERAL = "1 - General", CONTROLS = "2 - Controls", KEYBOARD = "3 - Keyboard & Mouse", GAMEPAD = "4 - Gamepad",
-            MOVESETS = "5 - Movesets", SKILLS = "5b - Weapon Skills", COMBAT = "6 - Combat (server)", RANGED = "6b - Ranged Weapon", STAMINA = "7 - Stamina & Movement (server)", VISUALS = "8 - Visuals",
+            MOVESETS = "5 - Movesets", SKILLS = "5b - Weapon Skills", COMBAT = "6 - Combat (server)", RANGED = "6b - Ranged Weapon (server)", STAMINA = "7 - Stamina & Movement (server)", VISUALS = "8 - Visuals",
             SOUND = "9 - Sound", DEBUG = "Debug";
 
         private static System.Collections.Generic.Dictionary<ConfigDefinition, string> _orphans;
@@ -633,7 +633,7 @@ namespace Eldenheim
                     WeaponKnockbackScale.Value = tenth;
                 }
             };
-            FeintIframes = Bind(c, COMBAT, "FeintIframes", false,
+            FeintIframes = Bind(c, COMBAT, "FeintIframes", true,
                 Combat("On: you are invincible for the first 7 frames (0.23 seconds) of a feint. Off (Elden Ring): feints have no invincibility. " +
                        "To feint, press Dodge while charging a heavy attack. Only some classes can."));
             HitStop = Bind(c, COMBAT, "HitStop", false,
@@ -649,18 +649,19 @@ namespace Eldenheim
 
             // (After Combat's: the F1 menu lists the sections as they are bound.)
             int ranged = 100;
+            const string own = "6b - Ranged Weapon";
             ConfigDescription Ranged(string text) => new ConfigDescription(text, null, new ConfigurationManagerAttributes { Order = ranged-- });
             AutoReload = Bind(c, RANGED, "AutoReload", false, Ranged(
                 "Off: press attack to reload a crossbow. On (Valheim): a crossbow in your hands reloads by itself after each shot. " +
-                "Blocking, sprinting, dodging or attacking with your other hand stops the reload. It starts over once you finish."));
+                "Blocking, sprinting, dodging or attacking with your other hand stops the reload. It starts over once you finish."), own);
             BowBlock = Bind(c, RANGED, "BowBlock", false, Ranged(
                 "What the guard button does with a bow, or with a crossbow and nothing else to guard with. Off: it aims over your shoulder. " +
-                "On: you block with the bow or crossbow, as in Valheim."), CONTROLS);
+                "On: you block with the bow or crossbow, as in Valheim."), CONTROLS, own);
             BowWalkSpeed = Bind(c, RANGED, "BowWalkSpeed", true, Ranged(
                 "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
-                "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."), CONTROLS);
+                "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."), CONTROLS, own);
             IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
-                "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals);
+                "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals, own);
 
             // Listed in this order.
             int stamina = 100;

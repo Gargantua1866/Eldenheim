@@ -114,6 +114,7 @@ namespace Eldenheim
             _nview = GetComponent<ZNetView>();
             _animator = Traverse.Create(_vp).Field("m_animator").GetValue<Animator>();
             _nview?.Register<int, ZDOID, Vector3, Vector3>(LookRpc, RemoteLook);
+            _nview?.Register<ZDOID, int, float, bool>(EffectRpc, RemoteEffect);
             All.Add(this);
         }
 
@@ -155,12 +156,13 @@ namespace Eldenheim
         private ZNetView _nview;
         private byte[] _sent, _got;
         private uint _revision;
-        private bool _warned;
+        /// <summary>The players the local one was told of, whose data is of another build.</summary>
+        private static readonly HashSet<string> Warned = new HashSet<string>();
         private ItemDrop.ItemData _remoteRight, _remoteLeft;
         private bool _sentInvincible;
         private static readonly int CoatKey = "eh_coat".GetStableHashCode(), CoatItemKey = "eh_coat_item".GetStableHashCode();
         private int _sentCoat, _sentCoatItem;
-        private const string TargetKey = "eh_target", LookRpc = "EldenheimLook";
+        private const string TargetKey = "eh_target", LookRpc = "EldenheimLook", EffectRpc = "EldenheimEffect";
         private static readonly int AimKey = "eh_aim".GetStableHashCode();
         private ZDOID _sentTarget = ZDOID.None;
         private int _sentAim;
@@ -188,6 +190,33 @@ namespace Eldenheim
             if (Remote)
             {
                 Draw((Look)look, Synced(target), at, way, null);
+            }
+        }
+
+        /// <summary>A throw or a lingering frost or poison (Combat.OnOwned) on a creature: done by the game that owns it, as only there its body and effects can change.</summary>
+        internal static void Effect(Character target, int effect, float value, bool exactly = false)
+        {
+            ZNetView nview = target != null ? target.GetComponent<ZNetView>() : null;
+            if (nview == null || !nview.IsValid())
+            {
+                return;
+            }
+            if (nview.IsOwner())
+            {
+                Combat.OnOwned(target, effect, value, exactly);
+            }
+            else if (Local != null && Local._nview != null && Local._nview.IsValid())
+            {
+                Local._nview.InvokeRPC(nview.GetZDO().GetOwner(), EffectRpc, target.GetZDOID(), effect, value, exactly);
+            }
+        }
+
+        private void RemoteEffect(long sender, ZDOID target, int effect, float value, bool exactly)
+        {
+            Character character = Synced(target);
+            if (character != null && character.GetComponent<ZNetView>().IsOwner())
+            {
+                Combat.OnOwned(character, effect, value, exactly);
             }
         }
 
@@ -391,10 +420,12 @@ namespace Eldenheim
             }
             RemoteParries(zdo);
             int theirs = zdo.GetInt(DataKey);
-            if (theirs != 0 && theirs != Plugin.DataHash && !_warned)
+            // (Not while this one's own data is still being made.)
+            if (theirs != 0 && Plugin.DataHash != 0 && theirs != Plugin.DataHash && MessageHud.instance != null && Warned.Add(_vp.GetPlayerName()))
             {
-                _warned = true;
-                Plugin.Report($"{_vp.GetPlayerName()} has a different Eldenheim data build: shown with Valheim's animation");
+                string warning = $"{_vp.GetPlayerName()} has a different version of Eldenheim or Elden Ring. You see each other with Valheim's animations.";
+                MessageHud.instance.ShowMessage(MessageHud.MessageType.Center, warning);
+                Plugin.Report(warning);
             }
             bool on = Clips != null && ErData.Loaded && Plugin.DataHash != 0 && theirs == Plugin.DataHash
                       && _got != null && _got.Length > 1 && !_vp.IsDead()
@@ -3911,7 +3942,7 @@ namespace Eldenheim
         /// </summary>
         private int SkillFor(ItemDrop.ItemData item, bool fromOther = false)
         {
-            int own = OwnSkill(item);
+            int own = Suited(item, OwnSkill(item));
             if (own >= 0 || fromOther || item != null && item != Right && item != Left)
             {
                 return own;
@@ -3921,6 +3952,25 @@ namespace Eldenheim
             ItemDrop.ItemData other = item == Right ? Left : Right;
             bool oneHand = Sim == null || Sim.Grip == Grip.OneHand;
             return oneHand && other != null && other != item ? OwnSkill(other) : -1;
+        }
+
+        /// <summary>
+        /// Eldenheim Manager puts the first skill its list allows in place of one it doesn't, whether or not the weapon can play it
+        /// (a greatbow's Raptor of the Mists): the first that it can, or none.
+        /// </summary>
+        private static int Suited(ItemDrop.ItemData item, int skill)
+        {
+            if (skill < 0 || item == null || !(MovesetClass(item) is string name))
+            {
+                return skill;
+            }
+            int weapon = Weapon(name);
+            if (SkillSuits(weapon, ErData.Skills[skill].Name))
+            {
+                return skill;
+            }
+            string fits = ManagerRules.Skills(MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item)))?.FirstOrDefault(s => ErData.SkillIndex(s) >= 0 && SkillSuits(weapon, s));
+            return fits != null ? ErData.SkillIndex(fits) : -1;
         }
 
         /// <summary>A held item's own skill (bare hands': the bare skill when both are empty); -1 for none.</summary>

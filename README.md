@@ -80,7 +80,7 @@ profile.
 
 ### Movesets
 
-Eldenheim has 68 Elden Ring movesets. Any can be picked for any Valheim weapon class in F1 → 5 - Movesets
+Eldenheim has 74 Elden Ring movesets: 68 melee, 3 bow and 3 crossbow. Pick one for each Valheim weapon class in F1 → 5 - Movesets. Any melee moveset fits any melee class.
 
 | Elden Ring weapon class | Movesets |
 |---|---|
@@ -113,6 +113,10 @@ Eldenheim has 68 Elden Ring movesets. Any can be picked for any Valheim weapon c
 | Claws | Hookclaws, Raptor Talons |
 | Beast claws | Beast Claw |
 | Torches | Torch |
+| Light bows | Light Bow |
+| Bows | Bow |
+| Greatbows | Greatbow |
+| Crossbows | Arbalest, Pulley Crossbow, Spread Crossbow |
 
 The Smithscript weapons (and the Spear of the Impaler) throw when Elden Ring's do, usually on heavy attacks.
 - Spear: Heavy1, Running Heavy
@@ -134,7 +138,7 @@ backstep's attack. Milady's unique attack chain is included.
 
 ### Weapon skills
 
-Eldenheim has 102 Elden Ring weapon skills (Ashes of War). Any can be picked for any Valheim weapon class in F1 → 5b - Weapon Skills.
+Eldenheim has 112 Elden Ring weapon skills (Ashes of War): 101 melee, 10 bow and 1 crossbow. Pick one for each Valheim weapon class in F1 → 5b - Weapon Skills. Any melee skill fits any melee class. The bow skills and Repeating Fire (crossbows) are the last three rows.
 
 | Weapon skills | | | |
 |---|---|---|---|
@@ -164,6 +168,9 @@ Eldenheim has 102 Elden Ring weapon skills (Ashes of War). Any can be picked for
 | Rosus's Summons | Transient Moonlight | Dynast's Finesse | |
 | Zamor Ice Storm | Ancient Lightning Spear | Regal Beastclaw | Ice Lightning Sword |
 | Onyx Lords' Repulsion | I Command Thee, Kneel! |  |  |
+| Barrage | Fan Shot | Mighty Shot | Sky Shot |
+| Enchanted Shot | Through and Through | Rain of Arrows | Radahn's Rain |
+| Rancor Shot | Igon's Drake Hunt | Repeating Fire | |
 
 A weapon's tooltip lists its selected moveset, skill, and adrenaline cost.
 AdrenalineCostScale (F1, Combat) scales every skill's cost. Bigger weapons
@@ -263,7 +270,7 @@ More settings under F1 → 2 - Controls:
 
 And under 6 - Combat (server), `WeaponKnockbackScale` scales how far hits push what
 they strike (1 = Valheim's weapon knockback, 0 = none), and `FeintIframes` makes feints
-invincible for their first 7 frames. Under 7 - Stamina & Movement (server),
+invincible for their first 7 frames (on by default). Under 7 - Stamina & Movement (server),
 `WeaponPenalties` lets the weapons and shields in your hands slow you down, but not
 armour. Under 8 - Visuals, `SkillName` sets where the skill's name is shown: above the
 hotbar, beside the Forsaken power, under the food icons, or off.
@@ -424,7 +431,7 @@ frame (`a000_019500` for the guard break, `a000_005800` for being parried).
 The skills' are what the game plays from their effects and bullets, by sound id
 (`EFFECT_SOUNDS` in `sandbox/tools/bake_sounds.py`, baked as clips `s<id>`).
 
-The F1 sections marked *(server)* (6 - Combat, 7 - Stamina & Movement) follow
+The F1 sections marked *(server)* (6 - Combat, 6b - Ranged Weapon, 7 - Stamina & Movement) follow
 the server's values in multiplayer.
 
 ## How it is built

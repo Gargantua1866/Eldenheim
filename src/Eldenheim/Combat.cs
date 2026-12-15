@@ -1017,7 +1017,7 @@ namespace Eldenheim
                 string by = _asSkill ?? SkillName(p);
                 // (The ice skills' own time exactly: their frost damage alone made Valheim's run 7-15 s.)
                 bool ice = by == "Ice Spear" || by == "Hoarfrost Stomp";
-                Linger(character, SEMan.s_statusEffectFrost, by == "Ice Spear" ? IceSpearFor : by == "Hoarfrost Stomp" ? HoarfrostFor : FrostHitFor, ice);
+                Controller.Effect(character, SEMan.s_statusEffectFrost, by == "Ice Spear" ? IceSpearFor : by == "Hoarfrost Stomp" ? HoarfrostFor : FrostHitFor, ice);
             }
             // A kick at a raised guard breaks it at once (ER fills its guard meter).
             if (_kicking && character is Humanoid guard && guard.IsBlocking())
@@ -1311,12 +1311,12 @@ namespace Eldenheim
                     {
                         hit.m_damage.m_poison = c.Poison;
                         ch.Damage(hit);
-                        Linger(ch, SEMan.s_statusEffectPoison, PoisonFor);
+                        Controller.Effect(ch, SEMan.s_statusEffectPoison, PoisonFor);
                     }
                     else
                     {
                         // (Not HitData's m_statusEffectHash: Valheim's frost then has no time of its own, 0, and never slows.)
-                        Linger(ch, SEMan.s_statusEffectFrost, ChillFor);
+                        Controller.Effect(ch, SEMan.s_statusEffectFrost, ChillFor);
                     }
                 }
                 if (_inCloud.Count > 0)
@@ -1336,16 +1336,30 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>Controller.Effect's throw (a status effect's hash otherwise).</summary>
+        private const int ThrowUp = 0;
+
+        /// <summary>What Controller.Effect asks of the game that owns the creature: from the local player's own blow, or another's.</summary>
+        internal static void OnOwned(Character ch, int effect, float value, bool exactly)
+        {
+            if (effect == ThrowUp)
+            {
+                ThrowOwned(ch, Mathf.Min(value, 3f));
+            }
+            else if (effect == SEMan.s_statusEffectFrost || effect == SEMan.s_statusEffectPoison)
+            {
+                Linger(ch, effect, value, exactly);
+            }
+        }
+
         /// <summary>
         /// A creature's poison (as its poison hit left it) or frost (added: slowest at first, easing back) to last this long from
-        /// now. Only where its owner is this client (as it is for the host's and a lone player's world).
-        /// shortcut: on another's creature the frost isn't applied and the poison keeps Valheim's own time; route an RPC if it matters.
+        /// now. Only where its owner is this client (Controller.Effect).
         /// </summary>
-        private static void Linger(Character ch, int hash, float seconds, bool exactly = false)
+        private static void Linger(Character ch, int hash, float seconds, bool exactly)
         {
-            ZNetView nview = ch.GetComponent<ZNetView>();
             SEMan seman = ch.GetSEMan();
-            if (nview == null || !nview.IsOwner() || seman == null)
+            if (seman == null)
             {
                 return;
             }
@@ -1827,7 +1841,7 @@ namespace Eldenheim
 
         /// <summary>
         /// Giant Hunt and the Stamp's upward cut, paid in full, throw what they strike about 3 m up (the
-        /// owner's creatures; not players). Valheim caps a body on the ground at 3 m/s up, and counts it on
+        /// creatures only, not players). Valheim caps a body on the ground at 3 m/s up, and counts it on
         /// the ground for 0.2 s after it last touched: lifted clear and marked off it, it flies.
         /// </summary>
         /// <summary>
@@ -1865,10 +1879,14 @@ namespace Eldenheim
             {
                 return;
             }
+            Controller.Effect(character, ThrowUp, upTo);
+        }
+
+        private static void ThrowOwned(Character character, float upTo)
+        {
             Rigidbody body = character.GetComponent<Rigidbody>();
-            if (character.GetComponent<ZNetView>()?.IsOwner() != true || body == null || body.isKinematic)
+            if (character.IsPlayer() || body == null || body.isKinematic)
             {
-                Plugin.Report($"launch: {character.name} not launched (owner {character.GetComponent<ZNetView>()?.IsOwner()}, body {body != null})");
                 return;
             }
             // Not the big ones: bosses, and anything too heavy or tall (trolls, bears, Morgens, Lox, the great Seekers).

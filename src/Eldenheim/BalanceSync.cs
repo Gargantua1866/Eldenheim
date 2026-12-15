@@ -27,7 +27,7 @@ namespace Eldenheim
         private static IEnumerable<ConfigEntryBase> Entries() =>
             _config.Keys.Where(k => Server(k.Section)).Select(k => _config[k]).OrderBy(e => e.Definition.Key);
 
-        /// <summary>The sections the server decides (Settings.COMBAT, Settings.STAMINA).</summary>
+        /// <summary>The sections the server decides (Settings.COMBAT, Settings.RANGED, Settings.STAMINA).</summary>
         private static bool Server(string section) => section.EndsWith("(server)");
 
         public static void Apply(Harmony h, ConfigFile config)

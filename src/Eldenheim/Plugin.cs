@@ -37,6 +37,7 @@ namespace Eldenheim
             Application.runInBackground = true;
             GameData.Start();
             var harmony = new Harmony(Guid);
+            ManagerRules.Apply();
             Patches.Apply(harmony);
             Hands.Apply(harmony);
             SkillWheel.Apply(harmony);
