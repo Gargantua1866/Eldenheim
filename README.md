@@ -4,19 +4,16 @@ Eldenheim uses the Elden Ring movement and combat sandbox
 ([ELDEN-RING-Combat-Rewrite](https://github.com/Funny-Bones/ELDEN-RING-Combat-Rewrite))
 to control Valheim's player. Melee weapons and bare fists use the
 sandbox's simulation to attack, move, dodge, jump, guard, and take hits,
-all with Elden Ring's frame data and animations.
+all with Elden Ring's frame data and animations. Ranged weapons have been added
+separately.
 
-Eldenheim adds two new radial wheel pages:
+Eldenheim adds two new radial wheel pages with support for favoriting
+by pressing middle-click:
 
 - **Eldenheim** for swapping movesets
 - **Weapon Skill** for swapping skills
 
 This is available in the config menu too.
-A pick applies to every weapon of that type, or to just that weapon with
-`PerWeaponMovesets` / `PerWeaponSkills` on (F1).
-Middle-click an entry to star it: starred entries move to the front of the
-page (after the per-weapon switch), in the order you starred them, and show
-a little star. Middle-click again to unstar.
 
 Showcase video
 
@@ -26,7 +23,7 @@ Showcase video
 > **Eldenheim looks for the Elden Ring folder on your PC and reads your own game
 > files from it.** You need Elden Ring installed. The first time you start Valheim
 > with the mod, it makes its animations and data from those files (see
-> [Install](#install)). It changes nothing in Elden Ring, downloads and
+> [Install](#install)). It changes nothing in Elden Ring, downloads or
 > uploads nothing, and no Elden Ring files come with the mod.
 
 ## Required mods
@@ -42,22 +39,24 @@ Optional but Recommended:
 
 ## Install
 
-You need Elden Ring installed on the same PC, up to date (Shadow of the Erdtree
+You need Elden Ring installed on the same PC (at least patch 1.12, but Shadow of the Erdtree
 isn't needed), and Windows.
 
 1. Install Eldenheim with your mod manager, or unzip it into `BepInEx\plugins`.
-2. Start Valheim. In the main menu, a panel shows Eldenheim reading your copy of
-   Elden Ring. This takes about a minute, once; Eldenheim turns on when it's done.
+2. Start Valheim. Eldenheim will read your Elden Ring files and build the mod.
 
-**Where it looks for Elden Ring:** the Steam library Valheim is in, every other
-library Steam lists, then `Steam` and `SteamLibrary` folders and `Games` on each
-drive. If yours is somewhere else, the panel asks for it: paste the folder Elden Ring
-is installed in, such as `D:\SteamLibrary\steamapps\common\ELDEN RING`. (In Steam:
-right-click ELDEN RING > Manage > Browse local files.) You can also set
-`EldenRingFolder` in F1 → 1 - General or in your mod manager's config editor.
+**Where it looks for Elden Ring:** 
+1. the Steam library Valheim is in
+2. every other library Steam lists
+3. `Steam` and `SteamLibrary` folders and `Games` on each drive
 
-**What it does there:** it only reads: the player's animations, the weapon and skill
-tables, the skills' texts and icons, and the sounds it plays. To unpack them it loads
+If yours is somewhere else, paste the file directory Elden Ring
+is installed in where it asks. (such as `D:\SteamLibrary\steamapps\common\ELDEN RING`) 
+(In Steam: right-click ELDEN RING > Manage > Browse local files.) 
+You can also set `EldenRingFolder` in F1 → 1 - General or in your mod manager's config editor.
+
+**What it does there:** Eldenheim only reads: player animations, weapon and skill
+tables, skills' texts and icons, and sounds. To unpack them it loads
 Elden Ring's own decompression library, `oo2core_6_win64.dll`, from the same folder.
 
 **Where the data goes:** `BepInEx\cache\Eldenheim` (about 190 MB). It is made again
@@ -66,17 +65,6 @@ Deleting the folder is safe: the next start makes it again. Don't share it: it's
 made from Elden Ring.
 
 To uninstall, remove the mod and that folder.
-
-### EldenheimSetup.exe
-
-The installer does the same outside the game, for a plain BepInEx install or a mod
-manager's profile: unzip `EldenheimSetup-<version>.zip` anywhere, close Valheim and your mod
-manager, run `EldenheimSetup\EldenheimSetup.exe`, check the two folders it found and press
-Install. It takes longer (several minutes), puts everything in
-`plugins\Eldenheim`, and adds Eldenheim to the manager's mod list (Gale's database
-is backed up first, to `data.sqlite3.before-eldenheim`). It also updates, repairs and
-uninstalls (with your settings). Use it or a mod manager's download, not both in one
-profile.
 
 ### Movesets
 
@@ -128,7 +116,7 @@ The Smithscript weapons (and the Spear of the Impaler) throw when Elden Ring's d
 - Throws while locked on fly at the target, lifted to make up for the drop at that range.
 - Two-handing the Dagger puts one in each hand and throws from both.
 
-Feint attacks come with the classes that have them in Elden Ring.
+Feint attacks come with the classes that have them in Elden Ring and have 7 toggleable iframes.
 The Carian Knight's Sword guards while its heavies charge: a blocked hit doesn't stop the attack. 
 Hand-to-hand arts kick with the feet: their kicks strike where the foot is.
 
@@ -182,8 +170,8 @@ no special effects, no hyperarmor, weaker audio.
 With Eldenheim on, the adrenaline bar shows and holds up to 50 units without a
 trinket. Trinkets keep their own maximum and effect.
 
-**Hyperarmor:** the skills that have it in Elden Ring have it here, for the same frames: a hard hit
-still hurts, but doesn't knock you down, whatever `KnockdownPercent` is.
+**Hyperarmor:** for the skills that have it in Elden Ring. It's active for the same frames.
+A hard hit still hurts, but you can't be knocked down whatever `KnockdownPercent` is.
 
 **Weapon buffs:** one at a time on each weapon: a new one replaces the old.
 A roar on the left hand's weapon works together with a buff on the right's.
@@ -191,13 +179,13 @@ A roar on the left hand's weapon works together with a buff on the right's.
 ### Bows and crossbows
 
 - **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory.
-- **Aiming and moving:** hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 6b - Ranged Weapon). Scroll while aiming to change the zoom. You jog at Valheim's speed while you draw, aim, shoot and reload. With `BowWalkSpeed` off, you walk slowly instead. With Greatbow you can't move while you draw or shoot.
+- **Aiming and moving:** hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 6b - Ranged Weapon). Scroll while aiming to change the zoom. You walk at Valheim's speed while you draw, aim, shoot and reload. With `BowWalkSpeed` off, you walk slowly instead. With Greatbow you can't move while you draw or shoot.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow, based on Valheim's own shot.
 - **Adrenaline:** a plain shot that hits earns 1.4 with Light Bow, 2 with Bow and 4.4 with Greatbow. Slower bows earn more per shot, so all three earn about the same over time. Skill shots earn none, even when they stagger.
-- **Light Bow** shoots quickly out of a roll, a backstep, a sprint or a jump, with less range. **Bow** is the default. **Greatbow** is slow to draw and can't shoot in the air, but its arrows fly furthest and hit hardest.
+- **Light Bow** Shoots quickly out of a roll, a backstep, a sprint or a jump, with less range. **Bow** is the default. **Greatbow** is slow to draw and can't shoot in the air, but its arrows fly furthest and hit hardest.
 - **Locked on**, arrows fly straight at the middle of the target. They still drop, so aim by hand at long range.
-- **Crossbows** can be held in either hand, one in each, or one in both hands.
-  - Each shoots once, then needs reloading. Press that hand's attack button to reload: light attack for the right hand, guard for the left. With `AutoReload` on, it reloads by itself. A bar shows the progress, and the Crossbows skill makes it faster, as in Valheim.
+- **Crossbows** can be held in either hand, dual-wielded, or two-handed.
+  - Press that hand's attack button to reload: light attack for the right hand, guard for the left. With `AutoReload` on, it reloads by itself. Crossbows skill increases reload speed.
   - A crossbow stays loaded when you sheathe it or two-hand the other weapon. It unloads when you unequip it, change its crossbow type or run out of bolts.
   - **Arbalest** (the default) shoots one bolt.
   - **Pulley Crossbow** shoots three weaker bolts in a row, uses three and reloads 15% slower.
@@ -205,8 +193,6 @@ A roar on the left hand's weapon works together with a buff on the right's.
 - **Skills:** hold the skill button, then press light attack.
   - With Barrage and Rancor Shot, hold the attack to keep shooting.
   - Through and Through and Igon's Drake Hunt draw and hold the shot while you hold the skill button. Light or heavy attack shoots the arrow, and the adrenaline is spent then.
-  - Without enough adrenaline, Rain of Arrows, Radahn's Rain and Sky Shot shoot one weaker arrow in an arc.
-  - Fan Shot uses 8 arrows, Rain of Arrows 5, Radahn's Rain 8 and Repeating Fire 12 bolts.
 - **Which skills fit:**
   - Any bow can have any of the ten bow skills. Repeating Fire is for crossbows only.
   - Bows and crossbows can also have Kick, Storm Stomp, Hoarfrost Stomp, Divine Beast Frost Stomp, Flame of the Redmanes, Ground Slam, Hoarah Loux's Earthshaker, Blinkbolt, Lightning Ram, Beast's Roar, War Cry, Braggart's Roar, Determination, Royal Knight's Resolve and Flare, O Serpent.
@@ -390,6 +376,8 @@ held when a menu closes or the game unpauses does nothing until it is let go
 - Polearms → Glaive
 - Spears → Smithscript Spear
 - Knuckles → Hookclaws
+- Bows → Bow
+- Crossbows → Arbalest
 
 Sledgehammer AoE comes with fully charged heavies, guard counters, 
 and the Smithscript Hammer's fully charged throws (F1 → 6 - Combat → `SledgeAoeChargedOnly`;
@@ -433,6 +421,17 @@ The skills' are what the game plays from their effects and bullets, by sound id
 
 The F1 sections marked *(server)* (6 - Combat, 6b - Ranged Weapon, 7 - Stamina & Movement) follow
 the server's values in multiplayer.
+
+### EldenheimSetup.exe (old installer)
+
+The installer does the same outside the game, for a plain BepInEx install or a mod
+manager's profile: unzip `EldenheimSetup-<version>.zip` anywhere, close Valheim and your mod
+manager, run `EldenheimSetup\EldenheimSetup.exe`, check the two folders it found and press
+Install. It takes longer (several minutes), puts everything in
+`plugins\Eldenheim`, and adds Eldenheim to the manager's mod list (Gale's database
+is backed up first, to `data.sqlite3.before-eldenheim`). It also updates, repairs and
+uninstalls (with your settings). Use it or a mod manager's download, not both in one
+profile.
 
 ## How it is built
 
