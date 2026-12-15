@@ -245,6 +245,45 @@ namespace Eldenheim
             Vector3 nock = _rightAttach.position, along = Vector3.Slerp((_leftAttach.position - nock).normalized, _leftAttach.TransformDirection(AlongString), Nocked);
             _nocked.transform.SetPositionAndRotation(nock + along * Mathf.Lerp(_nockedLength, _nockedMiddle, Nocked), Quaternion.LookRotation(along));
             TipFlame(ref _nockedFlame, burns, _nocked.transform, _nocked.transform.position + along * _nockedHead);
+            TipGathers(p, _nocked.transform.position + along * _nockedHead);
+        }
+
+        /// <summary>Radahn's Rain's shot gathers from here on: its clip's sounds of it begin, as the draw does.</summary>
+        private const float RadahnGathers = 29f;
+        private GameObject _gathering;
+        private Light _gatheringLight;
+
+        /// <summary>Gravity gathering at the arrow's tip as Radahn's Rain is drawn, till it is shot.</summary>
+        private void TipGathers(SimPlayer p, Vector3 tip)
+        {
+            Hit[] hits = p.State == StateKind.Act ? p.Act.Id.Def().Hits : null;
+            if (hits == null || hits.Length == 0 || p.Act.F < RadahnGathers || p.Act.F >= hits[0].From || !SimPlayer.IsRangedAct(p.Act.Id) || !SimPlayer.FullSkill(p.Act.Id)
+                || p.Act.Id.Skill < 0 || ErData.Skills[p.Act.Id.Skill].Name != "Radahn's Rain")
+            {
+                Object.Destroy(_gathering);
+                _gathering = null;
+                return;
+            }
+            if (_gathering == null)
+            {
+                // (Made apart, then put on the arrow: its model's scale isn't theirs.)
+                _gathering = new GameObject("EldenheimGathering");
+                _gathering.transform.position = tip;
+                ParticleSystem glow = PuffRound(_gathering.transform, "Glow", Gravity, 0.16f, 0.22f, 0.02f, 0.15f, 60, 0.02f);
+                ParticleSystem.EmissionModule e = glow.emission;
+                e.rateOverTime = 70f;
+                glow.Play();
+                ParticleSystem sparks = PuffRound(_gathering.transform, "Sparks", new Color(0.75f, 0.35f, 1f, 0.8f), 0.04f, 0.3f, 0.8f, 2.2f, 80, 0.03f);
+                Streaks(sparks, 2f, 0.06f);
+                e = sparks.emission;
+                e.rateOverTime = 60f;
+                sparks.Play();
+                _gatheringLight = Glimmer(_gathering.transform, new Color(0.75f, 0.35f, 1f), 4f, 0f);
+                SoftFlash.Make(tip, Vector2.one * 0.5f, Gravity, 0.2f);
+                _gathering.transform.SetParent(_nocked.transform, true);
+            }
+            _gathering.transform.position = tip;
+            _gatheringLight.intensity = Mathf.Lerp(0.8f, 3.5f, Mathf.InverseLerp(RadahnGathers, hits[0].From, p.Act.F));
         }
 
         /// <summary>The string goes with the hand from where that takes hold of it till the shot.</summary>

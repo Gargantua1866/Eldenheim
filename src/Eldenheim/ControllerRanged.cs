@@ -293,6 +293,8 @@ namespace Eldenheim
 
         private ActionId _rangedAct;
         private float _rangedF;
+        /// <summary>The frames of stance before a drawn skill's loop (0: gone back to from its shot).</summary>
+        private float _stanceLead;
 
         private static bool LooseKind(AttackKind k) =>
             k == AttackKind.SkillLight || k == AttackKind.SkillLightWeak || k == AttackKind.SkillHeavy || k == AttackKind.SkillHeavyWeak;
@@ -315,6 +317,10 @@ namespace Eldenheim
                 && (Sim.LeftShoots(_rangedAct) ? Sim.LoadedLeft : Sim.LoadedRight))
             {
                 SkillFx.Sound(transform.position + Vector3.up * 1.3f, 2f, "sfx_reload_done");
+            }
+            if (began && id.Kind == AttackKind.SkillLoop)
+            {
+                _stanceLead = _rangedF >= 0f && _rangedAct.Kind == AttackKind.SkillStance ? _rangedAct.Def().Total : 0f;
             }
             _rangedAct = id;
             _rangedF = acting ? Sim.Act.F : -1f;
@@ -387,9 +393,21 @@ namespace Eldenheim
             {
                 return 0f;
             }
-            if (SimPlayer.DrawsLate(Sim.Act.Id))
+            ActionId id = Sim.Act.Id;
+            if (SimPlayer.IsRangedAct(id) && SimPlayer.StanceDraws(id.Skill))
             {
-                Hit[] hits = Sim.Act.Id.Def().Hits;
+                // Closed when a press shoots at once: fully drawn, well into the loop.
+                return id.Kind == AttackKind.SkillStance ? Mathf.Clamp01(Sim.Act.F / (id.Def().Total + SimPlayer.FullyDrawn))
+                    : id.Kind == AttackKind.SkillLoop ? Mathf.Clamp01((_stanceLead + Sim.Act.F) / (_stanceLead + SimPlayer.FullyDrawn)) : 0f;
+            }
+            if (SimPlayer.DrawsLate(id))
+            {
+                if (SkillFx.ShotsInARow(id.Skill))
+                {
+                    // Too quick to draw for each shot: the stance's start closes it, till a press shoots, and it stays so.
+                    return id.Kind == AttackKind.SkillStance ? Mathf.Clamp01(Sim.Act.F / id.Def().CancelLight) : id.Kind == AttackKind.SkillStanceEnd ? 0f : 1f;
+                }
+                Hit[] hits = id.Def().Hits;
                 return hits.Length > 0 && Sim.Act.F < hits[0].From ? Mathf.Clamp01(Sim.Act.F / hits[0].From) : 0f;
             }
             if (!SimPlayer.Drawing(Sim.Act.Id))

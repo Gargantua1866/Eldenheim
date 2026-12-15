@@ -3955,7 +3955,7 @@ namespace Eldenheim
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
 
-        /// <summary>Only the light bows, of the bows, have Raptor of the Mists; only the Arbalest, of the crossbows, Flare, O Serpent.</summary>
+        /// <summary>All bows but the greatbow, and no crossbow, have Raptor of the Mists; only the Arbalest, of the crossbows, Flare, O Serpent.</summary>
         private static bool SkillSuits(int weapon, string skill) =>
             skill == "Flare, O Serpent" ? !SimPlayer.IsCrossbow(weapon) || ErData.Weapons[weapon].Name == "Arbalest" : skill != "Raptor of the Mists" || !SimPlayer.IsRanged(weapon) || ErData.Action(ActionId.SkillAction(weapon, ErData.SkillIndex(skill), AttackKind.Skill1)) != null;
 

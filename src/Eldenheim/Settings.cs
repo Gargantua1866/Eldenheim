@@ -103,7 +103,7 @@ namespace Eldenheim
             "Beast's Roar", "War Cry", "Braggart's Roar", "Determination", "Royal Knight's Resolve", "Flare, O Serpent",
         };
 
-        /// <summary>The bows' skills, and the crossbows': the only ones they have (its own body's, not a blade's, beside those that shoot), and the ones that shoot theirs alone. (Raptor of the Mists: the Light Bow's.)</summary>
+        /// <summary>The bows' skills, and the crossbows': the only ones they have (its own body's, not a blade's, beside those that shoot), and the ones that shoot theirs alone. (Raptor of the Mists: not the Greatbow's, which can't shoot in the air.)</summary>
         public static readonly string[] BowSkills = new[]
         {
             "Barrage", "Fan Shot", "Mighty Shot", "Sky Shot", "Enchanted Shot", "Through and Through", "Rain of Arrows", "Radahn's Rain", "Rancor Shot", "Igon's Drake Hunt",
@@ -555,7 +555,7 @@ namespace Eldenheim
                 {
                     Skills[m[0]] = Bind(c, SKILLS, m[0], ClassDefaultSkill, new ConfigDescription(
                         (m[0] == "Crossbows" ? "The skill crossbows use. Class default is Repeating Fire for the Ripper and none for the others. Flare O Serpent only works with Arbalest."
-                            : "The skill these bows use. Class default is Barrage for Light Bow, Mighty Shot for Bow and Through and Through for Greatbow. Raptor of the Mists only works with Light Bow.") +
+                            : "The skill these bows use. Class default is Barrage for Light Bow, Mighty Shot for Bow and Through and Through for Greatbow. Raptor of the Mists doesn't work with Greatbow.") +
                         " To shoot with a skill, hold the skill button, then press light attack. A heavy attack shoots the next kind of arrow or bolt in your inventory.",
                         new AcceptableValueList<string>(skillChoices), new ConfigurationManagerAttributes { Order = skillOrder-- }));
                     continue;
