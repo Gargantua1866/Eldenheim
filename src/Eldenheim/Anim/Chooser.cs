@@ -54,6 +54,9 @@ namespace Eldenheim.Anim
         /// <summary>The next clip shows at once, not faded in (Raptor of the Mists left in the air: its body moved up as its pose's raised hips went).</summary>
         public bool SnapNext;
 
+        /// <summary>Crouched, or still getting up from it: till the standing pose is fully shown.</summary>
+        public bool Low { get; private set; }
+
         /// <summary>Sat by /sit: the Rest gesture plays (its standing up after, while still).</summary>
         public bool Resting;
         public bool HasRest => _clips.Get(REST_START) != null && _clips.Get(REST_LOOP) != null;
@@ -416,6 +419,7 @@ namespace Eldenheim.Anim
             _fade += dt;
             float t = _fadeLen > 0f ? Mathf.Clamp01(_fade / _fadeLen) : 1f;
             t = t * t * (3f - 2f * t);
+            Low = p.Crouching || Low && (t < 1f || Clip.EndsWith(CROUCH_EXIT.ToString("000000")));
             if (t >= 1f)
             {
                 Shown.CopyFrom(_target);

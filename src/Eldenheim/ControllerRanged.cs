@@ -140,18 +140,18 @@ namespace Eldenheim
         private GameObject _strungBow;
         private Vector3 _onString;
 
-        /// <summary>A bow at rest, standing or on the move, and on into its draw: the free hand is on the string (with the next arrow along it, with IdleArrow on). Crouched, it hangs at the side as the clip has it, the arrow in it.</summary>
+        /// <summary>A bow at rest, standing or on the move, and on into its draw: the free hand is on the string (with the next arrow along it, with IdleArrow on). Crouched, till the bow is back up, it hangs at the side as the clip has it, the arrow in it.</summary>
         private void NockIdle(SimPlayer p, Vector3 hips, float dt)
         {
             bool rests = (p.State == StateKind.Ground || p.State == StateKind.Air && !p.AirAttackState.HasValue
                          || p.State == StateKind.Act && (p.Act.Id.Tag == ActionTag.SprintStop || IsJumpAct(p.Act.Id.Tag) && !p.AirAttackState.HasValue))
                     && !p.Guarding && !_chooser.Resting && _chooser.PickupAt < 0f;
-            bool drawing = p.State == StateKind.Act && SimPlayer.Drawing(p.Act.Id), idle = rests && !p.Crouching || _nocked > 0f && drawing && p.Act.F < p.Act.Id.Def().Total * HandStays(p);
+            bool drawing = p.State == StateKind.Act && SimPlayer.Drawing(p.Act.Id), idle = rests && !_chooser.Low || _nocked > 0f && drawing && p.Act.F < p.Act.Id.Def().Total * HandStays(p);
             GameObject bow = LeftInstance(_vis);
             bool ready = BowHeld(p) && !p.SwapState.HasValue && bow != null && ShotModel(true) != null;
             _nocked = Mathf.MoveTowards(_nocked, idle && ready ? 1f : 0f, dt / 0.2f);
             // (Into a draw, the arrow turns to the bow as the hand comes to the string.)
-            float hangs = !ready ? 0f : rests && p.Crouching ? 1f : _loose > 0f && drawing ? Mathf.Clamp01(1f - p.Act.F / (p.Act.Id.Def().Total * DrawNocked)) : 0f;
+            float hangs = !ready ? 0f : rests && _chooser.Low ? 1f : _loose > 0f && drawing ? Mathf.Clamp01(1f - p.Act.F / (p.Act.Id.Def().Total * DrawNocked)) : 0f;
             _loose = Mathf.MoveTowards(_loose, hangs, dt / 0.2f);
             Fx.Nocked = _nocked;
             Fx.Loose = _loose;
