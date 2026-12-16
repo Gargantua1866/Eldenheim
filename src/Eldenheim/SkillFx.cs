@@ -1162,7 +1162,7 @@ namespace Eldenheim
         {
             // (LateUpdate goes on while Eldenheim is off, and would nock the arrow again.)
             _sim = null;
-            Nocked = 0f;
+            Nocked = Loose = 0f;
             Object.Destroy(_nocked);
             EndDraught();
             Blink(false);

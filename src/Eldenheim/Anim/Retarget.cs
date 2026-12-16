@@ -188,6 +188,9 @@ namespace Eldenheim.Anim
         /// <summary>Where ER's left weapon bone points erAxis, in character space.</summary>
         public Vector3 LeftWeaponAxis(ErPose er, Vector3 erAxis) => _erLWeapon >= 0 ? er.Rot[_erLWeapon] * erAxis : Vector3.zero;
 
+        /// <summary>Where the right hand's fist points what it holds, in character space: ER's right weapon bone's Y.</summary>
+        public Vector3 RightWeaponAxis(ErPose er) => _erRWeapon >= 0 ? er.Rot[_erRWeapon] * Vector3.up : Vector3.forward;
+
         private Quaternion AttachRotation(ErPose er, Transform attachPoint, Quaternion rest, int erWeapon, Vector3 bladeLocal, Vector3 erAxis)
         {
             if (attachPoint == null || erWeapon < 0 || bladeLocal == Vector3.zero)
