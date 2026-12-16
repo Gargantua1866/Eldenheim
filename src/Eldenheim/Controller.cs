@@ -5249,7 +5249,7 @@ namespace Eldenheim
 
         /// <summary>
         /// Paid in full, the leaping skills (Storm Assault, Wing Stance's heavy, Loretta's Slash, Ground Slam's
-        /// leap) carry the legs over low blows as a jump does, once the drawn body is that high (JUMP_CLEARANCE).
+        /// leap, Dragonwound Slash) carry the legs over low blows as a jump does, once the drawn body is that high (JUMP_CLEARANCE).
         /// </summary>
         private const float SpearRise = 0.8f, WolfUp = 19f, WolfDown = 50f;
 
@@ -5268,6 +5268,11 @@ namespace Eldenheim
             if (skill == "Wolf's Assault")
             {
                 return _chooser.Frame >= WolfUp && _chooser.Frame < WolfDown;
+            }
+            // (The same: its leap, 16-49; let go early, the fall of it alone.)
+            if (skill == "Dragonwound Slash")
+            {
+                return p.Act.Id.Kind == AttackKind.Skill1 ? _chooser.Frame >= 16f && _chooser.Frame < 49f : _chooser.Frame < 15f;
             }
             if (!leaps)
             {
