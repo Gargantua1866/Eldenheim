@@ -35,6 +35,7 @@ Optional but Recommended:
 
 - ConfigurationManager by shudnal to change the config settings in game (F1)
 - Eldenheim Manager by Igao for Server Owners to decide which Movesets and Skills are available
+- BetterEnemyAI by aetuss to make enemies more aggressive
 - NoWeaponDust by Azumatt for cleaner weapon hits (disabled by default, don't forget to enable)
 
 ## Install
