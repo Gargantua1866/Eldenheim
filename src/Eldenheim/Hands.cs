@@ -106,7 +106,7 @@ namespace Eldenheim
 
         private static bool WantsLeft(ItemDrop.ItemData item)
         {
-            if (!IsHandWeapon(item) || !Settings.Enabled.Value)
+            if (!IsHandWeapon(item) || !Settings.On)
             {
                 return false;
             }
@@ -137,7 +137,7 @@ namespace Eldenheim
         private static bool EquipPrefix(Humanoid __instance, ItemDrop.ItemData item, bool triggerEquipEffects, ref bool __result, out Kept __state)
         {
             __state = default;
-            if (!(__instance is Player p) || p != Player.m_localPlayer || item == null || !Settings.Enabled.Value)
+            if (!(__instance is Player p) || p != Player.m_localPlayer || item == null || !Settings.On)
             {
                 return true;
             }

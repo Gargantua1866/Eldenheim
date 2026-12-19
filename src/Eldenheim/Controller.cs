@@ -337,9 +337,9 @@ namespace Eldenheim
             }
             bool low = _capsule.height < _standHeight;
             LowCeiling = low && !_vp.IsDead() && !RoomToStand();
-            bool crouched = LowCeiling || Settings.Enabled.Value && (Remote && Active ? Sim.Crouching : _vp.IsCrouching());
-            bool rolling = Settings.Enabled.Value && (Active ? Sim != null && Sim.State == StateKind.Act && Sim.Act.Id.IsRollLike : _vp.InDodge());
-            bool raptor = Settings.Enabled.Value && Active && Sim != null && InRaptor();
+            bool crouched = LowCeiling || Settings.On && (Remote && Active ? Sim.Crouching : _vp.IsCrouching());
+            bool rolling = Settings.On && (Active ? Sim != null && Sim.State == StateKind.Act && Sim.Act.Id.IsRollLike : _vp.InDodge());
+            bool raptor = Settings.On && Active && Sim != null && InRaptor();
             low = crouched || rolling || raptor;
             Stand(_capsule, low ? CrouchHeight : _standHeight);
             Stand(_hitCapsule, crouched ? CrouchHitHeight : raptor ? Mathf.Clamp(HeadHeight() + HeadTop, CrouchHitHeight, _standHeight) : _standHeight);
@@ -673,7 +673,7 @@ namespace Eldenheim
         private bool Wanted(out string why)
         {
             why = "";
-            if (!Settings.Enabled.Value || Clips == null || !ErData.Loaded)
+            if (!Settings.On || Clips == null || !ErData.Loaded)
             {
                 why = "disabled or no data";
                 return false;
@@ -2538,7 +2538,7 @@ namespace Eldenheim
             // Here, not in Awake: every player's character has a Controller, and the local player is known only after spawning.
             Local = this;
             HookBeforeCloth();
-            if (!Settings.Enabled.Value)
+            if (!Settings.On)
             {
                 Hands.Release(_vp);
             }
@@ -2784,7 +2784,7 @@ namespace Eldenheim
                 Vector3 er = erRh >= 0 ? _chooser.Shown.Pos[erRh] : Vector3.zero;
                 HandDebug = $"rhand {r.x:0.00},{r.y:0.00},{r.z:0.00} er {er.x:0.00},{er.y:0.00},{er.z:0.00} lhand {l.x:0.000},{l.y:0.000},{l.z:0.000} grip {_grip:0.00} raw {_gripRaw:0.00} erOff {_retarget?.GripErOff:0.000} along {_retarget?.GripErAlong:0.000} armOut {_armOut:0.000}";
             }
-            if (Settings.Enabled.Value)
+            if (Settings.On)
             {
                 // Also while Valheim moves the player (a workbench): two sheathed weapons hang crossed, not one over the other.
                 CrossSheathed();
@@ -4303,7 +4303,7 @@ namespace Eldenheim
         /// </summary>
         public void QuietParry()
         {
-            if (!Settings.Enabled.Value || !Settings.ParrySound.Value || _vp.m_perfectBlockEffect == null)
+            if (!Settings.On || !Settings.ParrySound.Value || _vp.m_perfectBlockEffect == null)
             {
                 return;
             }

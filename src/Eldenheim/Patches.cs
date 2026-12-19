@@ -429,7 +429,7 @@ namespace Eldenheim
         /// that push). RemoveBlockForce drops that hit.
         /// </summary>
         private static bool Push(Character __instance, HitData hit) =>
-            !(_blocking && Settings.Enabled.Value && Settings.RemoveBlockForce.Value && (object)__instance != Player.m_localPlayer
+            !(_blocking && Settings.On && Settings.RemoveBlockForce.Value && (object)__instance != Player.m_localPlayer
               && hit.GetTotalDamage() <= 0f && hit.m_pushForce > 0f);
 
         private static void BlockEnd(Humanoid __instance)
@@ -456,7 +456,7 @@ namespace Eldenheim
         /// </summary>
         private static void InventoryStart(InventoryGui __instance)
         {
-            if (!Settings.Enabled.Value || !InventoryGui.IsVisible())
+            if (!Settings.On || !InventoryGui.IsVisible())
             {
                 _useInInventory = false;
                 return;
@@ -525,7 +525,7 @@ namespace Eldenheim
         /// </summary>
         private static void MaxAdrenaline(Player __instance, ref float __result)
         {
-            if (__result <= 0f && Settings.Enabled.Value && (object)__instance == Player.m_localPlayer)
+            if (__result <= 0f && Settings.On && (object)__instance == Player.m_localPlayer)
             {
                 __result = 50f;
             }

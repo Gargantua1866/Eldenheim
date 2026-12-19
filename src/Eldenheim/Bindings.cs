@@ -312,7 +312,7 @@ namespace Eldenheim
         /// </summary>
         public static void MoveValheimButtons(bool active)
         {
-            string skill = Settings.Enabled.Value ? Settings.Gamepad["Skill"].Value : "";
+            string skill = Settings.On ? Settings.Gamepad["Skill"].Value : "";
             string wheel = Settings.RadialWheelButton.Value;
             Move("JoyRadial", skill, string.IsNullOrEmpty(wheel) ? null : wheel);
             Move("JoyHide", skill, active ? "" : null);

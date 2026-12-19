@@ -343,6 +343,10 @@ namespace Eldenheim
             {
                 return c;
             }
+            if (GameData.Dir == null)
+            {
+                return null;  // another player's parry, heard without the data
+            }
             string path = Path.Combine(GameData.Dir, "sounds", file);
             if (Pending.Add(file) && File.Exists(path))
             {

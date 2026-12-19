@@ -12,6 +12,8 @@ namespace Eldenheim
     public static class Settings
     {
         public static ConfigEntry<bool> Enabled;
+        /// <summary>Enabled, with Elden Ring's data loaded: without it Valheim's own combat plays, untouched.</summary>
+        public static bool On => Enabled.Value && GameData.Dir != null;
         public static ConfigEntry<string> EldenRingFolder;
         public static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> ToggleKey;
 
