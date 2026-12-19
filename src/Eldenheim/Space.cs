@@ -76,7 +76,7 @@ namespace Eldenheim
         private const float SlideFade = 4f;
         /// <summary>Valheim's cap on climbing (Character.UpdateWalking: currentVel.y at most 3 m/s; measured 3.13 sprinting up 56°).</summary>
         private const float MaxClimb = 3.13f;
-        private readonly RaycastHit[] _hits = new RaycastHit[16];
+        private RaycastHit[] _hits = new RaycastHit[32];
         private static readonly System.Collections.Generic.Dictionary<Collider, bool> LadderOf = new System.Collections.Generic.Dictionary<Collider, bool>();
 
         public float Height(float x, float z) => Ground(x, z, out _, out _);
@@ -125,7 +125,12 @@ namespace Eldenheim
         {
             Vector3 at = Space.ToUnity(new Vec3(x, 0f, z));
             at.y = from;
-            int n = Physics.SphereCastNonAlloc(at, radius, Vector3.down, _hits, 80f, Ghost ? GroundMask : CastMask, QueryTriggerInteraction.Ignore);
+            int n;
+            // (Full, it may have left out the nearest: a tall base has dozens of pieces under the feet.)
+            while ((n = Physics.SphereCastNonAlloc(at, radius, Vector3.down, _hits, 80f, Ghost ? GroundMask : CastMask, QueryTriggerInteraction.Ignore)) == _hits.Length)
+            {
+                _hits = new RaycastHit[_hits.Length * 2];
+            }
             int best = -1;
             for (int i = 0; i < n; i++)
             {

@@ -115,32 +115,6 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Starts loading the skills' effect sounds (the first one after loading would be silent).</summary>
-        public static void PreloadEffects(Character who)
-        {
-            if (who == null || !Load())
-            {
-                return;
-            }
-            ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
-            foreach (var entry in Clips)
-            {
-                if (entry.Key.Length > 1 && (entry.Key[0] == 's' || entry.Key[0] == 'c') && char.IsDigit(entry.Key[1]))
-                {
-                    foreach ((float _, int tree) in entry.Value)
-                    {
-                        if (tree >= 0 && tree < _trees.Length)
-                        {
-                            foreach (int media in _trees[tree].All())
-                            {
-                                s.Clip(media + ".ogg");
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         /// <summary>Plays the sounds only this clip's action family has (the guard counter's), as if the clip began <paramref name="late"/> seconds ago.</summary>
         public static void PlaySignature(Character who, string clip, float late = 0f)
         {
@@ -200,39 +174,30 @@ namespace Eldenheim
             }
         }
 
+        private static bool _preloading;
+
         /// <summary>
-        /// Starts loading every recording a guard counter can play (family
-        /// "700"), so the first one after loading the world isn't silent
-        /// (Vorbis loads a moment after it is asked for).
+        /// Loads every recording (the folder has only those Eldenheim plays), so the first of each isn't silent.
+        /// One after another, not all asked for in one frame.
         /// </summary>
         public static void Preload(Character who)
         {
-            if (who == null)
+            if (!_preloading && who != null)
             {
-                return;
+                _preloading = true;
+                Plugin.Instance.StartCoroutine(LoadAll(who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>()));
             }
-            ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
-            s.Clip(GuardBreakFile);
-            s.Clip(ParryFile);
-            if (!Settings.GuardCounterSound.Value || !Load())
+        }
+
+        private static IEnumerator LoadAll(ErSounds by)
+        {
+            string dir = Path.Combine(GameData.Dir, "sounds");
+            foreach (string path in Directory.Exists(dir) ? Directory.GetFiles(dir, "*.ogg") : new string[0])
             {
-                return;
-            }
-            foreach (var entry in Clips)
-            {
-                if (!entry.Key.EndsWith("700"))
+                string file = Path.GetFileName(path);
+                if (Pending.Add(file))
                 {
-                    continue;
-                }
-                foreach ((float _, int tree) in entry.Value)
-                {
-                    if (Own(tree, entry.Key))
-                    {
-                        foreach (int media in _trees[tree].All())
-                        {
-                            s.Clip(media + ".ogg");
-                        }
-                    }
+                    yield return Fetch(file, path);
                 }
             }
         }
@@ -381,7 +346,8 @@ namespace Eldenheim
             string path = Path.Combine(GameData.Dir, "sounds", file);
             if (Pending.Add(file) && File.Exists(path))
             {
-                StartCoroutine(Fetch(file, path));
+                // (Not on the player: gone before it has loaded, the recording was never asked for again and stayed silent.)
+                Plugin.Instance.StartCoroutine(Fetch(file, path));
             }
             return null;
         }

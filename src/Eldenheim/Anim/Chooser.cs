@@ -117,7 +117,17 @@ namespace Eldenheim.Anim
             return r;
         }
 
-        public static string ClipName(int category, uint id) => $"a{category:000}_{id:000000}";
+        public static string ClipName(int category, uint id)
+        {
+            // (Kept: asked for a dozen times a frame.)
+            if (!Names.TryGetValue((category, id), out string name))
+            {
+                Names[(category, id)] = name = $"a{category:000}_{id:000000}";
+            }
+            return name;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<(int, uint), string> Names = new System.Collections.Generic.Dictionary<(int, uint), string>();
 
         /// <summary>The shield's guard style (EquipParamWeapon byte 0xE8): 0 medium, 1 greatshield, 2 small.</summary>
         public int ShieldStyle;

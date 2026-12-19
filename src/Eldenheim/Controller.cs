@@ -463,7 +463,6 @@ namespace Eldenheim
                 Active = true;
                 BuildPose();
                 ErSounds.Preload(_vp);
-                ErSounds.PreloadEffects(_vp);
             }
             else if (!on && Active)
             {
@@ -787,7 +786,6 @@ namespace Eldenheim
             SyncEquipment(force: true);
             _steps?.Silence();
             ErSounds.Preload(_vp);
-            ErSounds.PreloadEffects(_vp);
         }
 
         /// <summary>The HUD's skill name and symbol hidden (Eldenheim off, or the player gone).</summary>
@@ -848,6 +846,7 @@ namespace Eldenheim
                 body = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true).OrderByDescending(s => s.bones.Length).First();
             }
             _retarget = new Retarget(Clips, transform, body);
+            _named.Clear();
             var driven = new List<Transform>(_retarget.Bones);
             if (_retarget.RightAttach != null)
             {
@@ -2436,13 +2435,25 @@ namespace Eldenheim
 
         private const float FIST_REACH = 0.3f;
 
+        // (Kept: reading every bone's name each tick makes garbage.)
+        private readonly Dictionary<string, Transform> _named = new Dictionary<string, Transform>();
+
+        private Transform Bone(string name)
+        {
+            if (!_named.TryGetValue(name, out Transform bone))
+            {
+                _named[name] = bone = _retarget.Bones.Find(t => t != null && t.name == name);
+            }
+            return bone;
+        }
+
         /// <summary>
         /// A bare (or clawed) hand strikes along the whole forearm, elbow to
         /// past the knuckles: the fist moves include elbow strikes.
         /// </summary>
         private void TrackFist(Combat.Blade b, string wrist, string knuckle)
         {
-            Transform w = _retarget.Bones.Find(t => t.name == wrist), k = _retarget.Bones.Find(t => t.name == knuckle);
+            Transform w = Bone(wrist), k = Bone(knuckle);
             if (w == null || k == null)
             {
                 b.Clear();
@@ -3509,8 +3520,8 @@ namespace Eldenheim
             Vector3 moved = Space.ToUnity(Sim.Pos) - Space.ToUnity(before);
             Vector3 want = new Vector3(moved.x, 0f, moved.z) / Consts.DT;
             Collider ground = _level.GroundCollider;
-            bool onIce = !Sim.Airborne() && Sim.State != StateKind.Air && ground != null && ground.material != null
-                         && !(ground.material.dynamicFriction > 0f) && !IceShoes(_vp)
+            bool onIce = !Sim.Airborne() && Sim.State != StateKind.Air && ground != null && ground.sharedMaterial != null
+                         && !(ground.sharedMaterial.dynamicFriction > 0f) && !IceShoes(_vp)
                          && (SlipperyMask & ground.gameObject.layer) != 0; // Valheim's own test (mask & layer number)
             if (!onIce)
             {

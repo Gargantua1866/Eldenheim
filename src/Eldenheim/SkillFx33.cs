@@ -690,7 +690,7 @@ namespace Eldenheim
                 shaft.transform.localScale = new Vector3(width, length * 0.5f, width);
                 shafts.Add(shaft.transform);
                 MeshRenderer r = shaft.GetComponent<MeshRenderer>();
-                r.sharedMaterial = Unlit(c, false);
+                r.sharedMaterial = shaft.AddComponent<OwnedMaterial>().Material = Unlit(c, false);
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (width > 0.5f)
                 {

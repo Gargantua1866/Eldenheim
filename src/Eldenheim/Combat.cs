@@ -21,7 +21,7 @@ namespace Eldenheim
         private static readonly int AttackMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "piece_nonsolid",
             "character", "character_net", "character_ghost", "hitbox", "character_noenv", "vehicle");
         private static readonly int GroundMask = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
-        private readonly Collider[] _overlap = new Collider[32];
+        private readonly Collider[] _overlap = new Collider[256];
         private readonly HashSet<GameObject> _hitThisWindow = new HashSet<GameObject>();
         private int _actSerial;
         private ActionId _lastAct;
@@ -1282,7 +1282,7 @@ namespace Eldenheim
         // The mists' clouds: (next pulse, centre, element, poison per pulse, pulses left).
         private readonly List<(float Next, Vector3 At, Element Elem, float Poison, int Left, float Radius)> _clouds =
             new List<(float, Vector3, Element, float, int, float)>();
-        private readonly Collider[] _cloudOverlap = new Collider[64];
+        private readonly Collider[] _cloudOverlap = new Collider[256];
         private readonly HashSet<Character> _inCloud = new HashSet<Character>();
 
         /// <summary>Each tick: the clouds due poison (Valheim's poison, no blow) or chill (its Frost status alone) the enemies in them.</summary>

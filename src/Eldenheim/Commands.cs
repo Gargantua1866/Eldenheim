@@ -173,7 +173,7 @@ namespace Eldenheim
             if (_frames != null)
             {
                 _frames.Add(Time.unscaledDeltaTime);
-                if (Time.unscaledDeltaTime > 0.05f)
+                if (Time.unscaledDeltaTime > 0.025f)
                 {
                     var cur = Controller.Local?.Sim;
                     Plugin.Report($"frames: slow {Time.unscaledDeltaTime * 1000f:0} ms at {Time.time:0.00}, gc {System.GC.CollectionCount(0)} heap {System.GC.GetTotalMemory(false) / 1048576} MB, {(cur != null && cur.State == Eldenheim.Sim.StateKind.Act ? cur.Act.Id + " f=" + cur.Act.F.ToString("0") : cur?.State.ToString())}");

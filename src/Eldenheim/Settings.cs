@@ -124,7 +124,9 @@ namespace Eldenheim
 
         /// <summary>The skill chosen for a Valheim weapon type (a Movesets key).</summary>
         public static string SkillChoice(string key) =>
-            Skills.TryGetValue(key, out ConfigEntry<string> e) ? AllSkills.FirstOrDefault(n => Commaless(n) == e.Value) ?? e.Value : ClassDefaultSkill;
+            Skills.TryGetValue(key, out ConfigEntry<string> e) ? ByCommaless.TryGetValue(e.Value, out string full) ? full : e.Value : ClassDefaultSkill;
+
+        private static readonly System.Collections.Generic.Dictionary<string, string> ByCommaless = AllSkills.Distinct().ToDictionary(Commaless);
 
         /// <summary>A skill's name as the config file has it: mod managers' editors split a setting's choices at commas ("Flare, O Serpent").</summary>
         private static string Commaless(string skill) => skill.Replace(",", "");

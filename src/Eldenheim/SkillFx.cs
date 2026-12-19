@@ -2810,7 +2810,7 @@ namespace Eldenheim
         private Ribbon _ribbon;
         private readonly HashSet<GameObject> _phantomStruck = new HashSet<GameObject>();
         private System.Func<Collider, Vector3, bool> _phantomStrike;
-        private static readonly Collider[] Overlap = new Collider[64];
+        private static readonly Collider[] Overlap = new Collider[256];
         private static readonly int Targets = LayerMask.GetMask("character", "character_net", "character_ghost", "hitbox", "character_noenv", "piece");
 
         private void Phantom(SimPlayer p, string skill, bool full, float f, float from, Combat.Blade right, System.Func<Hit, float, System.Func<Collider, Vector3, bool>> shoot)
@@ -3257,6 +3257,19 @@ namespace Eldenheim
 
         public void DieAfter(float seconds) => _dieAt = Time.time + seconds;
 
+        // Filled again for every ribbon and frame.
+        private static readonly List<Vector3> V = new List<Vector3>();
+        private static readonly List<Color> Col = new List<Color>();
+        private static readonly List<Vector2> Uv = new List<Vector2>();
+        private static readonly List<int> Tri = new List<int>();
+
+        // However it goes (its time up, or destroyed with what it hung from): Unity doesn't free these with the object.
+        private void OnDestroy()
+        {
+            Destroy(_mesh);
+            Destroy(_mat);
+        }
+
         /// <summary>Its colour (HDR for the bloom).</summary>
         public void Tint(Color c) => _mat.color = c;
 
@@ -3287,7 +3300,6 @@ namespace Eldenheim
             if (Time.time > _dieAt)
             {
                 Destroy(gameObject);
-                Destroy(_mat);
                 return;
             }
             transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -3296,10 +3308,14 @@ namespace Eldenheim
             {
                 return;
             }
-            var v = new List<Vector3>();
-            var col = new List<Color>();
-            var uv = new List<Vector2>();
-            var tri = new List<int>();
+            List<Vector3> v = V;
+            List<Color> col = Col;
+            List<Vector2> uv = Uv;
+            List<int> tri = Tri;
+            v.Clear();
+            col.Clear();
+            uv.Clear();
+            tri.Clear();
             List<(Vector3 A, Vector3 B, float At)> points = Smooth ? Curved() : _points;
             for (int i = 0; i < points.Count; i++)
             {
@@ -3313,7 +3329,12 @@ namespace Eldenheim
                 if (i > 0)
                 {
                     int k = i * 2;
-                    tri.AddRange(new[] { k - 2, k - 1, k, k - 1, k + 1, k });
+                    tri.Add(k - 2);
+                    tri.Add(k - 1);
+                    tri.Add(k);
+                    tri.Add(k - 1);
+                    tri.Add(k + 1);
+                    tri.Add(k);
                 }
             }
             _mesh.SetVertices(v);
@@ -3570,7 +3591,7 @@ namespace Eldenheim
         private float _speed, _range, _radius, _gone;
         private System.Func<Collider, Vector3, bool> _strike;
         private readonly HashSet<GameObject> _struck = new HashSet<GameObject>();
-        private static readonly Collider[] Overlap = new Collider[64];
+        private static readonly Collider[] Overlap = new Collider[256];
         private static readonly int Solid = LayerMask.GetMask("terrain", "static_solid", "piece");
         // (Pieces too: a training dummy is a character on the piece layer.)
         private static readonly int Targets = LayerMask.GetMask("character", "character_net", "character_ghost", "hitbox", "character_noenv", "piece");

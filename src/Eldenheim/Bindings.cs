@@ -19,6 +19,7 @@ namespace Eldenheim
         public static Vector2? ForcedStick;
 
         private readonly Dictionary<string, InputControl> _controls = new Dictionary<string, InputControl>();
+        private int _devices = -1;
         private readonly Dictionary<string, bool> _was = new Dictionary<string, bool>();
         private Input _pending;
         private bool _walk;
@@ -106,7 +107,13 @@ namespace Eldenheim
             {
                 return ZInput.GetButton(binding.Substring(8));
             }
-            if (!_controls.TryGetValue(binding, out InputControl control) || control == null || !control.device.added)
+            // (One not found, a gamepad's without a gamepad, is looked for again once a device comes or goes, not every frame.)
+            if (_devices != InputSystem.devices.Count)
+            {
+                _devices = InputSystem.devices.Count;
+                _controls.Clear();
+            }
+            if (!_controls.TryGetValue(binding, out InputControl control) || control != null && !control.device.added)
             {
                 control = InputSystem.FindControl(binding);
                 _controls[binding] = control;

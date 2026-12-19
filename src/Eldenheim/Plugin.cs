@@ -18,6 +18,7 @@ namespace Eldenheim
     {
         public const string Guid = "com.gargantua.eldenheim";
 
+        internal static Plugin Instance;
         internal static ManualLogSource Log;
         internal static string Dir, Version;
         /// <summary>Which data build this client has (0: none); sent with the pose state.</summary>
@@ -28,6 +29,7 @@ namespace Eldenheim
 
         private void Awake()
         {
+            Instance = this;
             Log = Logger;
             Dir = Path.GetDirectoryName(Info.Location);
             Version = Info.Metadata.Version.ToString();
@@ -44,6 +46,8 @@ namespace Eldenheim
             WeaponTooltip.Apply(harmony);
             BalanceSync.Apply(harmony, Config);
             InputDrawer.PatchDropdowns(harmony);
+            // The mod's own saves aren't edits to read back (all of it again was an 8 ms hitch after each pick in the wheel).
+            Config.SettingChanged += (_, __) => _configRead = File.GetLastWriteTimeUtc(Config.ConfigFilePath);
             Report($"loaded {Info.Metadata.Version}");
         }
 
