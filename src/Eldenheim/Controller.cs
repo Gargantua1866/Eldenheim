@@ -555,8 +555,21 @@ namespace Eldenheim
             : MovesetKey(item, twoHanded, dual) is string key
                 ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ClassesFor(key).Contains(own)
                     && ManagerRules.MovesetAllowed(key, own)
-                    ? Settings.DataClass(own) : Settings.ClassFor(key))
+                    ? Settings.DataClass(own) : OwnDefault(item, key) ?? Settings.ClassFor(key))
                 : null;
+
+        // (The _TW one replaces Valheim's in Therzie's Warfare.)
+        private static readonly HashSet<string> Crushers = new HashSet<string>
+            { "SledgeDemolisher", "SledgeDemolisher_TW", "SledgeGold", "SledgeGold_BloodLightning", "SledgeGold_FrostFire" };
+
+        /// <summary>
+        /// The moveset a weapon has by default instead of its type's (the heaviest sledges: Giant-Crusher), or null.
+        /// Another chosen for the type counts for it too.
+        /// </summary>
+        internal static string OwnDefault(ItemDrop.ItemData item, string key) =>
+            key == "TwoHandedClubs" && item?.m_dropPrefab != null && Crushers.Contains(item.m_dropPrefab.name)
+            && Settings.ClassFor(key) == Settings.DataClass((string)Settings.Moveset[key].DefaultValue)
+            && ManagerRules.MovesetAllowed(key, "Giant-Crusher") ? "Giant-Crusher" : null;
 
         /// <summary>The F1 Movesets (and Weapon Skills) entry for a Valheim weapon, or null (torches, tools...).</summary>
         private static string MovesetKey(ItemDrop.ItemData item, bool twoHanded, bool dual)

@@ -763,7 +763,8 @@ namespace Eldenheim
                 {
                     list.Add(Toggle(held, Settings.PerWeaponMovesets, "movesets", PluginIcon("eldenheim_wheel.png"), radial));
                 }
-                string typeChoice = Settings.MovesetChoice(key);
+                string ownDefault = Controller.OwnDefault(item, key);
+                string typeChoice = ownDefault ?? Settings.MovesetChoice(key);
                 string choice = (perWeapon ? Settings.ItemChoice(item, Settings.ItemMoveset) : null) ?? (perWeapon ? TypeDefault : typeChoice);
                 var choices = new List<string>();
                 if (perWeapon)
@@ -780,7 +781,10 @@ namespace Eldenheim
                     string label = c == TypeDefault ? "Class Default" : c;
                     string title = c == TypeDefault ? $"Class Default: {typeChoice}" : c;
                     string pick = c;
-                    list.Add(Star(Entry(held, label, title, MovesetText(c == TypeDefault ? typeChoice : c), Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
+                    // (Picked for the type, the type's default leaves this weapon at its own.)
+                    string text = (!perWeapon && ownDefault != null && c == Settings.MovesetChoice(key)
+                        ? $"This weapon plays {ownDefault} by default. To give it {c}, turn on per-weapon movesets.\n\n" : "") + MovesetText(c == TypeDefault ? typeChoice : c);
+                    list.Add(Star(Entry(held, label, title, text, Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
                     {
                         Controller now = Controller.Local;
                         ItemDrop.ItemData nowItem = now?.SkillItem;

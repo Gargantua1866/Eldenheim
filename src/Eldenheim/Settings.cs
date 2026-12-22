@@ -265,7 +265,7 @@ namespace Eldenheim
                                         "Smithscript Dagger throws the knife with every attack, and the knife reforms in your hand. " +
                                         "Main-gauche in the left hand power-stances with a Rapier in the right." },
             new[] { "OneHandedClubs", "Morning Star", "Valheim's one-handed clubs and maces. Mace is Elden Ring's standard hammer. Morning Star and Stone Club have some attacks of their own." },
-            new[] { "TwoHandedClubs", "Great Mace", "Valheim's sledges. Smithscript Hammer's heavy attacks spin and throw the sledge. It makes its area attack where it lands, " +
+            new[] { "TwoHandedClubs", "Great Mace", "Valheim's sledges. At Great Mace, the Demolisher and the Nord, Thunderblood and Frostfire sledges play Giant-Crusher instead. Smithscript Hammer's heavy attacks spin and throw the sledge. It makes its area attack where it lands, " +
                                                       "then reforms in your hand." },
             new[] { "OneHandedAxes", "Hand Axe", "Valheim's one-handed axes. Dual axes use the class's power stance. Battle Axe is Elden Ring's standard axe. Hand Axe and Warped Axe have some attacks of their own. " +
                                                   "Smithscript Axe's heavy attacks throw the axe, which reforms in your hand." },
