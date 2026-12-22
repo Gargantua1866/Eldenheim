@@ -143,10 +143,17 @@ namespace Eldenheim
         private static List<string> Favorites(BepInEx.Configuration.ConfigEntry<string> list) =>
             list.Value.Split('|').Where(n => n.Length > 0).ToList();
 
+        /// <summary>The starred entries when the page was opened: one starred on the open page moves to the front the next time.</summary>
+        private static List<string> _front = new List<string>();
+
         /// <summary>The page's entries with the starred ones first, in the order starred.</summary>
-        private static List<string> Starred(BepInEx.Configuration.ConfigEntry<string> list, List<string> choices)
+        private static List<string> Starred(RadialBase radial, BepInEx.Configuration.ConfigEntry<string> list, List<string> choices)
         {
-            List<string> favorites = Favorites(list).Where(choices.Contains).ToList();
+            if (!radial.IsRefresh)
+            {
+                _front = Favorites(list);
+            }
+            List<string> favorites = _front.Where(choices.Contains).ToList();
             return favorites.Concat(choices.Where(c => !favorites.Contains(c))).ToList();
         }
 
@@ -173,7 +180,7 @@ namespace Eldenheim
             }
             entry.list.Value = string.Join("|", favorites);
             Plugin.Report($"wheel: {entry.name} {(favorites.Contains(entry.name) ? "starred" : "unstarred")}");
-            __instance.Refresh();
+            Mark(__instance.Selected);
         }
 
         private static Sprite _star;
@@ -240,7 +247,23 @@ namespace Eldenheim
         private static ItemElement Star(ItemElement el, BepInEx.Configuration.ConfigEntry<string> list, string name)
         {
             Starrable[el] = (list, name);
-            if (Favorites(list).Contains(name))
+            Mark(el);
+            return el;
+        }
+
+        /// <summary>An entry's star, shown or gone as its setting now has it.</summary>
+        private static void Mark(RadialMenuElement el)
+        {
+            var (list, name) = Starrable[el];
+            Transform old = el.transform.Find("EldenheimStar");
+            if (!Favorites(list).Contains(name))
+            {
+                if (old != null)
+                {
+                    Object.Destroy(old.gameObject);
+                }
+            }
+            else if (old == null)
             {
                 var go = new GameObject("EldenheimStar", typeof(RectTransform), typeof(UnityEngine.UI.Image));
                 var rt = (RectTransform)go.transform;
@@ -255,7 +278,6 @@ namespace Eldenheim
                 image.sprite = StarSprite();
                 image.raycastTarget = false;
             }
-            return el;
         }
 
         private static MovesetGroupConfig _movesetConfig;
@@ -669,7 +691,7 @@ namespace Eldenheim
                 string defaultSkill = bare ? Settings.BareClassSkill(Settings.ClassFor("BareHands") ?? "Fist")
                     : classSkill >= 0 ? Eldenheim.Sim.ErData.Skills[classSkill].Name : null;
                 choices = choices.Where(c => c == Settings.NoSkill || ManagerRules.SkillAllowed(limitKey, c == Settings.ClassDefaultSkill ? defaultSkill ?? "" : c)).ToList();
-                choices = Starred(Settings.FavoriteSkills, choices);
+                choices = Starred(radial, Settings.FavoriteSkills, choices);
                 foreach (string c in choices)
                 {
                     string shownAs = c;
@@ -752,7 +774,7 @@ namespace Eldenheim
                 choices.AddRange(item != null ? Settings.ClassesFor(key) : Settings.ErClasses.Where(c => c == "Fist" || c == "Dryleaf Arts" || c == "Dane's Footwork"));
                 // Only what the server allows (Eldenheim Manager); the type's own choice is kept to those.
                 choices = choices.Where(c => c == TypeDefault || ManagerRules.MovesetAllowed(key, c)).ToList();
-                choices = Starred(Settings.FavoriteMovesets, choices);
+                choices = Starred(radial, Settings.FavoriteMovesets, choices);
                 foreach (string c in choices)
                 {
                     string label = c == TypeDefault ? "Class Default" : c;
