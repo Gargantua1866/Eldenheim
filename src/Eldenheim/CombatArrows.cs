@@ -275,7 +275,7 @@ namespace Eldenheim
                     m_staggerMultiplier = 2f, m_skill = shot.Weapon.m_shared.m_skillType, m_hitType = HitData.HitType.PlayerHit, m_ranged = true, m_dodgeable = true, m_blockable = true,
                 };
                 hit.m_damage.Add(shot.Ammo.GetDamage());
-                hit.m_damage.Modify(vp.GetRandomSkillFactor(hit.m_skill) * shot.Damage * share * Settings.DamageScale.Value);
+                hit.m_damage.Modify(vp.GetRandomSkillFactor(hit.m_skill) * shot.Damage * shot.Scale * share * Settings.DamageScale.Value);
                 if (element == Element.Fire)
                 {
                     Split(ref hit, element, hit.m_damage.m_blunt + hit.m_damage.m_slash + hit.m_damage.m_pierce, FireKeep, FireAdd);

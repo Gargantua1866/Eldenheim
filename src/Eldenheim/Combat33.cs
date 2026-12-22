@@ -534,7 +534,7 @@ namespace Eldenheim
                 int n = Physics.OverlapCapsuleNonAlloc(tip, to, 1f, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
-                    Strike(vp, p, w.Item, w.Hit, _overlap[c], (tip + to) * 0.5f, 0f, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit) });
+                    Strike(vp, p, w.Item, w.Hit, _overlap[c], (tip + to) * 0.5f, 0f, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit), Skill = true });
                 }
             }
         }

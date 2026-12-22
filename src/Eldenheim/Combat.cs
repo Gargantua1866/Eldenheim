@@ -301,7 +301,12 @@ namespace Eldenheim
         public sealed class Thrown
         {
             public float Motion, Guard;
+            /// <summary>A skill's (by the time it lands, the player may be doing anything else).</summary>
+            public bool Skill;
         }
+
+        /// <summary>What the player does now is a skill's own move: SkillDamageScale is on its blows. (Not a jump attack out of Raptor of the Mists.)</summary>
+        private static bool SkillBlow(SimPlayer p) => p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id) && !p.AirAttackState.HasValue;
 
         /// <summary>Thrown sledges still in flight, and the slam each makes where it lands.</summary>
         private static readonly Dictionary<Projectile, System.Action<Collider, Vector3>> PendingSlams =
@@ -485,7 +490,7 @@ namespace Eldenheim
                     || UnityEngine.Random.Range(0f, 1f) < weapon.m_shared.m_attackStatusEffectChance) ? weapon.m_shared.m_attackStatusEffect.NameHash() : 0,
             };
             data.SetAttacker(vp);
-            data.m_damage.Modify(factor);
+            data.m_damage.Modify(SkillBlow(p) ? factor * Settings.SkillDamageScale.Value : factor);
             // (As FireProjectileBurst: the attack's health and eitr back, its damage for health missing.)
             data.m_healthReturn = throwing.m_attackHealthReturnHit;
             data.m_eitrAdd = throwing.m_attackEitrAdd;
@@ -541,7 +546,7 @@ namespace Eldenheim
             {
                 // A thrown sledge (the Smithscript Hammer's throws) slams where it
                 // lands: its shockwave and area blow, scaled as this hit's are.
-                var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit) };
+                var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit), Skill = SkillBlow(p) };
                 foreach (Projectile gone in PendingSlams.Keys.Where(k => k == null).ToList())
                 {
                     PendingSlams.Remove(gone);
@@ -955,6 +960,10 @@ namespace Eldenheim
             vp.GetSEMan().ModifyAttack(skill, ref data);
             Elemental(p, weapon, ref data, character);
             Special33(p, weapon, hit, ref data, character);
+            if (thrown?.Skill ?? SkillBlow(p))
+            {
+                data.m_damage.Modify(Settings.SkillDamageScale.Value);
+            }
             if (pull.HasValue && character != null)
             {
                 // Valheim pushes along the hit's direction (flat) at force / mass x 2.5, losing 100 m/s a second:
@@ -1162,7 +1171,7 @@ namespace Eldenheim
             {
                 hit.Mv *= 0.5f;
             }
-            var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit) };
+            var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit), Skill = true };
             var log = new List<string>();
             // Vacuum Slice loses some of its bite in each body it cuts through.
             string skill = SkillName(p);
@@ -1309,7 +1318,7 @@ namespace Eldenheim
                     hit.SetAttacker(vp);
                     if (c.Elem == Element.Poison)
                     {
-                        hit.m_damage.m_poison = c.Poison;
+                        hit.m_damage.m_poison = c.Poison * Settings.SkillDamageScale.Value;
                         ch.Damage(hit);
                         Controller.Effect(ch, SEMan.s_statusEffectPoison, PoisonFor);
                     }
@@ -1614,7 +1623,7 @@ namespace Eldenheim
                 {
                     for (int c = 0; c < n; c++)
                     {
-                        Strike(vp, p, w.Item, w.Hit, _overlap[c], w.At3, w.Hit.Stop * Consts.HIT_STOP_SCALE, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit) });
+                        Strike(vp, p, w.Item, w.Hit, _overlap[c], w.At3, w.Hit.Stop * Consts.HIT_STOP_SCALE, log, new Thrown { Motion = MotionScale(p, w.Hit), Guard = GuardScale(p, w.Hit), Skill = true });
                     }
                 }
                 finally
@@ -1670,7 +1679,7 @@ namespace Eldenheim
                 try
                 {
                     Strike(vp, p, r.Item, r.Hit, r.Collider, r.Collider.bounds.center, r.Hit.Stop * Consts.HIT_STOP_SCALE, log,
-                           new Thrown { Motion = MotionScale(p, r.Hit), Guard = GuardScale(p, r.Hit) });
+                           new Thrown { Motion = MotionScale(p, r.Hit), Guard = GuardScale(p, r.Hit), Skill = true });
                 }
                 finally
                 {
@@ -1710,7 +1719,7 @@ namespace Eldenheim
                 {
                     for (int c = 0; c < n; c++)
                     {
-                        Strike(vp, p, t.Item, t.Hit, _overlap[c], at, 0f, log, new Thrown { Motion = MotionScale(p, t.Hit), Guard = GuardScale(p, t.Hit) });
+                        Strike(vp, p, t.Item, t.Hit, _overlap[c], at, 0f, log, new Thrown { Motion = MotionScale(p, t.Hit), Guard = GuardScale(p, t.Hit), Skill = true });
                     }
                 }
                 finally
@@ -2123,7 +2132,7 @@ namespace Eldenheim
                 }
                 _bleeding[c] = (until, next + 1f);
                 var bleed = new HitData { m_point = c.GetCenterPoint(), m_dir = Vector3.zero, m_hitType = HitData.HitType.PlayerHit, m_staggerMultiplier = 0f };
-                bleed.m_damage.m_damage = c.GetMaxHealth() * (Boss(c) ? BossBleedShare : BleedShare);
+                bleed.m_damage.m_damage = c.GetMaxHealth() * (Boss(c) ? BossBleedShare : BleedShare) * Settings.SkillDamageScale.Value;
                 bleed.SetAttacker(vp);
                 c.Damage(bleed);
                 Controller.Show(Controller.Look.Blood, c, c.GetCenterPoint());

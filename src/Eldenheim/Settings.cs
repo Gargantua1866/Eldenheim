@@ -44,6 +44,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> AutoTarget;
         public static ConfigEntry<bool> LockOnDot;
         public static ConfigEntry<float> DamageScale;
+        public static ConfigEntry<float> SkillDamageScale;
         public static ConfigEntry<float> PoiseScale;
         public static ConfigEntry<bool> SwingTrails;
         public static ConfigEntry<bool> IdleArrow;
@@ -597,6 +598,8 @@ namespace Eldenheim
             ConfigDescription Combat(string text, AcceptableValueBase range = null) =>
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim attack. At 1, a first light attack does the weapon's normal damage."), balance);
+            SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
+                "poison clouds and bleeding. Normal attacks don't change, not even those a skill has buffed or the jump attacks out of Raptor of the Mists."), balance);
             AdrenalineCostScale = Bind(c, COMBAT, "AdrenalineCostScale", 1f,
                 Combat("Multiplies the adrenaline cost of weapon skills. At 1, a skill costs as much adrenaline as it costs FP in Elden Ring. 0 makes skills free.", new AcceptableValueRange<float>(0f, 2f)), balance);
             AdrenalineCostScale.SettingChanged += (_, __) =>
