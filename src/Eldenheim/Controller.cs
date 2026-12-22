@@ -1352,6 +1352,9 @@ namespace Eldenheim
                 {
                     _rangeLeft = SlidePole(left, Left, _retarget.LeftAttach, _bladeLeft, _rangeLeft);
                 }
+                _shaftRight = Ends(twoLeft ? left : right, _retarget.RightAttach, _bladeRight);
+                _shaftLeft = Ends(left, _retarget.LeftAttach, _bladeLeft);
+                Plugin.Trace($"shaft: right {_shaftRight:F2}, left {_shaftLeft:F2}");
             }
             _rightBlade.Item = twoLeft ? Left : Right;
             _rightBlade.Instance = twoLeft ? left : right;
@@ -2782,7 +2785,7 @@ namespace Eldenheim
                 Vector3 r = rh != null ? transform.InverseTransformPoint(rh.position) : Vector3.zero;
                 int erRh = Clips.Bone("R_Hand");
                 Vector3 er = erRh >= 0 ? _chooser.Shown.Pos[erRh] : Vector3.zero;
-                HandDebug = $"rhand {r.x:0.00},{r.y:0.00},{r.z:0.00} er {er.x:0.00},{er.y:0.00},{er.z:0.00} lhand {l.x:0.000},{l.y:0.000},{l.z:0.000} grip {_grip:0.00} raw {_gripRaw:0.00} erOff {_retarget?.GripErOff:0.000} along {_retarget?.GripErAlong:0.000} armOut {_armOut:0.000}";
+                HandDebug = $"rhand {r.x:0.00},{r.y:0.00},{r.z:0.00} er {er.x:0.00},{er.y:0.00},{er.z:0.00} lhand {l.x:0.000},{l.y:0.000},{l.z:0.000} grip {_grip:0.00} raw {_gripRaw:0.00} erOff {_retarget?.GripErOff:0.000} along {_retarget?.GripErAlong:0.000} armOut {_armOut:0.000} shaft {_shaftOut.magnitude:0.000} slide {_chooser?.SlideRight:0.00}/{OnShaft(_chooser?.SlideRight ?? 0f, _shaftRight):0.00}";
             }
             if (Settings.On)
             {
@@ -2901,6 +2904,12 @@ namespace Eldenheim
         /// <summary>Test harness (ytrace): the head bone's facing against the body (yaw, pitch in degrees).</summary>
         internal string HeadDebug;
         private float _armOut, _gripRaw;
+        /// <summary>How far the two-handed weapon is held out from where ER has it, off the torso (character space, eased).</summary>
+        private Vector3 _shaftOut;
+        private const float SHAFT_OUT = 0.25f;
+
+        private void Regrip(Vector3 hips) =>
+            _grip = _retarget.GripLeftHand(_chooser.Shown, _local, hips, _gripHold, _chooser.GuardAlong, _chooser.GuardWeight, _chooser.SlideRight);
         private readonly Quaternion[] _leftArmShown = new Quaternion[3];
         private bool _leftArmHeld;
         private float _leftArmEase;
@@ -5103,7 +5112,11 @@ namespace Eldenheim
                 _retarget.KeepArmOut(0, _local, hips);
             }
             bool guarding = p.Guarding || p.State == StateKind.Act && p.Act.Id == ActionId.GuardHit;
-            _grip = gripping ? _retarget.GripLeftHand(_chooser.Shown, _local, hips, _gripHold, _chooser.GuardAlong, _chooser.GuardWeight) : 0f;
+            _grip = 0f;
+            if (gripping)
+            {
+                Regrip(hips);
+            }
             // Kept out of the torso, the left hand comes off the handle: it opens as it leaves.
             // Not on guard: the hand stays on the weapon where ER's guard holds it.
             // (Nor through Spinning Strikes: the spin passes the arms over the head and round the body as ER's
@@ -5111,6 +5124,23 @@ namespace Eldenheim
             bool spinning = skillNow == "Spinning Strikes";
             if (Settings.ArmsOutOfTorso && !bow && !(guarding && _grip > 0f) && !spinning)
             {
+                // First the weapon out from the body, and both hands with it: ER's left hand slides down a pole's shaft to the belly,
+                // which is thicker here, and pushed out by itself it let go of the shaft.
+                Vector3 need = Vector3.zero;
+                for (int i = 0; i < 3 && _grip > 0f && _retarget.KeepArmOut(1, _local, hips) > 0.005f; i++)
+                {
+                    Vector3 more = Vector3.ClampMagnitude(need + _retarget.ArmMoved * _grip, SHAFT_OUT) - need;
+                    need += more;
+                    _retarget.MoveHand(0, _local, hips, more);
+                    Regrip(hips);
+                }
+                _shaftOut = Vector3.Lerp(need, _shaftOut, Mathf.Exp(-15f * dt));
+                if (_grip > 0f && (_shaftOut - need).sqrMagnitude > 1e-6f)
+                {
+                    // (Eased: the right hand from where the passes left it to there.)
+                    _retarget.MoveHand(0, _local, hips, _shaftOut - need);
+                    Regrip(hips);
+                }
                 _armOut = _retarget.KeepArmOut(1, _local, hips);
                 _gripRaw = _grip;
                 _grip *= Mathf.Clamp01(1f - _armOut / 0.08f);
@@ -5135,15 +5165,41 @@ namespace Eldenheim
             int slot = _local.Length;
             if (_retarget.RightAttach != null)
             {
-                _pose.Set(slot++, CrossbowRotation(p, false) ?? _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
+                Quaternion? crossbow = CrossbowRotation(p, false);
+                // (Not what is skinned to the hands, or is out of them.)
+                bool slides = crossbow == null && _bladeRight != Vector3.zero && !Hands.IsPair(Right) && SkillFx.Floats(p) == SkillFx.Floating.None;
+                _pose.Slide(slot, _retarget.SlideOffset(_chooser.Shown, false, Vector3.up, slides ? OnShaft(_chooser.SlideRight, _shaftRight) : 0f));
+                _pose.Set(slot++, crossbow ?? _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
             }
             if (_retarget.LeftAttach != null)
             {
+                bool slides = !bow && !_leftShield && _bladeLeft != Vector3.zero && !Hands.IsPair(Right) && _twin == null && CrossbowRotation(p, true) == null;
+                _pose.Slide(slot, _retarget.SlideOffset(_chooser.Shown, true, LeftBladeAxis, slides ? OnShaft(_chooser.SlideLeft, _shaftLeft) : 0f));
                 _pose.Set(slot, BowRotation(p) ?? CrossbowRotation(p, true) ?? _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
             }
             float catchUp = Time.time < _catchUpUntil ? Mathf.Max(0f, Space.ToUnity(Sim.Pos).y - transform.position.y) : 0f;
             Vector3 world = transform.TransformPoint(hips) + Vector3.up * (SkillLift(Sim) + catchUp);
             _pose.SetHipsLocal(_retarget.Hips.parent.InverseTransformPoint(world));
+        }
+
+        /// <summary>The held items' two ends along their blades, from the hand (m): butt, tip.</summary>
+        private Vector2 _shaftRight, _shaftLeft;
+
+        /// <summary>A slide of the weapon through the hand, no further than leaves the hand on it (Valheim's hafts can be shorter than ER's).</summary>
+        private static float OnShaft(float slide, Vector2 ends) => Mathf.Clamp(slide, Mathf.Min(0.15f - ends.y, 0f), Mathf.Max(-0.05f - ends.x, 0f));
+
+        private static Vector2 Ends(GameObject item, Transform attach, Vector3 axis)
+        {
+            var ends = Vector2.zero;
+            foreach (MeshFilter mf in item != null && attach != null ? item.GetComponentsInChildren<MeshFilter>() : new MeshFilter[0])
+            {
+                foreach (Vector3 corner in mf.sharedMesh != null ? Corners(mf.sharedMesh.bounds) : Enumerable.Empty<Vector3>())
+                {
+                    float at = Vector3.Dot(attach.InverseTransformPoint(mf.transform.TransformPoint(corner)), axis);
+                    ends = new Vector2(Mathf.Min(ends.x, at), Mathf.Max(ends.y, at));
+                }
+            }
+            return ends;
         }
 
         private float _gripHold, _apart;

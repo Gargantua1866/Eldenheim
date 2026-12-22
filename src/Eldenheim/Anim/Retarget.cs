@@ -237,6 +237,23 @@ namespace Eldenheim.Anim
             return Quaternion.Inverse(hand) * turn * hand * attach;
         }
 
+        /// <summary>
+        /// Where a hand's attach point moves (in that hand's own space) for its weapon to slide this far
+        /// through it (ER metres) along erAxis of ER's weapon bone. After Solve.
+        /// </summary>
+        public Vector3 SlideOffset(ErPose er, bool left, Vector3 erAxis, float slide)
+        {
+            Transform attach = left ? LeftAttach : RightAttach;
+            int bone = left ? _erLWeapon : _erRWeapon;
+            if (attach == null || bone < 0 || slide == 0f)
+            {
+                return Vector3.zero;
+            }
+            Transform hand = attach.parent;
+            Vector3 inHand = Quaternion.Inverse(_model[hand]) * (er.Rot[bone] * erAxis) * slide * _scale;
+            return hand.InverseTransformVector(hand.rotation * inHand);
+        }
+
         public Quaternion RightAttachRest => _rightAttachLocal;
         public Quaternion LeftAttachRest => _leftAttachLocal;
 
@@ -264,8 +281,11 @@ namespace Eldenheim.Anim
         /// hold (0..1): keep the left hand on the handle even where ER's animation
         /// lets go (the jumps are shared by all weapons, one hand free), where it
         /// last held it; between 0 and 1, part of the way there.
+        /// slide: how far ER has the weapon slid through the right hand. The left hand's place is
+        /// measured from the right palm, not the weapon bone: it was put that much too far over
+        /// (onto the right hand, the arm across the belly, in poles' two-handed heavies).
         /// </summary>
-        public float GripLeftHand(ErPose er, Quaternion[] local, Vector3 hips, float hold = 0f, float guardAlong = 0f, float guard = 0f)
+        public float GripLeftHand(ErPose er, Quaternion[] local, Vector3 hips, float hold = 0f, float guardAlong = 0f, float guard = 0f, float slide = 0f)
         {
             if (_leftArm == null)
             {
@@ -283,6 +303,7 @@ namespace Eldenheim.Anim
             GripErAlong = Vector3.Dot(toHand, axis);
             // (The Estoc's second heavy: the line swept past the free hand a metre behind the pommel, and the hand jumped onto it.)
             float weight = (1f - Mathf.Clamp01((off - GRIP_NEAR) / (GRIP_FAR - GRIP_NEAR))) * (1f - Mathf.Clamp01((-GripErAlong - GRIP_END) / (GRIP_PAST - GRIP_END)));
+            toHand += axis * slide;
             // Guarding (two-handed, or EmptyHandGuard's): the left hand goes where the
             // guard clip itself has it on the weapon line, as the guard layer comes in.
             if (guard > 0f)
@@ -456,6 +477,7 @@ namespace Eldenheim.Anim
                 _chestBone = Bones.Find(b => b.name == "Spine2");
             }
             int[] arm = _arms[side];
+            ArmMoved = Vector3.zero;
             if (arm.Any(i => i < 0) || _spineLow == null || _neck == null || _chestBone == null)
             {
                 return 0f;
@@ -524,7 +546,24 @@ namespace Eldenheim.Anim
                 TwoBone(arm, s0, e, w, wOut, eOut - s0, local);
                 moved = CharPos(up, hips) + _model[up] * Offset(up, mid) + _model[mid] * Offset(mid, end) - start;
             }
+            ArmMoved = moved;
             return moved.magnitude;
+        }
+
+        /// <summary>The way the last KeepArmOut moved the wrist (character space, m).</summary>
+        public Vector3 ArmMoved;
+
+        /// <summary>An arm re-bent to put its hand this much further (character space), the hand turned as it was. After KeepArmOut.</summary>
+        public void MoveHand(int side, Quaternion[] local, Vector3 hips, Vector3 by)
+        {
+            int[] arm = _arms?[side];
+            if (arm == null || arm.Any(i => i < 0))
+            {
+                return;
+            }
+            Transform up = Bones[arm[0]], mid = Bones[arm[1]], end = Bones[arm[2]];
+            Vector3 s = CharPos(up, hips), e = s + _model[up] * Offset(up, mid), w = e + _model[mid] * Offset(mid, end);
+            TwoBone(arm, s, e, w, w + by, e - s, local);
         }
 
         private int[] _rightArm;

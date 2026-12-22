@@ -24,7 +24,7 @@ namespace Eldenheim.Anim
         public readonly List<Transform> Bones;
         public readonly Transform Hips;
         private readonly Quaternion[] _rotations;
-        private readonly Vector3[] _bonePositions;
+        private readonly Vector3[] _bonePositions, _slides;
         private readonly List<Transform> _others;
         private readonly Quaternion[] _otherRotations;
         private readonly Vector3[] _otherPositions;
@@ -50,6 +50,7 @@ namespace Eldenheim.Anim
             _rotations = bones.Select(b => b.localRotation).ToArray();
             _rest = (Quaternion[])_rotations.Clone();
             _bonePositions = bones.Select(b => b.localPosition).ToArray();
+            _slides = new Vector3[bones.Count];
             _hipsAt = bones.IndexOf(hips);
             _leg = bones.Select(b => b.name.EndsWith("UpLeg") || b.name.EndsWith("Leg") || b.name.EndsWith("Foot") || b.name.Contains("Toe")).ToArray();
             _onHips = bones.Select((b, i) => b.parent == hips && !_leg[i]).ToArray();
@@ -82,6 +83,9 @@ namespace Eldenheim.Anim
         private Vector3 _animatedAt, _wroteAt;
 
         public void Set(int bone, Quaternion localRotation) => _rotations[bone] = localRotation;
+
+        /// <summary>An attach point moved from its rest (its parent's space): the weapon slid through the hand.</summary>
+        public void Slide(int bone, Vector3 by) => _slides[bone] = by;
 
         public void SetHipsLocal(Vector3 local) => _hips = local;
 
@@ -142,6 +146,7 @@ namespace Eldenheim.Anim
                         if (Bones[i] != null)
                         {
                             Bones[i].localRotation = _rest[i];
+                            Bones[i].localPosition = _bonePositions[i];
                         }
                     }
                     _atRest = true;
@@ -168,7 +173,7 @@ namespace Eldenheim.Anim
                 {
                     Quaternion to = i == _hipsAt ? hips : _onHips[i] ? unturn * _rotations[i] : _leg[i] ? Quaternion.Slerp(_rotations[i], Bones[i].localRotation, Legs) : _rotations[i];
                     Bones[i].localRotation = Quaternion.Slerp(i >= _unanimated ? _rest[i] : Bones[i].localRotation, to, w);
-                    Bones[i].localPosition = Vector3.Lerp(Bones[i].localPosition, _bonePositions[i], w);
+                    Bones[i].localPosition = Vector3.Lerp(i >= _unanimated ? _bonePositions[i] : Bones[i].localPosition, _bonePositions[i] + _slides[i], w);
                 }
             }
             for (int i = 0; i < _others.Count; i++)

@@ -40,7 +40,7 @@ namespace Eldenheim.Anim
 
         private readonly Clips _clips;
         private readonly int[] _leftArm, _rightArm, _leftFingers, _rightFingers;
-        private readonly int _chest, _lWeapon, _rWeapon, _lHand;
+        private readonly int _chest, _lWeapon, _rWeapon, _lHand, _rHand;
 
         public string Clip { get; private set; }
         public float Frame { get; private set; }
@@ -89,6 +89,9 @@ namespace Eldenheim.Anim
             _lWeapon = clips.Bone("L_Weapon");
             _rWeapon = clips.Bone("R_Weapon");
             _lHand = clips.Bone("L_Hand");
+            _rHand = clips.Bone("R_Hand");
+            _rPalm = Palm(clips, _rHand, _rWeapon);
+            _lPalm = Palm(clips, _lHand, _lWeapon);
             _leftFingers = Indices(clips, "L_", Fingers);
             _rightFingers = Indices(clips, "R_", Fingers);
             _leftArm = Concat(Indices(clips, "", new[] { "L_Clavicle", "L_UpperArm", "L_Forearm", "L_Hand", "L_Weapon" }), _leftFingers);
@@ -142,6 +145,32 @@ namespace Eldenheim.Anim
         /// Shown's hand positions are still the body clip's, not the guard's.
         /// </summary>
         public float GuardAlong, GuardWeight;
+
+        /// <summary>
+        /// How far ER has the held weapon slid through each hand, towards its tip (ER metres). The
+        /// two-handed heavies of poles run the shaft up to 0.5 m through the right hand while
+        /// the left stays on it: the weapon bone moves in the hand.
+        /// </summary>
+        public float SlideRight, SlideLeft;
+        private Vector2 _fromSlide, _blendedSlide;
+        private readonly Vector3 _rPalm, _lPalm;
+        /// <summary>Further than this off its own line the weapon has left the hand (thrown, spun in the air), not slid through it.</summary>
+        private const float SLIDE_OFF = 0.1f, SLIDE_MOST = 0.75f;
+
+        /// <summary>Where a weapon bone sits from its hand at rest, in the hand's own frame.</summary>
+        private static Vector3 Palm(Clips c, int hand, int weapon) =>
+            hand >= 0 && weapon >= 0 ? Quaternion.Inverse(c.Rest.Rot[hand]) * (c.Rest.Pos[weapon] - c.Rest.Pos[hand]) : Vector3.zero;
+
+        private static float Slid(ErPose pose, int hand, int weapon, Vector3 palm, Vector3 tip)
+        {
+            if (hand < 0 || weapon < 0)
+            {
+                return 0f;
+            }
+            Vector3 axis = pose.Rot[weapon] * tip, moved = pose.Pos[weapon] - pose.Pos[hand] - pose.Rot[hand] * palm;
+            float along = Vector3.Dot(moved, axis);
+            return Mathf.Clamp(along, -SLIDE_MOST, SLIDE_MOST) * (1f - Mathf.Clamp01((moved - axis * along).magnitude / SLIDE_OFF - 1f));
+        }
 
         /// <summary>
         /// A shield guard clip in the held shield's style. The sim times every
@@ -415,6 +444,7 @@ namespace Eldenheim.Anim
                 // the free aim's tilt are put on it again every frame, so fading from Shown
                 // counted them twice for the fade's first frames (the aim: a 10° jerk back to idle).
                 _from.CopyFrom(_blended);
+                _fromSlide = _blendedSlide;
                 _fade = 0f;
                 _fadeLen = _hasShown && !SnapNext ? clip.Blend / Consts.ANIM_FPS : 0f;
                 SnapNext = false;
@@ -450,6 +480,11 @@ namespace Eldenheim.Anim
                 }
             }
             _blended.CopyFrom(Shown);
+            // (From the clips, not the blend: its positions and rotations are blended apart.)
+            var slide = new Vector2(Slid(_target, _rHand, _rWeapon, _rPalm, Vector3.up), Slid(_target, _lHand, _lWeapon, _lPalm, Controller.LeftBladeAxis));
+            _blendedSlide = t >= 1f ? slide : Vector2.Lerp(_fromSlide, slide, t);
+            SlideRight = _blendedSlide.x;
+            SlideLeft = _blendedSlide.y;
             _hasShown = true;
 
             bool twoHanded = p.Grip != Grip.OneHand || GuardsTwoHanded(p);
@@ -639,6 +674,7 @@ namespace Eldenheim.Anim
                 Quaternion carried = seat * (b == _rClavicle ? _layer.Rot[b] : turn * _layer.Rot[b]);
                 Shown.Rot[b] = Quaternion.Slerp(Shown.Rot[b], carried, weight);
             }
+            SlideRight *= 1f - weight;
         }
 
         /// <summary>The right upper arm's average rotation over a clip (null: no such clip).</summary>
@@ -930,6 +966,15 @@ namespace Eldenheim.Anim
             foreach (int b in bones)
             {
                 Shown.Rot[b] = Quaternion.Slerp(Shown.Rot[b], seat * _layer.Rot[b], weight);
+            }
+            // (No layer slides its weapon.)
+            if (bones == _rightArm)
+            {
+                SlideRight *= 1f - weight;
+            }
+            else if (bones == _leftArm)
+            {
+                SlideLeft *= 1f - weight;
             }
         }
     }
