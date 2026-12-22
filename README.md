@@ -13,11 +13,14 @@ by pressing middle-click:
 - **Eldenheim** for swapping movesets
 - **Weapon Skill** for swapping skills
 
-This is available in the config menu too.
+This is available in the config menu too. A new favorite moves to the front of
+the wheel the next time you open it.
+
+<img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="300" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="300" alt="Scrolling through the weapon skill wheel">
 
 Showcase video
 
-[![Eldenheim showcase video](https://img.youtube.com/vi/2Gdm8KkQkZU/maxresdefault.jpg)](https://youtu.be/2Gdm8KkQkZU)
+[![Eldenheim showcase video](https://img.youtube.com/vi/Zsm3BN0oWgk/maxresdefault.jpg)](https://youtu.be/Zsm3BN0oWgk)
 
 > [!IMPORTANT]
 > **Eldenheim looks for the Elden Ring folder on your PC and reads your own game
@@ -37,6 +40,7 @@ Optional but Recommended:
 - Eldenheim Manager by Igao for Server Owners to decide which Movesets and Skills are available
 - BetterEnemyAI by aetuss to make enemies more aggressive
 - NoWeaponDust by Azumatt for cleaner weapon hits (disabled by default, don't forget to enable)
+- ElementalOverhaul by Shashank for better status effect visuals
 
 ## Install
 
@@ -162,7 +166,8 @@ Eldenheim has 112 Elden Ring weapon skills (Ashes of War): 101 melee, 10 bow and
 | Rancor Shot | Igon's Drake Hunt | Repeating Fire | |
 
 A weapon's tooltip lists its selected moveset, skill, and adrenaline cost.
-AdrenalineCostScale (F1, Combat) scales every skill's cost. Bigger weapons
+AdrenalineCostScale (F1, Combat) scales every skill's cost, and SkillDamageScale
+scales skill damage only, on top of DamageScale. Bigger weapons
 play Elden Ring's slower variant where it has one.
 
 **FP is adrenaline:** Skills spend adrenaline equivalent to their FP cost in
