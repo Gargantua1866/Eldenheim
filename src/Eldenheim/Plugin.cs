@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using Eldenheim.Anim;
@@ -99,9 +100,44 @@ namespace Eldenheim
             }
         }
 
+        private bool _compiled;
+
+        /// <summary>
+        /// Has the mod's code compiled during the world's loading screen (some 0.3 s): Mono compiles each method at its first
+        /// call, a hitch at the session's first attack. (No sooner: small methods other mods patch, as the Manager does, would
+        /// be compiled in unpatched.)
+        /// </summary>
+        private static void Compile()
+        {
+            const BindingFlags own = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+            foreach (Type type in new[] { typeof(Plugin), typeof(Eldenheim.Sim.Player) }.SelectMany(t => t.Assembly.GetTypes()).Where(t => !t.ContainsGenericParameters))
+            {
+                foreach (MethodBase method in type.GetMethods(own).Concat<MethodBase>(type.GetConstructors(own & ~BindingFlags.Static)))
+                {
+                    if (method.IsAbstract || method.ContainsGenericParameters)
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        method.MethodHandle.GetFunctionPointer();
+                    }
+                    catch (Exception)
+                    {
+                        // (It says so itself if it is ever run.)
+                    }
+                }
+            }
+        }
+
         private void Update()
         {
             GameData.Update();
+            if (!_compiled && ZNetScene.instance != null)
+            {
+                _compiled = true;
+                Compile();
+            }
             if (Settings.ToggleKey.Value.IsDown())
             {
                 Settings.Enabled.Value = !Settings.Enabled.Value;

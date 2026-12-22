@@ -185,6 +185,7 @@ namespace Eldenheim
             if (!_preloading && who != null)
             {
                 _preloading = true;
+                Load(); // (the table too: read at the first sound, it was a hitch)
                 Plugin.Instance.StartCoroutine(LoadAll(who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>()));
             }
         }
