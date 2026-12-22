@@ -763,11 +763,12 @@ namespace Eldenheim
                 {
                     list.Add(Toggle(held, Settings.PerWeaponMovesets, "movesets", PluginIcon("eldenheim_wheel.png"), radial));
                 }
-                string ownDefault = Controller.OwnDefault(item, key);
-                string typeChoice = ownDefault ?? Settings.MovesetChoice(key);
-                string choice = (perWeapon ? Settings.ItemChoice(item, Settings.ItemMoveset) : null) ?? (perWeapon ? TypeDefault : typeChoice);
+                string set = Settings.MovesetChoice(key);
+                // What the class default entry plays: per weapon, its type's choice.
+                string typeChoice = Settings.HasClassDefault(key) && (!perWeapon || set == Settings.ClassDefault) ? Controller.UniqueMoveset(item, key) ?? Settings.SledgeMoveset : set;
+                string choice = (perWeapon ? Settings.ItemChoice(item, Settings.ItemMoveset) : null) ?? (perWeapon || set == Settings.ClassDefault ? TypeDefault : set);
                 var choices = new List<string>();
-                if (perWeapon)
+                if (perWeapon || Settings.HasClassDefault(key))
                 {
                     choices.Add(TypeDefault);
                 }
@@ -781,10 +782,7 @@ namespace Eldenheim
                     string label = c == TypeDefault ? "Class Default" : c;
                     string title = c == TypeDefault ? $"Class Default: {typeChoice}" : c;
                     string pick = c;
-                    // (Picked for the type, the type's default leaves this weapon at its own.)
-                    string text = (!perWeapon && ownDefault != null && c == Settings.MovesetChoice(key)
-                        ? $"This weapon plays {ownDefault} by default. To give it {c}, turn on per-weapon movesets.\n\n" : "") + MovesetText(c == TypeDefault ? typeChoice : c);
-                    list.Add(Star(Entry(held, label, title, text, Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
+                    list.Add(Star(Entry(held, label, title, MovesetText(c == TypeDefault ? typeChoice : c), Icon("moveset " + Settings.DataClass(c == TypeDefault ? typeChoice : c)), c == choice, () =>
                     {
                         Controller now = Controller.Local;
                         ItemDrop.ItemData nowItem = now?.SkillItem;
@@ -798,9 +796,9 @@ namespace Eldenheim
                             Settings.SetItemChoice(nowItem, Settings.ItemMoveset, pick == TypeDefault ? null : pick);
                             Plugin.Report($"moveset wheel: {nowItem.m_shared.m_name} -> {pick}");
                         }
-                        else if (pick != TypeDefault)
+                        else
                         {
-                            Settings.SetMoveset(nowKey, pick);
+                            Settings.SetMoveset(nowKey, pick == TypeDefault ? Settings.ClassDefault : pick);
                             Plugin.Report($"moveset wheel: {nowKey} -> {pick}");
                         }
                         return true;

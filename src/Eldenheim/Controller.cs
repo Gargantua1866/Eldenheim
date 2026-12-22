@@ -555,21 +555,18 @@ namespace Eldenheim
             : MovesetKey(item, twoHanded, dual) is string key
                 ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ClassesFor(key).Contains(own)
                     && ManagerRules.MovesetAllowed(key, own)
-                    ? Settings.DataClass(own) : OwnDefault(item, key) ?? Settings.ClassFor(key))
+                    ? Settings.DataClass(own) : (Settings.MovesetChoice(key) == Settings.ClassDefault ? UniqueMoveset(item, key) : null) ?? Settings.ClassFor(key))
                 : null;
 
-        // (The _TW one replaces Valheim's in Therzie's Warfare.)
-        private static readonly HashSet<string> Crushers = new HashSet<string>
-            { "SledgeDemolisher", "SledgeDemolisher_TW", "SledgeGold", "SledgeGold_BloodLightning", "SledgeGold_FrostFire" };
+        /// <summary>Valheim's own weapons whose moveset is one of these by default (their type's otherwise), as UniqueSkills.</summary>
+        private static readonly Dictionary<string, string> UniqueMovesets = new Dictionary<string, string>
+        {
+            { "SledgeDemolisher", "Giant-Crusher" }, { "SledgeGold", "Giant-Crusher" }, { "SledgeGold_BloodLightning", "Giant-Crusher" }, { "SledgeGold_FrostFire", "Giant-Crusher" },
+        };
 
-        /// <summary>
-        /// The moveset a weapon has by default instead of its type's (the heaviest sledges: Giant-Crusher), or null.
-        /// Another chosen for the type counts for it too.
-        /// </summary>
-        internal static string OwnDefault(ItemDrop.ItemData item, string key) =>
-            key == "TwoHandedClubs" && item?.m_dropPrefab != null && Crushers.Contains(item.m_dropPrefab.name)
-            && Settings.ClassFor(key) == Settings.DataClass((string)Settings.Moveset[key].DefaultValue)
-            && ManagerRules.MovesetAllowed(key, "Giant-Crusher") ? "Giant-Crusher" : null;
+        /// <summary>The weapon's own default moveset (a menu name), if it has one and the server allows it.</summary>
+        internal static string UniqueMoveset(ItemDrop.ItemData item, string key) =>
+            item?.m_dropPrefab != null && UniqueMovesets.TryGetValue(item.m_dropPrefab.name, out string unique) && ManagerRules.MovesetAllowed(key, unique) ? unique : null;
 
         /// <summary>The F1 Movesets (and Weapon Skills) entry for a Valheim weapon, or null (torches, tools...).</summary>
         private static string MovesetKey(ItemDrop.ItemData item, bool twoHanded, bool dual)
@@ -4055,7 +4052,7 @@ namespace Eldenheim
         private static readonly Dictionary<string, string> UniqueSkills = new Dictionary<string, string>
         {
             { "AtgeirBlackmetal", "Black Flame Tornado" }, { "AtgeirHimminAfl", "Thunderbolt" }, { "MaceSilver", "Hoarfrost Stomp" },
-            { "AxeBerzerkrLightning", "Blinkbolt: Twinaxe" }, { "FistBjornClaw", "Red Bear Hunt" },
+            { "AxeBerzerkrLightning", "Blinkbolt: Twinaxe" }, { "FistBjornClaw", "Red Bear Hunt" }, { "SledgeDemolisher", "Surge of Faith" },
             { "CrossbowRipper", "Repeating Fire" }, { "CrossbowRipperBlood", "Repeating Fire" }, { "CrossbowRipperLightning", "Repeating Fire" }, { "CrossbowRipperNature", "Repeating Fire" },
         };
 
@@ -4177,7 +4174,7 @@ namespace Eldenheim
             return skill >= 0 ? skill : ErData.SkillIndex("Kick");
         }
 
-        /// <summary>The skill the held weapon's class has in Elden Ring (Class default); -1 for none.</summary>
+        /// <summary>The skill the held weapon has as Class default: its own (UniqueSkills), else its class's in Elden Ring; -1 for none.</summary>
         public int ClassSkill()
         {
             ItemDrop.ItemData item = SkillItem;
@@ -4185,7 +4182,11 @@ namespace Eldenheim
             {
                 return BareSkill(true);
             }
-            int weapon = item != null && MovesetClass(item) is string name ? Weapon(name) : -1;
+            if (item.m_dropPrefab != null && UniqueSkills.TryGetValue(item.m_dropPrefab.name, out string unique))
+            {
+                return ErData.SkillIndex(unique);
+            }
+            int weapon = MovesetClass(item) is string name ? Weapon(name) : -1;
             return weapon >= 0 && weapon < ErData.DefaultSkills.Length ? ErData.DefaultSkills[weapon] : -1;
         }
 

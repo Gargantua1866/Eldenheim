@@ -265,7 +265,7 @@ namespace Eldenheim
                                         "Smithscript Dagger throws the knife with every attack, and the knife reforms in your hand. " +
                                         "Main-gauche in the left hand power-stances with a Rapier in the right." },
             new[] { "OneHandedClubs", "Morning Star", "Valheim's one-handed clubs and maces. Mace is Elden Ring's standard hammer. Morning Star and Stone Club have some attacks of their own." },
-            new[] { "TwoHandedClubs", "Great Mace", "Valheim's sledges. At Great Mace, the Demolisher and the Nord, Thunderblood and Frostfire sledges play Giant-Crusher instead. Smithscript Hammer's heavy attacks spin and throw the sledge. It makes its area attack where it lands, " +
+            new[] { "TwoHandedClubs", ClassDefault, "Valheim's sledges. Class default is Giant-Crusher for the Demolisher and the Nord, Thunderblood and Frostfire sledges, and Great Mace for the others. Smithscript Hammer's heavy attacks spin and throw the sledge. It makes its area attack where it lands, " +
                                                       "then reforms in your hand." },
             new[] { "OneHandedAxes", "Hand Axe", "Valheim's one-handed axes. Dual axes use the class's power stance. Battle Axe is Elden Ring's standard axe. Hand Axe and Warped Axe have some attacks of their own. " +
                                                   "Smithscript Axe's heavy attacks throw the axe, which reforms in your hand." },
@@ -335,13 +335,19 @@ namespace Eldenheim
             MovesetVersion++;
         }
 
+        /// <summary>The sledges' moveset choice that leaves each weapon its own default (Controller.UniqueMovesets), else SledgeMoveset.</summary>
+        public const string ClassDefault = "Class default", SledgeMoveset = "Great Mace";
+
+        /// <summary>Whether a weapon type's movesets have the choice ClassDefault.</summary>
+        public static bool HasClassDefault(string key) => key == "TwoHandedClubs";
+
         /// <summary>The menu name of the class chosen for a weapon type (as F1 lists it).</summary>
         public static string MovesetChoice(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? e.Value : null;
 
         /// <summary>Sets a weapon type's class (a menu name), as F1 does.</summary>
         public static void SetMoveset(string key, string menuName)
         {
-            if (Moveset.TryGetValue(key, out ConfigEntry<string> e) && ClassesFor(key).Contains(menuName))
+            if (Moveset.TryGetValue(key, out ConfigEntry<string> e) && (ClassesFor(key).Contains(menuName) || menuName == ClassDefault && HasClassDefault(key)))
             {
                 e.Value = menuName;
             }
@@ -382,7 +388,7 @@ namespace Eldenheim
         }
 
         /// <summary>The ER class chosen for a Valheim weapon type (a Movesets key).</summary>
-        public static string ClassFor(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? DataClass(e.Value) : null;
+        public static string ClassFor(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? DataClass(e.Value == ClassDefault ? SledgeMoveset : e.Value) : null;
 
         /// <summary>Bumped whenever a moveset choice changes, so the held weapon is mapped again.</summary>
         public static int MovesetVersion;
@@ -412,6 +418,13 @@ namespace Eldenheim
             return c.Bind(section, key, value, description);
         }
 
+        /// <summary>Whether the config file was last saved by an earlier version (BepInEx's first line: "... by plugin Eldenheim v1.0.1").</summary>
+        private static bool SavedBefore(ConfigFile c, System.Version version)
+        {
+            string head = System.IO.File.Exists(c.ConfigFilePath) ? System.IO.File.ReadLines(c.ConfigFilePath).FirstOrDefault() ?? "" : "";
+            return System.Version.TryParse(head.Substring(head.LastIndexOf('v') + 1), out System.Version by) && by < version;
+        }
+
         private static ConfigEntry<T> Bind<T>(ConfigFile c, string section, string key, T value, string description, params string[] was) =>
             Bind(c, section, key, value, new ConfigDescription(description), was);
 
@@ -426,6 +439,9 @@ namespace Eldenheim
             {
                 _orphans?.Remove(gone);
             }
+
+            // (Read before the first Bind saves the file with this version in its head.)
+            bool sledgesKept = !SavedBefore(c, new System.Version(1, 0, 3));
 
             Enabled = Bind(c, GENERAL, "Enabled", true, "Turns Eldenheim on. When off, you play with Valheim's own combat.", "General");
             EldenRingFolder = Bind(c, GENERAL, "EldenRingFolder", "", "The folder Elden Ring is installed in, such as D:\\SteamLibrary\\steamapps\\common\\ELDEN RING. "
@@ -521,10 +537,15 @@ namespace Eldenheim
                     {
                         _orphans[def] = now;
                     }
+                    // Great Mace was the sledges' default until 1.0.3, and written in every config file: the class default now.
+                    if (!sledgesKept && HasClassDefault(m[0]) && _orphans != null && _orphans.TryGetValue(def, out string sledge) && sledge == SledgeMoveset)
+                    {
+                        _orphans[def] = ClassDefault;
+                    }
                 }
                 // In Elden Ring's order (renamed saved values are mapped above).
                 ConfigEntry<string> entry = Bind(c, MOVESETS, m[0], m[1],
-                    new ConfigDescription(m[2] + (ClassesFor(m[0]) == ErClasses ? " You can pick any class for any weapon type." : ""), ClassesFor(m[0]) == ErClasses ? new MovesetList(MovesetChoices) : new MovesetList(ClassesFor(m[0])),
+                    new ConfigDescription(m[2] + (ClassesFor(m[0]) == ErClasses ? " You can pick any class for any weapon type." : ""), ClassesFor(m[0]) == ErClasses ? new MovesetList(HasClassDefault(m[0]) ? MovesetChoices.Prepend(ClassDefault).ToArray() : MovesetChoices) : new MovesetList(ClassesFor(m[0])),
                         new ConfigurationManagerAttributes { Order = movesetOrder-- }), weapons);
                 // A divider line in the dropdown is no moveset: picking one keeps the last.
                 string kept = IsDivider(entry.Value) ? m[1] : entry.Value;

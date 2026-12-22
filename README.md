@@ -375,7 +375,7 @@ held when a menu closes or the game unpauses does nothing until it is let go
 - TwoHandedSwords → Claymore
 - Knives → Dagger
 - OneHandedClubs → Morning Star
-- TwoHandedClubs → Great Mace (Demolisher, Nord, Thunderblood and Frostfire sledges → Giant-Crusher)
+- TwoHandedClubs → Class default: Great Mace, or Giant-Crusher for the Demolisher and the Nord, Thunderblood and Frostfire sledges
 - OneHandedAxes → Hand Axe
 - TwoHandedAxes → Greataxe
 - Polearms → Glaive
