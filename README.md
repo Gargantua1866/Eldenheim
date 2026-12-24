@@ -427,8 +427,8 @@ root storm and poison cloud (on fully charged heavies), and:
 - Javelins and throwing axes wear with each throw, as in Warfare.
 - **Adrenaline:** its fists, twin weapons, tridents and throwing weapons earn as much per hit as its two-handed swords. Warfare's own amounts
   give some fists three times that here, and dual swords, dual maces and tridents half.
-  Twin axes and twin maces earn half more than that, both the same: Elden Ring swings them alike. So do two axes and two maces held one
-  in each hand, half more than a single mace.
+  Twin axes and twin maces earn half more than that, both the same: Elden Ring swings them alike. The power stance attacks
+  of two axes or two maces held one in each hand earn as much.
 
 Two settings in F1 → 6b - Ranged Weapon: `WarfareBowHeavies` off has the bows' heavy shoot your next kind of arrow instead,
 and `WarfareThrowing` off leaves javelins and throwing axes to Warfare (Eldenheim turns off while you hold one).
