@@ -3308,6 +3308,7 @@ namespace Eldenheim
                 case Steps.Started.Dodge:
                     Use("dodge", DodgeStamina?.Invoke(_vp, null) is float d ? d : _vp.m_dodgeStaminaUsage);
                     _vp.RaiseSkill(Skills.SkillType.Dodge, 0.1f);
+                    Echo.Dodged(_vp);
                     break;
             }
             if (Sim.Sprinting && Sim.State == StateKind.Ground)
@@ -3868,7 +3869,8 @@ namespace Eldenheim
                 if ((paid & (1u << i)) == 0 && hits[i].From > fromF && hits[i].From <= Sim.Act.F)
                 {
                     ItemDrop.ItemData item = AttackItem(id, i);
-                    UseAttack($"{id} hit {i + 1} ({item?.m_shared.m_name})", AttackCost(id.Moveset, item, HitStamina(id, i)));
+                    float cost = AttackCost(id.Moveset, item, HitStamina(id, i));
+                    UseAttack($"{id} hit {i + 1} ({item?.m_shared.m_name})", i == 0 && Combat.Heavy(Sim) && Echo.Stabs(item) ? Echo.StabStamina(_vp, cost) : cost);
                 }
             }
         }
@@ -4250,7 +4252,12 @@ namespace Eldenheim
                 return 0f;
             }
             float cost = attack.m_attackStamina * (1f + _vp.GetEquipmentAttackStaminaModifier());
-            _vp.GetSEMan().ModifyAttackStaminaUsage(cost, ref cost);
+            cost = Echo.Starting(Combat.Heavy(Sim), () =>
+            {
+                float paid = cost;
+                _vp.GetSEMan().ModifyAttackStaminaUsage(cost, ref paid);
+                return paid;
+            });
             cost -= cost * 0.33f * _vp.GetSkillFactor(item.m_shared.m_skillType);
             return Mathf.Max(cost, 0f);
         }

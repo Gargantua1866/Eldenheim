@@ -580,7 +580,7 @@ namespace Eldenheim.Sim
                 return null;
             }
             var result = new ActiveHit { Attack = Act.Id.Moveset.Info.Attack, Mv = h.Mv, GuardDamage = h.GuardDamage, Stop = h.Stop, Radius = h.Radius };
-            return Sweep(h.Blade, h.From, Act.F, Consts.DF * Act.Id.Def().SpeedAt(Act.F), result) ? result : null;
+            return Sweep(h.Blade, h.From, Act.F, Step(Act.Id.Def(), Act.F), result) ? result : null;
         }
 
         /// <summary>
@@ -596,7 +596,7 @@ namespace Eldenheim.Sim
             }
             Hit[] hits = Act.Id.Def().Hits;
             // Open for the tick that crosses the window's end too, swept up to that end, so its last frames strike.
-            float step = Consts.DF * Act.Id.Def().SpeedAt(Act.F);
+            float step = Step(Act.Id.Def(), Act.F);
             if (i < 0 || i >= hits.Length || Act.F < hits[i].From || Act.F - step >= hits[i].To)
             {
                 return null;
@@ -1233,7 +1233,7 @@ namespace Eldenheim.Sim
                 }
             }
             // The game's speed windows (TAE 608): faster through the animation's own frames.
-            a.F += Consts.DF * def.SpeedAt(a.F) * RangedRate(this, a);
+            a.F += Step(def, a.F);
             if (ChargeShare is float share && inp.Heavy.Held && a.Id.IsAttack && !IsSkill(a.Id) && def.HasCharge && prev < def.ChargeTo)
             {
                 // Held as long as the host's charge takes, and on when it is full.

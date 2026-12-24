@@ -302,7 +302,7 @@ namespace Eldenheim
             Game.instance.IncrementPlayerStat(PlayerStatType.ArrowsShot);
             if (weapon.m_shared.m_useDurability && index == 0)
             {
-                weapon.m_durability -= weapon.m_shared.m_useDurabilityDrain * Game.m_durabilityRate;
+                Echo.Run(attack, "DoNonAttack", () => weapon.m_durability -= weapon.m_shared.m_useDurabilityDrain * Game.m_durabilityRate);
             }
             if (attack.m_recoilPushback != 0f)
             {

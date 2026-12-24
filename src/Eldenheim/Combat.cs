@@ -141,6 +141,7 @@ namespace Eldenheim
             Swinging hand = Hand(p, right);
             Swings(vp, p, hand == Swinging.Left ? left : right, hand == Swinging.Both ? left : null);
             FistCharges(vp, p, right, log);
+            Enchants(vp, p, hand == Swinging.Left ? left : right);
             if (_actSerial != _hitsSerial)
             {
                 _hitsSerial = _actSerial;
@@ -545,6 +546,11 @@ namespace Eldenheim
             }
             EchoShot(vp, throwing, true, data, speed =>
                 go.GetComponent<IProjectile>()?.Setup(vp, velocity * speed, throwing.m_attackHitNoise, data, consume ? flying : null, null));
+            if ((int)weapon.m_shared.m_skillType == Controller.ThrowingSkill && weapon.m_shared.m_useDurability)
+            {
+                // Warfare's throwing weapons stay in the hand and wear with each throw, less with a belt on.
+                Echo.Run(throwing, "ProjectileAttackTriggered", () => weapon.m_durability -= weapon.m_shared.m_useDurabilityDrain * Game.m_durabilityRate);
+            }
             if (projectile != null && throwing.m_spawnOnHit != null && throwing.m_spawnOnHitChance > 0f)
             {
                 projectile.m_spawnOnHit = throwing.m_spawnOnHit;
@@ -636,6 +642,7 @@ namespace Eldenheim
                 _struck[index] = struck = new HashSet<GameObject>();
                 if (index == 0)
                 {
+                    LetGo(vp, p, Item(vp, main));
                     SpecialTrigger(vp, p, hit, Item(vp, main), log);
                 }
                 Window33(vp, p, hit, main, log);
@@ -670,10 +677,28 @@ namespace Eldenheim
                 // The special's own area blow, whatever the weapon meets.
                 _area = null;
                 Vector3 centre = area;
-                int n = Physics.OverlapSphereNonAlloc(centre, area.w, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
-                for (int c = 0; c < n; c++)
+                void Blows()
                 {
-                    landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], centre, stop, log, slam: true);
+                    int n = Physics.OverlapSphereNonAlloc(centre, area.w, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+                    for (int c = 0; c < n; c++)
+                    {
+                        landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], centre, stop, log, slam: true);
+                    }
+                }
+                if (Echo.IsScythe(Item(vp, main)))
+                {
+                    // Warfare counts whom a spin will hit before its blows, and what its gems do with them comes after.
+                    Attack spin = EchoOf(vp, p, Item(vp, main)).Attack;
+                    _spun = true;
+                    EchoArea(vp, spin, null, () =>
+                    {
+                        spin.m_triggerEffect.Create(centre, vp.transform.rotation, null, 1f, -1, vp.GetZDOID());
+                        Blows();
+                    });
+                }
+                else
+                {
+                    Blows();
                 }
                 AoeShown = (centre, area.w, Time.time);
             }
@@ -1044,6 +1069,11 @@ namespace Eldenheim
                 LastSkillBlow = Time.time;
             }
             bool heavy = Heavy(p);
+            if (heavy && character != null && _letGoSerial == _actSerial)
+            {
+                _heldHits.Add(character);
+                data.m_damage.Modify(Echo.SpinShare(weapon, Held));
+            }
             AsCurrent(vp, echo, heavy, () => EchoBlow(echo, weapon, () => destructible.Damage(data)));
             AfterStrike33(p, character, data);
             if (character != null && thrown == null && _windowStrike)
@@ -1077,7 +1107,7 @@ namespace Eldenheim
             {
                 // (Warfare's gems and runes wear a weapon less.)
                 void Wear() => Echo.Run(echo, "DoNonAttack", () => weapon.m_durability -= weapon.m_shared.m_useDurabilityDrain * Game.m_durabilityRate);
-                if (heavy || echo.m_attackProjectile != null)
+                if (heavy && skill != Skills.SkillType.Pickaxes || echo.m_attackProjectile != null)
                 {
                     Wear();
                 }
@@ -2598,7 +2628,10 @@ namespace Eldenheim
             {
                 // Its effects where the area is (none left if another mod plays its own: Warfare's dual maces).
                 Vector3 centre = t.position + Vector3.up * echo.m_attackHeight + t.forward * echo.m_attackRange + t.right * echo.m_attackOffset;
-                EchoArea(vp, echo, null, () => echo.m_triggerEffect.Create(centre, t.rotation, null, 1f, -1, vp.GetZDOID()));
+                if (!Echo.IsScythe(weapon))
+                {
+                    EchoArea(vp, echo, null, () => echo.m_triggerEffect.Create(centre, t.rotation, null, 1f, -1, vp.GetZDOID()));
+                }
                 _area = new Vector4(centre.x, centre.y, centre.z, echo.m_attackRayWidth + echo.m_attackRayWidthCharExtra);
                 log.Add($"special: {weapon.m_shared.m_name} area at {centre:F1}, radius {_area.Value.w:0.0} m");
             }
@@ -2774,6 +2807,11 @@ namespace Eldenheim
             {
                 bool trailing = _trailUntil >= 0f && _trailSerial == _actSerial;
                 _actSerial++;
+                if (!air && acting && LetsGo(_lastAct, act))
+                {
+                    _echoSerial += _echoSerial == _actSerial - 1 ? 1 : 0;
+                    _heldSerial += _heldSerial == _actSerial - 1 ? 1 : 0;
+                }
                 if (landing && f >= _lastF - 0.5f)
                 {
                     // Landing in place carries the air swing on: the windows the air already opened

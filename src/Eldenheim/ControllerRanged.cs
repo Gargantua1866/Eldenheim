@@ -399,6 +399,11 @@ namespace Eldenheim
             AimingIn = inp.Guard.Held && !LooksDown && Sim.AimsWithGuard() && Sim.State != StateKind.Dead && !Sim.Sprinting;
             _lightHeld = inp.Light.Held;
             _heavyHeld = inp.Heavy.Held;
+            if (inp.Heavy.Held && Right == null && Echo.Recalls)
+            {
+                // (The button calls a thrown weapon back: no kick.)
+                inp.Heavy = default;
+            }
             if (_aimT > 0f && !_aimLoosed)
             {
                 // Warfare's code sees the string let go first (FeedAim, a step later): the arrow flew before it had made it a perfect one.
@@ -416,6 +421,7 @@ namespace Eldenheim
         private static readonly AccessTools.FieldRef<Humanoid, float> DrawTime = AccessTools.FieldRefAccess<Humanoid, float>("m_attackDrawTime");
 
         private bool _lightHeld, _heavyHeld, _aimLoosed, _aimHeavy;
+        internal bool HeavyHeld => _heavyHeld;
         private float _aimT;
         private Attack _rain;
         private float? _aimDrawn;
@@ -452,7 +458,7 @@ namespace Eldenheim
             bool draws = SimPlayer.IsDraw(kind) || SimPlayer.IsHold(kind);
             if (Sim != null)
             {
-                Sim.DrawPace = 1f;
+                Sim.DrawPace = Echo.DrawPace(_vp);
                 Sim.Lobs &= draws || SimPlayer.IsShot(kind);
             }
             if (_aimT <= 0f)
@@ -499,6 +505,7 @@ namespace Eldenheim
         {
             if (!_aimHeavy)
             {
+                Echo.Drawn(Combat.ShotStamina(_vp, _vp.GetCurrentWeapon(), Sim.Act.Id.Moveset.Weapon));
                 Echo.Run(_vp, "UpdateAttackBowDraw", null, _vp.GetCurrentWeapon(), dt);
             }
         }

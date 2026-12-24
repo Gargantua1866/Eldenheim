@@ -15,6 +15,11 @@ namespace Eldenheim.Sim
         public bool AltAmmo;
         /// <summary>Set by the host: frames a draw runs per frame of time (a long, steadied draw's: slower).</summary>
         public float DrawPace = 1f;
+        /// <summary>Eldenheim: how fast the host has weapon attacks play (other mods' attack speed), 1 as Elden Ring's.</summary>
+        public float AttackPace = 1f;
+
+        /// <summary>The frames the attack under way moves on in a tick, at this frame.</summary>
+        private float Step(ActionDef def, float frame) => Consts.DF * def.SpeedAt(frame) * RangedRate(this, Act);
         /// <summary>Set by the host: this shot goes up in the air (Warfare's greatbows' rain), with Rain of Arrows' clip.</summary>
         public bool Lobs;
         /// <summary>Set by the host while a charge of its own fills (0..1): the held heavy's charge goes with it. Null: Elden Ring's.</summary>
@@ -86,9 +91,13 @@ namespace Eldenheim.Sim
             {
                 return 0f;
             }
-            if (!IsRangedAct(a.Id) || !IsReload(a.Id.Kind))
+            if (!IsRangedAct(a.Id))
             {
-                return IsRangedAct(a.Id) && IsDraw(a.Id.Kind) ? p.DrawPace : 1f;
+                return a.Id.IsAttack && !IsSkill(a.Id) ? p.AttackPace : 1f;
+            }
+            if (!IsReload(a.Id.Kind))
+            {
+                return IsDraw(a.Id.Kind) ? p.DrawPace : 1f;
             }
             return a.F >= ReloadedAt(a.Id) ? 1f : 30f / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f) / ReloadShare(a.Id.A);
         }

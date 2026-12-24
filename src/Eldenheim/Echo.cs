@@ -38,7 +38,7 @@ namespace Eldenheim
                 (typeof(Attack), "Start", nameof(StandTrue)), (typeof(Humanoid), "StartAttack", nameof(StandTrue)), (typeof(Attack), "UseAmmo", nameof(StandAmmo)),
                 (typeof(Attack), "OnAttackTrigger", nameof(Stand)), (typeof(Attack), "DoAreaAttack", nameof(Stand)), (typeof(Attack), "DoMeleeAttack", nameof(Stand)),
                 (typeof(Attack), "DoNonAttack", nameof(Stand)), (typeof(Attack), "FireProjectileBurst", nameof(Stand)),
-                (typeof(VPlayer), "UpdateAttackBowDraw", nameof(Stand)),
+                (typeof(VPlayer), "UpdateAttackBowDraw", nameof(Stand)), (typeof(VPlayer), "Dodge", nameof(Stand)), (typeof(Attack), "ProjectileAttackTriggered", nameof(Stand)),
             })
             {
                 try
@@ -66,6 +66,15 @@ namespace Eldenheim
                 {
                     Plugin.Report($"Warfare: {type.Name}.{name} not patched: {e.Message}");
                 }
+            }
+            try
+            {
+                h.Patch(AccessTools.Method(typeof(Character), "RPC_Damage"), new HarmonyMethod(typeof(Echo), nameof(Struck)) { priority = Priority.First },
+                    finalizer: new HarmonyMethod(typeof(Echo), nameof(StruckDone)));
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Report($"Warfare: Character.RPC_Damage not patched: {e.Message}");
             }
             Plugin.Report("Warfare: its weapons' own effects run on Eldenheim's attacks");
             return true;
@@ -345,7 +354,7 @@ namespace Eldenheim
             if (attack.m_attackHealthPercentage > health)
             {
                 // (The blood gem's price.)
-                vp.UseHealth(Mathf.Min(vp.GetHealth() - 1f, vp.GetMaxHealth() * (attack.m_attackHealthPercentage - health) / 100f));
+                vp.UseHealth(Mathf.Min(vp.GetHealth() - 1f, vp.GetHealth() * (attack.m_attackHealthPercentage - health) / 100f));
             }
             // (Bonuses only: its battlehammers' heavy starts weaker for a second spin that Elden Ring's doesn't have.)
             return damage > 0f ? Mathf.Max(1f, attack.m_damageMultiplier / damage) : 1f;

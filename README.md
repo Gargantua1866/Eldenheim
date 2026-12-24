@@ -392,6 +392,8 @@ Therzie's Warfare:
 - PairedSwords → Power stanced straight swords (blackmetal and flametal: curved swords)
 - Scythes → Scythe
 - ThrowingAxes → Smithscript Axe
+- Claymores → Claymore, bastard swords → Knight's Greatsword
+- Atgeirs → Glaive, lances → Lance, war pikes → Guardian's Swordspear, tridents → Spear of the Impaler
 
 Therzie's weapons follow their Valheim type above.
 Each weapon's special (its secondary attack: the dwarven lightning, Doombringer's
@@ -407,9 +409,21 @@ root storm and poison cloud (on fully charged heavies), and:
 
 - **Quivers:** arrows in a worn quiver are shot first. Its chance to keep an arrow counts for each
   arrow of normal, heavy and skill shots.
-- **Bows:** hold heavy attack for the steadied, zoomed shot. A skill's heavy still shoots the next kind of arrow.
-- **Greatbows:** heavy attack calls down a rain of arrows; a light attack let go at the right moment is a perfect shot.
-- **Crossbows:** hold guard to aim and lock on, with `BowBlock` on or off.
+- **Bows:** hold heavy attack for the steadied, zoomed shot. Let go once it is steady for more damage and an arrow that
+  goes through enemies. A skill's heavy still shoots the next kind of arrow.
+- **Greatbows:** heavy attack calls down a rain of arrows, and guard while drawing it looks down from above; a light
+  attack let go at the right moment is a perfect shot.
+- **Crossbows:** hold guard to aim and lock on, with `BowBlock` on or off. A bolt at the locked target hits harder and pushes it further.
+- **Dual knives** with the Shadowstab: hold heavy attack to aim a ring on the ground, or the camera at an enemy, and let go to appear there
+  or behind it. Heavy armor weakens it.
+- **Dual maces:** the first blow of the charged heavy hits everything around where it lands.
+- **Dwarven fists** have a weaker and a stronger lightning, for the uncharged and the charged heavy. **Flametal fists'** heavies leave a trail of fire.
+- **Runeforge:** its infusions, resonances, gems and essences work on Eldenheim's attacks. Attack speed ones speed up light, heavy, running
+  and rolling attacks, not skills, jump attacks, throws or shots. The scythes' and bastard swords' charge effects go with the charged heavy.
+- Javelins and throwing axes wear with each throw, as in Warfare.
+
+Two settings in F1 → 6b - Ranged Weapon: `WarfareBowHeavies` off has the bows' heavy shoot your next kind of arrow instead,
+and `WarfareThrowing` off leaves javelins and throwing axes to Warfare (Eldenheim turns off while you hold one).
 
 Valheim's own on-hit powers work on Eldenheim's hits too, as on vanilla's: the
 Berserkir axes' chain lightning (Thundering), rooting (Nature) and more damage
