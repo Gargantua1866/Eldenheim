@@ -706,14 +706,14 @@ namespace Eldenheim
             BowWalkSpeed = Bind(c, RANGED, "BowWalkSpeed", true, Ranged(
                 "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
                 "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."), CONTROLS, own);
+            IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
+                "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals, own);
             WarfareBowHeavies = Bind(c, RANGED, "WarfareBowHeavies", true, Ranged(
                 "Only with Therzie's Warfare installed. What the heavy attack button does with its bows. On: their own heavy attacks, " +
                 "a long steadied draw with bows and a rain of arrows with greatbows. Off: it shoots your next kind of arrow, as with any other bow."), own);
             WarfareThrowing = Bind(c, RANGED, "WarfareThrowing", true, Ranged(
                 "Only with Therzie's Warfare installed. On: Eldenheim plays its javelins and throwing axes. " +
                 "Off: Eldenheim turns off while you hold one, and you fight with them as Warfare made them."), own);
-            IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
-                "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals, own);
 
             // Listed in this order.
             int stamina = 100;
