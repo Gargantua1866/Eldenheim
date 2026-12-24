@@ -1199,8 +1199,8 @@ namespace Eldenheim
         }
 
         private const float BlackFlameFrom = 33f, GhostflameFrom = 19f, SolitaryFrom = 10f;
-        private readonly List<Renderer> _hidden = new List<Renderer>();
-        private readonly List<Behaviour> _hiddenLights = new List<Behaviour>();
+        private readonly HashSet<Renderer> _hidden = new HashSet<Renderer>();
+        private readonly HashSet<Behaviour> _hiddenLights = new HashSet<Behaviour>();
         /// <summary>Whether the owner (Controller) keeps this hidden itself: a Blinkbolt's end leaves it so.</summary>
         public System.Func<Transform, bool> HiddenByOwner;
         private ParticleSystem _bolt;
@@ -1213,6 +1213,8 @@ namespace Eldenheim
             {
                 if (on)
                 {
+                    // Every tick: a twin weapon's meshes are shown anew each one (Controller.HandVisuals), and a glow may start midway.
+                    HideBody();
                     BoltAlong();
                 }
                 return;
@@ -1222,30 +1224,7 @@ namespace Eldenheim
             LightFlash.On(burst, 0f);
             if (on)
             {
-                // Every drawn part of the body and its gear, the held and sheathed weapons' own effects and lights too.
-                foreach (Renderer r in _body.GetComponentsInChildren<Renderer>())
-                {
-                    if (r.enabled)
-                    {
-                        r.enabled = false;
-                        _hidden.Add(r);
-                    }
-                }
-                foreach (Light l in _body.GetComponentsInChildren<Light>())
-                {
-                    // (Valheim's LightLod turns lights back on by distance: paused with them.)
-                    LightLod lod = l.GetComponent<LightLod>();
-                    if (lod != null && lod.enabled)
-                    {
-                        lod.enabled = false;
-                        _hiddenLights.Add(lod);
-                    }
-                    if (l.enabled)
-                    {
-                        l.enabled = false;
-                        _hiddenLights.Add(l);
-                    }
-                }
+                HideBody();
                 BoltAlong();
             }
             else
@@ -1270,6 +1249,34 @@ namespace Eldenheim
                 if (_boltLight != null)
                 {
                     _boltLight.intensity = 0f;
+                }
+            }
+        }
+
+        /// <summary>Every drawn part of the body and its gear, the held and sheathed weapons' own effects and lights too.</summary>
+        private void HideBody()
+        {
+            foreach (Renderer r in _body.GetComponentsInChildren<Renderer>())
+            {
+                if (r.enabled)
+                {
+                    r.enabled = false;
+                    _hidden.Add(r);
+                }
+            }
+            foreach (Light l in _body.GetComponentsInChildren<Light>())
+            {
+                // (Valheim's LightLod turns lights back on by distance: paused with them.)
+                LightLod lod = l.GetComponent<LightLod>();
+                if (lod != null && lod.enabled)
+                {
+                    lod.enabled = false;
+                    _hiddenLights.Add(lod);
+                }
+                if (l.enabled)
+                {
+                    l.enabled = false;
+                    _hiddenLights.Add(l);
                 }
             }
         }
