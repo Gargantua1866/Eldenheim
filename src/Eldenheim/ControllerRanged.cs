@@ -678,7 +678,16 @@ namespace Eldenheim
         /// </summary>
         private bool ValheimBlocks(SimPlayer p)
         {
-            if (p == null || !p.GuardsRanged() || _animator == null || !_animator.isInitialized)
+            if (p == null || _animator == null || !_animator.isInitialized)
+            {
+                return false;
+            }
+            // Warfare's twin weapons too, crossed in front as they are there.
+            if (Hands.IsPair(Right) && Right.m_shared.m_skillType != Skills.SkillType.Unarmed && Right.m_dropPrefab?.name.EndsWith("_TW") == true)
+            {
+                return p.Guarding || p.State == StateKind.Act && p.Act.Id == ActionId.GuardHit;
+            }
+            if (!p.GuardsRanged())
             {
                 return false;
             }
@@ -689,7 +698,7 @@ namespace Eldenheim
         /// <summary>Valheim holds a crossbow in the left hand, under its bow: there while its block shows.</summary>
         private void BlockHold(SimPlayer p, bool blocks, float dt)
         {
-            _onLeft = Mathf.MoveTowards(_onLeft, blocks && !BowHeld(p) ? 1f : 0f, dt / 0.15f);
+            _onLeft = Mathf.MoveTowards(_onLeft, blocks && p.GuardsRanged() && !BowHeld(p) ? 1f : 0f, dt / 0.15f);
             Transform held = _retarget.RightAttach, hand = _retarget.LeftAttach;
             _pose.Held = held;
             _pose.Hand = hand;

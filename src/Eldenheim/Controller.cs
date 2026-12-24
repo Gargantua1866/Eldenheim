@@ -1325,6 +1325,7 @@ namespace Eldenheim
             {
                 slide = true;
                 RestorePoles();
+                LetPairGo();
                 _lastGrip = p.Grip;
                 _lastRightInstance = right;
                 _lastLeftInstance = left;
@@ -1360,7 +1361,7 @@ namespace Eldenheim
                 if (Hands.IsPair(Right) && Right.m_shared.m_skillType != Skills.SkillType.Unarmed && _bladeRight == Vector3.zero)
                 {
                     _pairKey = Right.m_dropPrefab != null ? Right.m_dropPrefab.name : Right.m_shared.m_name;
-                    _pairSplit = null;
+                    HoldPair(right);
                     if (SkinnedCache.TryGetValue(_pairKey, out SkinnedPair pair) || NamedPair(right, out pair))
                     {
                         SkinnedCache[_pairKey] = pair;
@@ -1374,6 +1375,7 @@ namespace Eldenheim
                 }
                 _rightBlade.Clear();
                 _leftBlade.Clear();
+                MeasureClaws(right);
                 _pairHands = Hands.IsPair(Right) && right != null
                     ? right.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(s => HandOf(s) != 0).ToArray<Renderer>() : null;
             }
@@ -1489,36 +1491,6 @@ namespace Eldenheim
             _skinnedBlades = _bladeRight != Vector3.zero && _bladeLeft != Vector3.zero;
             _rightBlade.Clear();
             _leftBlade.Clear();
-        }
-
-        /// <summary>
-        /// A pair whose two weapons are separate skinned meshes named for
-        /// their hands (Therzie's Warfare: KnifeIron_Left, KnifeIron_Right):
-        /// each hand's blade is its own mesh, no need to wait for the hands to move apart.
-        /// </summary>
-        private bool NamedPair(GameObject instance, out SkinnedPair pair)
-        {
-            pair = default;
-            SkinnedMeshRenderer[] skins = instance != null ? instance.GetComponentsInChildren<SkinnedMeshRenderer>(true) : new SkinnedMeshRenderer[0];
-            SkinnedMeshRenderer r = skins.FirstOrDefault(s => HandOf(s) == 1), l = skins.FirstOrDefault(s => HandOf(s) == 2);
-            if (r == null || l == null)
-            {
-                return false;
-            }
-            Transform ra = _retarget.RightAttach, la = _retarget.LeftAttach;
-            pair.AxisRight = FitBlade(BakeSkinned(r.gameObject).Select(w => ra.InverseTransformPoint(w)).ToList(), out pair.OffsetRight, out pair.RangeRight, out pair.RadiusRight);
-            pair.AxisLeft = FitBlade(BakeSkinned(l.gameObject).Select(w => la.InverseTransformPoint(w)).ToList(), out pair.OffsetLeft, out pair.RangeLeft, out pair.RadiusLeft);
-            Plugin.Trace($"blade: {_pairKey} split by mesh names ({r.name}, {l.name}): right reach {pair.RangeRight.y:0.00} m, radius {pair.RadiusRight:0.000} m; " +
-                         $"left reach {pair.RangeLeft.y:0.00} m, radius {pair.RadiusLeft:0.000} m");
-            return pair.AxisRight != Vector3.zero && pair.AxisLeft != Vector3.zero;
-        }
-
-        /// <summary>Which hand a paired weapon's skinned mesh is for, by its name: 1 right, 2 left, 0 neither (or both).</summary>
-        internal static int HandOf(Renderer r)
-        {
-            string n = r.name.ToLowerInvariant();
-            bool right = n.Contains("right"), left = n.Contains("left");
-            return right == left ? 0 : right ? 1 : 2;
         }
 
         private void SplitPair()
@@ -1687,7 +1659,7 @@ namespace Eldenheim
                 _poleRest[instance] = instance.transform.localPosition;
             }
             Vector3 along = instance.transform.parent.InverseTransformVector(attach.TransformVector(axis));
-            instance.transform.localPosition = _poleRest[instance] + along.normalized * shift;
+            instance.transform.localPosition = _poleRest[instance] + along.normalized * (IsScythe(item) ? shift - ScytheUp : shift);
             Plugin.Trace($"pole: {item.m_shared.m_name} slid {shift:+0.00;-0.00} m (tip {range.y:0.00} → {tip:0.00})");
             return range + Vector2.one * shift;
         }
@@ -2268,6 +2240,7 @@ namespace Eldenheim
                 return;
             }
             DropTwin();
+            LetPairGo();
             GameObject right = RightInstance(_vis), left = LeftInstance(_vis);
             if (left != null && _retarget.LeftAttach != null)
             {
@@ -2506,8 +2479,11 @@ namespace Eldenheim
             Vector3 dir = (k.position - w.position).normalized;
             Vector3 from = w.parent != null ? w.parent.position : w.position;
             b.Attach = null;
-            b.Move(from, k.position + dir * FIST_REACH);
-            b.Radius = 0f;
+            (Vector3 end, float radius) = wrist == "RightHand" ? _clawRight : _clawLeft;
+            Vector3 fist = k.position + dir * FIST_REACH;
+            // Worn claws as far and as wide as they are, no less than a fist.
+            b.Move(from, radius > 0f && Vector3.Dot(w.TransformPoint(end) - fist, dir) + radius > 0f ? w.TransformPoint(end) : fist);
+            b.Radius = radius;
         }
 
         /// <summary>A sword's blade starts this far along it from the hand (the guard sits just past the grip). ESTIMATED.</summary>
@@ -5219,7 +5195,7 @@ namespace Eldenheim
                 // (Not what is skinned to the hands, or is out of them.)
                 bool slides = crossbow == null && _bladeRight != Vector3.zero && !Hands.IsPair(Right) && SkillFx.Floats(p) == SkillFx.Floating.None;
                 _pose.Slide(slot, _retarget.SlideOffset(_chooser.Shown, false, Vector3.up, slides ? OnShaft(_chooser.SlideRight, _shaftRight) : 0f));
-                _pose.Set(slot++, crossbow ?? _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
+                _pose.Set(slot++, crossbow ?? ScytheRotation(p) ?? _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
             }
             if (_retarget.LeftAttach != null)
             {

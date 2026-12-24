@@ -140,12 +140,14 @@ namespace Eldenheim.Anim
             if (RightAttach != null)
             {
                 _rightAttachLocal = RightAttach.localRotation;
+                _rightAttachAt = RightAttach.localPosition;
                 // In the hand's own frame, in metres (what _model turns into character space).
                 _rightAttachOffset = Quaternion.Inverse(rightHand.rotation) * (RightAttach.position - rightHand.position);
             }
             if (LeftAttach != null)
             {
                 _leftAttachLocal = LeftAttach.localRotation;
+                _leftAttachAt = LeftAttach.localPosition;
                 _leftAttachOffset = Quaternion.Inverse(leftHand.rotation) * (LeftAttach.position - leftHand.position);
             }
             _erLWeapon = clips.Bone("L_Weapon");
@@ -253,6 +255,12 @@ namespace Eldenheim.Anim
             Vector3 inHand = Quaternion.Inverse(_model[hand]) * (er.Rot[bone] * erAxis) * slide * _scale;
             return hand.InverseTransformVector(hand.rotation * inHand);
         }
+
+        /// <summary>An attach point at rest, in its hand's space.</summary>
+        public Matrix4x4 AttachInHand(bool left) =>
+            Matrix4x4.TRS(left ? _leftAttachAt : _rightAttachAt, left ? _leftAttachLocal : _rightAttachLocal, (left ? LeftAttach : RightAttach).localScale);
+
+        private Vector3 _rightAttachAt, _leftAttachAt;
 
         public Quaternion RightAttachRest => _rightAttachLocal;
         public Quaternion LeftAttachRest => _leftAttachLocal;
