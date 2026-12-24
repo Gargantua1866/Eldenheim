@@ -420,10 +420,13 @@ namespace Eldenheim
                 go.GetComponent<ZNetView>()?.GetZDO()?.Set(GreatArrowKey, true);
             }
             float factor = vp.GetRandomSkillFactor(weapon.m_shared.m_skillType) * s.Damage * Settings.DamageScale.Value;
+            // The push another mod gave this shot (Warfare's locked bolts) is not scaled down with the weapon's own.
+            float scale = Settings.WeaponKnockbackScale.Value;
+            float extra = Mathf.Max(0f, attack.m_forceMultiplier - (s.Attack ?? weapon.m_shared.m_attack).m_forceMultiplier) * Mathf.Max(0f, 1f - scale);
             HitData data = new HitData
             {
                 m_toolTier = (short)weapon.m_shared.m_toolTier,
-                m_pushForce = (weapon.m_shared.m_attackForce * attack.m_forceMultiplier + ammo.m_shared.m_attackForce) * factor * s.Push * Settings.WeaponKnockbackScale.Value,
+                m_pushForce = ((weapon.m_shared.m_attackForce * attack.m_forceMultiplier + ammo.m_shared.m_attackForce) * scale + weapon.m_shared.m_attackForce * extra) * factor * s.Push,
                 m_backstabBonus = weapon.m_shared.m_backstabBonus,
                 m_staggerMultiplier = attack.m_staggerMultiplier * s.Stagger * Settings.PoiseScale.Value,
                 m_damage = weapon.GetDamage(),

@@ -1216,7 +1216,8 @@ namespace Eldenheim.Sim
                     }
                 }
             }
-            if (def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && !inp.Heavy.Held && a.Id.IsAttack && !IsSkill(a.Id))
+            bool charging = def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && a.Id.IsAttack && !IsSkill(a.Id);
+            if (charging && !inp.Heavy.Held && !(ChargeShare >= Full))
             {
                 AttackKind release = a.Id.Kind == AttackKind.Heavy2Charge ? AttackKind.Heavy2 : AttackKind.Heavy1;
                 // (A roar's charge lets go into its own heavy.)
@@ -1233,6 +1234,11 @@ namespace Eldenheim.Sim
             }
             // The game's speed windows (TAE 608): faster through the animation's own frames.
             a.F += Consts.DF * def.SpeedAt(a.F) * RangedRate(this, a);
+            if (ChargeShare is float share && inp.Heavy.Held && a.Id.IsAttack && !IsSkill(a.Id) && def.HasCharge && prev < def.ChargeTo)
+            {
+                // Held as long as the host's charge takes, and on when it is full.
+                a.F = F.Max(prev, F.Min(a.F, def.ChargeFrom + (def.ChargeTo - def.ChargeFrom - 0.01f) * F.Min(share, 1f)));
+            }
             if (IsRangedAct(a.Id) && IsReload(a.Id.Kind) && a.F >= ReloadedAt(a.Id))
             {
                 // Now, not next tick: a step taken in between ended the reload with the bolt not in.

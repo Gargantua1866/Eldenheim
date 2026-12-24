@@ -568,11 +568,18 @@ namespace Eldenheim
             { "DualSwordBlackmetal_TW", "Scimitar" }, { "DualSwordFlametal_TW", "Scimitar" },
         };
 
+        /// <summary>The same for whole classes of Warfare's, by how their prefabs' names start (its claymores and atgeirs have their type's).</summary>
+        private static readonly (string Prefix, string Moveset)[] WarfareMovesets =
+        {
+            ("Bastard", "Knight's Greatsword"), ("Lance", "Lance"), ("Warpike", "Guardian's Swordspear"), ("Trident", "Spear of the Impaler"),
+        };
+
         /// <summary>The weapon's own default moveset (a menu name), if it has one and the server allows it.</summary>
         internal static string UniqueMoveset(ItemDrop.ItemData item, string key) =>
             item?.m_dropPrefab != null && (UniqueMovesets.TryGetValue(item.m_dropPrefab.name, out string unique)
                 || (unique = key == "OneHandedClubs" && Hands.IsPair(item) ? "Mace"
-                    : key == "Bows" && item.m_dropPrefab.name.StartsWith("Greatbow") ? "Greatbow" : null) != null)
+                    : key == "Bows" && item.m_dropPrefab.name.StartsWith("Greatbow") ? "Greatbow"
+                    : WarfareMovesets.FirstOrDefault(m => item.m_dropPrefab.name.StartsWith(m.Prefix) && item.m_dropPrefab.name.EndsWith("_TW")).Moveset) != null)
             && ManagerRules.MovesetAllowed(key, unique) ? unique : null;
 
         /// <summary>The F1 Movesets (and Weapon Skills) entry for a Valheim weapon, or null (torches, tools...).</summary>
@@ -687,6 +694,8 @@ namespace Eldenheim
             return true;
         }
 
+        private static bool Throwing(ItemDrop.ItemData item) => (int?)item?.m_shared.m_skillType == ThrowingSkill;
+
         private bool Wanted(out string why)
         {
             why = "";
@@ -724,6 +733,11 @@ namespace Eldenheim
             if (Settings.ValheimEmptyHanded.Value && Right == null && Left == null)
             {
                 why = "empty hands (ValheimEmptyHanded)";
+                return false;
+            }
+            if (!Settings.WarfareThrowing.Value && (Throwing(Right) || Throwing(Left)))
+            {
+                why = "a throwing weapon (WarfareThrowing)";
                 return false;
             }
             if (!Map(Right, Left, out _, out _, out _))
@@ -774,6 +788,9 @@ namespace Eldenheim
         private void Enter()
         {
             Active = true;
+            // Valheim's last attack isn't the player's any more: other mods go on moving the body by it (Warfare's dual maces' slam).
+            Combat.CurrentAttack(_vp)?.Stop();
+            Combat.CurrentAttack(_vp) = null;
             Sim = NewSim(Space.ToSim(_body.position), Space.YawToSim(transform.eulerAngles.y));
             // On at the speed Valheim was moving (out of the water, say), not from a standstill.
             Vector3 moving = _body.linearVelocity;
@@ -3017,6 +3034,7 @@ namespace Eldenheim
             // was sent, the sim is held back by as much.
             Vector3 miss = _body.position - _expected;
             LastMiss = miss;
+            Stabbed(new Vector2(miss.x, miss.z).magnitude);
             if (miss.magnitude > 2f)
             {
                 // Teleported (or pushed far): start again from the body.
@@ -3255,7 +3273,8 @@ namespace Eldenheim
             AirAndSkills(inp);
             Character aim = LockTarget != null ? LockTarget : AutoTarget(inp);
             Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value ? null : ThrowFacing()) ?? GuardFacing(inp) ?? AimFacing();
-            AimInput(inp);
+            AimInput(ref inp);
+            SpendStab(ref inp);
             LoadsIn();
             Sim.AimPitch = RangedPitch(inp.CamYaw) ?? FreeAim(aim);
             bool wasActing = Sim.State == StateKind.Act;
@@ -3444,6 +3463,8 @@ namespace Eldenheim
             bool own = Settings.BowWalkSpeed.Value;
             Sim.AimWalk = own ? (_vp.IsEncumbered() ? ErData.RUN_SPEED : _vp.m_speed) * Sim.MoveScale : 0f;
             Sim.AimWalkLow = own ? (_vp.IsEncumbered() ? ErData.RUN_SPEED : _vp.m_crouchSpeed) * speed : 0f;
+            Sim.AimWalk *= _aimSlow;
+            Sim.AimWalkLow *= _aimSlow;
             var jump = new Vector3(0f, _vp.m_jumpForce * (1f + _vp.GetSkillFactor(Skills.SkillType.Jump) * 0.4f), 0f);
             _vp.GetSEMan().ApplyStatusEffectJumpMods(ref jump);
             // As high as Valheim's own jump (Character.Jump, then gravity alone: v² / 2g; 1.8 m at Jump 15).

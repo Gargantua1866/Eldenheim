@@ -215,6 +215,11 @@ namespace Eldenheim.Anim
         }
 
         /// <summary>rig.rs playing(): the clip, frame and looping the state shows.</summary>
+        private static readonly int RainSkill = System.Array.FindIndex(ErData.Skills, s => s.Name == "Rain of Arrows");
+
+        private static ActionDef RainShot(ActionId id) =>
+            RainSkill >= 0 && SimPlayer.IsBow(id.A) && ErData.Action(ActionId.SkillAction(id.A, RainSkill, AttackKind.SkillLight)) is ActionDef def && def.Hits.Length > 0 ? def : null;
+
         private bool RestClip(SimPlayer p, float dt, out string name, out float frame, out bool looped)
         {
             name = null;
@@ -361,6 +366,14 @@ namespace Eldenheim.Anim
                     }
                     // As fast as the sim will: faster inside the game's speed windows, a reload slower (at its clip's own speed, it jumped back each tick).
                     frame = p.Act.F + ahead * p.Act.Id.Def().SpeedAt(p.Act.F) * SimPlayer.RangedRate(p, p.Act);
+                    if (p.Lobs && RainShot(p.Act.Id) is ActionDef rain)
+                    {
+                        // Warfare's Arrow Rain: Rain of Arrows' shot, held just before it lets go.
+                        float looses = rain.Hits[0].From;
+                        name = rain.Source;
+                        frame = SimPlayer.IsShot(p.Act.Id.Kind) ? Mathf.Max(looses + frame - (p.Act.Id.Def().FirstHit?.From ?? 0f), looses - 1f)
+                            : SimPlayer.IsHold(p.Act.Id.Kind) ? looses - 1f : Mathf.Min(frame / p.Act.Id.Def().Total, 1f) * (looses - 1f);
+                    }
                     return;
             }
             looped = true;

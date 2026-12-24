@@ -13,7 +13,7 @@ namespace Eldenheim
     /// DoAreaAttack, FireProjectileBurst...), which Eldenheim never runs. Here such a method is called on an attack of
     /// Eldenheim's with Eldenheim's own blow or shot standing in for Valheim's code: the other mods' patches run around it.
     /// </summary>
-    internal static class Echo
+    internal static partial class Echo
     {
         private static bool? _on;
         private static object _target;
@@ -52,8 +52,55 @@ namespace Eldenheim
                     Plugin.Report($"Warfare: {type.Name}.{name} not patched: {e.Message}");
                 }
             }
+            foreach ((System.Type type, string name, string prefix, string postfix) in new[]
+            {
+                (typeof(Projectile), "Setup", nameof(AreaShot), (string)null), (typeof(StatusEffect), "TriggerStartEffects", (string)null, nameof(ColouredBurns)),
+            })
+            {
+                try
+                {
+                    h.Patch(AccessTools.Method(type, name), prefix != null ? new HarmonyMethod(typeof(Echo), prefix) : null,
+                        postfix != null ? new HarmonyMethod(typeof(Echo), postfix) { priority = Priority.Last } : null);
+                }
+                catch (System.Exception e)
+                {
+                    Plugin.Report($"Warfare: {type.Name}.{name} not patched: {e.Message}");
+                }
+            }
             Plugin.Report("Warfare: its weapons' own effects run on Eldenheim's attacks");
             return true;
+        }
+
+        /// <summary>The weapon whose area special is going off.</summary>
+        public static ItemDrop.ItemData AreaOf;
+
+        /// <summary>What an area special shoots (Ruin's meteor) burns in the weapon's own colour.</summary>
+        private static void AreaShot(HitData hitData)
+        {
+            if (AreaOf != null && hitData != null && hitData.m_variant == 0 && AreaOf.m_shared.m_hitVariant > 0)
+            {
+                hitData.m_variant = AreaOf.m_shared.m_hitVariant;
+            }
+        }
+
+        /// <summary>Burns of another colour than red stay seen (Ruin's pink, Ashfall's green): ElementalOverhaul hides every one and paints its own orange fire.</summary>
+        private static void ColouredBurns(GameObject[] ___m_startEffectInstances)
+        {
+            foreach (GameObject burn in ___m_startEffectInstances ?? new GameObject[0])
+            {
+                if (burn == null || !burn.name.StartsWith("vfx_Burning_"))
+                {
+                    continue;
+                }
+                foreach (ParticleSystemRenderer r in burn.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                {
+                    r.enabled = true;
+                }
+                foreach (Light l in burn.GetComponentsInChildren<Light>(true))
+                {
+                    l.enabled = true;
+                }
+            }
         }
 
         /// <summary>Calls the method on the attack (StartAttack: on the player) for the other mods' patches, body in place of Valheim's code.</summary>
@@ -168,11 +215,20 @@ namespace Eldenheim
         public static Inventory Quiver(Humanoid h) => Ask("Warfare.QuiverPouch", "QuiverOf", typeof(Humanoid), h) as Inventory;
 
         /// <summary>A bow whose heavy is a long, steadied draw (Warfare's EagleEye).</summary>
-        public static bool Steadies(ItemDrop.ItemData bow) => Ask("Warfare.EagleEye", "Get", typeof(ItemDrop.ItemData), bow) != null;
+        public static bool Steadies(ItemDrop.ItemData bow) => Settings.WarfareBowHeavies.Value && Ask("Warfare.EagleEye", "Get", typeof(ItemDrop.ItemData), bow) != null;
+
+        private static MethodInfo _steadyTime;
+
+        /// <summary>Seconds that draw takes, by the bow skill.</summary>
+        public static float SteadyTime(VPlayer vp, ItemDrop.ItemData bow)
+        {
+            _steadyTime = _steadyTime ?? AccessTools.Method(AccessTools.TypeByName("Warfare.EagleEye"), "FullTime");
+            return _steadyTime == null ? 1f : Mathf.Max(0.1f, (float)_steadyTime.Invoke(null, new[] { vp, bow, Ask("Warfare.EagleEye", "Get", typeof(ItemDrop.ItemData), bow) }));
+        }
 
         /// <summary>A greatbow whose heavy charges a rain of arrows.</summary>
         public static bool Rains(ItemDrop.ItemData bow) =>
-            Controller.IsBow(bow) && Ask("TherzieLibrary.ChargeThrow", "Get", typeof(ItemDrop.ItemData), bow) != null;
+            Settings.WarfareBowHeavies.Value && Controller.IsBow(bow) && Ask("TherzieLibrary.ChargeThrow", "Get", typeof(ItemDrop.ItemData), bow) != null;
 
         /// <summary>A greatbow whose light, let go as its long draw ends, is a perfect shot.</summary>
         public static bool SweetSpot(ItemDrop.ItemData bow) => Ask("Warfare.GreatbowSweetSpot", "Get", typeof(ItemDrop.ItemData), bow) != null;
@@ -252,7 +308,7 @@ namespace Eldenheim
                 {
                     ChainLevel(attack) = ChainStep(p) % attack.m_attackChainLevels;
                 }
-                _echoes[weapon] = echo = (attack, _kicking || of == null ? 1f : StartEcho(vp, weapon, attack, heavy));
+                _echoes[weapon] = echo = (attack, _kicking || of == null ? 1f : StartEcho(vp, weapon, attack, heavy) * (heavy ? Echo.ArmorShare(vp, weapon) : 1f));
             }
             return echo;
         }
@@ -361,7 +417,15 @@ namespace Eldenheim
                 Vector3 to = Quaternion.Inverse(vp.transform.rotation) * (middle - origin.position);
                 (attack.m_attackOffset, attack.m_attackHeight, attack.m_attackRange) = (to.x, to.y, to.z);
             }
-            AsCurrent(vp, attack, true, () => Echo.Run(attack, "OnAttackTrigger", () => Echo.Run(attack, "DoAreaAttack", body)));
+            Echo.AreaOf = AttackWeapon(attack);
+            try
+            {
+                AsCurrent(vp, attack, true, () => Echo.Run(attack, "OnAttackTrigger", () => Echo.Run(attack, "DoAreaAttack", body)));
+            }
+            finally
+            {
+                Echo.AreaOf = null;
+            }
         }
     }
 }

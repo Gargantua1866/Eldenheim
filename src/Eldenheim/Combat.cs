@@ -140,6 +140,7 @@ namespace Eldenheim
             ErCapsules.Clear();
             Swinging hand = Hand(p, right);
             Swings(vp, p, hand == Swinging.Left ? left : right, hand == Swinging.Both ? left : null);
+            FistCharges(vp, p, right, log);
             if (_actSerial != _hitsSerial)
             {
                 _hitsSerial = _actSerial;
@@ -584,10 +585,18 @@ namespace Eldenheim
             throwing.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
             throwing.m_trailStartEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
             throwing.m_startEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
-            if (!borrowed && plain != primary && primary?.m_attackProjectile != null && !(throwing.m_startEffect.m_effectPrefabs?.Length > 0))
+            if (!borrowed && plain != primary && !(throwing.m_startEffect.m_effectPrefabs?.Length > 0))
             {
                 // Warfare's javelins and throwing axes: only their primary's throw has the sound (their secondary's is its charge's).
-                primary.m_startEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+                if (primary?.m_attackProjectile != null)
+                {
+                    primary.m_startEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+                }
+                else if (weapon.m_dropPrefab?.name.StartsWith("Trident") == true && ZNetScene.instance.GetPrefab("sfx_axe_throwTW") is GameObject thrownSound)
+                {
+                    // (Its tridents' release clip has it: theirs is the axes' too.)
+                    Object.Instantiate(thrownSound, from, facing);
+                }
             }
             if (consume)
             {
@@ -656,6 +665,18 @@ namespace Eldenheim
             _adrenalineMult = 0f;
             bool landed = false;
             float stop = hit.Stop * Consts.HIT_STOP_SCALE;
+            if (_area is Vector4 area)
+            {
+                // The special's own area blow, whatever the weapon meets.
+                _area = null;
+                Vector3 centre = area;
+                int n = Physics.OverlapSphereNonAlloc(centre, area.w, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
+                for (int c = 0; c < n; c++)
+                {
+                    landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], centre, stop, log, slam: true);
+                }
+                AoeShown = (centre, area.w, Time.time);
+            }
             float radius = Mathf.Max(hit.Radius, 0.05f, main != null ? main.Radius : 0f);
             Live = true;
             Radius = radius;
@@ -2507,7 +2528,7 @@ namespace Eldenheim
             return hits.Length == 0 || p.Act.F >= hits[hits.Length - 1].From;
         }
 
-        private static bool Charged(SimPlayer p) =>
+        internal static bool Charged(SimPlayer p) =>
             p.State == StateKind.Act && p.Act.Id.IsAttack && (SimPlayer.Unroared(p.Act.Id.Kind) == AttackKind.Heavy1Charge || SimPlayer.Unroared(p.Act.Id.Kind) == AttackKind.Heavy2Charge);
 
         /// <summary>This heavy plays the weapon's special: null if not.</summary>
@@ -2522,6 +2543,8 @@ namespace Eldenheim
         }
 
         private int _specialStarted = -1;
+        /// <summary>A special's area blow due with the window opening now: its middle, and its radius (w).</summary>
+        private Vector4? _area;
         private static readonly Dictionary<string, AnimationEvent[]> ClipEffectsOf = new Dictionary<string, AnimationEvent[]>();
 
         /// <summary>A Warfare clip's (named as its attack, "..._TW") "Effect" events; none for any other.</summary>
@@ -2539,7 +2562,7 @@ namespace Eldenheim
             }
             return events;
         }
-        private static readonly AccessTools.FieldRef<Humanoid, Attack> CurrentAttack = AccessTools.FieldRefAccess<Humanoid, Attack>("m_currentAttack");
+        internal static readonly AccessTools.FieldRef<Humanoid, Attack> CurrentAttack = AccessTools.FieldRefAccess<Humanoid, Attack>("m_currentAttack");
         private static readonly AccessTools.FieldRef<Attack, ItemDrop.ItemData> AttackWeapon = AccessTools.FieldRefAccess<Attack, ItemDrop.ItemData>("m_weapon");
         private static readonly AccessTools.FieldRef<Humanoid, bool> CurrentSecondary = AccessTools.FieldRefAccess<Humanoid, bool>("m_currentAttackIsSecondary");
 
@@ -2570,16 +2593,22 @@ namespace Eldenheim
             }
             Transform t = vp.transform;
             Attack echo = EchoOf(vp, p, weapon).Attack;
-            if (special.m_attackType == Attack.AttackType.Area)
+            // (The dual knives' leap, once it is a step through the shadows, has no area.)
+            if (special.m_attackType == Attack.AttackType.Area && !Echo.Stabs(weapon))
             {
                 // Its effects where the area is (none left if another mod plays its own: Warfare's dual maces).
                 Vector3 centre = t.position + Vector3.up * echo.m_attackHeight + t.forward * echo.m_attackRange + t.right * echo.m_attackOffset;
                 EchoArea(vp, echo, null, () => echo.m_triggerEffect.Create(centre, t.rotation, null, 1f, -1, vp.GetZDOID()));
-                log.Add($"special: {weapon.m_shared.m_name} area at {centre:F1}");
+                _area = new Vector4(centre.x, centre.y, centre.z, echo.m_attackRayWidth + echo.m_attackRayWidthCharExtra);
+                log.Add($"special: {weapon.m_shared.m_name} area at {centre:F1}, radius {_area.Value.w:0.0} m");
             }
             else
             {
                 special.m_triggerEffect.Create(t.position, t.rotation, t, 1f, -1, vp.GetZDOID());
+                if (Charged(p) && Echo.FullSweep(echo, weapon) is float all && all > 0f)
+                {
+                    _area = new Vector4(t.position.x, t.position.y + 1f, t.position.z, all);
+                }
                 if (special.m_attackProjectile == null)
                 {
                     AsCurrent(vp, echo, true, () => Echo.Run(echo, "OnAttackTrigger"));
@@ -2609,7 +2638,7 @@ namespace Eldenheim
             }
         }
 
-        private static bool Heavy(SimPlayer p)
+        internal static bool Heavy(SimPlayer p)
         {
             AttackKind k = p.AirAttackState.HasValue ? SimPlayer.LandingOf(p.AirAttackState.Value)
                 : p.State == StateKind.Act && p.Act.Id.IsAttack ? SimPlayer.Unroared(p.Act.Id.Kind) : AttackKind.Light1;
@@ -2853,6 +2882,19 @@ namespace Eldenheim
                         _trailUntil = Mathf.Max(_trailSerial == _actSerial ? _trailUntil : -1f, closes[i] + 4f);
                         _trailSerial = _actSerial;
                     }
+                }
+            }
+            if (opens != null && !air && Heavy(p) && Echo.FistCharge(Item(vp, swing)) == 2)
+            {
+                // Flametal claws: fire along every heavy's swings, crossed as the first lands.
+                if (Enumerable.Range(0, opens.Length).Any(i => f >= opens[i] - 1f && f <= closes[i] + 1f))
+                {
+                    Echo.ClawFire(vp, swing);
+                    Echo.ClawFire(vp, second);
+                }
+                if (opens.Length > 0 && from < opens[0] && f >= opens[0])
+                {
+                    Echo.FireCross(vp);
                 }
             }
             if (_trailUntil >= 0f && (_trailSerial != _actSerial || f >= _trailUntil || Blinking(p)))

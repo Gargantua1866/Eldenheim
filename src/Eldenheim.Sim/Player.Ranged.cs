@@ -13,6 +13,13 @@ namespace Eldenheim.Sim
         public float ReloadRight = 3.5f, ReloadLeft = 3.5f;
         /// <summary>The shot under way was asked for with the heavy button: the next kind of arrow.</summary>
         public bool AltAmmo;
+        /// <summary>Set by the host: frames a draw runs per frame of time (a long, steadied draw's: slower).</summary>
+        public float DrawPace = 1f;
+        /// <summary>Set by the host: this shot goes up in the air (Warfare's greatbows' rain), with Rain of Arrows' clip.</summary>
+        public bool Lobs;
+        /// <summary>Set by the host while a charge of its own fills (0..1): the held heavy's charge goes with it. Null: Elden Ring's.</summary>
+        public float? ChargeShare;
+        private const float Full = 0.999f;
         private bool _skillHeld;
 
         private static int CategoryOf(int weapon) => weapon >= 0 && weapon < ErData.Weapons.Length ? ErData.Weapons[weapon].Category : 0;
@@ -81,7 +88,7 @@ namespace Eldenheim.Sim
             }
             if (!IsRangedAct(a.Id) || !IsReload(a.Id.Kind))
             {
-                return 1f;
+                return IsRangedAct(a.Id) && IsDraw(a.Id.Kind) ? p.DrawPace : 1f;
             }
             return a.F >= ReloadedAt(a.Id) ? 1f : 30f / Consts.ANIM_FPS / F.Max(p.LeftShoots(a.Id) ? p.ReloadLeft : p.ReloadRight, 0.1f) / ReloadShare(a.Id.A);
         }

@@ -48,6 +48,7 @@ namespace Eldenheim
         public static ConfigEntry<float> PoiseScale;
         public static ConfigEntry<bool> SwingTrails;
         public static ConfigEntry<bool> IdleArrow;
+        public static ConfigEntry<bool> WarfareBowHeavies, WarfareThrowing;
         public static ConfigEntry<bool> HitStop;
         public static ConfigEntry<int> KnockdownPercent;
         public static ConfigEntry<bool> GearPenalties;
@@ -259,7 +260,7 @@ namespace Eldenheim
                                         "and Dane's Footwork kicks more." },
             new[] { "OneHandedSwords", "Longsword", "Valheim's one-handed swords. Longsword is Elden Ring's standard straight sword. Warhawk's Talon and Carian Knight's Sword are straight swords with their own attacks. " +
                                                     "Shamshir is a curved sword with sweeping slashes. Flowing Curved Sword has its own charged heavies." },
-            new[] { "TwoHandedSwords", "Claymore", "Valheim's two-handed swords, such as Krom. Claymore and Knight's Greatsword are greatswords with different attacks. " +
+            new[] { "TwoHandedSwords", ClassDefault, "Valheim's two-handed swords, such as Krom. Class default is Claymore, and Knight's Greatsword for the bastard swords in Therzie's Warfare. Claymore and Knight's Greatsword are greatswords with different attacks. " +
                                                    "Milady is a light greatsword. Zamor Curved Sword is a curved greatsword with its own attacks." },
             new[] { "Knives", "Dagger", "Valheim's knives. Paired knives, such as Skoll and Hati, use the class's power stance. " +
                                         "Smithscript Dagger throws the knife with every attack, and the knife reforms in your hand. " +
@@ -270,9 +271,9 @@ namespace Eldenheim
             new[] { "OneHandedAxes", ClassDefault, "Valheim's one-handed axes. Class default is Hand Axe, and Warped Axe for an axe with a blade on each side, such as Jotun Bane or the Dwarven Axe in Therzie's Warfare. Dual axes use the class's power stance. Battle Axe is Elden Ring's standard axe. Hand Axe and Warped Axe have some attacks of their own. " +
                                                   "Smithscript Axe's heavy attacks throw the axe, which reforms in your hand." },
             new[] { "TwoHandedAxes", "Greataxe", "Valheim's battleaxes." },
-            new[] { "Polearms", "Glaive", "Valheim's atgeirs. Glaive is Elden Ring's standard halberd. Lucerne has its own heavy attacks. Banished Knight's Halberd swings like a great spear. Guardian's Swordspear has its own attacks." },
-            new[] { "Spears", "Smithscript Spear", "Valheim's spears. Smithscript Spear's heavy attacks throw the spear, which reforms in your hand unless ThrowSpears is on. " +
-                                                   "The other classes don't throw it. Cross-Naginata is a spear with its own attacks." },
+            new[] { "Polearms", ClassDefault, "Valheim's atgeirs. Class default is Glaive, and Lance for the lances in Therzie's Warfare. Glaive is Elden Ring's standard halberd. Lucerne has its own heavy attacks. Banished Knight's Halberd swings like a great spear. Guardian's Swordspear has its own attacks." },
+            new[] { "Spears", ClassDefault, "Valheim's spears. Class default is Smithscript Spear, Guardian's Swordspear for the war pikes in Therzie's Warfare, and Spear of the Impaler for its tridents. Smithscript Spear's heavy attacks throw the spear, which reforms in your hand unless ThrowSpears is on. " +
+                                                   "Spear of the Impaler's charged heavy throws it too. The other classes don't. Cross-Naginata is a spear with its own attacks." },
             new[] { "Knuckles", "Hookclaws", "Valheim's knuckles and claws, worn on both hands. Hookclaws is Elden Ring's standard claw. Raptor Talons has some attacks of its own. " +
                                         "Beast Claw is from Shadow of the Erdtree. Fist is the Caestus's moveset." },
             new[] { "PairedSwords", ClassDefault, "Paired swords from other mods, such as Therzie's Warfare. They use the class's power stance. Class default is Longsword, and Scimitar for Warfare's blackmetal and flametal pairs." },
@@ -347,6 +348,9 @@ namespace Eldenheim
                 { "OneHandedAxes", ("Hand Axe", "Hand Axe", new System.Version(1, 0, 4)) },
                 { "PairedSwords", ("Longsword", "Scimitar", new System.Version(1, 0, 4)) },
                 { "Bows", ("Bow", "Bow", new System.Version(1, 0, 4)) },
+                { "TwoHandedSwords", ("Claymore", "Claymore", new System.Version(1, 0, 5)) },
+                { "Polearms", ("Glaive", "Glaive", new System.Version(1, 0, 5)) },
+                { "Spears", ("Smithscript Spear", "Smithscript Spear", new System.Version(1, 0, 5)) },
             };
 
         /// <summary>Whether a weapon type's movesets have the choice ClassDefault.</summary>
@@ -702,6 +706,12 @@ namespace Eldenheim
             BowWalkSpeed = Bind(c, RANGED, "BowWalkSpeed", true, Ranged(
                 "How fast you move while you draw, aim, shoot and reload a bow or crossbow. Off (Elden Ring): a slow walk. " +
                 "On (Valheim): your normal jogging speed. You can't move while you draw or shoot Greatbow, and skills keep their own speed."), CONTROLS, own);
+            WarfareBowHeavies = Bind(c, RANGED, "WarfareBowHeavies", true, Ranged(
+                "Only with Therzie's Warfare installed. What the heavy attack button does with its bows. On: their own heavy attacks, " +
+                "a long steadied draw with bows and a rain of arrows with greatbows. Off: it shoots your next kind of arrow, as with any other bow."), own);
+            WarfareThrowing = Bind(c, RANGED, "WarfareThrowing", true, Ranged(
+                "Only with Therzie's Warfare installed. On: Eldenheim plays its javelins and throwing axes. " +
+                "Off: Eldenheim turns off while you hold one, and you fight with them as Warfare made them."), own);
             IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
                 "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals, own);
 

@@ -347,7 +347,8 @@ namespace Eldenheim
             {
                 foreach (Hit hit in id.Def().Hits)
                 {
-                    if (was < hit.From && Sim.Act.F >= hit.From)
+                    // (Warfare's rain has a sound of its own.)
+                    if (!Sim.Lobs && was < hit.From && Sim.Act.F >= hit.From)
                     {
                         ErSounds.PlayEffect(_vp, GreatbowRelease, 0f, 2.5f, null, SkillFx.IgonGain);
                     }
@@ -392,11 +393,17 @@ namespace Eldenheim
         /// <summary>How far the camera is in (0..1), eased.</summary>
         public static float AimIn;
 
-        private void AimInput(Input inp)
+        private void AimInput(ref Input inp)
         {
-            AimingIn = inp.Guard.Held && Sim.AimsWithGuard() && Sim.State != StateKind.Dead && !Sim.Sprinting;
+            LooksDown = inp.Guard.Held && Echo.Charging && IsBow(_vp.GetCurrentWeapon());
+            AimingIn = inp.Guard.Held && !LooksDown && Sim.AimsWithGuard() && Sim.State != StateKind.Dead && !Sim.Sprinting;
             _lightHeld = inp.Light.Held;
             _heavyHeld = inp.Heavy.Held;
+            if (_aimT > 0f && !_aimLoosed)
+            {
+                // Warfare's code sees the string let go first (FeedAim, a step later): the arrow flew before it had made it a perfect one.
+                (_aimHeavy ? ref inp.Heavy : ref inp.Light).Held = true;
+            }
         }
 
         // --- Warfare's own ways to aim ------------------------------------------------------
@@ -416,6 +423,12 @@ namespace Eldenheim
         /// <summary>Warfare's code is running for the bow in hand (as Valheim sees it, not in an attack).</summary>
         public bool AimFeeds { get; private set; }
 
+        /// <summary>The guard button held while Warfare's greatbow charges its rain: its view from above.</summary>
+        public bool LooksDown { get; private set; }
+
+        /// <summary>What Warfare slows the walk to while its long draw, charge or sight is on (a share).</summary>
+        private float _aimSlow = 1f;
+
         /// <summary>The guard button takes aim with Warfare's crossbow in hand, and its bolt is in.</summary>
         public bool Sighting => AimingIn && Echo.Sights(_vp.GetCurrentWeapon()) && (_vp.GetCurrentWeapon() == Right ? Sim.LoadedRight : Sim.LoadedLeft);
 
@@ -430,9 +443,18 @@ namespace Eldenheim
         /// <summary>Before Player.PlayerAttackInput's patches.</summary>
         internal void FeedAim(float dt)
         {
+            if (FeedStab())
+            {
+                return;
+            }
             ItemDrop.ItemData bow = Active && Sim != null ? _vp.GetCurrentWeapon() : null;
             AttackKind kind = bow != null && Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && IsBow(bow) ? Sim.Act.Id.Kind : AttackKind.Light1;
             bool draws = SimPlayer.IsDraw(kind) || SimPlayer.IsHold(kind);
+            if (Sim != null)
+            {
+                Sim.DrawPace = 1f;
+                Sim.Lobs &= draws || SimPlayer.IsShot(kind);
+            }
             if (_aimT <= 0f)
             {
                 _aimLoosed = false;
@@ -442,6 +464,7 @@ namespace Eldenheim
                     return;
                 }
                 _rain = null;
+                Sim.Lobs = _aimHeavy && Echo.Rains(bow);
             }
             else if (!draws && !(SimPlayer.IsShot(kind) && (!_aimLoosed || Echo.Charging)))
             {
@@ -455,6 +478,12 @@ namespace Eldenheim
                 return;
             }
             bool held = draws && !_aimLoosed && (_aimT <= 0f || (_aimHeavy ? _heavyHeld : _lightHeld));
+            if (held && _aimHeavy && SimPlayer.IsDraw(kind) && Echo.Steadies(bow))
+            {
+                // The pose is drawn when Warfare's draw is: what is let go before then is a plain shot.
+                ActionDef draw = Sim.Act.Id.Def();
+                Sim.DrawPace = Mathf.Min((draw.Total - Sim.Act.F) / Consts.ANIM_FPS / draw.SpeedAt(Sim.Act.F) / Mathf.Max(Echo.SteadyTime(_vp, bow) - _aimT, 0.03f), 1f);
+            }
             AimFeeds = true;
             AttackHold(_vp) = held && !_aimHeavy;
             SecondaryHold(_vp) = held && _aimHeavy;
@@ -477,13 +506,33 @@ namespace Eldenheim
         /// <summary>After them all.</summary>
         internal void AimDone()
         {
-            if (AimFeeds)
+            if (!AimFeeds)
             {
+                _aimSlow = Sighting ? WarfarePace() : 1f;
+            }
+            else
+            {
+                _aimSlow = WarfarePace();
                 _aimDrawn = DrawTime(_vp) > 0f ? _vp.GetAttackDrawPercentage() : _aimDrawn;
                 AimFeeds = AttackHold(_vp) = SecondaryHold(_vp) = false;
                 DrawTime(_vp) = 0f;
                 Echo.Released = null;
+                if (_stabs)
+                {
+                    Sim.ChargeShare = Echo.Charge;
+                }
             }
+        }
+
+        private static readonly System.Func<Humanoid, float> AttackPace =
+            AccessTools.MethodDelegate<System.Func<Humanoid, float>>(AccessTools.Method(typeof(Humanoid), "GetAttackSpeedFactorMovement"));
+
+        private float WarfarePace()
+        {
+            AimFeeds = true;
+            float pace = AttackPace(_vp);
+            AimFeeds = false;
+            return pace;
         }
 
         /// <summary>How far the bow is drawn (0..1), for Valheim's crosshair.</summary>
@@ -540,7 +589,7 @@ namespace Eldenheim
             float off = Mathf.Clamp(SimMath.AngleDiff(camYaw, SimMath.YawOf(Space.ToSim(aim) - Sim.Pos)), -0.35f, 0.35f);
             _shotOff = Sim.ShotYaw.HasValue ? Mathf.Lerp(off, _shotOff, Mathf.Exp(-Consts.DT / 0.06f)) : off;
             Sim.ShotYaw = camYaw + _shotOff;
-            if (!air && ShootsUp(Sim.Act.Id.Skill))
+            if (!air && (Sim.Lobs || ShootsUp(Sim.Act.Id.Skill)))
             {
                 // Its clip shoots up already.
                 return 0f;
@@ -723,7 +772,7 @@ namespace Eldenheim
                 return SimPlayer.IsBow(air.Moveset.Weapon) ? By(air.F, air.Def.From) : 0f;
             }
             ActionId id = p.Act.Id;
-            if (p.State != StateKind.Act || !SimPlayer.Aims(id) || ShootsUp(id.Skill))
+            if (p.State != StateKind.Act || !SimPlayer.Aims(id) || p.Lobs || ShootsUp(id.Skill))
             {
                 return 0f;
             }

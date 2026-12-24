@@ -143,6 +143,8 @@ namespace Eldenheim
             new[] { "AutoReload", "Combat", "Crossbows reload by themselves", "On (Valheim): a held crossbow reloads by itself after each shot. Off: attack reloads it." },
             new[] { "BowBlock", "Combat", "Block with bows", "On (Valheim): the guard button blocks with the bow or crossbow. Off: it aims over the shoulder." },
             new[] { "BowWalkSpeed", "Combat", "Bow movement speed", "On (Valheim): players jog while they draw, aim, shoot and reload. Off (Elden Ring): a slow walk." },
+            new[] { "WarfareBowHeavies", "Combat", "Warfare's bow heavies", "On: the heavy button makes Warfare's own bow heavies. Off: it shoots the next kind of arrow." },
+            new[] { "WarfareThrowing", "Combat", "Warfare's throwing weapons", "On: Eldenheim plays javelins and throwing axes. Off: they fight as Warfare made them." },
             new[] { "IdleArrow", "Combat", "Arrow in hand", "On: players hold the next arrow while they aren't shooting. Only a visual." },
             new[] { "WeaponPenalties", "Stamina", "Weapon weight penalties", "On: held weapons and shields slow the player and cost more stamina, armor doesn't. No effect when gear weight penalties are on." },
         };
