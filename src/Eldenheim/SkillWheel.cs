@@ -765,7 +765,7 @@ namespace Eldenheim
                 }
                 string set = Settings.MovesetChoice(key);
                 // What the class default entry plays: per weapon, its type's choice.
-                string typeChoice = Settings.HasClassDefault(key) && (!perWeapon || set == Settings.ClassDefault) ? Controller.UniqueMoveset(item, key) ?? Settings.SledgeMoveset : set;
+                string typeChoice = Settings.HasClassDefault(key) && (!perWeapon || set == Settings.ClassDefault) ? Controller.UniqueMoveset(item, key) ?? Settings.TypeDefault(key) : set;
                 string choice = (perWeapon ? Settings.ItemChoice(item, Settings.ItemMoveset) : null) ?? (perWeapon || set == Settings.ClassDefault ? TypeDefault : set);
                 var choices = new List<string>();
                 if (perWeapon || Settings.HasClassDefault(key))

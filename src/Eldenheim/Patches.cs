@@ -29,6 +29,10 @@ namespace Eldenheim
         {
             Try(h, typeof(Character), "UpdateMotion", prefix: nameof(UpdateMotion));
             Try(h, typeof(Player), nameof(Player.SetControls), prefix: nameof(SetControls));
+            Try(h, typeof(Player), nameof(Player.SetControls), prefix: nameof(ControlsTaken));
+            Try(h, typeof(Player), nameof(Player.IsWeaponLoaded), postfix: nameof(IsWeaponLoaded));
+            Try(h, typeof(Player), "PlayerAttackInput", prefix: nameof(AimFeed));
+            Try(h, typeof(Player), "PlayerAttackInput", prefix: nameof(AimFed), finalizer: nameof(AimDone));
             Try(h, typeof(CharacterAnimEvent), "OnAnimatorIK", prefix: nameof(AnimatorIK));
             Try(h, typeof(Character), "RPC_Damage", prefix: nameof(RpcDamage), postfix: nameof(RpcDamaged));
             Try(h, typeof(Humanoid), "BlockAttack", prefix: nameof(BlockStart), postfix: nameof(BlockEnd));
@@ -170,7 +174,7 @@ namespace Eldenheim
         /// </summary>
         private static void InAttack(Player __instance, ref bool __result)
         {
-            if (!__result && !_inStats && Owning(__instance) is Controller ctl && ctl.Attacking)
+            if (!__result && !_inStats && Owning(__instance) is Controller ctl && ctl.Attacking && !ctl.AimFeeds)
             {
                 __result = true;
             }
@@ -237,7 +241,7 @@ namespace Eldenheim
 
         private static void BowDrawn(Humanoid __instance, ref float __result)
         {
-            if (__instance == Player.m_localPlayer && Controller.Local != null && Controller.Local.Active)
+            if (__instance == Player.m_localPlayer && Controller.Local != null && Controller.Local.Active && !Controller.Local.AimFeeds)
             {
                 __result = Controller.Local.Drawn();
             }
@@ -322,6 +326,49 @@ namespace Eldenheim
             return false;
         }
 
+        // Warfare's bows' and crossbows' own aiming (Controller.FeedAim, Sighting): its patches come between these.
+        private static bool _sighting;
+
+        [HarmonyPriority(Priority.First + 100)]
+        private static void AimFeed(Player __instance, float dt)
+        {
+            if (Echo.On && Owning(__instance) is Controller ctl && ctl == Controller.Local)
+            {
+                ctl.FeedAim(dt);
+            }
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static bool AimFed(Player __instance, float dt)
+        {
+            if (__instance != Player.m_localPlayer || Controller.Local == null || !Controller.Local.AimFeeds)
+            {
+                return true;
+            }
+            Controller.Local.AimFed(dt);
+            return false;
+        }
+
+        private static void AimDone(Player __instance)
+        {
+            if (__instance == Player.m_localPlayer)
+            {
+                Controller.Local?.AimDone();
+            }
+        }
+
+        [HarmonyPriority(Priority.Last)]
+        private static void ControlsTaken(ref bool block, ref bool blockHold)
+        {
+            if (_sighting)
+            {
+                _sighting = block = blockHold = false;
+            }
+        }
+
+        private static void IsWeaponLoaded(ref bool __result) => __result |= _sighting;
+
+        [HarmonyPriority(Priority.First)]
         private static void SetControls(Player __instance, ref Vector3 movedir, ref bool attack, ref bool attackHold, ref bool secondaryAttack,
             ref bool secondaryAttackHold, ref bool block, ref bool blockHold, ref bool jump, ref bool crouch, ref bool run, ref bool autoRun, ref bool dodge)
         {
@@ -354,6 +401,8 @@ namespace Eldenheim
             movedir = Vector3.zero;
             attack = attackHold = secondaryAttack = secondaryAttackHold = false;
             block = blockHold = jump = crouch = run = autoRun = dodge = false;
+            // (But for the guard button Warfare's crossbows aim with, whose patch reads it here.)
+            _sighting = blockHold = Echo.On && __instance == Player.m_localPlayer && Controller.Local.Sighting;
         }
 
         private static readonly System.Action<Character> StopEmote = AccessTools.MethodDelegate<System.Action<Character>>(AccessTools.Method(typeof(Character), "StopEmote"));

@@ -127,7 +127,7 @@ namespace Eldenheim
         }
 
         private ItemDrop.ItemData AmmoOn(ItemDrop.ItemData weapon) =>
-            Combat.AmmoFor(_vp, weapon, Sim != null && Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && Sim.AltAmmo);
+            Combat.AmmoFor(_vp, weapon, Sim != null && Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && Combat.NextAmmo(Sim, weapon));
 
         /// <summary>The share of a draw by which its own clip has the hand on the string.</summary>
         internal const float DrawNocked = 0.35f;
@@ -369,8 +369,8 @@ namespace Eldenheim
         // --- Costs ------------------------------------------------------------------------
 
         /// <summary>A shot's stamina: a bow's by its kind (Combat.ShotStamina), a crossbow's (weaponClass -1) Valheim's own.</summary>
-        internal void PayShot(ItemDrop.ItemData weapon, int weaponClass) =>
-            UseAttack($"shot ({weapon.m_shared.m_name})", weaponClass >= 0 ? Combat.ShotStamina(_vp, weapon, weaponClass) : WeaponStamina(weapon));
+        internal void PayShot(ItemDrop.ItemData weapon, int weaponClass, float? own = null) =>
+            UseAttack($"shot ({weapon.m_shared.m_name})", own ?? (weaponClass >= 0 ? Combat.ShotStamina(_vp, weapon, weaponClass) : WeaponStamina(weapon)));
 
         /// <summary>A bow's draw, a shot or a reload without an arrow for it: Valheim's message, and nothing starts.</summary>
         private bool HasAmmo(ActionId id)
@@ -392,12 +392,107 @@ namespace Eldenheim
         /// <summary>How far the camera is in (0..1), eased.</summary>
         public static float AimIn;
 
-        private void AimInput(Input inp) =>
+        private void AimInput(Input inp)
+        {
             AimingIn = inp.Guard.Held && Sim.AimsWithGuard() && Sim.State != StateKind.Dead && !Sim.Sprinting;
+            _lightHeld = inp.Light.Held;
+            _heavyHeld = inp.Heavy.Held;
+        }
+
+        // --- Warfare's own ways to aim ------------------------------------------------------
+        //
+        // Its code runs on the player's attack buttons and draw time, which Eldenheim leaves alone: for a bow drawn here
+        // they are set as Valheim's own draw would have them, while Player.PlayerAttackInput's patches run, and put back.
+
+        private static readonly AccessTools.FieldRef<Character, bool> AttackHold = AccessTools.FieldRefAccess<Character, bool>("m_attackHold");
+        private static readonly AccessTools.FieldRef<Character, bool> SecondaryHold = AccessTools.FieldRefAccess<Character, bool>("m_secondaryAttackHold");
+        private static readonly AccessTools.FieldRef<Humanoid, float> DrawTime = AccessTools.FieldRefAccess<Humanoid, float>("m_attackDrawTime");
+
+        private bool _lightHeld, _heavyHeld, _aimLoosed, _aimHeavy;
+        private float _aimT;
+        private Attack _rain;
+        private float? _aimDrawn;
+
+        /// <summary>Warfare's code is running for the bow in hand (as Valheim sees it, not in an attack).</summary>
+        public bool AimFeeds { get; private set; }
+
+        /// <summary>The guard button takes aim with Warfare's crossbow in hand, and its bolt is in.</summary>
+        public bool Sighting => AimingIn && Echo.Sights(_vp.GetCurrentWeapon()) && (_vp.GetCurrentWeapon() == Right ? Sim.LoadedRight : Sim.LoadedLeft);
+
+        /// <summary>The rain a greatbow's heavy was let go for, once.</summary>
+        internal Attack TakeRain()
+        {
+            Attack rain = _rain;
+            _rain = null;
+            return rain;
+        }
+
+        /// <summary>Before Player.PlayerAttackInput's patches.</summary>
+        internal void FeedAim(float dt)
+        {
+            ItemDrop.ItemData bow = Active && Sim != null ? _vp.GetCurrentWeapon() : null;
+            AttackKind kind = bow != null && Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && IsBow(bow) ? Sim.Act.Id.Kind : AttackKind.Light1;
+            bool draws = SimPlayer.IsDraw(kind) || SimPlayer.IsHold(kind);
+            if (_aimT <= 0f)
+            {
+                _aimLoosed = false;
+                _aimHeavy = draws && Sim.AltAmmo;
+                if (!draws || !(_aimHeavy ? Echo.Steadies(bow) || Echo.Rains(bow) : Echo.SweetSpot(bow)))
+                {
+                    return;
+                }
+                _rain = null;
+            }
+            else if (!draws && !(SimPlayer.IsShot(kind) && (!_aimLoosed || Echo.Charging)))
+            {
+                // Shot, or broken off (a dodge, a blow): the string goes slack.
+                _aimT = 0f;
+                _aimDrawn = null;
+                if (Echo.Charging)
+                {
+                    Echo.CancelCharge(_vp);
+                }
+                return;
+            }
+            bool held = draws && !_aimLoosed && (_aimT <= 0f || (_aimHeavy ? _heavyHeld : _lightHeld));
+            AimFeeds = true;
+            AttackHold(_vp) = held && !_aimHeavy;
+            SecondaryHold(_vp) = held && _aimHeavy;
+            // (Nothing drawn on the first step, nor once it has been let go: each is seen once.)
+            DrawTime(_vp) = _aimLoosed || _aimHeavy && Echo.Rains(bow) ? 0f : _aimT;
+            _aimLoosed |= !held;
+            _aimT += dt;
+            Echo.Released = () => _rain = Combat.Borne(_vp, bow, bow.m_shared.m_secondaryAttack);
+        }
+
+        /// <summary>In place of Player.PlayerAttackInput itself.</summary>
+        internal void AimFed(float dt)
+        {
+            if (!_aimHeavy)
+            {
+                Echo.Run(_vp, "UpdateAttackBowDraw", null, _vp.GetCurrentWeapon(), dt);
+            }
+        }
+
+        /// <summary>After them all.</summary>
+        internal void AimDone()
+        {
+            if (AimFeeds)
+            {
+                _aimDrawn = DrawTime(_vp) > 0f ? _vp.GetAttackDrawPercentage() : _aimDrawn;
+                AimFeeds = AttackHold(_vp) = SecondaryHold(_vp) = false;
+                DrawTime(_vp) = 0f;
+                Echo.Released = null;
+            }
+        }
 
         /// <summary>How far the bow is drawn (0..1), for Valheim's crosshair.</summary>
         public float Drawn()
         {
+            if (_aimDrawn.HasValue)
+            {
+                return _aimDrawn.Value;
+            }
             if (!Active || Sim == null || Sim.State != StateKind.Act)
             {
                 return 0f;

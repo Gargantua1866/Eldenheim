@@ -555,18 +555,25 @@ namespace Eldenheim
             : MovesetKey(item, twoHanded, dual) is string key
                 ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ClassesFor(key).Contains(own)
                     && ManagerRules.MovesetAllowed(key, own)
-                    ? Settings.DataClass(own) : (Settings.MovesetChoice(key) == Settings.ClassDefault ? UniqueMoveset(item, key) : null) ?? Settings.ClassFor(key))
+                    ? Settings.DataClass(own) : (Settings.MovesetChoice(key) == Settings.ClassDefault ? Settings.DataClass(UniqueMoveset(item, key)) : null) ?? Settings.ClassFor(key))
                 : null;
 
-        /// <summary>Valheim's own weapons whose moveset is one of these by default (their type's otherwise), as UniqueSkills.</summary>
+        /// <summary>The weapons whose moveset is one of these by default (their type's otherwise), as UniqueSkills: Valheim's, and Therzie's Warfare's ("_TW").</summary>
         private static readonly Dictionary<string, string> UniqueMovesets = new Dictionary<string, string>
         {
             { "SledgeDemolisher", "Giant-Crusher" }, { "SledgeGold", "Giant-Crusher" }, { "SledgeGold_BloodLightning", "Giant-Crusher" }, { "SledgeGold_FrostFire", "Giant-Crusher" },
+            // A blade on each side of the handle.
+            { "AxeDvergr_TW", "Warped Axe" }, { "AxeJotunBane", "Warped Axe" },
+            // The two curved pairs.
+            { "DualSwordBlackmetal_TW", "Scimitar" }, { "DualSwordFlametal_TW", "Scimitar" },
         };
 
         /// <summary>The weapon's own default moveset (a menu name), if it has one and the server allows it.</summary>
         internal static string UniqueMoveset(ItemDrop.ItemData item, string key) =>
-            item?.m_dropPrefab != null && UniqueMovesets.TryGetValue(item.m_dropPrefab.name, out string unique) && ManagerRules.MovesetAllowed(key, unique) ? unique : null;
+            item?.m_dropPrefab != null && (UniqueMovesets.TryGetValue(item.m_dropPrefab.name, out string unique)
+                || (unique = key == "OneHandedClubs" && Hands.IsPair(item) ? "Mace"
+                    : key == "Bows" && item.m_dropPrefab.name.StartsWith("Greatbow") ? "Greatbow" : null) != null)
+            && ManagerRules.MovesetAllowed(key, unique) ? unique : null;
 
         /// <summary>The F1 Movesets (and Weapon Skills) entry for a Valheim weapon, or null (torches, tools...).</summary>
         private static string MovesetKey(ItemDrop.ItemData item, bool twoHanded, bool dual)
@@ -579,8 +586,8 @@ namespace Eldenheim
             {
                 case Skills.SkillType.Swords: return dual ? "PairedSwords" : twoHanded ? "TwoHandedSwords" : "OneHandedSwords";
                 case Skills.SkillType.Knives: return "Knives";
-                case Skills.SkillType.Clubs: return twoHanded ? "TwoHandedClubs" : "OneHandedClubs";
-                // The dual axes are a power stance of one-handed axes.
+                case Skills.SkillType.Clubs: return twoHanded && !dual ? "TwoHandedClubs" : "OneHandedClubs";
+                // (As dual maces: a power stance of the one-handed.)
                 case Skills.SkillType.Axes: return twoHanded && !dual ? "TwoHandedAxes" : "OneHandedAxes";
                 case Skills.SkillType.Polearms: return "Polearms";
                 case Skills.SkillType.Spears: return "Spears";
@@ -596,7 +603,7 @@ namespace Eldenheim
         }
 
         // Other mods' own skills (Therzie's Warfare, through SkillManager): the type is |stable hash of the skill's name|.
-        private static readonly int ScytheSkill = System.Math.Abs("Scythes".GetStableHashCode()), ThrowingSkill = System.Math.Abs("Throwing".GetStableHashCode());
+        internal static readonly int ScytheSkill = System.Math.Abs("Scythes".GetStableHashCode()), ThrowingSkill = System.Math.Abs("Throwing".GetStableHashCode());
 
         /// <summary>
         /// ER classes whose two hands don't share a handle: the fists (category
@@ -1138,6 +1145,11 @@ namespace Eldenheim
                 // the longer half doesn't tell which end the head is.
                 axis = -axis;
             }
+            if (item != null && (int)item.m_shared.m_skillType == ScytheSkill && axis.z < 0f)
+            {
+                // Warfare's scythes: the blade is at the attach point's +Z end (measured over all 11), the shaft longer behind the hand.
+                axis = -axis;
+            }
             if (IsCrossbow(item))
             {
                 // The stock is longer behind the hand than the bow is ahead of it.
@@ -1244,8 +1256,8 @@ namespace Eldenheim
             return null;
         }
 
-        /// <summary>Therzie's war pikes (Warfare) have their head towards the attach point's +Z, unlike every vanilla spear.</summary>
-        private static bool HeadForward(ItemDrop.ItemData item) => item.m_shared.m_attack?.m_attackAnimation == "WarpikeMain";
+        /// <summary>Therzie's war pikes and tridents (Warfare; "WarpikeMain", "WarpikeMainFix" from 2.0) have their head towards the attach point's +Z, unlike every vanilla spear.</summary>
+        private static bool HeadForward(ItemDrop.ItemData item) => item.m_shared.m_attack?.m_attackAnimation?.StartsWith("WarpikeMain") == true;
 
         private static IEnumerable<Vector3> Corners(Bounds b)
         {
@@ -1626,6 +1638,8 @@ namespace Eldenheim
             // (A crossbow is held by its trigger, not under its bow as Valheim's left hand does.)
             { "Arbalest", 1.2f }, { "Pulley Crossbow", 1.2f }, { "Spread Crossbow", 1.2f },
             { "Swift Spear", 1.7f }, { "Lucerne", 1.9f }, { "Golem's Halberd", 2.2f },
+            // (Warfare's scythes are held right under the blade, 1.6 m of shaft behind the hand.)
+            { "Reaper", 1.42f }, { "Grave Scythe", 1.5f },
         };
 
         private readonly Dictionary<GameObject, Vector3> _poleRest = new Dictionary<GameObject, Vector3>();
@@ -3195,7 +3209,8 @@ namespace Eldenheim
                 inp.TwoHandLeft = false;
             }
             Sim.EmptyHandGuards = Settings.EmptyHandGuard.Value;
-            Sim.RangedGuards = Settings.BowBlock.Value;
+            // (Not with Warfare's crossbows: the guard button is their aim.)
+            Sim.RangedGuards = Settings.BowBlock.Value && !Echo.Sights(_vp.GetCurrentWeapon());
             Sim.BetterJumping = Settings.BetterJumping.Value;
             Sim.ShortRunLandings = true;
             Sim.InstantSprint = Settings.SeparateSprint.Value;

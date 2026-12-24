@@ -2408,7 +2408,8 @@ namespace Eldenheim
         private static readonly Color Purple = new Color(0.62f, 0.36f, 1.3f, 0.85f);
 
         /// <summary>Thrown copies of an axe (one-handed, two-handed or paired) spin end over end, as the Smithscript Axe's throw.</summary>
-        private static bool Spins(ItemDrop.ItemData item) => item?.m_shared.m_skillType == Skills.SkillType.Axes;
+        private static bool Spins(ItemDrop.ItemData item) =>
+            item?.m_shared.m_skillType == Skills.SkillType.Axes || (item?.m_shared.m_attack?.m_attackAnimation ?? "").StartsWith("ThrowAxe");
 
         private GameObject _leftCopy;
         private ItemDrop.ItemData _leftCopyOf;
@@ -2416,7 +2417,8 @@ namespace Eldenheim
         /// <summary>Scattershot Throw: a copy of the weapon conjured in the left hand until the throw (its copies thrown from both hands).</summary>
         private void LeftCopy(ItemDrop.ItemData item)
         {
-            bool on = item?.m_dropPrefab != null && _leftAttach != null;
+            // (Not of a pair, which is in the left hand already.)
+            bool on = item?.m_dropPrefab != null && _leftAttach != null && item.m_dropPrefab.transform.Find("attach_skin") == null;
             if (_leftCopy != null && (!on || item != _leftCopyOf))
             {
                 Object.Destroy(_leftCopy);

@@ -345,6 +345,8 @@ namespace Eldenheim
             {
                 Vector2 off = Random.insideUnitCircle;
                 Projectile bolt = Fire(vp, shot, from, way * Quaternion.Euler(off.y * SpreadUp, off.x * SpreadSide, 0f) * Vector3.forward);
+                // (One shot to other mods: the rest as the first left it.)
+                shot.Attack = null;
                 if (bolt != null)
                 {
                     Spread.Add(bolt, struck);

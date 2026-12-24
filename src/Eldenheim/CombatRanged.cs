@@ -66,6 +66,17 @@ namespace Eldenheim
         private static readonly System.Func<Humanoid, ItemDrop.ItemData> AmmoItem =
             h => AccessTools.Field(typeof(Humanoid), "m_ammoItem").GetValue(h) as ItemDrop.ItemData;
 
+        /// <summary>Everything the player could shoot: what a quiver of Warfare's holds (its patches make the rest of the inventory's methods see that), then the inventory.</summary>
+        private static List<ItemDrop.ItemData> Carried(VPlayer vp)
+        {
+            IEnumerable<ItemDrop.ItemData> InOrder(Inventory inv) => inv?.GetAllItems().OrderBy(i => i.m_gridPos.y * inv.GetWidth() + i.m_gridPos.x) ?? Enumerable.Empty<ItemDrop.ItemData>();
+            return InOrder(Echo.Quiver(vp)).Concat(InOrder(vp.GetInventory())).ToList();
+        }
+
+        /// <summary>The heavy button's arrows are the next kind: not with a bow whose heavy is a shot of its own (Warfare's), but for a skill's.</summary>
+        public static bool NextAmmo(SimPlayer p, ItemDrop.ItemData weapon) =>
+            p != null && p.AltAmmo && (p.State == StateKind.Act && p.Act.Id.Skill >= 0 || !Echo.Steadies(weapon) && !Echo.Rains(weapon));
+
         /// <summary>The arrows (bolts) the weapon shoots now: the chosen ones, else the inventory's first. next: the kind after those, in the inventory's order.</summary>
         public static ItemDrop.ItemData AmmoFor(VPlayer vp, ItemDrop.ItemData weapon, bool next)
         {
@@ -84,27 +95,27 @@ namespace Eldenheim
             {
                 return chosen;
             }
-            List<string> kinds = inv.GetAllItems().Where(i => i.m_shared.m_ammoType == type && i.m_shared.m_itemType == chosen.m_shared.m_itemType)
-                .OrderBy(i => i.m_gridPos.y * inv.GetWidth() + i.m_gridPos.x).Select(i => i.m_shared.m_name).Distinct().ToList();
+            List<ItemDrop.ItemData> carried = Carried(vp);
+            List<string> kinds = carried.Where(i => i.m_shared.m_ammoType == type && i.m_shared.m_itemType == chosen.m_shared.m_itemType)
+                .Select(i => i.m_shared.m_name).Distinct().ToList();
             string want = kinds[(kinds.IndexOf(chosen.m_shared.m_name) + 1) % kinds.Count];
-            return inv.GetAllItems().Where(i => i.m_shared.m_name == want).OrderBy(i => i.m_gridPos.y * inv.GetWidth() + i.m_gridPos.x).First();
+            return carried.First(i => i.m_shared.m_name == want);
         }
 
-        /// <summary>Takes up to count of that ammunition from the inventory; returns how many there were.</summary>
-        private static int TakeAmmo(VPlayer vp, ItemDrop.ItemData ammo, int count)
+        /// <summary>Takes up to count of that ammunition from the quiver or the inventory, each its own Attack.UseAmmo; returns how many there were.</summary>
+        private static int TakeAmmo(VPlayer vp, Attack attack, ItemDrop.ItemData ammo, int count)
         {
             Inventory inv = vp.GetInventory();
             int taken = 0;
             while (taken < count)
             {
-                ItemDrop.ItemData stack = inv.ContainsItem(ammo) ? ammo : inv.GetAllItems().FirstOrDefault(i => i.m_shared.m_name == ammo.m_shared.m_name);
+                ItemDrop.ItemData stack = inv.ContainsItem(ammo) ? ammo : Carried(vp).FirstOrDefault(i => i.m_shared.m_name == ammo.m_shared.m_name);
                 if (stack == null)
                 {
                     break;
                 }
-                int n = Mathf.Min(stack.m_stack, count - taken);
-                inv.RemoveItem(stack, n);
-                taken += n;
+                Echo.UseAmmo(attack, stack, () => inv.RemoveItem(stack, 1));
+                taken++;
             }
             return taken;
         }
@@ -140,6 +151,8 @@ namespace Eldenheim
         private const float PulleyEvery = 5f / Consts.ANIM_FPS;
         private int _airBolts, _airBow;
         private float _airBoltAt;
+        /// <summary>The last shot's attack, for the Pulley Crossbow's second and third bolts.</summary>
+        private Attack _shotAttack;
         private float _shotBoost = 1f;
 
         /// <summary>The shots of a bow or crossbow due this tick; true while one is what acts (nothing of it strikes by itself).</summary>
@@ -203,9 +216,16 @@ namespace Eldenheim
             {
                 p.SetLoaded(left, false);
             }
-            ItemDrop.ItemData ammo = AmmoFor(vp, weapon, p.AltAmmo);
+            ItemDrop.ItemData ammo = AmmoFor(vp, weapon, NextAmmo(p, weapon));
             ShotSkill s = SkillShot(skill);
-            int arrows = ammo != null ? TakeAmmo(vp, ammo, spread ? SpreadAmmo : s.Ammo) : 0;
+            // (Warfare's greatbows' heavy: an arrow up, and a rain of them where it aimed.)
+            Attack rain = SkillName(p) == null && p.State == StateKind.Act && SimPlayer.IsShot(p.Act.Id.Kind) ? c.TakeRain() : null;
+            Attack attack = rain ?? Borne(vp, weapon, weapon.m_shared.m_attack);
+            if (index == 0 && ammo != null)
+            {
+                StartEcho(vp, weapon, attack, rain != null);
+            }
+            int arrows = ammo != null ? TakeAmmo(vp, attack, ammo, spread ? SpreadAmmo : s.Ammo) : 0;
             if (arrows == 0)
             {
                 if (index == 0)
@@ -256,7 +276,6 @@ namespace Eldenheim
             {
                 ClearBuffs(weapon);
             }
-            Attack attack = weapon.m_shared.m_attack;
             Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
             if (Vector3.Dot(dir, vp.transform.forward) < 0.1f)
             {
@@ -291,11 +310,11 @@ namespace Eldenheim
             }
             if (index == 0)
             {
-                c.PayShot(weapon, crossbow ? -1 : weaponClass);
+                c.PayShot(weapon, crossbow ? -1 : weaponClass, rain?.m_attackStamina);
             }
             var shot = new Arrow
             {
-                Weapon = weapon, Ammo = ammo, Damage = damage, Stagger = stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
+                Weapon = weapon, Ammo = ammo, Attack = attack, Damage = damage, Stagger = stagger, Push = s.Push, Speed = kind.Speed * s.Speed, Gravity = kind.Gravity * s.Gravity,
                 Style = flare ? ArrowFlare : s.Style != 0 ? s.Style : kind.Style, Skill = skill != null || flare, Stock = new[] { arrows },
                 // (As much over time from any bow: the Bow class's is Valheim's own, 2 a shot.)
                 Adrenaline = crossbow ? 1f : kind.Cycle / KindOf(PlainBow).Cycle, Great = SimPlayer.IsGreatbow(weaponClass), Scale = SkillBlow(p) ? Settings.SkillDamageScale.Value : 1f,
@@ -310,6 +329,14 @@ namespace Eldenheim
                     Blast(vp, blast, null, at, FlareRadius, FlareShare, Element.Fire);
                 };
             }
+            if (rain != null)
+            {
+                Vector3 ahead = Vector3.ProjectOnPlane(dir, Vector3.up).normalized;
+                shot.Speed = shot.Gravity = 1f;
+                Fire(vp, shot, from, Quaternion.AngleAxis(rain.m_launchAngle, Vector3.Cross(Vector3.up, ahead)) * ahead);
+                log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} rain");
+                return;
+            }
             if (skill != null && SkillShoots(vp, p, skill, shot, from, dir, arrows, log))
             {
                 return;
@@ -322,7 +349,12 @@ namespace Eldenheim
                 log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} spread, {bolts} x{damage:0.00}");
                 return;
             }
+            if (crossbow && index > 0 && skill == null && _shotAttack != null)
+            {
+                (shot.Attack, shot.Burst) = (null, _shotAttack);
+            }
             Projectile flies = Fire(vp, shot, from, dir, s.Spread);
+            _shotAttack = shot.Burst;
             if (upward)
             {
                 Lob(flies, from, aim);
@@ -334,6 +366,10 @@ namespace Eldenheim
         private class Arrow
         {
             public ItemDrop.ItemData Weapon, Ammo;
+            /// <summary>The Valheim attack it is shot by, for other mods; null: one only seen, or another of the same shot (Burst).</summary>
+            public Attack Attack;
+            /// <summary>The shot's attack as other mods left it for its first bolt (the damage of one of Warfare's locked shots), for the rest.</summary>
+            public Attack Burst;
             public float Damage = 1f, Stagger = 1f, Push = 1f, Speed = 1f, Gravity = 1f, Adrenaline = 1f, Scale = 1f;
             // Scale: SkillDamageScale, on a skill's.
             public int Style;
@@ -347,8 +383,24 @@ namespace Eldenheim
         /// <summary>As Attack.FireProjectileBurst, fully drawn.</summary>
         private static Projectile Fire(VPlayer vp, Arrow s, Vector3 from, Vector3 dir, float spread = 0f)
         {
+            if (s.Attack == null)
+            {
+                return Fire(vp, s, s.Burst ?? s.Weapon.m_shared.m_attack, from, dir, spread);
+            }
+            // (Its own copy: Warfare's steadied, perfect and locked shots change it for the one arrow.)
+            Attack attack = s.Attack.Clone();
+            AttackAmmo(attack) = LastUsedAmmo(attack) = s.Ammo;
+            AttackDrawn(attack) = 1f;
+            Projectile flies = null;
+            AsCurrent(vp, attack, !attack.m_bowDraw && s.Weapon.m_shared.m_attack.m_bowDraw, () => Echo.Run(attack, "FireProjectileBurst", () => flies = Fire(vp, s, attack, from, dir, spread)));
+            s.Burst = attack;
+            return flies;
+        }
+
+        private static Projectile Fire(VPlayer vp, Arrow s, Attack attack, Vector3 from, Vector3 dir, float spread)
+        {
             ItemDrop.ItemData weapon = s.Weapon, ammo = s.Ammo;
-            Attack attack = weapon.m_shared.m_attack, its = ammo.m_shared.m_attack;
+            Attack its = ammo.m_shared.m_attack;
             GameObject prefab = its.m_attackProjectile != null ? its.m_attackProjectile : attack.m_attackProjectile;
             if (prefab == null)
             {
@@ -358,6 +410,7 @@ namespace Eldenheim
             float off = attack.m_projectileAccuracy + its.m_projectileAccuracy + spread;
             dir = Quaternion.AngleAxis(Random.Range(-off, off), Vector3.up) * Quaternion.AngleAxis(Random.Range(-off, off), Vector3.Cross(dir, Vector3.up)) * dir;
             GameObject go = Object.Instantiate(prefab, from, Quaternion.LookRotation(dir));
+            weapon.m_lastProjectile = go;
             if (s.Style != 0)
             {
                 go.GetComponent<ZNetView>()?.GetZDO()?.Set(ArrowKey, s.Style);

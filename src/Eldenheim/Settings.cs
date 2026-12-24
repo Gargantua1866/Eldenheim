@@ -264,10 +264,10 @@ namespace Eldenheim
             new[] { "Knives", "Dagger", "Valheim's knives. Paired knives, such as Skoll and Hati, use the class's power stance. " +
                                         "Smithscript Dagger throws the knife with every attack, and the knife reforms in your hand. " +
                                         "Main-gauche in the left hand power-stances with a Rapier in the right." },
-            new[] { "OneHandedClubs", "Morning Star", "Valheim's one-handed clubs and maces. Mace is Elden Ring's standard hammer. Morning Star and Stone Club have some attacks of their own." },
+            new[] { "OneHandedClubs", ClassDefault, "Valheim's one-handed clubs and maces. Class default is Morning Star, and Mace in power stance for dual maces. Mace is Elden Ring's standard hammer. Morning Star and Stone Club have some attacks of their own." },
             new[] { "TwoHandedClubs", ClassDefault, "Valheim's sledges. Class default is Giant-Crusher for the Demolisher and the Nord, Thunderblood and Frostfire sledges, and Great Mace for the others. Smithscript Hammer's heavy attacks spin and throw the sledge. It makes its area attack where it lands, " +
                                                       "then reforms in your hand." },
-            new[] { "OneHandedAxes", "Hand Axe", "Valheim's one-handed axes. Dual axes use the class's power stance. Battle Axe is Elden Ring's standard axe. Hand Axe and Warped Axe have some attacks of their own. " +
+            new[] { "OneHandedAxes", ClassDefault, "Valheim's one-handed axes. Class default is Hand Axe, and Warped Axe for an axe with a blade on each side, such as Jotun Bane or the Dwarven Axe in Therzie's Warfare. Dual axes use the class's power stance. Battle Axe is Elden Ring's standard axe. Hand Axe and Warped Axe have some attacks of their own. " +
                                                   "Smithscript Axe's heavy attacks throw the axe, which reforms in your hand." },
             new[] { "TwoHandedAxes", "Greataxe", "Valheim's battleaxes." },
             new[] { "Polearms", "Glaive", "Valheim's atgeirs. Glaive is Elden Ring's standard halberd. Lucerne has its own heavy attacks. Banished Knight's Halberd swings like a great spear. Guardian's Swordspear has its own attacks." },
@@ -275,9 +275,9 @@ namespace Eldenheim
                                                    "The other classes don't throw it. Cross-Naginata is a spear with its own attacks." },
             new[] { "Knuckles", "Hookclaws", "Valheim's knuckles and claws, worn on both hands. Hookclaws is Elden Ring's standard claw. Raptor Talons has some attacks of its own. " +
                                         "Beast Claw is from Shadow of the Erdtree. Fist is the Caestus's moveset." },
-            new[] { "PairedSwords", "Scimitar", "Paired swords from other mods, such as the Blackmetal Scimitar Swords in Therzie's Warfare. They use the class's power stance." },
+            new[] { "PairedSwords", ClassDefault, "Paired swords from other mods, such as Therzie's Warfare. They use the class's power stance. Class default is Longsword, and Scimitar for Warfare's blackmetal and flametal pairs." },
             new[] { "Scythes", "Scythe", "Scythes from other mods, such as Therzie's Warfare. Dual scythes use the class's power stance. Grave Scythe is Elden Ring's standard reaper. Scythe has some attacks of its own." },
-            new[] { "Bows", "Bow", "Valheim's bows. Bow shoots as far as Valheim's bows do. Light Bow shoots quickly out of a roll, a backstep, a sprint or a jump, but not as far. " +
+            new[] { "Bows", ClassDefault, "Valheim's bows. Class default is Bow, and Greatbow for the greatbows in Therzie's Warfare. Bow shoots as far as Valheim's bows do. Light Bow shoots quickly out of a roll, a backstep, a sprint or a jump, but not as far. " +
                                    "Greatbow is slow to draw, and its arrows fly furthest and hit hardest." },
             new[] { "Crossbows", "Arbalest", "Valheim's crossbows. They can be held in either hand, or one in each hand. Arbalest shoots one bolt. Pulley Crossbow shoots three weaker bolts in a row, uses three bolts and reloads 15% slower. Spread Crossbow shoots ten weaker bolts in a cone, uses six bolts and reloads 30% slower. Up to three of the ten can hit the same target." },
             new[] { "ThrowingAxes", "Smithscript Axe", "Throwing axes from other mods, such as Therzie's Warfare. A pair uses the class's power stance. Smithscript Axe's heavy attacks throw one axe from the stack each time." },
@@ -335,11 +335,25 @@ namespace Eldenheim
             MovesetVersion++;
         }
 
-        /// <summary>The sledges' moveset choice that leaves each weapon its own default (Controller.UniqueMovesets), else SledgeMoveset.</summary>
-        public const string ClassDefault = "Class default", SledgeMoveset = "Great Mace";
+        /// <summary>The moveset choice that leaves each weapon its own default (Controller.UniqueMoveset), else its type's (ClassDefaults).</summary>
+        public const string ClassDefault = "Class default";
+
+        /// <summary>The types with the choice ClassDefault: what it plays, and the default (written in every config file) before the version that brought it.</summary>
+        private static readonly System.Collections.Generic.Dictionary<string, (string Class, string Was, System.Version Since)> ClassDefaults =
+            new System.Collections.Generic.Dictionary<string, (string, string, System.Version)>
+            {
+                { "TwoHandedClubs", ("Great Mace", "Great Mace", new System.Version(1, 0, 3)) },
+                { "OneHandedClubs", ("Morning Star", "Morning Star", new System.Version(1, 0, 4)) },
+                { "OneHandedAxes", ("Hand Axe", "Hand Axe", new System.Version(1, 0, 4)) },
+                { "PairedSwords", ("Longsword", "Scimitar", new System.Version(1, 0, 4)) },
+                { "Bows", ("Bow", "Bow", new System.Version(1, 0, 4)) },
+            };
 
         /// <summary>Whether a weapon type's movesets have the choice ClassDefault.</summary>
-        public static bool HasClassDefault(string key) => key == "TwoHandedClubs";
+        public static bool HasClassDefault(string key) => key != null && ClassDefaults.ContainsKey(key);
+
+        /// <summary>What ClassDefault plays for a type's weapons that have no default of their own (a menu name).</summary>
+        public static string TypeDefault(string key) => ClassDefaults[key].Class;
 
         /// <summary>The menu name of the class chosen for a weapon type (as F1 lists it).</summary>
         public static string MovesetChoice(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? e.Value : null;
@@ -388,7 +402,7 @@ namespace Eldenheim
         }
 
         /// <summary>The ER class chosen for a Valheim weapon type (a Movesets key).</summary>
-        public static string ClassFor(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? DataClass(e.Value == ClassDefault ? SledgeMoveset : e.Value) : null;
+        public static string ClassFor(string key) => Moveset.TryGetValue(key, out ConfigEntry<string> e) ? DataClass(e.Value == ClassDefault ? TypeDefault(key) : e.Value) : null;
 
         /// <summary>Bumped whenever a moveset choice changes, so the held weapon is mapped again.</summary>
         public static int MovesetVersion;
@@ -441,7 +455,7 @@ namespace Eldenheim
             }
 
             // (Read before the first Bind saves the file with this version in its head.)
-            bool sledgesKept = !SavedBefore(c, new System.Version(1, 0, 3));
+            var toClassDefault = ClassDefaults.Where(d => SavedBefore(c, d.Value.Since)).ToDictionary(d => d.Key, d => d.Value.Was);
 
             Enabled = Bind(c, GENERAL, "Enabled", true, "Turns Eldenheim on. When off, you play with Valheim's own combat.", "General");
             EldenRingFolder = Bind(c, GENERAL, "EldenRingFolder", "", "The folder Elden Ring is installed in, such as D:\\SteamLibrary\\steamapps\\common\\ELDEN RING. "
@@ -537,15 +551,15 @@ namespace Eldenheim
                     {
                         _orphans[def] = now;
                     }
-                    // Great Mace was the sledges' default until 1.0.3, and written in every config file: the class default now.
-                    if (!sledgesKept && HasClassDefault(m[0]) && _orphans != null && _orphans.TryGetValue(def, out string sledge) && sledge == SledgeMoveset)
+                    // The type's old default, written in every config file: the class default now.
+                    if (toClassDefault.TryGetValue(m[0], out string was) && _orphans != null && _orphans.TryGetValue(def, out string saved) && saved == was)
                     {
                         _orphans[def] = ClassDefault;
                     }
                 }
                 // In Elden Ring's order (renamed saved values are mapped above).
                 ConfigEntry<string> entry = Bind(c, MOVESETS, m[0], m[1],
-                    new ConfigDescription(m[2] + (ClassesFor(m[0]) == ErClasses ? " You can pick any class for any weapon type." : ""), ClassesFor(m[0]) == ErClasses ? new MovesetList(HasClassDefault(m[0]) ? MovesetChoices.Prepend(ClassDefault).ToArray() : MovesetChoices) : new MovesetList(ClassesFor(m[0])),
+                    new ConfigDescription(m[2] + (ClassesFor(m[0]) == ErClasses ? " You can pick any class for any weapon type." : ""), new MovesetList((ClassesFor(m[0]) == ErClasses ? MovesetChoices : ClassesFor(m[0])).Prepend(ClassDefault).Skip(HasClassDefault(m[0]) ? 0 : 1).ToArray()),
                         new ConfigurationManagerAttributes { Order = movesetOrder-- }), weapons);
                 // A divider line in the dropdown is no moveset: picking one keeps the last.
                 string kept = IsDivider(entry.Value) ? m[1] : entry.Value;

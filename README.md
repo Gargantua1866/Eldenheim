@@ -183,7 +183,7 @@ A roar on the left hand's weapon works together with a buff on the right's.
 
 ### Bows and crossbows
 
-- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory.
+- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory (with Therzie's Warfare, most bows' heavy is Warfare's own shot instead: see below).
 - **Aiming and moving:** hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 6b - Ranged Weapon). Scroll while aiming to change the zoom. You walk at Valheim's speed while you draw, aim, shoot and reload. With `BowWalkSpeed` off, you walk slowly instead. With Greatbow you can't move while you draw or shoot.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow, based on Valheim's own shot.
 - **Adrenaline:** a plain shot that hits earns 1.4 with Light Bow, 2 with Bow and 4.4 with Greatbow. Slower bows earn more per shot, so all three earn about the same over time. Skill shots earn none, even when they stagger.
@@ -374,14 +374,14 @@ held when a menu closes or the game unpauses does nothing until it is let go
 - OneHandedSwords → Longsword
 - TwoHandedSwords → Claymore
 - Knives → Dagger
-- OneHandedClubs → Morning Star
+- OneHandedClubs → Morning Star (dual maces: Mace)
 - TwoHandedClubs → Great Mace
-- OneHandedAxes → Hand Axe
+- OneHandedAxes → Hand Axe (a blade on each side, as Jotun Bane: Warped Axe)
 - TwoHandedAxes → Greataxe
 - Polearms → Glaive
 - Spears → Smithscript Spear
 - Knuckles → Hookclaws
-- Bows → Bow
+- Bows → Bow (Therzie's greatbows: Greatbow)
 - Crossbows → Arbalest
 
 Sledgehammer AoE comes with fully charged heavies, guard counters, 
@@ -389,7 +389,7 @@ and the Smithscript Hammer's fully charged throws (F1 → 6 - Combat → `Sledge
 if off, uncharged heavies slam too, which is overpowered).
 
 Therzie's Warfare:
-- PairedSwords → Power stanced curved swords
+- PairedSwords → Power stanced straight swords (blackmetal and flametal: curved swords)
 - Scythes → Scythe
 - ThrowingAxes → Smithscript Axe
 
@@ -400,6 +400,16 @@ Some only activate on a fully charged heavy: the big ones (a lightning strike,
 anything spawned or shot) and the war pikes' dust burst (also on guard
 counters). Its sledges slam as vanilla's do, and its on-hit effects
 (Vampirism, Bleeding...) count Eldenheim's hits.
+
+Warfare 2.0's own features work on Eldenheim's attacks too: the chance effects on
+a hit (the crystal weapons' shatter), its gems, the boss weapons' meteor, green fire,
+root storm and poison cloud (on fully charged heavies), and:
+
+- **Quivers:** arrows in a worn quiver are shot first. Its chance to keep an arrow counts for each
+  arrow of normal, heavy and skill shots.
+- **Bows:** hold heavy attack for the steadied, zoomed shot. A skill's heavy still shoots the next kind of arrow.
+- **Greatbows:** heavy attack calls down a rain of arrows; a light attack let go at the right moment is a perfect shot.
+- **Crossbows:** hold guard to aim and lock on, with `BowBlock` on or off.
 
 Valheim's own on-hit powers work on Eldenheim's hits too, as on vanilla's: the
 Berserkir axes' chain lightning (Thundering), rooting (Nature) and more damage

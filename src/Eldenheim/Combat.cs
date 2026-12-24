@@ -303,6 +303,8 @@ namespace Eldenheim
             public float Motion, Guard;
             /// <summary>A skill's (by the time it lands, the player may be doing anything else).</summary>
             public bool Skill;
+            /// <summary>The Valheim attack it stands for (EchoOf); null: the weapon's last.</summary>
+            public Attack Attack;
         }
 
         /// <summary>What the player does now is a skill's own move: SkillDamageScale is on its blows. (Not a jump attack out of Raptor of the Mists.)</summary>
@@ -469,7 +471,11 @@ namespace Eldenheim
                 zdo?.Set(ThrownSpin, cls == "Smithscript Axe" ? 1 : cls == "Smithscript Hammer" ? 2 : 0);
                 ShowThrownModel(go.GetComponent<Projectile>());
             }
-            float factor = vp.GetRandomSkillFactor(weapon.m_shared.m_skillType) * MotionScale(p, hit) * Settings.DamageScale.Value;
+            // The throw as other mods see it, their gems and essences set up on it.
+            Attack primary = weapon.m_shared.m_attack, plain = throwing;
+            throwing = Borne(vp, weapon, plain);
+            float bonus = StartEcho(vp, weapon, throwing, true);
+            float factor = vp.GetRandomSkillFactor(weapon.m_shared.m_skillType) * MotionScale(p, hit) * Settings.DamageScale.Value * bonus;
             var data = new HitData
             {
                 m_toolTier = (short)weapon.m_shared.m_toolTier,
@@ -531,7 +537,13 @@ namespace Eldenheim
                 // flies point first, on the flint spear's own ray.
                 projectile.m_rayRadius = Mathf.Max(projectile.m_rayRadius, ThrownReach(weapon));
             }
-            go.GetComponent<IProjectile>()?.Setup(vp, velocity, throwing.m_attackHitNoise, data, consume ? flying : null, null);
+            weapon.m_lastProjectile = go;
+            if (Charged(p))
+            {
+                Echo.FullThrow();
+            }
+            EchoShot(vp, throwing, true, data, speed =>
+                go.GetComponent<IProjectile>()?.Setup(vp, velocity * speed, throwing.m_attackHitNoise, data, consume ? flying : null, null));
             if (projectile != null && throwing.m_spawnOnHit != null && throwing.m_spawnOnHitChance > 0f)
             {
                 projectile.m_spawnOnHit = throwing.m_spawnOnHit;
@@ -572,6 +584,11 @@ namespace Eldenheim
             throwing.m_triggerEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
             throwing.m_trailStartEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
             throwing.m_startEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+            if (!borrowed && plain != primary && primary?.m_attackProjectile != null && !(throwing.m_startEffect.m_effectPrefabs?.Length > 0))
+            {
+                // Warfare's javelins and throwing axes: only their primary's throw has the sound (their secondary's is its charge's).
+                primary.m_startEffect.Create(from, facing, null, 1f, -1, vp.GetZDOID());
+            }
             if (consume)
             {
                 Controller.Local?.SyncInstantly();
@@ -613,6 +630,7 @@ namespace Eldenheim
                     SpecialTrigger(vp, p, hit, Item(vp, main), log);
                 }
                 Window33(vp, p, hit, main, log);
+                EchoWindow(vp, p, Item(vp, main));
                 if (IsThrow(p, index) && Throw(vp, p, hit, Item(vp, main), log))
                 {
                     struck.Add(vp.gameObject);
@@ -885,9 +903,25 @@ namespace Eldenheim
             _hitThisWindow.Add(go);
 
             weapon.m_shared.m_hitEffect.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID());
+            if (thrown == null && (int)weapon.m_shared.m_skillType == Controller.ThrowingSkill)
+            {
+                // Warfare's throwing weapons have a hit effect on their projectile alone.
+                attack?.m_attackProjectile?.GetComponent<Projectile>()?.m_hitEffects.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID());
+            }
+            // The Valheim attack this blow stands for: other mods' patches run on it (Echo.cs).
+            (Attack echo, float bonus) = thrown == null ? EchoOf(vp, p, weapon)
+                : (thrown.Attack ?? (_echoes.TryGetValue(weapon, out var last) ? last.Attack : Borne(vp, weapon, attack)), 1f);
             // A special heavy hits with its own effects (Warfare's dwarven fists' flash); others with the primary's.
             Attack special = thrown == null ? SpecialOf(p, weapon) : null;
-            (special ?? attack)?.m_hitEffect.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID());
+            if (special != null && _hitThisWindow.Count == 1)
+            {
+                // (Its bone greatclub bursts with the first.)
+                AsCurrent(vp, echo, true, () => Echo.Run(echo, "DoMeleeAttack", () => echo.m_hitEffect.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID())));
+            }
+            else
+            {
+                (special ?? attack)?.m_hitEffect.Create(point, Quaternion.identity, null, 1f, -1, vp.GetZDOID());
+            }
 
             Skills.SkillType skill = weapon.m_shared.m_skillType;
             // A kick is Valheim's own (the unarmed heavy): its damage, push and stagger, not Elden Ring's motion value.
@@ -915,7 +949,7 @@ namespace Eldenheim
                 m_hitType = HitData.HitType.PlayerHit,
             };
             data.SetAttacker(vp);
-            data.m_damage.Modify(factor);
+            data.m_damage.Modify(factor * bonus);
             if (skill == Skills.SkillType.Crossbows && CrossbowWeak.Contains(_asSkill ?? SkillName(p)))
             {
                 // (Valheim's stagger is the damage times this: as much as before.)
@@ -925,7 +959,7 @@ namespace Eldenheim
             // The weapon's own on-hit powers, as Attack.DoMeleeAttack gives them (the Berserkir axes' chain lightning, roots and
             // fury, the Thunderblood Atgeir's two): its status (by chance), the attack's damage for health missing, health and
             // eitr back, what it spawns where it hits; the item's own spawn once a swing.
-            Attack own = (Heavy(p) && weapon.m_shared.m_secondaryAttack != null ? weapon.m_shared.m_secondaryAttack : attack);
+            Attack own = echo;
             if (weapon.m_shared.m_attackStatusEffect != null && (weapon.m_shared.m_attackStatusEffectChance >= 1f
                 || UnityEngine.Random.Range(0f, 1f) < weapon.m_shared.m_attackStatusEffectChance))
             {
@@ -933,7 +967,7 @@ namespace Eldenheim
             }
             // (Only a variant the weapon names: its -1, "none", made a burn show all three of Burning's fires, red, blue and green.)
             data.m_variant = weapon.m_shared.m_hitVariant >= 0 ? weapon.m_shared.m_hitVariant : (short)0;
-            if (own != null && kick == null)
+            if (kick == null)
             {
                 data.m_healthReturn = own.m_attackHealthReturnHit;
                 data.m_eitrAdd = own.m_attackEitrAdd;
@@ -955,7 +989,7 @@ namespace Eldenheim
             if (weapon.m_shared.m_spawnOnHit != null && _hitThisWindow.Count == 1)
             {
                 Object.Instantiate(weapon.m_shared.m_spawnOnHit, point, Quaternion.identity).GetComponent<IProjectile>()
-                    ?.Setup(vp, Vector3.zero, own?.m_attackHitNoise ?? 30f, null, weapon, null);
+                    ?.Setup(vp, Vector3.zero, own.m_attackHitNoise, null, weapon, null);
             }
             vp.GetSEMan().ModifyAttack(skill, ref data);
             Elemental(p, weapon, ref data, character);
@@ -979,16 +1013,6 @@ namespace Eldenheim
             // Other mods read the attacker's current attack while it deals damage (Therzie's Warfare:
             // Vampirism, Bleeding, its other on-hit effects, some on secondary attacks only). Eldenheim
             // doesn't run Valheim's attacks: for this blow, the weapon's attack, the secondary for a heavy.
-            bool heavy = Heavy(p);
-            Attack wasAttack = CurrentAttack(vp);
-            bool wasSecondary = CurrentSecondary(vp);
-            Attack current = (heavy && weapon.m_shared.m_secondaryAttack != null ? weapon.m_shared.m_secondaryAttack : attack)?.Clone();
-            if (current != null)
-            {
-                AttackWeapon(current) = weapon;
-            }
-            CurrentAttack(vp) = current;
-            CurrentSecondary(vp) = heavy;
             // Thrown up before the blow lands: one it kills falls as a ragdoll with the body's speed.
             if (!_launching || _thrownUp.Add(character))
             {
@@ -998,15 +1022,8 @@ namespace Eldenheim
             {
                 LastSkillBlow = Time.time;
             }
-            try
-            {
-                destructible.Damage(data);
-            }
-            finally
-            {
-                CurrentAttack(vp) = wasAttack;
-                CurrentSecondary(vp) = wasSecondary;
-            }
+            bool heavy = Heavy(p);
+            AsCurrent(vp, echo, heavy, () => EchoBlow(echo, weapon, () => destructible.Damage(data)));
             AfterStrike33(p, character, data);
             if (character != null && thrown == null && _windowStrike)
             {
@@ -1037,7 +1054,16 @@ namespace Eldenheim
 
             if (weapon.m_shared.m_useDurability)
             {
-                weapon.m_durability -= weapon.m_shared.m_useDurabilityDrain * Game.m_durabilityRate;
+                // (Warfare's gems and runes wear a weapon less.)
+                void Wear() => Echo.Run(echo, "DoNonAttack", () => weapon.m_durability -= weapon.m_shared.m_useDurabilityDrain * Game.m_durabilityRate);
+                if (heavy || echo.m_attackProjectile != null)
+                {
+                    Wear();
+                }
+                else
+                {
+                    Echo.Run(echo, "OnAttackTrigger", Wear);
+                }
             }
             vp.RaiseSkill(skill, (attack?.m_raiseSkillAmount ?? 1f) * (character != null ? 1.5f : 1f));
             vp.AddNoise(attack?.m_attackHitNoise ?? 30f);
@@ -1171,7 +1197,7 @@ namespace Eldenheim
             {
                 hit.Mv *= 0.5f;
             }
-            var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit), Skill = true };
+            var thrown = new Thrown { Motion = MotionScale(p, hit), Guard = GuardScale(p, hit), Skill = true, Attack = item != null ? EchoOf(vp, p, item).Attack : null };
             var log = new List<string>();
             // Vacuum Slice loses some of its bite in each body it cuts through.
             string skill = SkillName(p);
@@ -2321,6 +2347,9 @@ namespace Eldenheim
             model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
         }
 
+        private static MeshFilter Longest(GameObject model) => model.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null)
+            .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
+
         /// <summary>
         /// An item's model (its "attach", as an item stand shows it) under a pivot, its tip along the pivot's forward (a pair's
         /// stand model: one of its weapons); null without one. a and z: its longest mesh's ends, in the model's space.
@@ -2334,6 +2363,26 @@ namespace Eldenheim
             {
                 return null;
             }
+            GameObject flies = prefab.transform.Find("attach_skin") != null ? prefab.GetComponent<ItemDrop>()?.m_itemData.m_shared.m_attack?.m_attackProjectile : null;
+            if (flies != null && SkillFx.Kept(flies.name) is GameObject thrown)
+            {
+                // Warfare's javelins and throwing axes: on a stand, a whole quiver of them, each askew. Their own projectile is one, tip forward.
+                thrown.transform.SetParent(pivot, false);
+                thrown.transform.localPosition = Vector3.zero;
+                thrown.transform.localRotation = Quaternion.identity;
+                longest = Longest(thrown);
+                if (longest != null)
+                {
+                    Transform at = longest.transform;
+                    Bounds box = longest.sharedMesh.bounds;
+                    IEnumerable<Vector3> corners = longest.sharedMesh.isReadable ? longest.sharedMesh.vertices
+                        : Enumerable.Range(0, 8).Select(i => box.center + Vector3.Scale(box.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
+                    float[] along = corners.Select(v => thrown.transform.InverseTransformPoint(at.TransformPoint(v)).z).ToArray();
+                    a = Vector3.forward * along.Max();
+                    z = Vector3.forward * along.Min();
+                }
+                return thrown;
+            }
             GameObject model = Object.Instantiate(ItemStand.GetAttachGameObject(attach), pivot, false);
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
@@ -2346,8 +2395,7 @@ namespace Eldenheim
             {
                 Object.DestroyImmediate(glow.gameObject);
             }
-            longest = model.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null)
-                .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
+            longest = Longest(model);
             if (longest == null)
             {
                 return model;
@@ -2397,13 +2445,13 @@ namespace Eldenheim
 
         /// <summary>
         /// A sledge's area attack: vanilla's primary, or the secondary of a club
-        /// whose primary is a swing (Therzie's Warfare sledges, its replacements for vanilla's too).
+        /// whose primary is a swing (Therzie's Warfare sledges, its replacements for vanilla's too; not its dual maces).
         /// </summary>
         private static Attack AreaAttack(ItemDrop.ItemData weapon)
         {
             Attack primary = weapon?.m_shared.m_attack, secondary = weapon?.m_shared.m_secondaryAttack;
             return primary?.m_attackType == Attack.AttackType.Area ? primary
-                : weapon?.m_shared.m_skillType == Skills.SkillType.Clubs && secondary?.m_attackType == Attack.AttackType.Area ? secondary : null;
+                : weapon?.m_shared.m_skillType == Skills.SkillType.Clubs && secondary?.m_attackType == Attack.AttackType.Area && !Hands.IsPair(weapon) ? secondary : null;
         }
 
         // --- Warfare's special heavies -------------------------------------------
@@ -2418,9 +2466,12 @@ namespace Eldenheim
             weapon?.m_dropPrefab != null && weapon.m_dropPrefab.name.EndsWith("_TW") && weapon.m_shared.m_secondaryAttack != null
             && !weapon.m_shared.m_secondaryAttack.m_consumeItem && !Slams(weapon);
 
-        /// <summary>The big specials (an area strike, something spawned, a projectile) wait for a fully charged heavy.</summary>
+        /// <summary>The big specials (an area strike, a leap's, something spawned, a projectile) wait for a fully charged heavy.</summary>
         private static bool ChargedOnly(Attack special) =>
             special.m_spawnOnTrigger != null || special.m_attackProjectile != null
+            || special.m_attackType == Attack.AttackType.Area || special.m_attackAnimation == "BattleaxeSecondaryRunningLeap_TW"
+            // (Rootbreaker's roots.)
+            || (special.m_triggerEffect?.m_effectPrefabs?.Any(e => e?.m_prefab != null && e.m_prefab.name.Contains("rootstorm")) ?? false)
             || (special.m_startEffect?.m_effectPrefabs?.Any(e => e?.m_prefab != null && e.m_prefab.name.IndexOf("aoe", System.StringComparison.OrdinalIgnoreCase) >= 0) ?? false);
 
         /// <summary>A sledge's swing that slams: any heavy, or with SledgeAoeChargedOnly only fully charged heavies and guard counters (thrown sledges always slam).</summary>
@@ -2518,7 +2569,22 @@ namespace Eldenheim
                 return;
             }
             Transform t = vp.transform;
-            special.m_triggerEffect.Create(t.position, t.rotation, t, 1f, -1, vp.GetZDOID());
+            Attack echo = EchoOf(vp, p, weapon).Attack;
+            if (special.m_attackType == Attack.AttackType.Area)
+            {
+                // Its effects where the area is (none left if another mod plays its own: Warfare's dual maces).
+                Vector3 centre = t.position + Vector3.up * echo.m_attackHeight + t.forward * echo.m_attackRange + t.right * echo.m_attackOffset;
+                EchoArea(vp, echo, null, () => echo.m_triggerEffect.Create(centre, t.rotation, null, 1f, -1, vp.GetZDOID()));
+                log.Add($"special: {weapon.m_shared.m_name} area at {centre:F1}");
+            }
+            else
+            {
+                special.m_triggerEffect.Create(t.position, t.rotation, t, 1f, -1, vp.GetZDOID());
+                if (special.m_attackProjectile == null)
+                {
+                    AsCurrent(vp, echo, true, () => Echo.Run(echo, "OnAttackTrigger"));
+                }
+            }
             special.m_trailStartEffect.Create(t.position, t.rotation, t, 1f, -1, vp.GetZDOID());
             // Effects Warfare puts in its own animation instead (the war pikes' dust burst): its
             // "Effect" events, played by the player's AnimationEffect as Valheim plays them.
@@ -2565,10 +2631,15 @@ namespace Eldenheim
             {
                 at = ground.point;
             }
-            foreach (EffectList list in new[] { weapon.m_shared.m_triggerEffect, attack.m_triggerEffect })
+            // (Warfare's Blight leaves its poison there, its bone sledge its splinters.)
+            Attack echo = thrown == null ? EchoOf(vp, p, weapon).Attack : null;
+            EchoArea(vp, echo?.m_attackType == Attack.AttackType.Area ? echo : Borne(vp, weapon, attack), at, () =>
             {
-                Shockwave(list)?.Create(at, vp.transform.rotation, null, 1f, -1, vp.GetZDOID());
-            }
+                foreach (EffectList list in new[] { weapon.m_shared.m_triggerEffect, attack.m_triggerEffect })
+                {
+                    Shockwave(list)?.Create(at, vp.transform.rotation, null, 1f, -1, vp.GetZDOID());
+                }
+            });
             float radius = attack.m_attackRayWidth + attack.m_attackRayWidthCharExtra;
             bool landed = false;
             int n = Physics.OverlapSphereNonAlloc(at, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
@@ -3119,6 +3190,11 @@ namespace Eldenheim
             {
                 lists.Add(attack.m_triggerEffect);
                 lists.Add(attack.m_trailStartEffect);
+                if (!thrown && (int)weapon.m_shared.m_skillType == Controller.ThrowingSkill)
+                {
+                    // Warfare's throwing weapons swing with their throw's sound: they have no other.
+                    lists.Add(attack.m_startEffect);
+                }
             }
             // Bare hands: unarmed's swing sound is its start effect.
             if (weapon.m_shared.m_skillType == Skills.SkillType.Unarmed)
