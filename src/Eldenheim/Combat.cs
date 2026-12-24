@@ -1171,9 +1171,13 @@ namespace Eldenheim
                 // and up to 3 for fists (twice the others'): these all earn as its two-handers do.
                 (most, fists) = (2f, 1f);
             }
-            // Two maces or two axes (a pair, or one in each hand) earned less than other weapons (ESTIMATED).
-            float twin = !p.Paired() ? 1f : weapon.m_shared.m_skillType == Skills.SkillType.Clubs ? 1.5f : weapon.m_shared.m_skillType == Skills.SkillType.Axes ? 1.25f : 1f;
-            vp.AddAdrenaline(Mathf.Round(most * share * fists * twin * SlowBonus(weapon) * 10f) / 10f * _adrenalineMult * _share);
+            if (p.Paired() && (weapon.m_shared.m_skillType == Skills.SkillType.Clubs || weapon.m_shared.m_skillType == Skills.SkillType.Axes))
+            {
+                // Two axes swing as two maces do, frame for frame in Elden Ring: the same for both, half more than a twin weapon's own
+                // 2 and a single mace's 3 (an axe's is 1) (ESTIMATED).
+                most = Hands.IsPair(weapon) ? 3f : 4.5f;
+            }
+            vp.AddAdrenaline(Mathf.Round(most * share * fists * SlowBonus(weapon) * 10f) / 10f * _adrenalineMult * _share);
         }
 
         // The slow movesets land fewer blows: the colossals earn more per hit than a Valheim swing (a light
