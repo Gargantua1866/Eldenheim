@@ -411,7 +411,7 @@ root storm and poison cloud (on fully charged heavies), and:
   arrow of normal, heavy and skill shots.
 - **Bows:** hold heavy attack for the steadied, zoomed shot. Let go once it is steady for more damage and an arrow that
   goes through enemies. A skill's heavy still shoots the next kind of arrow.
-- **Greatbows:** heavy attack calls down a rain of arrows, and guard while drawing it looks down from above; a light
+- **Greatbows:** heavy attack calls down a rain of arrows for 3 of yours, and guard while drawing it looks down from above; a light
   attack let go at the right moment is a perfect shot.
 - **Crossbows:** hold guard to aim and lock on, with `BowBlock` on or off. A bolt at the locked target hits harder and pushes it further.
 - **Dual knives** with the Shadowstab: hold heavy attack to aim a ring on the ground, or the camera at an enemy, and let go to appear there
@@ -421,6 +421,8 @@ root storm and poison cloud (on fully charged heavies), and:
 - **Runeforge:** its infusions, resonances, gems and essences work on Eldenheim's attacks. Attack speed ones speed up light, heavy, running
   and rolling attacks, not skills, jump attacks, throws or shots. The scythes' and bastard swords' charge effects go with the charged heavy.
 - Javelins and throwing axes wear with each throw, as in Warfare.
+- **Adrenaline:** its fists, twin weapons, tridents and throwing weapons earn as much per hit as its two-handed swords. Warfare's own amounts
+  give some fists three times that here, and dual swords, dual maces and tridents half.
 
 Two settings in F1 → 6b - Ranged Weapon: `WarfareBowHeavies` off has the bows' heavy shoot your next kind of arrow instead,
 and `WarfareThrowing` off leaves javelins and throwing axes to Warfare (Eldenheim turns off while you hold one).

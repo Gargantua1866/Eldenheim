@@ -1361,7 +1361,14 @@ namespace Eldenheim
                 if (Hands.IsPair(Right) && Right.m_shared.m_skillType != Skills.SkillType.Unarmed && _bladeRight == Vector3.zero)
                 {
                     _pairKey = Right.m_dropPrefab != null ? Right.m_dropPrefab.name : Right.m_shared.m_name;
-                    HoldPair(right);
+                    if (IsJavelin(Right))
+                    {
+                        HoldJavelins();
+                    }
+                    else
+                    {
+                        HoldPair(right);
+                    }
                     if (SkinnedCache.TryGetValue(_pairKey, out SkinnedPair pair) || NamedPair(right, out pair))
                     {
                         SkinnedCache[_pairKey] = pair;
@@ -1659,7 +1666,7 @@ namespace Eldenheim
                 _poleRest[instance] = instance.transform.localPosition;
             }
             Vector3 along = instance.transform.parent.InverseTransformVector(attach.TransformVector(axis));
-            instance.transform.localPosition = _poleRest[instance] + along.normalized * (IsScythe(item) ? shift - ScytheUp : shift);
+            instance.transform.localPosition = _poleRest[instance] + along.normalized * (IsScythe(item) ? shift + ScytheUp : shift);
             Plugin.Trace($"pole: {item.m_shared.m_name} slid {shift:+0.00;-0.00} m (tip {range.y:0.00} → {tip:0.00})");
             return range + Vector2.one * shift;
         }
@@ -2280,7 +2287,7 @@ namespace Eldenheim
             }
             else
             {
-                Track(_rightBlade, _retarget.RightAttach, _bladeRight, _rangeRight, _offsetRight);
+                Track(_rightBlade, _javelinRight ?? _retarget.RightAttach, _bladeRight, _rangeRight, _offsetRight);
                 _rightBlade.Radius = _radiusRight;
             }
             // A bare left hand is a fist whatever the grip: bare fists held two-handed
@@ -2290,7 +2297,7 @@ namespace Eldenheim
                 // A paired weapon's left half.
                 _leftBlade.Item = Right;
                 _leftBlade.Instance = _rightBlade.Instance;
-                Track(_leftBlade, _retarget.LeftAttach, _bladeLeft, _rangeLeft, _offsetLeft);
+                Track(_leftBlade, _javelinLeft ?? _retarget.LeftAttach, _bladeLeft, _rangeLeft, _offsetLeft);
                 _leftBlade.Radius = _radiusLeft;
             }
             else if (skinnedPair || (Sim.Grip == Grip.OneHand ? Left == null : inRight == null))

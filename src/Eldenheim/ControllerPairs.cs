@@ -57,8 +57,29 @@ namespace Eldenheim
             Follow(_standIns);
         }
 
+        /// <summary>Where a javelin's blades are followed: the attach points at rest, on the hand bones.</summary>
+        private Transform _javelinRight, _javelinLeft;
+
+        private static bool IsJavelin(ItemDrop.ItemData item) =>
+            (int)item.m_shared.m_skillType == ThrowingSkill && item.m_dropPrefab?.name.StartsWith("Javelin") == true;
+
+        /// <summary>Javelins stay on the hand bones, head first in a throw as Valheim's hands have them: turned as Elden Ring's axes are, they flew butt first.</summary>
+        private void HoldJavelins()
+        {
+            LetPairGo();
+            Transform Grip(bool left) => _retarget.Bones.Find(b => b != null && b.name == (left ? "LeftHand" : "RightHand")) is Transform hand
+                ? Under(hand, "EldenheimJavelin", _retarget.AttachInHand(left)) : null;
+            _javelinRight = Grip(false);
+            _javelinLeft = Grip(true);
+        }
+
         private void LetPairGo()
         {
+            foreach (Transform t in new[] { _javelinRight, _javelinLeft }.Where(t => t != null))
+            {
+                Destroy(t.gameObject);
+            }
+            _javelinRight = _javelinLeft = null;
             if (_onHands.Count == 0)
             {
                 return;
@@ -183,7 +204,7 @@ namespace Eldenheim
 
         // --- Scythes ---------------------------------------------------------------------
 
-        /// <summary>Warfare's scythes are gripped this much nearer the blade (m) than where their tip would reach as far as Elden Ring's.</summary>
+        /// <summary>Warfare's scythes are gripped this much further from the blade (m) than where their tip would reach as far as Elden Ring's.</summary>
         private const float ScytheUp = 0.5f;
 
         private static bool IsScythe(ItemDrop.ItemData item) => item != null && (int)item.m_shared.m_skillType == ScytheSkill;

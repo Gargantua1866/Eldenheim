@@ -148,7 +148,7 @@ namespace Eldenheim
             }
         }
 
-        // The flametal fists' swings leave fire: Warfare's own look (its dash's crossed slash, FistFlametalDashTW.FireX).
+        // The flametal fists' swings leave fire: Warfare's own look (its dash's slash, FistFlametalDashTW.FireX).
         private static ParticleSystem _fire;
 
         private static ParticleSystem Fire()
@@ -212,12 +212,6 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>The crossed slash of fire, ahead of the player.</summary>
-        public static void FireCross(VPlayer vp)
-        {
-            Transform t = vp.transform;
-            Call("Warfare.FistFlametalDashTW.FireX", t.position + Vector3.up * 1.15f + t.forward * 1.1f, t.rotation, Gem(vp));
-        }
     }
 
     public partial class Controller

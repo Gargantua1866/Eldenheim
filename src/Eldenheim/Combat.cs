@@ -1151,6 +1151,13 @@ namespace Eldenheim
             // Fists (knuckles, claws, bare hands) strike in quick flurries of small windows that split it: twice
             // as much for them (ESTIMATED).
             float fists = weapon.m_shared.m_skillType == Skills.SkillType.Unarmed ? FistAdrenaline : 1f;
+            string name = weapon.m_dropPrefab?.name ?? "";
+            if (name.EndsWith("_TW") && (weapon.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon || name.StartsWith("Trident")))
+            {
+                // Warfare's own amounts are 1 for its dual swords and maces, tridents and throwing weapons (a third of the others' a second here)
+                // and up to 3 for fists (twice the others'): these all earn as its two-handers do.
+                (most, fists) = (2f, 1f);
+            }
             vp.AddAdrenaline(Mathf.Round(most * share * fists * SlowBonus(weapon) * 10f) / 10f * _adrenalineMult * _share);
         }
 
@@ -2924,15 +2931,11 @@ namespace Eldenheim
             }
             if (opens != null && !air && Heavy(p) && Echo.FistCharge(Item(vp, swing)) == 2)
             {
-                // Flametal claws: fire along every heavy's swings, crossed as the first lands.
+                // Flametal claws: fire along every heavy's swings.
                 if (Enumerable.Range(0, opens.Length).Any(i => f >= opens[i] - 1f && f <= closes[i] + 1f))
                 {
                     Echo.ClawFire(vp, swing);
                     Echo.ClawFire(vp, second);
-                }
-                if (opens.Length > 0 && from < opens[0] && f >= opens[0])
-                {
-                    Echo.FireCross(vp);
                 }
             }
             if (_trailUntil >= 0f && (_trailSerial != _actSerial || f >= _trailUntil || Blinking(p)))
@@ -3300,13 +3303,15 @@ namespace Eldenheim
                     }
                 }
             }
-            // Valheim's sledges have their whoosh in the start list alone (the trail list's is switched off): without it every swing
-            // but the slam was silent.
-            if (slams && !parts.Any(x => Sounding(x.Effect.m_prefab)) && weapon.m_shared.m_startEffect?.m_effectPrefabs != null)
+            // Valheim's sledges have their whoosh in the start list alone (the trail list's is switched off), Warfare's fists in their
+            // attack's: without it every swing (but the slam) was silent.
+            bool fists = !thrown && weapon.m_shared.m_skillType == Skills.SkillType.Unarmed;
+            EffectList start = slams ? weapon.m_shared.m_startEffect : fists ? attack?.m_startEffect : null;
+            if (start?.m_effectPrefabs != null && !parts.Any(x => Sounding(x.Effect.m_prefab)))
             {
-                foreach (EffectList.EffectData e in weapon.m_shared.m_startEffect.m_effectPrefabs)
+                foreach (EffectList.EffectData e in start.m_effectPrefabs)
                 {
-                    if (e != null && e.m_enabled && e.m_prefab != null && IsSwing(e) && Sounding(e.m_prefab))
+                    if (e != null && e.m_enabled && e.m_prefab != null && (fists || IsSwing(e)) && Sounding(e.m_prefab))
                     {
                         parts.Add(new SwingPart { Effect = e, Pitch = charged ? 0.8f : 1f, Volume = charged ? 1.6f : 1f });
                     }
