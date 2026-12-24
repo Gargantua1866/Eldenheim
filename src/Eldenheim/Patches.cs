@@ -544,7 +544,9 @@ namespace Eldenheim
         /// </summary>
         private static void UseInInventory(InventoryGui gui)
         {
-            if (Settings.Keyboard["TwoHandModifier"].Value != "Valheim:Use")
+            // Typing isn't Use: closing under a focused text field (VNEI's search) leaves the input blocked for good.
+            if (Settings.Keyboard["TwoHandModifier"].Value != "Valheim:Use" || TextInput.IsVisible() || Console.IsVisible()
+                || Chat.instance != null && Chat.instance.HasFocus())
             {
                 _useInInventory = false;
                 return;
