@@ -1205,7 +1205,7 @@ namespace Eldenheim
         }
 
         private const float MaxBladeRadius = 0.75f;
-        private static readonly AccessTools.FieldRef<MeleeWeaponTrail, Transform> TrailTip = AccessTools.FieldRefAccess<MeleeWeaponTrail, Transform>("_tip");
+        internal static readonly AccessTools.FieldRef<MeleeWeaponTrail, Transform> TrailTip = AccessTools.FieldRefAccess<MeleeWeaponTrail, Transform>("_tip");
 
         /// <summary>
         /// A mesh's longest side as drawn, in space's coordinates: its scale
@@ -2290,6 +2290,7 @@ namespace Eldenheim
                 Track(_rightBlade, _javelinRight ?? _retarget.RightAttach, _bladeRight, _rangeRight, _offsetRight);
                 _rightBlade.Radius = _radiusRight;
             }
+            (_rightBlade.Half, _leftBlade.Half) = _skinnedBlades ? ("RightHand", "LeftHand") : (null, null);
             // A bare left hand is a fist whatever the grip: bare fists held two-handed
             // still strike with both (fist two-handed Light2's second blow is the left).
             if (_skinnedBlades)

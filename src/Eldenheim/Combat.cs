@@ -50,6 +50,8 @@ namespace Eldenheim
             public Vector3 HeldA, HeldB;
             /// <summary>The capsule's radius: just over the half-width of the item's head (0 for a fist: the hit's own).</summary>
             public float Radius;
+            /// <summary>A pair's half, one item for both hands: its hand ("RightHand", "LeftHand"); null for any other.</summary>
+            public string Half;
 
             public void Move(Vector3 a, Vector3 b)
             {
@@ -100,9 +102,10 @@ namespace Eldenheim
             return Swinging.Right;
         }
 
-        // Fists and paired items (claws, Skoll and Hati, dual axes) strike with both hands.
+        // Fists and claws strike with both hands. The other paired items (Skoll and Hati, dual axes) as two weapons in power stance do
+        // (a heavy is the right hand's alone), but for their skills, which may use either.
         private static Swinging Hand(SimPlayer p, Blade right) =>
-            right.Item == null || Hands.IsPair(right.Item) ? Swinging.Both : WhichHand(p);
+            right.Item == null || Hands.IsPair(right.Item) && (right.Item.m_shared.m_skillType == Skills.SkillType.Unarmed || SkillBlow(p)) ? Swinging.Both : WhichHand(p);
 
         /// <summary>
         /// Another player's swing trails, from its synced state, and only the
@@ -715,7 +718,7 @@ namespace Eldenheim
                 int n = Physics.OverlapBoxNonAlloc(centre, new Vector3(half, half, SpinThick), _overlap, vp.transform.rotation, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
-                    landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], centre, 0f, log);
+                    landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], centre, 0f, log, swing: true);
                 }
             }
             // The sim's capsule (ER's weapon, on ER's skeleton)...
@@ -731,7 +734,7 @@ namespace Eldenheim
                     : Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
-                    landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], mid, stop, log);
+                    landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], mid, stop, log, swing: true);
                 }
             }
             // ...and the window's Valheim item itself, swept from where it was
@@ -755,7 +758,7 @@ namespace Eldenheim
                     int n = Physics.OverlapCapsuleNonAlloc(a, e, r, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                     for (int c = 0; c < n; c++)
                     {
-                        landed |= Strike(vp, p, Item(vp, b == GhostBlade ? main : b), hit, _overlap[c], (a + e) * 0.5f, stop, log);
+                        landed |= Strike(vp, p, Item(vp, b == GhostBlade ? main : b), hit, _overlap[c], (a + e) * 0.5f, stop, log, swing: true);
                     }
                 }
             }
@@ -873,8 +876,12 @@ namespace Eldenheim
         /// <summary>How far Gravitas draws every enemy it strikes, against the player's facing. ESTIMATED.</summary>
         private const float GravitasPull = 3f;
 
+        /// <summary>Whether that attack's damage is less the more it strikes (never an area's, in Valheim).</summary>
+        private static bool Shared(Attack attack) =>
+            attack != null && attack.m_multiHit && attack.m_lowerDamagePerHit && attack.m_attackType != Attack.AttackType.Area;
+
         private bool Strike(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, Collider collider, Vector3 bladeMid, float stop, List<string> log,
-                            Thrown thrown = null, bool slam = false, Vector3? pull = null)
+                            Thrown thrown = null, bool slam = false, Vector3? pull = null, bool swing = false)
         {
             GameObject go = Projectile.FindHitObject(collider);
             if (weapon == null || go == null || go == vp.gameObject || _hitThisWindow.Contains(go))
@@ -974,6 +981,12 @@ namespace Eldenheim
             Attack kick = _kicking && thrown == null ? weapon.m_shared.m_secondaryAttack : null;
             float motion = kick != null ? kick.m_damageMultiplier : thrown?.Motion ?? MotionScale(p, hit);
             float factor = vp.GetRandomSkillFactor(skill) * motion * Settings.DamageScale.Value * BoostNow();
+            if (swing && _hitThisWindow.Count > 1 && Shared(attack) && Shared(echo))
+            {
+                // As Attack.DoMeleeAttack, which knows beforehand how many it will strike; these come one after another, so each
+                // counts those before it. (Not swords, greatswords, battleaxes or sledges, nor the heavies whose Valheim secondary doesn't.)
+                factor /= _hitThisWindow.Count * 0.75f;
+            }
             var data = new HitData
             {
                 m_toolTier = (short)weapon.m_shared.m_toolTier,
@@ -1158,7 +1171,9 @@ namespace Eldenheim
                 // and up to 3 for fists (twice the others'): these all earn as its two-handers do.
                 (most, fists) = (2f, 1f);
             }
-            vp.AddAdrenaline(Mathf.Round(most * share * fists * SlowBonus(weapon) * 10f) / 10f * _adrenalineMult * _share);
+            // Two maces or two axes (a pair, or one in each hand) earned less than other weapons (ESTIMATED).
+            float twin = !p.Paired() ? 1f : weapon.m_shared.m_skillType == Skills.SkillType.Clubs ? 1.5f : weapon.m_shared.m_skillType == Skills.SkillType.Axes ? 1.25f : 1f;
+            vp.AddAdrenaline(Mathf.Round(most * share * fists * twin * SlowBonus(weapon) * 10f) / 10f * _adrenalineMult * _share);
         }
 
         // The slow movesets land fewer blows: the colossals earn more per hit than a Valheim swing (a light
@@ -3016,10 +3031,10 @@ namespace Eldenheim
         /// </summary>
         private static MeleeWeaponTrail TipTrail(Blade b)
         {
-            Transform found = b.Instance.transform.Find(SkillTip);
+            MeleeWeaponTrail found = TrailsOf(b).FirstOrDefault(t => t.name == SkillTip);
             if (found != null)
             {
-                return found.GetComponent<MeleeWeaponTrail>();
+                return found;
             }
             if (!b.Valid)
             {
@@ -3084,6 +3099,26 @@ namespace Eldenheim
         /// <summary>A blade's swing trail in a colour, one added if it has none (the left hand's copies: Blinkbolt: Twinaxe's, Moon-and-Fire's).</summary>
         public static void CopyTrails(Blade b, bool on, Color tint) => Trails(b, on, true, tint, true);
 
+        /// <summary>The blade's own trails: a pair's are all in the one item, each tied to its hand's bone (Warfare's) or to the blade it was added for.</summary>
+        private static IEnumerable<MeleeWeaponTrail> TrailsOf(Blade b) => b.Instance.GetComponentsInChildren<MeleeWeaponTrail>(true).Where(t => b.Half == null || OnHalf(t, b));
+
+        private static bool OnHalf(MeleeWeaponTrail trail, Blade b)
+        {
+            int added = Added.FindIndex(a => a.Trail == trail);
+            if (added >= 0)
+            {
+                return Added[added].Blade == b;
+            }
+            for (Transform t = Controller.TrailTip(trail); t != null; t = t.parent)
+            {
+                if (t.name.StartsWith("RightHand") || t.name.StartsWith("LeftHand"))
+                {
+                    return t.name.StartsWith(b.Half);
+                }
+            }
+            return true;
+        }
+
         private static void Trails(Blade b, bool on, bool bright = false, Color? tint = null, bool ensure = false)
         {
             if (b?.Instance == null)
@@ -3091,7 +3126,7 @@ namespace Eldenheim
                 return;
             }
             // (ensure: a weapon without a trail of its own gets one, along the blade's outer 60%.)
-            if (on && ensure && b.Valid && b.Instance.GetComponentsInChildren<MeleeWeaponTrail>(true).All(t => t.name == SkillTip))
+            if (on && ensure && b.Valid && TrailsOf(b).All(t => t.name == SkillTip))
             {
                 AddTrail(b, "EldenheimTrailTip", 0.4f);
             }
@@ -3100,8 +3135,8 @@ namespace Eldenheim
             {
                 AddTrail(b, "EldenheimTrailTip", 0.6f);
             }
-            MeleeWeaponTrail tip = on && bright ? TipTrail(b) : b.Instance.transform.Find(SkillTip)?.GetComponent<MeleeWeaponTrail>();
-            foreach (MeleeWeaponTrail trail in b.Instance.GetComponentsInChildren<MeleeWeaponTrail>(true))
+            MeleeWeaponTrail tip = on && bright ? TipTrail(b) : TrailsOf(b).FirstOrDefault(t => t.name == SkillTip);
+            foreach (MeleeWeaponTrail trail in TrailsOf(b).ToList())
             {
                 if (trail == tip || trail.name == SkillTip)
                 {

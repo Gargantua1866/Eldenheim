@@ -169,6 +169,10 @@ AdrenalineCostScale (F1, Combat) scales every skill's cost, and SkillDamageScale
 scales skill damage only, on top of DamageScale. Bigger weapons
 play Elden Ring's slower variant where it has one.
 
+**Several targets:** a swing does less damage the more it strikes, for the weapons that do in Valheim (maces, one-handed axes,
+knives, spears, atgeirs, fists...): the first takes all of it, the second two thirds, the third under half. Swords, greatswords,
+battleaxes and sledges do full damage to all, and so do heavies whose Valheim special does (axes, atgeirs) and area blows.
+
 **FP is adrenaline:** Skills spend adrenaline equivalent to their FP cost in
 Elden Ring. Without enough adrenaline, skills use their weaker version: less damage,
 no special effects, no hyperarmor, weaker audio.
@@ -423,6 +427,7 @@ root storm and poison cloud (on fully charged heavies), and:
 - Javelins and throwing axes wear with each throw, as in Warfare.
 - **Adrenaline:** its fists, twin weapons, tridents and throwing weapons earn as much per hit as its two-handed swords. Warfare's own amounts
   give some fists three times that here, and dual swords, dual maces and tridents half.
+  Two axes or two maces, twin or one in each hand, earn a little more (a quarter and a half).
 
 Two settings in F1 → 6b - Ranged Weapon: `WarfareBowHeavies` off has the bows' heavy shoot your next kind of arrow instead,
 and `WarfareThrowing` off leaves javelins and throwing axes to Warfare (Eldenheim turns off while you hold one).
