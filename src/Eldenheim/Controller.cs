@@ -3239,7 +3239,7 @@ namespace Eldenheim
             {
                 foreach (string heavy in new[] { "Flaming Strike", "Flame Skewer", "Raging Beast", "Dynastic Sickleplay", "Blinkbolt: Twinaxe",
                                                  "Blinkbolt: Long-hafted Axe", "Glintblade Phalanx", "Tremendous Phalanx", "Glintstone Dart", "Solitary Moon Slash",
-                                                 "Storm Kick", "Dynast's Finesse" })
+                                                 "Storm Kick", "Dynast's Finesse", "Earthshaker", "Waves of Darkness" })
                 {
                     Sim.HeavyFollowUps.Add(ErData.SkillIndex(heavy));
                 }

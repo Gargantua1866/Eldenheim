@@ -2273,8 +2273,9 @@ namespace Eldenheim.Sim
             from.Skill == Skill && HeavyFollowUps.Contains(Skill) && HasSkill(AttackKind.Skill2)
             && (ChainPart(from) == 1 || from.Kind == AttackKind.SkillRelease || from.Kind == AttackKind.SkillReleaseWeak);
 
-        /// <summary>A skill (Red Bear Hunt on) whose heavy follow-up opens on Elden Ring's own frame (the data's heavy window).</summary>
-        private static bool ErFollowUps(int skill) => skill >= ErData.SkillIndex("Red Bear Hunt");
+        /// <summary>A skill (Red Bear Hunt on, and two before it) whose heavy follow-up opens on Elden Ring's own frame (the data's heavy window).</summary>
+        private static bool ErFollowUps(int skill) => skill >= ErData.SkillIndex("Red Bear Hunt")
+            || skill == ErData.SkillIndex("Earthshaker") || skill == ErData.SkillIndex("Waves of Darkness");
 
         private static float FollowUpOpens(ActionDef def)
         {
