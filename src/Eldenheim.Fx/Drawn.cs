@@ -20,6 +20,8 @@ namespace Eldenheim.Fx
         public bool Premultiply, Lit, Soft;
         /// <summary>A soft edge where it meets the world: this much of its size, and this many metres.</summary>
         public float SoftSize, SoftMetres;
+        /// <summary>The glow round it: what its colour is multiplied by, and how strong; below 0 it has none and hides that of others.</summary>
+        public Vec4 Halo = new Vec4(0f, 0f, 0f, -1f);
         /// <summary>A distortion's: 0 stirs, 1 and 3 by the normal map, 2 twists; 0 flat, 1 half a ball, 2 a ball.</summary>
         public int Mode, Round;
 
@@ -47,6 +49,15 @@ namespace Eldenheim.Fx
                 Action = a, SoftSize = B(25), SoftMetres = B(26), Premultiply = a.B.Length > 27 && a.B[27] != 0, Lit = a.B.Length > 35 && a.B[35] != -1,
                 ColorMode = a.B.Length > 13 ? a.B[13] : 0,
             };
+            int halo = a.Type == 10015 ? 4 : 5;
+            if (a.Type == 10015 || a.Type == 605 || (a.Type == 602 || a.Type == 603 || a.Type == 604 || a.Type == 606 || a.Type == 10012 || a.Type == 10014) && a.B.Length > 8 && a.B[4] != 0)
+            {
+                d.Halo = new Vec4(B(halo), B(halo + 1), B(halo + 2), B(halo + 3));
+            }
+            else if (a.Type == 607 || a.Type == 608)
+            {
+                d.Halo = new Vec4(0f, 0f, 0f, 0f);  // (they show what is behind them, halo and all)
+            }
             switch (a.Type)
             {
                 case 600:
@@ -99,7 +110,7 @@ namespace Eldenheim.Fx
                     break;
                 case 607:
                     d.Kind = Kind.Distortion;
-                    d.Blend = P(0);
+                    d.Blend = 2;  // (it shows what is behind it, moved: added to that, it would be there twice)
                     (d.Mode, d.Round, d.Orientation, d.Normal, d.Texture) = (a.A[0], a.A[1], a.A[2], a.A[4], a.A[5]);
                     (d.Vary, d.Uniform, d.Soft) = (6, a.A[9] != 0, true);
                     (d.Offset, d.Size, d.Color) = (1, 4, 7);
@@ -107,7 +118,7 @@ namespace Eldenheim.Fx
                     break;
                 case 608:
                     d.Kind = Kind.Blur;
-                    d.Blend = P(0);
+                    d.Blend = 2;
                     d.Texture = P(1);
                     (d.Orientation, d.Uniform, d.Soft) = (1, a.A[0] != 0, true);
                     (d.Offset, d.Size, d.Color) = (2, 5, 7);
@@ -139,7 +150,7 @@ namespace Eldenheim.Fx
                     d.Layers = new Drawing[4];
                     for (int i = 0; i < 4; i++)
                     {
-                        d.Layers[i] = new Drawing { Action = a, Kind = Kind.Sprite, Texture = a.A[i], Blend = a.A[4] };
+                        d.Layers[i] = new Drawing { Action = a, Kind = Kind.Sprite, Texture = a.A[i], Blend = a.A[4], Halo = d.Halo };
                     }
                     break;
             }

@@ -145,7 +145,7 @@ namespace Eldenheim.Fx
                             (U[v], V[v]) = (BitConverter.ToInt16(_d, at) / 2048f, BitConverter.ToInt16(_d, at + 2) / 2048f);
                             break;
                         case 10 when type == 19:
-                            Color[v] = new Vec4(_d[at] / 255f, _d[at + 1] / 255f, _d[at + 2] / 255f, _d[at + 3] / 255f);
+                            Color[v] = new Vec4(1f, 1f, 1f, _d[at + 3] / 255f);  // (the colours are only marks: a whole model magenta or red)
                             break;
                     }
                 }

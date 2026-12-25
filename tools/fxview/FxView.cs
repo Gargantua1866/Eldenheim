@@ -32,6 +32,26 @@ public static class FxView
         AssetDatabase.SaveAssets();
     }
 
+    /// <summary>Valheim's bloom (as many steps as its radius of 5 gives), then the rest of FxViewPost.</summary>
+    private static void Finish(RenderTexture from, RenderTexture to, Material post)
+    {
+        var steps = new List<RenderTexture> { RenderTexture.GetTemporary(from.width / 2, from.height / 2, 0, from.format) };
+        Graphics.Blit(from, steps[0], post, 0);
+        for (int n = (int)(Mathf.Log(steps[0].height, 2f) + 5f - 8f); n > 0; n--)
+        {
+            RenderTexture last = steps[steps.Count - 1];
+            steps.Add(RenderTexture.GetTemporary(last.width / 2, last.height / 2, 0, from.format));
+            Graphics.Blit(last, steps[steps.Count - 1], post, 1);
+        }
+        for (int i = steps.Count - 1; i > 1; i--)
+        {
+            Graphics.Blit(steps[i], steps[i - 1], post, 2);
+        }
+        post.SetTexture("_Bloom", steps[1]);
+        Graphics.Blit(from, to, post, 3);
+        steps.ForEach(RenderTexture.ReleaseTemporary);
+    }
+
     private static string Arg(string name)
     {
         string[] all = Environment.GetCommandLineArgs();
@@ -55,7 +75,7 @@ public static class FxView
         sun.type = LightType.Directional;
         sun.transform.rotation = Quaternion.Euler(40f, 140f, 0f);
         sun.color = new Color(1f, 0.93f, 0.82f);
-        sun.intensity = 1.2f;
+        sun.intensity = 1.1f;
         sun.shadows = LightShadows.Soft;
         RenderSettings.sun = sun;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -85,7 +105,7 @@ public static class FxView
         camera.enabled = false;
         camera.allowHDR = true;
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0.30f, 0.37f, 0.46f);
+        camera.backgroundColor = new Color(0.35f, 0.42f, 0.50f);
         camera.fieldOfView = 43f;
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 200f;
@@ -143,7 +163,7 @@ public static class FxView
                 draw.Show(camera);
                 most = Math.Max(most, draw.Count);
                 camera.Render();
-                Graphics.Blit(hdr, ldr, post);
+                Finish(hdr, ldr, post);
                 RenderTexture.active = ldr;
                 picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 File.WriteAllBytes(few > 0 ? Path.Combine(into, $"{all++:D5}.png") : Path.Combine(frames, $"{i:D4}.png"), picture.EncodeToPNG());

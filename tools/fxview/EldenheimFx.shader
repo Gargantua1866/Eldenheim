@@ -8,6 +8,7 @@ Shader "Eldenheim/Fx"
         _Tex2 ("Second layer", 2D) = "white" {}
         _Tex3 ("Third layer", 2D) = "white" {}
         _Normal ("Normals", 2D) = "bump" {}
+        _MainTex ("What a halo spreads from", 2D) = "black" {}
         _Src ("Source blend", Int) = 5
         _Dst ("Destination blend", Int) = 10
         _Op ("Blend operation", Int) = 0
@@ -22,14 +23,16 @@ Shader "Eldenheim/Fx"
     #define PLAIN 3
     #define DISTORTION 6
     #define BLUR 7
-    #define GLOW 28  // how bright the models' glow is, set by footage of the game (gavel, crystals): its own sum isn't known
+    #define MOST 0.7  // brighter than this nothing gets: Valheim's bloom and exposure would burn it white (by eye)
+    #define GLOW 5  // how bright the models' glow is, set by footage of the game (gavel, crystals): its own sum isn't known
 
     sampler2D _Tex1, _Tex2, _Tex3, _Normal, _FxScreen;
     UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
-    int _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten;
+    int _Src, _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten;
     // The world's light: FxDraw's, as a command buffer has none.
     float3 _FxSun, _FxSunWay, _FxSky, _FxGround;
     float4 _FxLightAt[8], _FxLightColor[8];
+    float4 _FxHalo;  // the glow round it: colour, strength (below 0: none, and it hides that of others)
 
     struct Corner
     {
@@ -115,11 +118,23 @@ Shader "Eldenheim/Fx"
         return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, float4(screen, 0, 0)));
     }
 
+    // (some models have no tangents, and the bloom would make a black box of one pixel that is no number)
+    float3 Unit(float3 v)
+    {
+        return v / max(length(v), 1e-5);
+    }
+
+    // Dimmed the more the brighter it is, its hue kept.
+    float3 Tame(float3 c)
+    {
+        return c / (1 + max(c.r, max(c.g, c.b)) / MOST);
+    }
+
     float4 Finish(float3 rgb, float a, float4 much)
     {
         a = a <= much.w ? 0 : a;
         rgb = max(rgb, 0) * (_Brighten && a > 1 ? a : 1);  // (what is more than opaque goes into the light)
-        return float4(rgb, saturate(a));
+        return float4(_Kind == DISTORTION || _Kind == BLUR ? rgb : Tame(rgb), saturate(a));
     }
 
     // The effects' own lights, falling off as Unity's do.
@@ -219,17 +234,40 @@ Shader "Eldenheim/Fx"
         float3 rgb = Tint(t.rgb, t.a, i.color.rgb) * i.much.x;
         if (_Lit)
         {
-            float3 normal = normalize(i.normal);
+            float3 normal = Unit(i.normal);
             if (_Bump)
             {
-                float3 x = normalize(i.tangent), n;
+                float3 x = Unit(i.tangent), n;
                 n.xy = tex2D(_Normal, i.uv12.xy).xy * 2 - 1;
                 n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
-                normal = normalize(x * n.x + cross(normal, x) * n.y + normal * n.z);
+                normal = Unit(x * n.x + cross(normal, x) * n.y + normal * n.z);
             }
             rgb = saturate(rgb) * (_Bump ? Light(normal, 1) : _FxSun + (_FxSky + _FxGround) * 0.5);
         }
         return Finish(rgb, t.a * i.color.a * i.much.y * soft, i.much);
+    }
+
+    struct Both
+    {
+        float4 color : SV_Target0;
+        float4 halo : SV_Target1;
+    };
+
+    Both Halo(float4 c)
+    {
+        Both o;
+        o.color = c;
+        o.halo = _Src == 2 ? 1 : _FxHalo.w < 0 ? float4(0, 0, 0, c.a) : float4(c.rgb * _FxHalo.rgb, c.a * _FxHalo.w);  // (2: it multiplies)
+        return o;
+    }
+
+    sampler2D _MainTex;
+    float4 _MainTex_TexelSize;
+    float _FxHaloMuch;
+
+    float4 Around(float2 uv, float x, float y)
+    {
+        return tex2D(_MainTex, uv + float2(x, y) * _MainTex_TexelSize.xy);
     }
     ENDCG
 
@@ -256,9 +294,9 @@ Shader "Eldenheim/Fx"
                 return Place(v, v.at);
             }
 
-            float4 Frag(Point i) : SV_Target
+            Both Frag(Point i)
             {
-                return Sum(i, i.pos.xy / _ScreenParams.xy);
+                return Halo(Sum(i, i.pos.xy / _ScreenParams.xy));
             }
             ENDCG
         }
@@ -285,13 +323,13 @@ Shader "Eldenheim/Fx"
                 c.much = _FxMuch;
                 c.soft = float4(0, 0, _FxNext.z, 0);
                 c.normal = UnityObjectToWorldNormal(v.normal);
-                c.tangent = float4(UnityObjectToWorldDir(v.tangent.xyz), 1);
+                c.tangent = float4(Unit(mul((float3x3)unity_ObjectToWorld, v.tangent.xyz)), 1);
                 return Place(c, mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz);
             }
 
-            float4 Frag(Point i) : SV_Target
+            Both Frag(Point i)
             {
-                return Sum(i, i.pos.xy / _ScreenParams.xy);
+                return Halo(Sum(i, i.pos.xy / _ScreenParams.xy));
             }
             ENDCG
         }
@@ -316,21 +354,67 @@ Shader "Eldenheim/Fx"
                 c.much = _FxMuch;
                 c.uv12 = v.texcoord.xyxy;
                 c.normal = UnityObjectToWorldNormal(v.normal);
-                c.tangent = float4(UnityObjectToWorldDir(v.tangent.xyz), 1);
+                c.tangent = float4(Unit(mul((float3x3)unity_ObjectToWorld, v.tangent.xyz)), 1);
                 return Place(c, mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz);
             }
 
-            float4 Frag(Point i) : SV_Target
+            Both Frag(Point i)
             {
                 clip(i.color.a - (frac(52.9829189 * frac(dot(floor(i.pos.xy), float2(0.06711056, 0.00583715)))) + 0.002));
-                float3 z = normalize(i.normal), x = normalize(i.tangent), n;
-                n.xy = tex2D(_Normal, i.uv12.xy).xy * 2 - 1;
+                float3 z = Unit(i.normal), x = Unit(i.tangent), n = tex2D(_Normal, i.uv12.xy).xyz;
+                float smooth = _Bump ? n.z * n.z : 0;  // (its blue says how smooth it is)
+                n.xy = n.xy * 2 - 1;
                 n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
-                float3 normal = normalize(x * n.x + cross(z, x) * n.y + z * n.z);
+                float3 normal = Unit(x * n.x + cross(z, x) * n.y + z * n.z);
                 float4 t = tex2D(_Tex1, i.uv12.xy);
                 clip(t.a - _FxCut);
-                float3 c = i.color.rgb * i.color.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.rgb * _FxGlow.a;
-                return float4(c * (t.rgb * t.rgb * (Light(normal, 0) + Lights(i.world, normal)) + glow * GLOW * i.much.x), 1);
+                float3 c = i.color.rgb * i.color.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.a;
+                Both o;
+                glow = Tame(glow * i.color.rgb * GLOW * i.much.x);
+                o.color = float4(c * t.rgb * t.rgb * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
+                // What it mirrors: most at the edges.
+                float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
+                float shine = smooth * (0.04 + 0.96 * pow(1 - saturate(abs(dot(look, normal))), 5));
+                o.color.rgb += shine * (lerp(_FxGround, _FxSky, away.y * 0.5 + 0.5) + _FxSun * 8 * pow(saturate(dot(away, _FxSunWay)), 40) + Lights(i.world, away) * 2);
+                o.halo = float4(glow * _FxHalo.rgb * max(_FxHalo.w, 0), 1);
+                return o;
+            }
+            ENDCG
+        }
+
+        // Halos: half the size, softened.
+        Pass
+        {
+            ZTest Always
+            ZWrite Off
+            ColorMask RGBA
+
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment Frag
+
+            float4 Frag(v2f_img i) : SV_Target
+            {
+                return Around(i.uv, 0, 0) / 2 + (Around(i.uv, -1, -1) + Around(i.uv, 1, -1) + Around(i.uv, -1, 1) + Around(i.uv, 1, 1)) / 8;
+            }
+            ENDCG
+        }
+
+        // Halos: twice the size, softened, added to what is there.
+        Pass
+        {
+            ZTest Always
+            ZWrite Off
+            Blend One One
+
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment Frag
+
+            float4 Frag(v2f_img i) : SV_Target
+            {
+                return _FxHaloMuch * (Around(i.uv, 0, 0) / 4 + (Around(i.uv, -1, 0) + Around(i.uv, 1, 0) + Around(i.uv, 0, -1) + Around(i.uv, 0, 1)) / 8
+                    + (Around(i.uv, -1, -1) + Around(i.uv, 1, -1) + Around(i.uv, -1, 1) + Around(i.uv, 1, 1)) / 16);
             }
             ENDCG
         }

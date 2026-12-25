@@ -13,6 +13,8 @@ namespace Eldenheim.Fx
         public string Picture, Bumps, Glow;
         /// <summary>The glow's colour and strength (the material's color_1 and float_1).</summary>
         public Vec4 Glows = Vec4.All(1f);
+        /// <summary>The glow round it (Drawing.Halo).</summary>
+        public Vec4 Halo = new Vec4(0f, 0f, 0f, -1f);
         /// <summary>Where the colour picture's alpha is under this there is nothing.</summary>
         public float Cut;
 
@@ -41,6 +43,10 @@ namespace Eldenheim.Fx
                 if (name == "g_AlphaRef")
                 {
                     Cut = I(at) / 255f;
+                }
+                else if (name == "g_GlowScale")
+                {
+                    Halo = new Vec4(F(at), F(at + 4), F(at + 8), F(at + 12));
                 }
                 else if (name.EndsWith("0_color_1"))
                 {

@@ -19,14 +19,19 @@ namespace Eldenheim
         /// <summary>How many things the last picture had.</summary>
         public int Count => _drawn.Count;
         /// <summary>The effects' own brightness against the scene's.</summary>
-        public float Gain = 0.5f, LightGain = 0.1f;
+        public float Gain = 0.5f, LightGain = 0.04f, HaloGain = 1.5f;
 
-        private const int Flat = 0, Shape = 1, Solid = 2;
+        private const int Flat = 0, Shape = 1, Solid = 2, Shrink = 3, Grow = 4;
         private static readonly int ScreenCopy = Shader.PropertyToID("_FxScreen"), Color = Shader.PropertyToID("_FxColor"), Uv = Shader.PropertyToID("_FxUv"),
-            Next = Shader.PropertyToID("_FxNext"), Much = Shader.PropertyToID("_FxMuch");
+            HaloPicture = Shader.PropertyToID("_FxHaloPicture"), HaloMuch = Shader.PropertyToID("_FxHaloMuch"), Next = Shader.PropertyToID("_FxNext"), Much = Shader.PropertyToID("_FxMuch");
+
+        /// <summary>The camera's picture, and the one its halos are gathered in.</summary>
+        private static readonly RenderTargetIdentifier[] Both = { BuiltinRenderTextureType.CameraTarget, HaloPicture };
+        private static readonly int[] HaloSteps = Array.ConvertAll(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, i => Shader.PropertyToID("_FxHalo" + i));
 
         private readonly string _folder;
         private readonly Shader _shader;
+        private readonly Material _spread;
         private readonly CommandBuffer _commands = new CommandBuffer { name = "Elden Ring effects" };
         private readonly Mesh _mesh = new Mesh { name = "Elden Ring effects", indexFormat = IndexFormat.UInt32 };
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
@@ -54,6 +59,7 @@ namespace Eldenheim
         {
             _folder = folder;
             _shader = shader;
+            _spread = new Material(shader);
             _under = under;
             for (int i = 0; i < _data.Length; i++)
             {
@@ -129,6 +135,13 @@ namespace Eldenheim
             _mesh.subMeshCount = _order.Count;  // (DrawMesh takes only parts there already are; at the end there are as many as needed)
             Drawing last = null;
             bool copying = false;
+            if (_order.Count > 0)
+            {
+                _commands.GetTemporaryRT(HaloPicture, -1, -1, 0, FilterMode.Bilinear, RenderTextureFormat.DefaultHDR);
+                _commands.SetRenderTarget(HaloPicture);
+                _commands.ClearRenderTarget(false, true, UnityEngine.Color.clear);
+                _commands.SetRenderTarget(Both, BuiltinRenderTextureType.CameraTarget);
+            }
             for (int n = 0; n < _order.Count; n++)
             {
                 Drawn d = _drawn[_order[n]];
@@ -157,11 +170,15 @@ namespace Eldenheim
                         _commands.GetTemporaryRT(ScreenCopy, -1, -1, 0, FilterMode.Bilinear, RenderTextureFormat.DefaultHDR);
                         copying = true;
                     }
-                    _commands.Blit(BuiltinRenderTextureType.CurrentActive, ScreenCopy);
-                    _commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+                    _commands.Blit(BuiltinRenderTextureType.CameraTarget, ScreenCopy);
+                    _commands.SetRenderTarget(Both, BuiltinRenderTextureType.CameraTarget);
                 }
                 _commands.DrawMesh(_mesh, Matrix4x4.identity, For(look), _parts.Count, Flat);
                 _parts.Add(new Vector2Int(first, _indices.Count - first));
+            }
+            if (_order.Count > 0)
+            {
+                Halos();
             }
             _mesh.SetVertices(_at);
             _mesh.SetNormals(_normal);
@@ -175,6 +192,24 @@ namespace Eldenheim
             {
                 _mesh.SetIndices(_indices, _parts[i].x, _parts[i].y, MeshTopology.Triangles, i, false);
             }
+        }
+
+        /// <summary>Spreads the halos: ever smaller copies, added up again on the way back, then onto the camera's picture.</summary>
+        private void Halos()
+        {
+            int width = _camera.pixelWidth, height = _camera.pixelHeight, steps = Mathf.Clamp((int)Mathf.Log(height / 16f, 2f), 1, HaloSteps.Length);
+            for (int i = 0; i < steps; i++)
+            {
+                _commands.GetTemporaryRT(HaloSteps[i], Math.Max(1, width >> i + 1), Math.Max(1, height >> i + 1), 0, FilterMode.Bilinear, RenderTextureFormat.DefaultHDR);
+                _commands.Blit(i == 0 ? HaloPicture : HaloSteps[i - 1], HaloSteps[i], _spread, Shrink);
+            }
+            _commands.SetGlobalFloat(HaloMuch, 1f);
+            for (int i = steps - 1; i > 0; i--)
+            {
+                _commands.Blit(HaloSteps[i], HaloSteps[i - 1], _spread, Grow);
+            }
+            _commands.SetGlobalFloat(HaloMuch, HaloGain / steps);
+            _commands.Blit(HaloSteps[0], BuiltinRenderTextureType.CameraTarget, _spread, Grow);
         }
 
         private static Vector4 Color3(Color c) => new Vector4(c.r, c.g, c.b, 0f);
@@ -371,10 +406,13 @@ namespace Eldenheim
             {
                 m.SetTexture("_Tex1", Picture(picture));
             }
+            m.SetInt("_Bump", bumps == null ? 0 : 1);
             m.SetTexture("_Normal", bumps == null ? Texture2D.normalTexture : Picture(bumps, Texture2D.normalTexture));
             m.SetTexture("_Tex2", glow == null ? Texture2D.blackTexture : Picture(glow, Texture2D.blackTexture));
             m.SetVector("_FxGlow", made == null ? Vector4.zero : V(made.Glows));
             m.SetFloat("_FxCut", made?.Cut ?? 0f);
+            Vec4 halo = made?.Halo ?? new Vec4(0f, 0f, 0f, -1f);
+            m.SetVector("_FxHalo", new Vector4(halo.X * look.Halo.X, halo.Y * look.Halo.Y, halo.Z * look.Halo.Z, halo.W * look.Halo.W));
             return m;
         }
 
@@ -392,6 +430,7 @@ namespace Eldenheim
             m.SetInt("_Op", (int)(b == 5 ? BlendOp.ReverseSubtract : BlendOp.Add));
             m.SetInt("_Brighten", adds || b == 2 || b == 6 ? 1 : 0);
             m.SetInt("_Kind", look.Kind == Kind.Layers ? 2 : look.Kind == Kind.Line ? 3 : look.Kind == Kind.Distortion ? 6 : look.Kind == Kind.Blur ? 7 : 1);
+            m.SetVector("_FxHalo", V(look.Halo));
             m.SetInt("_ColorMode", look.ColorMode);
             m.SetInt("_LayerMode", look.LayerMode);
             m.SetInt("_Layer2", look.Layer2);
