@@ -836,7 +836,13 @@ class Source:
         return file, anim_id, anim
 
     def hkx_name(self, file, anim_id):
-        """Name of the HKX this animation plays: its own, the imported one's, or the one it borrows."""
+        """Name of the HKX this animation plays: the one it borrows, its own, or the imported one's.
+        Some that borrow have an unused one of their own too, which their events don't fit."""
+        entry = self.table(file).get(anim_id)
+        if entry is not None and entry.hkx_from is not None:
+            borrowed = "a%03d_%06d" % divmod(entry.hkx_from, 1000000)
+            if borrowed in self.hkx:
+                return borrowed
         own = clip_name(file, anim_id)
         if own in self.hkx:
             return own

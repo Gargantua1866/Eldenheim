@@ -123,9 +123,19 @@ namespace Eldenheim.Maker
         /// <summary>The animation whose events apply, or null.</summary>
         public AnimEvents Anim(string file, int id) => Imported(file, id).Anim;
 
-        /// <summary>The HKX an animation plays: its own, the imported one's or the one it borrows; null without.</summary>
+        /// <summary>
+        /// The HKX an animation plays: the one it borrows, its own or the imported one's; null without. (Some that borrow have an unused
+        /// one of their own too, which their events don't fit: the great hammers' guard counters struck behind the player.)
+        /// </summary>
         public string HkxName(string file, int id)
         {
+            string Borrowed(AnimEvents a) => a != null && a.HkxFrom >= 0 && Hkx.ContainsKey(ClipName(a.HkxFrom / 1000000, a.HkxFrom % 1000000))
+                ? ClipName(a.HkxFrom / 1000000, a.HkxFrom % 1000000) : null;
+            Table(file).TryGetValue(id, out AnimEvents entry);
+            if (Borrowed(entry) is string first)
+            {
+                return first;
+            }
             string own = ClipName(file, id);
             if (Hkx.ContainsKey(own))
             {
@@ -136,8 +146,7 @@ namespace Eldenheim.Maker
             {
                 return ClipName(from, target);
             }
-            string borrowed = anim != null && anim.HkxFrom >= 0 ? ClipName(anim.HkxFrom / 1000000, anim.HkxFrom % 1000000) : null;
-            return borrowed != null && Hkx.ContainsKey(borrowed) ? borrowed : null;
+            return Borrowed(anim);
         }
 
         public bool Has(string file, int id) => Anim(file, id) != null && HkxName(file, id) != null;
