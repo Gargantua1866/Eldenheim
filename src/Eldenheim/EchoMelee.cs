@@ -186,6 +186,59 @@ namespace Eldenheim
             return _fire;
         }
 
+        // --- Bastard swords' wind --------------------------------------------------------
+
+        private const string Wind = "Warfare.BastardWind.";
+        private static readonly AccessTools.FieldRef<MeleeWeaponTrail, Transform> TrailBase = AccessTools.FieldRefAccess<MeleeWeaponTrail, Transform>("_base");
+
+        /// <summary>One of its wind's prefabs; null with the wind off in Warfare's settings.</summary>
+        private static GameObject WindPrefab(string field) => Call(Wind + "get_On") is true ? Field(Wind + field)?.GetValue(null) as GameObject : null;
+
+        /// <summary>
+        /// Warfare's wind along the blade (it starts with an animation Eldenheim doesn't play), along the item's own swing trail
+        /// as Warfare lays it, in its gem's colour; null without one.
+        /// </summary>
+        public static GameObject BladeWind(VPlayer vp, Combat.Blade blade)
+        {
+            MeleeWeaponTrail trail = blade.Instance != null
+                ? System.Array.Find(blade.Instance.GetComponentsInChildren<MeleeWeaponTrail>(), t => !t.name.StartsWith("Eldenheim")) : null;
+            Transform from = trail != null ? TrailBase(trail) : null, tip = trail != null ? Controller.TrailTip(trail) : null;
+            if (from == null || tip == null || WindPrefab("_wind") == null)
+            {
+                return null;
+            }
+            var wind = Call(Wind + "Start", from, tip) as GameObject;
+            if (wind != null && Gem(vp) is Color gem)
+            {
+                Call(Wind + "Tint", wind, gem);
+            }
+            return wind;
+        }
+
+        public static void EndWind(GameObject wind)
+        {
+            if (wind != null)
+            {
+                Call(Wind + "Stop", wind);
+            }
+        }
+
+        /// <summary>Warfare's gust on the ground, made here if the heavy's own effects came without it. Returns what came of it, for the log.</summary>
+        public static string Gust(GameObject[] made, Vector3 at, Quaternion facing)
+        {
+            if (made != null && System.Array.Exists(made, g => g != null && g.name.StartsWith("vfx_bastard_area_TW")))
+            {
+                return "shown";
+            }
+            GameObject gust = WindPrefab("_area");
+            if (gust == null)
+            {
+                return "off in Warfare's settings, or not in this Warfare";
+            }
+            Object.Instantiate(gust, at, facing);
+            return "missing from the weapon's effects, added";
+        }
+
         /// <summary>Warfare's gem colour for its fists' fire; null: fire's own.</summary>
         private static Color? Gem(VPlayer vp) => Call("Warfare.BastardWind.GemTint", vp.GetComponent<VisEquipment>()) as Color?;
 

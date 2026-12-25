@@ -144,6 +144,7 @@ namespace Eldenheim
                 }
                 return;
             }
+            right = Edged(right, _edgeRight);
             if (_sweep == null)
             {
                 // Fire pouring off the blade as it is swung over, left hanging in its wake.

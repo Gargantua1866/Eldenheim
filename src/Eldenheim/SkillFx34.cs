@@ -154,6 +154,8 @@ namespace Eldenheim
         private bool _swirling, _held;
         /// <summary>The right weapon's ends against its hand (Update33): true to the pose once that is written.</summary>
         private Vector3 _heldA, _heldB;
+        /// <summary>The same, of what a buff lies along (Edged).</summary>
+        private Vector3 _edgeA, _edgeB;
 
         /// <summary>After the pose: violet streaks wound round the body and along the weapon, turning fast.</summary>
         private void Swirl()

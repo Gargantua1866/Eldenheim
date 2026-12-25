@@ -2400,7 +2400,8 @@ namespace Eldenheim
             Bounds b = longest.sharedMesh.bounds;
             Vector3 e = b.size;
             Vector3 axis = e.x >= e.y && e.x >= e.z ? new Vector3(e.x, 0f, 0f) : e.y >= e.z ? new Vector3(0f, e.y, 0f) : new Vector3(0f, 0f, e.z);
-            Vector3 tip = a.sqrMagnitude >= z.sqrMagnitude ? a - z : z - a;
+            // (As TipForward turned it.)
+            Vector3 tip = Vector3.Dot(model.transform.localRotation * (a - z), Vector3.forward) >= 0f ? a - z : z - a;
             if (axe)
             {
                 // An axe tumbles in its blade's plane, edge leading: the head's second-longest
@@ -2424,7 +2425,7 @@ namespace Eldenheim
             model.transform.localPosition = -(model.transform.localRotation * ((a + z) * 0.5f));
         }
 
-        private static MeshFilter Longest(GameObject model) => model.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null)
+        internal static MeshFilter Longest(GameObject model) => model.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null)
             .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
 
         /// <summary>
@@ -2490,7 +2491,9 @@ namespace Eldenheim
             Vector3 axis = e.x >= e.y && e.x >= e.z ? new Vector3(e.x, 0f, 0f) : e.y >= e.z ? new Vector3(0f, e.y, 0f) : new Vector3(0f, 0f, e.z);
             a = model.transform.InverseTransformPoint(longest.transform.TransformPoint(b.center + axis * 0.5f));
             z = model.transform.InverseTransformPoint(longest.transform.TransformPoint(b.center - axis * 0.5f));
-            Vector3 tip = a.sqrMagnitude >= z.sqrMagnitude ? a - z : z - a;
+            // (The far end; a Warfare scythe is held near its head, its butt the farther: there, the end up the shaft.)
+            bool first = Controller.IsScythe(prefab.GetComponent<ItemDrop>()?.m_itemData) ? a.z >= z.z : a.sqrMagnitude >= z.sqrMagnitude;
+            Vector3 tip = first ? a - z : z - a;
             model.transform.localRotation = Quaternion.FromToRotation(tip, Vector3.forward);
             return model;
         }
@@ -2656,7 +2659,14 @@ namespace Eldenheim
                 Vector3 centre = t.position + Vector3.up * echo.m_attackHeight + t.forward * echo.m_attackRange + t.right * echo.m_attackOffset;
                 if (!Echo.IsScythe(weapon))
                 {
-                    EchoArea(vp, echo, null, () => echo.m_triggerEffect.Create(centre, t.rotation, null, 1f, -1, vp.GetZDOID()));
+                    EchoArea(vp, echo, null, () =>
+                    {
+                        GameObject[] made = echo.m_triggerEffect.Create(centre, t.rotation, null, 1f, -1, vp.GetZDOID());
+                        if (Echo.IsBastard(weapon))
+                        {
+                            log.Add($"special: wind on the ground {Echo.Gust(made, centre, t.rotation)}");
+                        }
+                    });
                 }
                 _area = new Vector4(centre.x, centre.y, centre.z, echo.m_attackRayWidth + echo.m_attackRayWidthCharExtra);
                 log.Add($"special: {weapon.m_shared.m_name} area at {centre:F1}, radius {_area.Value.w:0.0} m");
@@ -2942,6 +2952,10 @@ namespace Eldenheim
                                    !air && SimPlayer.FullSkill(act) && (SkillName(p) == "Blinkbolt: Twinaxe" || Round33(own_skill)));
                             _trailed.Add(by);
                         }
+                        if (!air && Charged(p) && _wind == null && Echo.IsBastard(Item(vp, by)))
+                        {
+                            _wind = Echo.BladeWind(vp, by);
+                        }
                         // Held a few frames past the window, as the vanilla clips do.
                         _trailUntil = Mathf.Max(_trailSerial == _actSerial ? _trailUntil : -1f, closes[i] + 4f);
                         _trailSerial = _actSerial;
@@ -3001,7 +3015,12 @@ namespace Eldenheim
                 Trails(b, false);
             }
             _trailed.Clear();
+            Echo.EndWind(_wind);
+            _wind = null;
         }
+
+        /// <summary>Warfare's wind along a bastard sword's blade, through a fully charged heavy's swing.</summary>
+        private GameObject _wind;
 
         private const string SkillTip = "EldenheimSkillTip";
         private static readonly AccessTools.FieldRef<MeleeWeaponTrail, Color[]> TrailColours = AccessTools.FieldRefAccess<MeleeWeaponTrail, Color[]>("_colors");

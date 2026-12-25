@@ -330,7 +330,7 @@ namespace Eldenheim
         private void PoseOnBlade()
         {
             bool arcs = _arcsOn && _held;
-            Vector3 a = _held ? _rightAttach.TransformPoint(_heldA) : Vector3.zero, b = _held ? _rightAttach.TransformPoint(_heldB) : Vector3.zero;
+            Vector3 a = _held ? _rightAttach.TransformPoint(_edgeA) : Vector3.zero, b = _held ? _rightAttach.TransformPoint(_edgeB) : Vector3.zero;
             if (!arcs && _arcs != null)
             {
                 foreach (LineRenderer r in _arcs)

@@ -429,6 +429,9 @@ namespace Eldenheim
                 bool rigid = right.Attach == _rightAttach;
                 _heldA = rigid ? right.HeldA : _rightAttach.InverseTransformPoint(right.A);
                 _heldB = rigid ? right.HeldB : _rightAttach.InverseTransformPoint(right.B);
+                Combat.Blade edge = Edged(right, _edgeRight);
+                _edgeA = edge == right ? _heldA : _rightAttach.InverseTransformPoint(edge.A);
+                _edgeB = edge == right ? _heldB : _rightAttach.InverseTransformPoint(edge.B);
             }
             string acted = p != null && p.State == StateKind.Act ? Combat.SkillName(p) : null;
             _float = acted != null ? Floats(p) : Floating.None;

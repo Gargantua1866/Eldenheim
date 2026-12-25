@@ -366,6 +366,7 @@ namespace Eldenheim
         /// <summary>An antler along each side of the weapon as the skill starts.</summary>
         private void HornCoat(bool on, Combat.Blade right)
         {
+            right = Edged(right, _edgeRight);
             if (!on || right == null || !right.Valid || right.Instance == null)
             {
                 if (_hornCoat != null)

@@ -207,7 +207,7 @@ namespace Eldenheim
         /// <summary>Warfare's scythes are gripped this much further from the blade (m) than where their tip would reach as far as Elden Ring's.</summary>
         private const float ScytheUp = 0.5f;
 
-        private static bool IsScythe(ItemDrop.ItemData item) => item != null && (int)item.m_shared.m_skillType == ScytheSkill;
+        internal static bool IsScythe(ItemDrop.ItemData item) => item != null && (int)item.m_shared.m_skillType == ScytheSkill;
 
         /// <summary>
         /// A scythe has a right way round: its blade out where Elden Ring's reapers have theirs (their weapon bone's -X), so it is swung edge first.

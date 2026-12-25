@@ -981,18 +981,19 @@ namespace Eldenheim
             }
             HeldLeft(left, right);
             bool rightHand = right != null && right.Item != null && right.Instance == null;
-            bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, right, rightHand ? _rightAttach : null);
+            Combat.Blade rightEdge = Edged(right, _edgeRight);
+            bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, rightEdge, rightHand ? _rightAttach : null);
             // (A pair's left blade may carry no item: the pair's, the right's.)
             ItemDrop.ItemData leftItem = left?.Item ?? (right != null && Hands.IsPair(right.Item) ? right.Item : null);
             bool leftHand = left != null && leftItem != null && (left.Instance == null || left.Instance == right?.Instance);
             if (_copyBlade.Valid)
             {
                 // The left hand's copy wears the right's coat.
-                _coatLeft.Show(right.Item == coatItem ? coatCopy : Combat.Element.None, _copyBlade);
+                _coatLeft.Show(right.Item == coatItem ? coatCopy : Combat.Element.None, Edged(_copyBlade, _edgeLeft));
             }
             else
             {
-                _coatLeft.Show(left != null && leftItem != null && leftItem == coatItem ? coatCopy : Combat.Element.None, left, leftHand ? _leftAttach : null);
+                _coatLeft.Show(left != null && leftItem != null && leftItem == coatItem ? coatCopy : Combat.Element.None, Edged(left, _edgeLeft), leftHand ? _leftAttach : null);
             }
             bool purple = Time.time < _purpleUntil, coated = !purple && glow <= 0f && coat != Combat.Element.None && coat != Combat.Element.Frost && !worn;
             // (A coat's glow faint: at the buffs' strength the poison's green bloomed into a cloud round the blade.)
@@ -1016,16 +1017,16 @@ namespace Eldenheim
             {
                 _rising.Item = right.Item;
                 _rising.Instance = right.Instance;
-                _rising.Move(right.A, Vector3.Lerp(right.A, right.B, Mathf.Max(charge, 0.08f)));
+                _rising.Move(rightEdge.A, Vector3.Lerp(rightEdge.A, rightEdge.B, Mathf.Max(charge, 0.08f)));
                 Glow(1f, _rising, null, WhiteGlow);
             }
             else if (full && GlowTint33(skill) is Color tint33)
             {
-                Glow(1f, right, left, tint33);
+                Glow(1f, rightEdge, left, tint33);
             }
             else
             {
-                Glow(purple ? 1f : coated ? 0.15f : glow, right, left,
+                Glow(purple ? 1f : coated ? 0.15f : glow, rightEdge, left,
                      purple ? PurpleGlow : coated ? new Color(coatTint.r * 0.5f, coatTint.g * 0.5f, coatTint.b * 0.5f, 0.45f) : WhiteGlow);
             }
             Phantom(p, skill, full, f, from, right, shoot);
@@ -1995,6 +1996,48 @@ namespace Eldenheim
         }
 
         private readonly CoatLook _coatRight = new CoatLook(), _coatLeft = new CoatLook();
+        private readonly Combat.Blade _edgeRight = new Combat.Blade(), _edgeLeft = new Combat.Blade();
+
+        /// <summary>
+        /// What a buff's look lies along: a Warfare scythe's blade, out sideways from the head of its shaft (kept in edge, its ends
+        /// against the item); any other weapon as it strikes.
+        /// </summary>
+        private static Combat.Blade Edged(Combat.Blade b, Combat.Blade edge)
+        {
+            if (b == null || !b.Valid || b.Instance == null || !Controller.IsScythe(b.Item))
+            {
+                return b;
+            }
+            Transform item = b.Instance.transform;
+            if (edge.Instance != b.Instance)
+            {
+                edge.Instance = b.Instance;
+                edge.HeldA = edge.HeldB = Vector3.zero;
+                MeshFilter mf = Combat.Longest(b.Instance);
+                Mesh mesh = mf != null ? Readable(mf.sharedMesh) : null;
+                if (mesh != null)
+                {
+                    // (All of Warfare's scythes: the shaft along z, its head at -z, the blade out along -x.)
+                    float reach = mesh.bounds.min.x;
+                    Vector3[] head = mesh.vertices.Where(v => v.z < 0f).ToArray();
+                    Vector3 Middle(float from, float to)
+                    {
+                        Vector3[] part = head.Where(v => v.x <= reach * from && v.x >= reach * to).ToArray();
+                        return part.Length == 0 ? Vector3.zero
+                            : item.InverseTransformPoint(mf.transform.TransformPoint(part.Aggregate(Vector3.zero, (sum, v) => sum + v) / part.Length));
+                    }
+                    edge.HeldA = Middle(0.1f, 0.3f);
+                    edge.HeldB = Middle(0.75f, 1f);
+                }
+            }
+            if (edge.HeldA == edge.HeldB)
+            {
+                return b;
+            }
+            edge.Item = b.Item;
+            edge.Move(item.TransformPoint(edge.HeldA), item.TransformPoint(edge.HeldB));
+            return edge;
+        }
 
         /// <summary>The coated item (the blades holding it wear the coat: both hands' for a pair).</summary>
         public ItemDrop.ItemData CoatItem;
@@ -2052,7 +2095,7 @@ namespace Eldenheim
                     float glowAt = coat == Combat.Element.Lightning ? 0.5f : 1f;
                     // (On the body: no glow, the sparks alone.)
                     _glow = body || coat == Combat.Element.Frost || coat == Combat.Element.Rime || coat == Combat.Element.Poison ? null
-                        : Glow(item, Combat.ElementColour(shownAs), anchor != null ? _fx.transform : null, glowAt)
+                        : Glow(item, Combat.ElementColour(shownAs), anchor != null || Controller.IsScythe(b.Item) ? _fx.transform : null, glowAt)
                           ?? Glow(item, Combat.ElementColour(shownAs), _fx.transform, glowAt);
                     string from = coat == Combat.Element.Fire || coat == Combat.Element.BlackFire ? "SwordDyrnwyn"
                         : coat == Combat.Element.Lightning ? "AtgeirHimminAfl" : coat == Combat.Element.Frost ? "MaceSilver"
