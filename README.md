@@ -403,6 +403,8 @@ Therzie's Warfare:
 - Lances → Lance
 - War pikes → Guardian's Swordspear
 - Tridents → Spear of the Impaler
+- Battlehammers → Crescent Moon Axe
+- Greatclubs → Great Mace
 
 Therzie's weapons follow their Valheim type above.
 Each weapon's special (its secondary attack: the dwarven lightning, Doombringer's

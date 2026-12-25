@@ -572,6 +572,7 @@ namespace Eldenheim
         private static readonly (string Prefix, string Moveset)[] WarfareMovesets =
         {
             ("Bastard", "Knight's Greatsword"), ("Lance", "Lance"), ("Warpike", "Guardian's Swordspear"), ("Trident", "Spear of the Impaler"),
+            ("Battlehammer", "Crescent Moon Axe"),
         };
 
         /// <summary>The weapon's own default moveset (a menu name), if it has one and the server allows it.</summary>
