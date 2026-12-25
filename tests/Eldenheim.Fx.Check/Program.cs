@@ -1,14 +1,18 @@
 // Checks the effect reader and player (Eldenheim.Fx) on the game's own effects.
 //
-//     dotnet run --project tests/Eldenheim.Fx.Check -c Release -- GAME_DIR OUT_DIR              all effects: they must all read
+//     dotnet run --project tests/Eldenheim.Fx.Check -c Release -- GAME_DIR OUT_DIR              all effects: they must all read, play and end
 //     dotnet run --project tests/Eldenheim.Fx.Check -c Release -- GAME_DIR OUT_DIR ID [ID...]   copies these out for the viewer (tools/fxview)
 //     dotnet run --project tests/Eldenheim.Fx.Check -c Release -- dump FILE [FILE...]           prints effects as text
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Eldenheim.Fx;
 using Eldenheim.Maker;
+using Eldenheim.Sim;
 
 if (args[0] == "dump")
 {
@@ -22,26 +26,91 @@ string game = DataMaker.Folder(args[0]), into = args[1];
 int[] ids = args.Skip(2).Select(int.Parse).ToArray();
 List<string> missing = EffectFiles.Write(game, into, ids.Length > 0 ? ids : null);
 missing.ForEach(m => Console.WriteLine("not in the game's effect packs: " + m));
-int bad = 0, read = 0;
-foreach (string file in Directory.GetFiles(into, "*.fxr"))
+var all = new ConcurrentDictionary<int, Fxr>();
+var unplayed = new ConcurrentDictionary<int, int>();
+int bad = 0, drawn = 0;
+void Each<T>(IEnumerable<T> list, Func<T, string> name, Action<T> check) => Parallel.ForEach(list, x =>
 {
     try
     {
-        var fx = new Fxr(File.ReadAllBytes(file));
-        if (Path.GetFileName(file) != $"f{fx.Id:D9}.fxr")
-        {
-            throw new InvalidDataException("holds effect " + fx.Id);
-        }
-        read++;
+        check(x);
     }
     catch (Exception e)
     {
-        bad++;
-        Console.WriteLine($"WRONG {Path.GetFileName(file)}: {e.GetType().Name} {e.Message}");
+        Interlocked.Increment(ref bad);
+        Console.WriteLine($"WRONG {name(x)}: {e.GetType().Name} {e.Message} {e.StackTrace.Split('\n')[0].Trim()}");
+    }
+});
+Each(Directory.GetFiles(into, "*.fxr"), Path.GetFileName, file =>
+{
+    var fx = new Fxr(File.ReadAllBytes(file));
+    if (Path.GetFileName(file) != $"f{fx.Id:D9}.fxr")
+    {
+        throw new InvalidDataException("holds effect " + fx.Id);
+    }
+    all[fx.Id] = fx;
+});
+Each(all.Values, fx => fx.Id.ToString(), fx =>
+{
+    Play.Check(fx, id => all.GetValueOrDefault(id), ref drawn);
+    foreach (int type in Play.Unknown(fx.Root).Distinct())
+    {
+        unplayed.AddOrUpdate(type, 1, (_, n) => n + 1);
+    }
+});
+Console.WriteLine($"{all.Count} effects read, {drawn} of them show something, {bad} wrong");
+Console.WriteLine("actions not played yet (in how many effects): " + string.Join(", ", unplayed.OrderByDescending(u => u.Value).Select(u => $"{u.Key} ({u.Value})")));
+return bad > 0 || missing.Count > 0 ? 1 : 0;
+
+internal static class Play
+{
+    // What the player acts on; and 130, 10100 and 10400, which every effect has and nobody knows the meaning of.
+    private static readonly HashSet<int> Known = new HashSet<int>
+    {
+        0, 130, 10100, 10400, 1, 34, 35, 36, 55, 60, 64, 65, 75, 84, 105, 128, 129, 131, 132, 199, 200, 300, 301, 399, 400, 401, 403, 404, 500, 501, 503,
+        600, 602, 603, 604, 605, 607, 608, 609, 700, 10012, 10015, 10500,
+    };
+
+    public static IEnumerable<int> Unknown(Fxr.Node n) =>
+        n.Actions.Concat(n.Configs.SelectMany(c => c)).Select(a => a.Type).Where(t => !Known.Contains(t)).Concat(n.Nodes.SelectMany(Unknown));
+
+    /// <summary>Plays it a second on the move, then lets it end: numbers stay numbers, and it does end.</summary>
+    public static void Check(Fxr fx, Func<int, Fxr> load, ref int drawn)
+    {
+        var player = new EffectPlayer(fx, load, 1);
+        var camera = new Camera { At = new Vec3(0f, 1f, -5f), Turn = Quat.Identity };
+        var list = new List<Drawn>();
+        int most = 0;
+        for (int i = 0; i < 1800 && !player.Over; i++)
+        {
+            player.At = new Vec3(0f, 1f, Math.Min(i, 30) / 30f);
+            if (i == 30)
+            {
+                player.Stop();
+            }
+            player.Update(1f / 30f);
+            list.Clear();
+            player.Draw(camera, list);
+            most = Math.Max(most, list.Count);
+            foreach (Drawn d in list)
+            {
+                float sum = d.At.Length() + d.X.Length() + d.Y.Length() + d.Color.X + d.Color.Y + d.Color.Z + d.Color.W + d.Uv1.X + d.Uv1.Z + d.Light + d.Alpha + d.Order;
+                if (float.IsNaN(sum) || float.IsInfinity(sum))
+                {
+                    throw new Exception($"{d.Look.Kind} (action {d.Look.Action.Type}) is not a number at step {i}");
+                }
+            }
+        }
+        if (!player.Over)
+        {
+            throw new Exception("still there a minute after it was stopped");
+        }
+        if (most > 0)
+        {
+            Interlocked.Increment(ref drawn);
+        }
     }
 }
-Console.WriteLine($"{read} effects read, {bad} not");
-return bad > 0 || missing.Count > 0 ? 1 : 0;
 
 internal static class Dump
 {

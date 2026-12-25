@@ -6,7 +6,7 @@ namespace Eldenheim.Fx
     /// <summary>
     /// One of Elden Ring's effects (sfx/*.ffxbnd's .fxr, version 5): states, and a tree of nodes whose configs hold
     /// numbered actions. The layout and the actions' meanings are EvenTorset/fxr's (Unlicense); each action's
-    /// fields and properties are named where they are used (Player.cs).
+    /// fields and properties are named where they are used (EffectPlayer.cs, Drawn.cs).
     /// </summary>
     public sealed class Fxr
     {
@@ -178,6 +178,7 @@ namespace Eldenheim.Fx
             public int[] A, B;
             public Property[] P, Q;
             public int[][] Lists;
+            internal Drawing Drawing;
 
             public static float Float(int[] fields, int i, float missing = 0f) => i < fields.Length ? BitConverter.ToSingle(BitConverter.GetBytes(fields[i]), 0) : missing;
         }
@@ -267,7 +268,7 @@ namespace Eldenheim.Fx
             }
 
             /// <summary>0 to 1, the same each time for the same particle (or node) and seed.</summary>
-            private static float Random(uint who, int seed)
+            internal static float Random(uint who, int seed)
             {
                 uint h = who * 0x9E3779B1u ^ (uint)seed * 0x85EBCA77u;
                 h = (h ^ h >> 15) * 0x2C1B3C6Du;

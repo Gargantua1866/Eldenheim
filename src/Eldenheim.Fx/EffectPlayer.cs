@@ -1,0 +1,533 @@
+using System;
+using System.Collections.Generic;
+using Eldenheim.Sim;
+
+namespace Eldenheim.Fx
+{
+    /// <summary>
+    /// Plays one effect: its nodes start, move, emit particles and end as Elden Ring's do. Draw (Drawn.cs) then says
+    /// what is to be seen from a camera. The actions' meanings are the fxr library's reference's (EvenTorset/fxr,
+    /// Unlicense); where that leaves something open, a comment says "a guess".
+    /// </summary>
+    public sealed partial class EffectPlayer
+    {
+        /// <summary>Effects run at 30 steps a second: an interval of 0 emits this often (0.1 s nodes with 3 emissions).</summary>
+        private const float Tick = 1f / 30f;
+
+        /// <summary>Where the effect is: its owner moves it.</summary>
+        public Vec3 At;
+        public Quat Turn = Quat.Identity;
+        /// <summary>Sounds started, until the caller clears them: the sound's id and where.</summary>
+        public readonly List<KeyValuePair<int, Vec3>> Sounds = new List<KeyValuePair<int, Vec3>>();
+
+        private readonly Fxr _effect;
+        private readonly Func<int, Fxr> _load;
+        private readonly Live _root;
+        private readonly Func<int, float> _external;
+        private float _time, _ending;
+        private int _state;
+        private uint _random;
+        private bool _begun;
+
+        /// <param name="load">Gives the effects this one plays by id; null for one that isn't there.</param>
+        public EffectPlayer(Fxr effect, Func<int, Fxr> load, uint seed)
+        {
+            _effect = effect;
+            _load = load;
+            _random = seed * 0x9E3779B1u | 1u;
+            _external = id => id == 0 ? _ending : 0f;
+            _root = new Live { Of = effect.Root, Id = NextId() };
+        }
+
+        /// <summary>Ends the effect: it emits no more, and what it has emitted lives its time out.</summary>
+        public void Stop() => _ending = 1f;
+
+        /// <summary>Nothing is left to see, nor to come.</summary>
+        public bool Over => _begun && Idle(_root);
+
+        public void Update(float dt)
+        {
+            Fxr.Action top = Array.Find(_effect.Root.Actions, a => a.Type == 10500);
+            if (!_begun)
+            {
+                _begun = true;
+                Advance(0f);
+                for (int i = top == null || top.A.Length < 8 ? 0 : top.A[7]; i > 0; i--)  // (starts as if it had already played this long)
+                {
+                    Advance(Tick);
+                }
+            }
+            dt *= top == null || top.P.Length == 0 ? 1f : top.P[0].At(_time, _root.Id, _external);
+            int steps = (int)Math.Ceiling(dt / Tick - 0.001f);
+            for (int i = 0; i < steps; i++)
+            {
+                Advance(dt / steps);
+            }
+        }
+
+        private void Advance(float dt)
+        {
+            _time += dt;
+            foreach (Fxr.Condition c in _state < 0 || _state >= _effect.States.Length ? new Fxr.Condition[0] : _effect.States[_state].Conditions)
+            {
+                if (c.True(_time, _external))
+                {
+                    _state = c.Target;
+                    break;
+                }
+            }
+            if (_state < 0)
+            {
+                End(_root);
+            }
+            Step(_root, dt, At, Turn);
+        }
+
+        /// <summary>One node of the effect, running.</summary>
+        private sealed class Live
+        {
+            public Fxr.Node Of;
+            public uint Id;
+            public Fxr.Action[] Config;  // of the effect's current state; null: none, so the node does nothing
+            public bool Begun, On, Ended;
+            public float Wait, Age, Life;
+            /// <summary>Where it is in the parent (or the effect, or the world: its attachment says).</summary>
+            public Vec3 EmitAt, BaseAt, Offset, Moved, Speed, Spun;
+            public Quat EmitTurn = Quat.Identity, BaseTurn = Quat.Identity, LocalTurn = Quat.Identity;
+            /// <summary>Where it is in the world.</summary>
+            public Vec3 At;
+            public Quat Turn = Quat.Identity;
+            public float Next;
+            public int Emissions;
+            public Vec3 LastEmit;
+            public readonly List<Live> Nodes = new List<Live>();
+            public readonly List<Particle> Particles = new List<Particle>();
+
+            /// <summary>A setting of the config's: by its place among the actions, null where there is none.</summary>
+            public Fxr.Action this[int slot] => Config != null && slot < Config.Length && Config[slot].Type != 0 ? Config[slot] : null;
+        }
+
+        // The places of a config's actions. Emitter nodes (2202) have the first seven, then what they emit.
+        private const int Attributes = 0, Transform = 1, Movement = 2, Sound = 3, Emitter = 4, Shape = 5, Spread = 6,
+            Modifier = 7, OfParticles = 8, Appearance = 9, ParticleMovement = 10;
+
+        private sealed class Particle
+        {
+            public uint Id;
+            public float Age, Life, Fading = -1f;
+            /// <summary>In the node, if attached to it; in the world otherwise.</summary>
+            public Vec3 At, Way;
+            public Quat Turn;
+            public float Speed, NextTurn, Faller;
+            public Vec3 Angles;
+            public Vec3 Scale;
+            public Vec4 EmitColor;
+            public float EmitWidth, EmitLength;
+            public Quat NodeTurn;
+            public float[] Scroll;
+            public List<TrailPoint> Trail;
+        }
+
+        /// <summary>Emitters are done and particles gone, here and below.</summary>
+        private static bool Idle(Live n)
+        {
+            if (n.Particles.Count > 0 || !n.Ended && (!n.On ? n.Config != null || !n.Begun : n[Emitter] != null && !Spent(n)))
+            {
+                return false;
+            }
+            return n.Nodes.TrueForAll(Idle);
+        }
+
+        /// <summary>Its emitter will emit no more.</summary>
+        private static bool Spent(Live n)
+        {
+            Fxr.Action a = n[Emitter];
+            int total = a.Type == 399 ? 1 : (int)a.P[a.Type == 300 ? 2 : 1].At(n.Age, n.Id);
+            return total >= 0 && n.Emissions >= total || n.Of.Type == Fxr.Node.Basic && n[Appearance] == null;
+        }
+
+        private static void End(Live n)
+        {
+            if (n.Ended)
+            {
+                return;
+            }
+            n.Ended = true;
+            // What would last for ever goes with its node; the rest lives its time out.
+            n.Particles.ForEach(p => p.Life = p.Life < 0f ? p.Age : p.Life);
+            n.Nodes.ForEach(End);
+        }
+
+        private void Step(Live n, float dt, Vec3 parentAt, Quat parentTurn)
+        {
+            if (!n.Begun)
+            {
+                Begin(n);
+            }
+            if (!n.On)
+            {
+                n.Wait -= dt;
+                if (n.Ended || n.Config == null && n.Of.Configs.Length > 0 || n.Wait > 0f)
+                {
+                    return;
+                }
+                TurnOn(n, parentAt, parentTurn);
+                dt = Math.Min(dt, -n.Wait);
+            }
+            n.Age += dt;
+            Vec3 wasAt = n.At;
+            Quat wasTurn = n.Turn;
+            Move(n, dt, parentAt, parentTurn);
+            if (!n.Ended && n.Life >= 0f && n.Age >= n.Life)
+            {
+                End(n);
+            }
+            for (int i = n.Particles.Count - 1; i >= 0; i--)
+            {
+                if (!Step(n, n.Particles[i], dt, wasAt, wasTurn))
+                {
+                    n.Particles.RemoveAt(i);
+                }
+            }
+            if (!n.Ended && n[Emitter] != null && (n.Of.Type == Fxr.Node.Emitter || n[Appearance] != null))
+            {
+                Emit(n, dt);
+            }
+            for (int i = n.Nodes.Count - 1; i >= 0; i--)
+            {
+                Step(n.Nodes[i], dt, n.At, n.Turn);
+                if (n.Of.Type == Fxr.Node.Emitter && Idle(n.Nodes[i]))
+                {
+                    n.Nodes.RemoveAt(i);
+                }
+            }
+        }
+
+        private void Begin(Live n)
+        {
+            n.Begun = true;
+            // shortcut: a node keeps the config of the state it began in; restart it when an effect with several states is played
+            n.Config = n.Of.Configs.Length > 0 ? n.Of.Config(Math.Max(_state, 0)) : null;
+            n.Life = n[Attributes] == null ? -1f : n[Attributes].P[0].At(0f, n.Id, _external);
+            n.Wait = n[Attributes] == null ? 0f : Fxr.Action.Float(n[Attributes].A, 0);
+        }
+
+        private void TurnOn(Live n, Vec3 parentAt, Quat parentTurn)
+        {
+            n.On = true;
+            Fxr.Action a = n[Transform];
+            if (a != null && (a.Type == 35 || a.Type == 36))
+            {
+                float Get(int i) => Fxr.Action.Float(a.A, i) + (a.Type == 36 ? Fxr.Action.Float(a.A, i + 6) * (2f * Random() - 1f) : 0f);
+                n.Offset = new Vec3(Get(0), Get(1), Get(2));
+                n.LocalTurn = Quat.Euler(Get(3), Get(4), Get(5));
+            }
+            n.BaseAt = parentAt + parentTurn * n.EmitAt;
+            n.BaseTurn = parentTurn * n.EmitTurn;
+            if (n[Movement]?.Type == 1)
+            {
+                n.Speed.Z = n[Movement].P[0].At(0f, n.Id, _external);
+            }
+            Move(n, 0f, parentAt, parentTurn);
+            n.LastEmit = n.At;
+            if (n[Sound]?.Type == 75)
+            {
+                Sounds.Add(new KeyValuePair<int, Vec3>(n[Sound].A[0], n.At));
+            }
+            if (n.Of.Type == Fxr.Node.Emitter)
+            {
+                return;
+            }
+            Fxr.Node[] nodes = n.Of.Nodes;
+            if (n.Of.Type == Fxr.Node.Proxy)
+            {
+                nodes = _load(Array.Find(n.Of.Actions, x => x.Type == 132)?.A[0] ?? 0)?.Root.Nodes ?? nodes;
+            }
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                // shortcut: always the nearest of the levels of detail; choose by distance if many effects at once cost too much
+                if (n.Of.Type != Fxr.Node.Distance || i == 0)
+                {
+                    n.Nodes.Add(new Live { Of = nodes[i], Id = NextId() });
+                }
+            }
+        }
+
+        private void Move(Live n, float dt, Vec3 parentAt, Quat parentTurn)
+        {
+            Fxr.Action a = n[Movement];
+            if (a != null && a.Type == 1)
+            {
+                n.Speed.Z += a.P[1].At(n.Age, n.Id, _external) * a.P[2].At(n.Age, n.Id, _external) * dt;
+                n.Speed.Y += a.P[3].At(n.Age, n.Id, _external) * dt;
+                n.Moved += n.LocalTurn * n.Speed * dt;
+            }
+            else if (a != null && a.Type == 34)
+            {
+                float By(int i) => a.P[i].At(n.Age, n.Id, _external) * a.P[i + 1].At(n.Age, n.Id, _external) * dt;
+                n.Spun += new Vec3(By(0), By(2), By(4));
+            }
+            switch (n[Attributes] == null ? 1 : n[Attributes].A[2])
+            {
+                case 1:
+                    n.BaseAt = parentAt + parentTurn * n.EmitAt;
+                    n.BaseTurn = parentTurn * n.EmitTurn;
+                    break;
+                case 2:
+                    n.BaseAt = At;
+                    n.BaseTurn = Turn;
+                    break;
+                case 3:
+                    n.BaseAt = parentAt + parentTurn * n.EmitAt;
+                    n.BaseTurn = Quat.Identity;
+                    break;
+                case 4:
+                    n.BaseAt = At;
+                    n.BaseTurn = Quat.Identity;
+                    break;
+            }
+            n.At = n.BaseAt + n.BaseTurn * (n.Offset + n.Moved);
+            n.Turn = n.BaseTurn * n.LocalTurn * Quat.Euler(n.Spun.X, n.Spun.Y, n.Spun.Z);
+        }
+
+        private void Emit(Live n, float dt)
+        {
+            Fxr.Action a = n[Emitter];
+            float P(int i) => a.P[i].At(n.Age, n.Id, _external);
+            int alive = n.Of.Type == Fxr.Node.Emitter ? n.Nodes.Count / Math.Max(1, n.Of.Nodes.Length) : n.Particles.Count;
+            if (a.Type == 399)
+            {
+                if (n.Emissions == 0)
+                {
+                    n.Emissions = 1;
+                    One(n, n.At, 0f);
+                }
+                return;
+            }
+            bool far = a.Type == 301;  // (300 emits by time, 301 by the distance moved)
+            int total = (int)P(far ? 1 : 2), most = (int)P(far ? 2 : 3);
+            float each = Math.Max(P(0), far ? 0.001f : Tick);
+            Vec3 from = n.LastEmit, path = n.At - from;
+            float length = path.Length(), done = 0f;
+            n.Next -= far ? 0f : dt;
+            while (far ? length - done >= each : n.Next <= 0.0001f)
+            {
+                Vec3 at = n.At;
+                float late = -n.Next;
+                if (far)
+                {
+                    done += each;
+                    late = 0f;
+                    n.LastEmit = at = from + path * (done / length);
+                }
+                else
+                {
+                    n.Next += each;
+                }
+                if (total >= 0 && n.Emissions >= total)
+                {
+                    return;
+                }
+                bool any = false;
+                for (int i = far ? 1 : (int)Math.Round(P(1)); i > 0 && (most < 0 || alive < most); i--, alive++)
+                {
+                    One(n, at, Math.Max(late, 0f));
+                    any = true;
+                }
+                n.Emissions += any ? 1 : 0;
+            }
+        }
+
+        /// <summary>One particle, or one set of an emitter node's children. `late`: how long ago in this step.</summary>
+        private void One(Live n, Vec3 origin, float late)
+        {
+            Place(n, out Vec3 at, out Quat turn);
+            if (n.Of.Type == Fxr.Node.Emitter)
+            {
+                at += n.Turn.Inverse() * (origin - n.At);
+                foreach (Fxr.Node node in n.Of.Nodes)
+                {
+                    n.Nodes.Add(new Live { Of = node, Id = NextId(), EmitAt = at, EmitTurn = turn });
+                }
+                return;
+            }
+            uint id = NextId();
+            Fxr.Action mod = n[Modifier], of = n[OfParticles];
+            var p = new Particle
+            {
+                Id = id, At = at, Way = turn * Vec3.UnitZ, Turn = turn, NodeTurn = n.Turn, Scale = new Vec3(1f, 1f, 1f), EmitColor = Vec4.All(1f),
+                Life = of == null ? -1f : of.P[0].At(0f, id, _external), Scroll = new float[6],
+            };
+            if (!Attached(n))
+            {
+                p.At = origin + n.Turn * at;
+                p.Way = n.Turn * p.Way;
+                p.Turn = n.Turn * turn;
+            }
+            if (mod != null)
+            {
+                float x = mod.P[1].At(n.Age, id, _external);
+                bool same = mod.A[0] != 0;
+                p.Scale = new Vec3(x, same ? x : mod.P[2].At(n.Age, id, _external), same ? x : mod.P[3].At(n.Age, id, _external));
+                p.Speed = mod.P[0].At(n.Age, id, _external);
+            }
+            Dress(n, p, Drawing.Of(n[Appearance]));
+            Step(n, p, late, n.At, n.Turn);
+            n.Particles.Add(p);
+        }
+
+        private static bool Attached(Live n) => n[OfParticles] == null || n[OfParticles].A[0] != 0;
+
+        /// <summary>Where in the node something is emitted, and its way (Z).</summary>
+        private void Place(Live n, out Vec3 at, out Quat turn)
+        {
+            Fxr.Action s = n[Shape], d = n[Spread];
+            float P(Fxr.Action a, int i) => a.P[i].At(n.Age, n.Id, _external);
+            float Side() => 2f * Random() - 1f;
+            at = Vec3.Zero;
+            Vec3 way = Vec3.UnitZ;
+            Vec3 Any()
+            {
+                float z = Side(), a = 2f * (float)Math.PI * Random(), r = (float)Math.Sqrt(1f - z * z);
+                return new Vec3(r * (float)Math.Cos(a), r * (float)Math.Sin(a), z);
+            }
+            switch (s?.Type)
+            {
+                case 401:
+                {
+                    float r = P(s, 0) * Spare(P(s, 1)), a = 2f * (float)Math.PI * Random();
+                    at = new Vec3(r * (float)Math.Cos(a), r * (float)Math.Sin(a), 0f);
+                    break;
+                }
+                case 403:
+                    way = Any();
+                    at = way * P(s, 0) * (s.A[0] != 0 ? (float)Math.Pow(Random(), 1.0 / 3.0) : 1f);
+                    break;
+                case 404:
+                {
+                    var half = new Vec3(P(s, 0) / 2f, P(s, 1) / 2f, P(s, 2) / 2f);
+                    at = new Vec3(half.X * Side(), half.Y * Side(), half.Z * Side());
+                    float xs = half.Y * half.Z, ys = half.X * half.Z, zs = half.X * half.Y;
+                    bool inside = s.A[1] != 0;
+                    float pick = Random() * (inside ? 3f : xs + ys + zs), sign = Random() < 0.5f ? -1f : 1f;
+                    way = pick < (inside ? 1f : xs) ? new Vec3(sign, 0f, 0f) : pick < (inside ? 2f : xs + ys) ? Vec3.UnitY * sign : Vec3.UnitZ * sign;
+                    if (!inside)
+                    {
+                        at = way.X != 0f ? new Vec3(way.X * half.X, at.Y, at.Z) : way.Y != 0f ? new Vec3(at.X, way.Y * half.Y, at.Z) : new Vec3(at.X, at.Y, way.Z * half.Z);
+                    }
+                    break;
+                }
+            }
+            if (s != null && s.Type != 403)
+            {
+                switch (s.A[0])
+                {
+                    case 1: way = n.Turn.Inverse() * Vec3.UnitY; break;
+                    case 2: way = n.Turn.Inverse() * -Vec3.UnitY; break;
+                    case 3: way = n.Turn.Inverse() * Vec3.UnitZ; break;
+                    case 4: way = Vec3.UnitY; break;
+                    case 5: way = -Vec3.UnitY; break;
+                    case 6: way = Vec3.UnitZ; break;
+                }
+            }
+            turn = way == Vec3.UnitZ ? Quat.Identity : Quat.Look(way, Vec3.UnitY);
+            if (d?.Type == 501)
+            {
+                float a = 2f * (float)Math.PI * Random();
+                turn *= Quat.Axis(new Vec3((float)Math.Cos(a), (float)Math.Sin(a), 0f), P(d, 0) * Spare(P(d, 1)));
+            }
+            else if (d?.Type == 503)
+            {
+                float Off() => Spare(P(d, 2)) * (Random() < 0.5f ? -1f : 1f);
+                turn *= Quat.Euler(P(d, 0) * Off(), P(d, 1) * Off(), 0f);
+            }
+        }
+
+        /// <summary>How far from the middle of a disk or cone: evenly spread over it at 0, the middle at 1, the edge at -1.</summary>
+        private float Spare(float distribution)
+        {
+            float even = (float)Math.Sqrt(Random()), d = Math.Max(-1f, Math.Min(1f, distribution));
+            return d >= 0f ? even * (1f - d) : even + (1f - even) * -d;
+        }
+
+        /// <summary>Moves and ages a particle; false when it is gone.</summary>
+        private bool Step(Live n, Particle p, float dt, Vec3 nodeWasAt, Quat nodeWasTurn)
+        {
+            Drawing look = Drawing.Of(n[Appearance]);
+            if (p.Fading < 0f && p.Life >= 0f && p.Age + dt >= p.Life - 0.0001f)
+            {
+                if (p.Trail == null)
+                {
+                    return false;
+                }
+                p.Fading = 0f;
+            }
+            p.Age += dt;
+            if (p.Fading >= 0f)
+            {
+                p.Fading += dt;
+                p.Trail.RemoveAll(t => p.Age - t.Born > look.TrailLife);
+                return p.Fading < look.TrailFade;
+            }
+            Fxr.Action a = n[ParticleMovement];
+            bool attached = Attached(n);
+            if (a != null)
+            {
+                float P(int i) => i < a.P.Length ? a.P[i].At(p.Age, p.Id, _external) : 0f;
+                if ((a.Type == 65 || a.Type == 105) && !attached)
+                {
+                    float follow = P(4);
+                    if (follow != 0f)
+                    {
+                        Quat by = n.Turn * nodeWasTurn.Inverse();
+                        bool turns = a.A.Length < 3 || a.A[2] != 0;
+                        Vec3 to = n.At + (turns ? by * (p.At - nodeWasAt) : p.At - nodeWasAt);
+                        p.At += (to - p.At) * follow;
+                        p.Way = turns ? (p.Way + (by * p.Way - p.Way) * follow).NormalizeOrZero() : p.Way;
+                    }
+                }
+                if (a.Type == 64 || a.Type == 65 || a.Type == 84 || a.Type == 105)
+                {
+                    float angle = P(3), each = a.A.Length < 2 ? 0f : a.A[1] * 0.02f;
+                    p.NextTurn -= dt;
+                    if (angle != 0f && each > 0f && p.NextTurn <= 0f)
+                    {
+                        p.NextTurn += each;
+                        Quat q = Quat.Look(p.Way, Vec3.UnitY);
+                        float around = 2f * (float)Math.PI * Random();
+                        p.Way = q * (Quat.Axis(new Vec3((float)Math.Cos(around), (float)Math.Sin(around), 0f), angle * Random()) * Vec3.UnitZ);
+                    }
+                }
+                p.Speed = a.Type == 60 || a.Type == 64 || a.Type == 65 ? P(1) * P(2) : p.Speed + P(1) * P(2) * dt;
+                p.Faller += P(0) * dt;
+                Vec3 down = attached ? n.Turn.Inverse() * -Vec3.UnitY : -Vec3.UnitY;
+                p.At += (p.Way * p.Speed + down * p.Faller) * dt;
+            }
+            if (look.Spin >= 0)
+            {
+                float By(int i) => look.Action.P[look.Spin + i].At(p.Age, p.Id, _external) * look.Action.P[look.Spin + i + 1].At(p.Age, p.Id, _external) * dt;
+                p.Angles += new Vec3(By(0), By(2), By(4));
+            }
+            for (int i = 0; i < look.Scroll.Length; i++)
+            {
+                p.Scroll[i] += look.Action.P[look.Scroll[i]].At(p.Age, p.Id, _external) * (look.ScrollTimes ? look.Action.P[look.Scroll[i] + 1].At(p.Age, p.Id, _external) : 1f) * dt;
+            }
+            if (p.Trail != null)
+            {
+                Extend(n, p, look, dt);
+            }
+            return true;
+        }
+
+        private uint NextId() => (uint)(Random() * 16777216f) ^ _random;
+
+        /// <summary>0 to 1, 1 excluded.</summary>
+        private float Random()
+        {
+            _random ^= _random << 13;
+            _random ^= _random >> 17;
+            _random ^= _random << 5;
+            return (_random >> 8) / 16777216f;
+        }
+    }
+}
