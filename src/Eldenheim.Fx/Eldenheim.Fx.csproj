@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Reads and plays Elden Ring's own effects (FXR): what is where and when. Drawing it is Unity's part
+       (tools/fxview, FxDraw.cs). No Unity reference, so it builds and is tested outside the game. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Eldenheim.Fx</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Eldenheim.Sim\Eldenheim.Sim.csproj" />
+  </ItemGroup>
+
+</Project>

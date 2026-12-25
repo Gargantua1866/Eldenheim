@@ -385,7 +385,7 @@ namespace Eldenheim.Maker
         private const int Side = 128, WeaponIcon = 190;  // EquipParamWeapon's iconId
 
         /// <summary>A TPF texture pack's textures (DDS), by name.</summary>
-        private static Dictionary<string, Blob> Tpf(Archives archives, Blob packed)
+        internal static Dictionary<string, Blob> Tpf(Archives archives, Blob packed)
         {
             Blob d = archives.Unpack(packed);
             if (!d.Is("TPF\0"))
