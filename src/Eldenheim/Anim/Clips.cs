@@ -75,19 +75,30 @@ namespace Eldenheim.Anim
                 {
                     c.Positioned[i] = r.ReadUInt16();
                 }
+                int rot = bones * 8, pos = c.Positioned.Length * 12;
+                byte[] raw = new byte[0];
                 for (int n = 0; n < clips; n++)
                 {
                     var clip = new Clip { Name = Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())), Blend = r.ReadSingle(), Frames = (int)r.ReadUInt32() };
                     clip.Rot = new short[clip.Frames * bones * 4];
                     clip.Pos = new float[clip.Frames * c.Positioned.Length * 3];
+                    int size = clip.Frames * (rot + pos);
+                    if (raw.Length < size)
+                    {
+                        raw = new byte[size];
+                    }
+                    for (int got = 0, more; got < size; got += more)
+                    {
+                        more = r.Read(raw, got, size - got);
+                        if (more == 0)
+                        {
+                            throw new EndOfStreamException(path);
+                        }
+                    }
                     for (int f = 0; f < clip.Frames; f++)
                     {
-                        byte[] raw = r.ReadBytes(bones * 8);
-                        System.Buffer.BlockCopy(raw, 0, clip.Rot, f * bones * 8, raw.Length);
-                        for (int p = 0; p < c.Positioned.Length * 3; p++)
-                        {
-                            clip.Pos[f * c.Positioned.Length * 3 + p] = r.ReadSingle();
-                        }
+                        System.Buffer.BlockCopy(raw, f * (rot + pos), clip.Rot, f * rot, rot);
+                        System.Buffer.BlockCopy(raw, f * (rot + pos) + rot, clip.Pos, f * pos, pos);
                     }
                     c._clips[clip.Name] = clip;
                 }

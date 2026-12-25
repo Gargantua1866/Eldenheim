@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -21,7 +22,7 @@ namespace Eldenheim.Sim
         public static int[] DefaultSkills = new int[0];
         public static bool Loaded;
 
-        public static int SkillIndex(string name) => System.Array.FindIndex(Skills, s => s.Name == name);
+        public static int SkillIndex(string name) => Array.FindIndex(Skills, s => s.Name == name);
 
         private static readonly Dictionary<int, ActionDef> Actions = new Dictionary<int, ActionDef>();
         private static readonly Dictionary<int, AirAttackDef> Airs = new Dictionary<int, AirAttackDef>();
@@ -39,9 +40,13 @@ namespace Eldenheim.Sim
 
         public static SwapDef Swap(SwapKind kind) => Swaps[(int)kind];
 
-        public static void Load(string path)
+        public static void Load(string path) => Load(File.ReadAllBytes(path));
+
+        public static void Load(byte[] data)
         {
-            using (var r = new BinaryReader(File.OpenRead(path)))
+            _data = data;
+            Known.Clear(); // (a load that failed left its own)
+            using (var r = new BinaryReader(new MemoryStream(data)))
             {
                 if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHDT" || r.ReadUInt32() != 7)
                 {
@@ -136,6 +141,8 @@ namespace Eldenheim.Sim
                     DefaultSkills[i] = d == 255 ? -1 : d;
                 }
             }
+            _data = null;
+            Known.Clear();
             Loaded = true;
         }
 
@@ -197,20 +204,57 @@ namespace Eldenheim.Sim
             return d;
         }
 
+        // While loading: the file, and the tables read so far by their bytes' hash (where each is in the file).
+        private static byte[] _data;
+        private static readonly Dictionary<(ulong, int, int), List<(int At, float[][] Rows)>> Known = new Dictionary<(ulong, int, int), List<(int, float[][])>>();
+
+        /// <summary>
+        /// A table, shared by all that are the same (so never write to one). Actions share animations: nine in ten of the 3.3
+        /// million rows repeat others, and as objects of their own they slowed every garbage collection of the game.
+        /// </summary>
         private static float[][] Rows(BinaryReader r, int width)
         {
-            var rows = new float[r.ReadUInt32()][];
-            for (int i = 0; i < rows.Length; i++)
+            int count = (int)r.ReadUInt32(), at = (int)r.BaseStream.Position, size = count * width * 4;
+            r.BaseStream.Position += size;
+            ulong hash = 14695981039346656037;
+            for (int i = at; i < at + size; i += 4)
             {
-                rows[i] = new float[width];
-                for (int j = 0; j < width; j++)
+                hash = (hash ^ BitConverter.ToUInt32(_data, i)) * 1099511628211;
+                hash ^= hash >> 32;
+            }
+            if (!Known.TryGetValue((hash, count, width), out List<(int At, float[][] Rows)> same))
+            {
+                Known[(hash, count, width)] = same = new List<(int, float[][])>(1);
+            }
+            foreach ((int other, float[][] known) in same)
+            {
+                if (Same(at, other, size))
                 {
-                    rows[i][j] = r.ReadSingle();
+                    return known;
                 }
             }
+            var rows = new float[count][];
+            for (int i = 0; i < count; i++)
+            {
+                rows[i] = new float[width];
+                Buffer.BlockCopy(_data, at + i * width * 4, rows[i], 0, width * 4);
+            }
+            same.Add((at, rows));
             return rows;
         }
 
-        private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes((int)r.ReadUInt32()));
+        private static bool Same(int a, int b, int size)
+        {
+            for (int i = 0; i < size; i += 4)
+            {
+                if (BitConverter.ToInt32(_data, a + i) != BitConverter.ToInt32(_data, b + i))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static string Str(BinaryReader r) => string.Intern(Encoding.UTF8.GetString(r.ReadBytes((int)r.ReadUInt32())));
     }
 }

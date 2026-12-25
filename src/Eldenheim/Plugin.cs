@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using BepInEx;
 using BepInEx.Logging;
 using Eldenheim.Anim;
@@ -23,7 +24,7 @@ namespace Eldenheim
         internal static ManualLogSource Log;
         internal static string Dir, Version;
         /// <summary>Which data build this client has (0: none); sent with the pose state.</summary>
-        internal static int DataHash;
+        internal static volatile int DataHash;
         private static string _results;
 
         private float _nextPoll;
@@ -35,7 +36,11 @@ namespace Eldenheim
             Dir = Path.GetDirectoryName(Info.Location);
             Version = Info.Metadata.Version.ToString();
             _results = Path.Combine(Dir, "results.log");
+            // (Saved once: BepInEx writes the whole file again for every setting bound.)
+            Config.SaveOnConfigSet = false;
             Settings.Bind(Config);
+            Config.SaveOnConfigSet = true;
+            Config.Save();
             _configRead = File.GetLastWriteTimeUtc(Config.ConfigFilePath);
             Application.runInBackground = true;
             GameData.Start();
@@ -59,15 +64,22 @@ namespace Eldenheim
             try
             {
                 Clips clips = Clips.Load(anims);
-                Eldenheim.Sim.ErData.Load(data);
+                byte[] bytes = File.ReadAllBytes(data);
+                Eldenheim.Sim.ErData.Load(bytes);
                 Combat.Tune33();
                 // Other players' poses index this build's weapons and actions: only the same build can show them.
-                uint h = 2166136261;
-                foreach (byte b in File.ReadAllBytes(data))
+                // (Reckoned meanwhile: it's 0, not known yet, till then.)
+                int length = (int)new FileInfo(anims).Length;
+                DataHash = 0;
+                ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    h = (h ^ b) * 16777619;
-                }
-                DataHash = (int)h ^ (int)new FileInfo(anims).Length;
+                    uint h = 2166136261;
+                    foreach (byte b in bytes)
+                    {
+                        h = (h ^ b) * 16777619;
+                    }
+                    DataHash = (int)h ^ length;
+                });
                 Controller.Clips = clips;
                 Report($"data: {Eldenheim.Sim.ErData.Weapons.Length} weapons, {clips.Count} clips");
                 return true;
