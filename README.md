@@ -169,9 +169,10 @@ AdrenalineCostScale (F1, Combat) scales every skill's cost, and SkillDamageScale
 scales skill damage only, on top of DamageScale. Bigger weapons
 play Elden Ring's slower variant where it has one.
 
-**Several targets:** a swing does less damage the more it strikes, for the weapons that do in Valheim (maces, one-handed axes,
-knives, spears, atgeirs, fists...): the first takes all of it, the second two thirds, the third under half. Swords, greatswords,
-battleaxes and sledges do full damage to all, and so do heavies whose Valheim special does (axes, atgeirs) and area blows.
+**Several targets:** as in Valheim, a swing of some weapons (maces, one-handed axes, knives, spears, atgeirs, fists...) does less
+damage to each enemy it hits after the first. The first takes full damage, the second two thirds and the third under half.
+Swords, greatswords, battleaxes and sledges do full damage to every enemy. So do area attacks, and so do axe and
+atgeir heavies, as those weapons' specials do in Valheim.
 
 **FP is adrenaline:** Skills spend adrenaline equivalent to their FP cost in
 Elden Ring. Without enough adrenaline, skills use their weaker version: less damage,
@@ -187,7 +188,7 @@ A roar on the left hand's weapon works together with a buff on the right's.
 
 ### Bows and crossbows
 
-- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory (with Therzie's Warfare, most bows' heavy is Warfare's own shot instead: see below).
+- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory (most bows from Therzie's Warfare have their own heavy attack instead, see below).
 - **Aiming and moving:** hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 6b - Ranged Weapon). Scroll while aiming to change the zoom. You walk at Valheim's speed while you draw, aim, shoot and reload. With `BowWalkSpeed` off, you walk slowly instead. With Greatbow you can't move while you draw or shoot.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow, based on Valheim's own shot.
 - **Adrenaline:** a plain shot that hits earns 1.4 with Light Bow, 2 with Bow and 4.4 with Greatbow. Slower bows earn more per shot, so all three earn about the same over time. Skill shots earn none, even when they stagger.
@@ -378,14 +379,14 @@ held when a menu closes or the game unpauses does nothing until it is let go
 - OneHandedSwords → Longsword
 - TwoHandedSwords → Claymore
 - Knives → Dagger
-- OneHandedClubs → Morning Star (dual maces: Mace)
+- OneHandedClubs → Morning Star (Mace for dual maces)
 - TwoHandedClubs → Great Mace
-- OneHandedAxes → Hand Axe (a blade on each side, as Jotun Bane: Warped Axe)
+- OneHandedAxes → Hand Axe (Warped Axe for Jotun Bane and Warfare's Dwarven Axe)
 - TwoHandedAxes → Greataxe
 - Polearms → Glaive
 - Spears → Smithscript Spear
 - Knuckles → Hookclaws
-- Bows → Bow (Therzie's greatbows: Greatbow)
+- Bows → Bow (Greatbow for Warfare's greatbows)
 - Crossbows → Arbalest
 
 Sledgehammer AoE comes with fully charged heavies, guard counters, 
@@ -393,11 +394,15 @@ and the Smithscript Hammer's fully charged throws (F1 → 6 - Combat → `Sledge
 if off, uncharged heavies slam too, which is overpowered).
 
 Therzie's Warfare:
-- PairedSwords → Power stanced straight swords (blackmetal and flametal: curved swords)
+- PairedSwords → Power stanced straight swords (curved swords for the blackmetal and flametal pairs)
 - Scythes → Scythe
 - ThrowingAxes → Smithscript Axe
-- Claymores → Claymore, bastard swords → Knight's Greatsword
-- Atgeirs → Glaive, lances → Lance, war pikes → Guardian's Swordspear, tridents → Spear of the Impaler
+- Claymores → Claymore
+- Bastard swords → Knight's Greatsword
+- Atgeirs → Glaive
+- Lances → Lance
+- War pikes → Guardian's Swordspear
+- Tridents → Spear of the Impaler
 
 Therzie's weapons follow their Valheim type above.
 Each weapon's special (its secondary attack: the dwarven lightning, Doombringer's
@@ -407,31 +412,35 @@ anything spawned or shot) and the war pikes' dust burst (also on guard
 counters). Its sledges slam as vanilla's do, and its on-hit effects
 (Vampirism, Bleeding...) count Eldenheim's hits.
 
-Warfare 2.0's own features work on Eldenheim's attacks too: the chance effects on
-a hit (the crystal weapons' shatter), its gems, the boss weapons' meteor, green fire,
-root storm and poison cloud (on fully charged heavies), and:
+Warfare 2.0's own features work on Eldenheim's attacks too. These include its gems and its chance effects on
+a hit, such as the crystal weapons' shatter. The boss weapons' meteor, green fire, root storm and poison cloud
+come with fully charged heavies. The rest:
 
-- **Quivers:** arrows in a worn quiver are shot first. Its chance to keep an arrow counts for each
-  arrow of normal, heavy and skill shots.
-- **Bows:** hold heavy attack for the steadied, zoomed shot. Let go once it is steady for more damage and an arrow that
-  goes through enemies. A skill's heavy still shoots the next kind of arrow.
-- **Greatbows:** heavy attack calls down a rain of arrows for 3 of yours, and guard while drawing it looks down from above; a light
-  attack let go at the right moment is a perfect shot.
-- **Crossbows:** hold guard to aim and lock on, with `BowBlock` on or off. A bolt at the locked target hits harder and pushes it further.
-- **Dual knives** with the Shadowstab: hold heavy attack to aim a ring on the ground, or the camera at an enemy, and let go to appear there
-  or behind it. Heavy armor weakens it.
-- **Dual maces:** the first blow of the charged heavy hits everything around where it lands.
-- **Dwarven fists** have a weaker and a stronger lightning, for the uncharged and the charged heavy. **Flametal fists'** heavies leave a trail of fire.
-- **Runeforge:** its infusions, resonances, gems and essences work on Eldenheim's attacks. Attack speed ones speed up light, heavy, running
-  and rolling attacks, not skills, jump attacks, throws or shots. The scythes' and bastard swords' charge effects go with the charged heavy.
-- Javelins and throwing axes wear with each throw, as in Warfare.
-- **Adrenaline:** its fists, twin weapons, tridents and throwing weapons earn as much per hit as its two-handed swords. Warfare's own amounts
-  give some fists three times that here, and dual swords, dual maces and tridents half.
-  Twin axes and twin maces earn half more than that, both the same: Elden Ring swings them alike. The power stance attacks
-  of two axes or two maces held one in each hand earn as much.
+- **Quivers:** you shoot the arrows in a worn quiver first. Normal, heavy and skill shots all get the quiver's chance
+  to keep each arrow.
+- **Bows:** hold heavy attack for a zoomed shot that steadies as you hold it. Let go once it is steady, and the arrow
+  does more damage and goes through enemies. During a skill, heavy attack still shoots the next kind of arrow.
+- **Greatbows:** heavy attack uses 3 arrows to call down a rain of them. Hold guard while drawing it to aim from above.
+  A light attack let go at the right moment is a perfect shot.
+- **Crossbows:** hold guard to aim and lock on, whether `BowBlock` is on or off. A bolt hits the locked target harder
+  and pushes it further.
+- **Dual knives with the Shadowstab:** hold heavy attack, then aim the ring on the ground or point the camera at an enemy.
+  Let go to appear at the ring or behind the enemy. Heavy armor lowers the damage.
+- **Dual maces:** the first blow of a charged heavy hits everything around where it lands.
+- **Dwarven fists:** heavies strike with lightning, which is stronger when fully charged.
+- **Flametal fists:** heavies leave a trail of fire.
+- **Runeforge:** infusions, resonances, gems and essences all work. Attack speed bonuses apply to light, heavy, running
+  and rolling attacks, but not to skills, jump attacks, throws or shots. The charge effects of scythes and bastard
+  swords come with the charged heavy.
+- **Javelins and throwing axes** lose durability with each throw, as in Warfare.
+- **Adrenaline:** Warfare's fists, dual weapons, tridents and throwing weapons earn as much per hit as its two-handed swords.
+  Dual axes and dual maces earn half more than that, and so do the power stance attacks of two axes or two maces held
+  one in each hand. Eldenheim sets these amounts itself. With Warfare's own, some fists would earn three times as much
+  as they do now, and dual swords, dual maces and tridents would earn half of what its two-handed swords do.
 
-Two settings in F1 → 6b - Ranged Weapon: `WarfareBowHeavies` off has the bows' heavy shoot your next kind of arrow instead,
-and `WarfareThrowing` off leaves javelins and throwing axes to Warfare (Eldenheim turns off while you hold one).
+Two settings in F1 → 6b - Ranged Weapon change this. With `WarfareBowHeavies` off, heavy attack with Warfare's bows shoots
+your next kind of arrow. With `WarfareThrowing` off, Eldenheim turns off while you hold a javelin or throwing axe, and
+you fight with Warfare's own attacks.
 
 Valheim's own on-hit powers work on Eldenheim's hits too, as on vanilla's: the
 Berserkir axes' chain lightning (Thundering), rooting (Nature) and more damage

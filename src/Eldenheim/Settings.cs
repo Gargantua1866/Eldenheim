@@ -265,14 +265,14 @@ namespace Eldenheim
             new[] { "Knives", "Dagger", "Valheim's knives. Paired knives, such as Skoll and Hati, use the class's power stance. " +
                                         "Smithscript Dagger throws the knife with every attack, and the knife reforms in your hand. " +
                                         "Main-gauche in the left hand power-stances with a Rapier in the right." },
-            new[] { "OneHandedClubs", ClassDefault, "Valheim's one-handed clubs and maces. Class default is Morning Star, and Mace in power stance for dual maces. Mace is Elden Ring's standard hammer. Morning Star and Stone Club have some attacks of their own." },
+            new[] { "OneHandedClubs", ClassDefault, "Valheim's one-handed clubs and maces. Class default is Morning Star, and Mace for dual maces, which use the class's power stance. Mace is Elden Ring's standard hammer. Morning Star and Stone Club have some attacks of their own." },
             new[] { "TwoHandedClubs", ClassDefault, "Valheim's sledges. Class default is Giant-Crusher for the Demolisher and the Nord, Thunderblood and Frostfire sledges, and Great Mace for the others. Smithscript Hammer's heavy attacks spin and throw the sledge. It makes its area attack where it lands, " +
                                                       "then reforms in your hand." },
-            new[] { "OneHandedAxes", ClassDefault, "Valheim's one-handed axes. Class default is Hand Axe, and Warped Axe for an axe with a blade on each side, such as Jotun Bane or the Dwarven Axe in Therzie's Warfare. Dual axes use the class's power stance. Battle Axe is Elden Ring's standard axe. Hand Axe and Warped Axe have some attacks of their own. " +
+            new[] { "OneHandedAxes", ClassDefault, "Valheim's one-handed axes. Class default is Hand Axe, and Warped Axe for Jotun Bane and the Dwarven Axe in Therzie's Warfare. Dual axes use the class's power stance. Battle Axe is Elden Ring's standard axe. Hand Axe and Warped Axe have some attacks of their own. " +
                                                   "Smithscript Axe's heavy attacks throw the axe, which reforms in your hand." },
             new[] { "TwoHandedAxes", "Greataxe", "Valheim's battleaxes." },
             new[] { "Polearms", ClassDefault, "Valheim's atgeirs. Class default is Glaive, and Lance for the lances in Therzie's Warfare. Glaive is Elden Ring's standard halberd. Lucerne has its own heavy attacks. Banished Knight's Halberd swings like a great spear. Guardian's Swordspear has its own attacks." },
-            new[] { "Spears", ClassDefault, "Valheim's spears. Class default is Smithscript Spear, Guardian's Swordspear for the war pikes in Therzie's Warfare, and Spear of the Impaler for its tridents. Smithscript Spear's heavy attacks throw the spear, which reforms in your hand unless ThrowSpears is on. " +
+            new[] { "Spears", ClassDefault, "Valheim's spears. Class default is Smithscript Spear. In Therzie's Warfare, war pikes default to Guardian's Swordspear and tridents to Spear of the Impaler. Smithscript Spear's heavy attacks throw the spear, which reforms in your hand unless ThrowSpears is on. " +
                                                    "Spear of the Impaler's charged heavy throws it too. The other classes don't. Cross-Naginata is a spear with its own attacks." },
             new[] { "Knuckles", "Hookclaws", "Valheim's knuckles and claws, worn on both hands. Hookclaws is Elden Ring's standard claw. Raptor Talons has some attacks of its own. " +
                                         "Beast Claw is from Shadow of the Erdtree. Fist is the Caestus's moveset." },
@@ -709,11 +709,11 @@ namespace Eldenheim
             IdleArrow = Bind(c, RANGED, "IdleArrow", false, Ranged(
                 "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals, own);
             WarfareBowHeavies = Bind(c, RANGED, "WarfareBowHeavies", true, Ranged(
-                "Only with Therzie's Warfare installed. What the heavy attack button does with its bows. On: their own heavy attacks, " +
-                "a long steadied draw with bows and a rain of arrows with greatbows. Off: it shoots your next kind of arrow, as with any other bow."), own);
+                "Needs Therzie's Warfare. What the heavy attack button does with Warfare's bows. On: Warfare's own heavy attack, " +
+                "which is a long, steadied draw with bows and a rain of arrows with greatbows. Off: it shoots your next kind of arrow, as with any other bow."), own);
             WarfareThrowing = Bind(c, RANGED, "WarfareThrowing", true, Ranged(
-                "Only with Therzie's Warfare installed. On: Eldenheim plays its javelins and throwing axes. " +
-                "Off: Eldenheim turns off while you hold one, and you fight with them as Warfare made them."), own);
+                "Needs Therzie's Warfare. On: Warfare's javelins and throwing axes use Eldenheim's movesets. " +
+                "Off: Eldenheim turns off while you hold one, and you fight with Warfare's own attacks."), own);
 
             // Listed in this order.
             int stamina = 100;
