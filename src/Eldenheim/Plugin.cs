@@ -49,6 +49,8 @@ namespace Eldenheim
             Patches.Apply(harmony);
             Hands.Apply(harmony);
             SkillWheel.Apply(harmony);
+            Magic.Apply(harmony);
+            Catalysts.Apply(harmony);
             WeaponTooltip.Apply(harmony);
             BalanceSync.Apply(harmony, Config);
             InputDrawer.PatchDropdowns(harmony);
@@ -66,6 +68,15 @@ namespace Eldenheim
                 Clips clips = Clips.Load(anims);
                 byte[] bytes = File.ReadAllBytes(data);
                 Eldenheim.Sim.ErData.Load(bytes);
+                Eldenheim.Sim.Spells.Clear();
+                string spells = Path.Combine(dir, "spells", "spells.bin");
+                if (File.Exists(spells))
+                {
+                    byte[] more = File.ReadAllBytes(spells);
+                    Eldenheim.Sim.Spells.Load(more);
+                    clips.Read(Path.Combine(dir, "spells", "anims.bin"));
+                    bytes = bytes.Concat(more).ToArray();
+                }
                 Combat.Tune33();
                 // Other players' poses index this build's weapons and actions: only the same build can show them.
                 // (Reckoned meanwhile: it's 0, not known yet, till then.)
@@ -81,7 +92,8 @@ namespace Eldenheim
                     DataHash = (int)h ^ length;
                 });
                 Controller.Clips = clips;
-                Report($"data: {Eldenheim.Sim.ErData.Weapons.Length} weapons, {clips.Count} clips");
+                Report($"data: {Eldenheim.Sim.ErData.Weapons.Length} weapons, {clips.Count} clips, {Eldenheim.Sim.Spells.Ordered.Length} spells");
+                Catalysts.Dress(dir);
                 return true;
             }
             catch (Exception e)

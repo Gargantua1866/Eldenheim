@@ -15,6 +15,8 @@ namespace Eldenheim.Fx
         Quat Facing { get; }
         /// <summary>What is aimed at (locked on, or in view), from here; null: nothing, so straight ahead.</summary>
         Vec3? Aim(Vec3 from);
+        /// <summary>Who is locked on, their middle: what homing shots go after; null: no one.</summary>
+        Vec3? Locked { get; }
         /// <summary>The nearest enemy's middle within this far, or null.</summary>
         Vec3? Nearest(Vec3 to, float range);
         /// <summary>The first thing solid between the two, and which way its face is.</summary>
@@ -55,6 +57,8 @@ namespace Eldenheim.Fx
 
         /// <summary>The attack it strikes with (AtkParam_Pc), 0 none.</summary>
         public int Attack => Of.I32(0);
+        /// <summary>Whom it is for: 1 enemies, 2 allies, 4 the caster, added up (its attack says; one without: enemies).</summary>
+        public int For => Spells.Attacks.TryGetValue(Attack, out Row a) ? a.Bits(0x81, 0, 3) : 1;
         /// <summary>How long till it may strike the same one again (0: never).</summary>
         public float Again => Of.F32(0x58);
         public bool ThroughBodies => Of.Bit(0x98, 0);
@@ -309,7 +313,8 @@ namespace Eldenheim.Fx
             return dummy <= 0 || dummy == 900;
         }
 
-        private EffectPlayer Play(int effect, Vec3 at, Quat turn)
+        /// <summary>Starts an effect there; whoever asked moves and stops it. Null: there is none of that number.</summary>
+        public EffectPlayer Play(int effect, Vec3 at, Quat turn)
         {
             Fxr f = effect > 0 ? _load(effect) : null;
             if (f == null)
@@ -432,7 +437,7 @@ namespace Eldenheim.Fx
         private static bool Has(int id) => id > 0 && Spells.Bullets.ContainsKey(id);
 
         /// <summary>A volley of a bullet's, from a place that way; from the one before it (parent) or the caster.</summary>
-        private void Fire(int id, Vec3 at, Quat way, Flying parent)
+        public void Fire(int id, Vec3 at, Quat way, Flying parent = null)
         {
             if (!Spells.Bullets.TryGetValue(id, out Row b) || Shots.Count > 300)
             {
@@ -651,7 +656,7 @@ namespace Eldenheim.Fx
             }
         }
 
-        private Vec3? Homes(Flying s) => _stage.Aim(s.At) ?? (s.Of.Bit(0x9C, 4) ? _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f) : null);
+        private Vec3? Homes(Flying s) => _stage.Locked ?? (s.Of.Bit(0x9C, 4) ? _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f) : null);
 
         /// <summary>In an arc over the caster's shoulders (its shape a guess), each turned to what it would go for; true: now it goes, one after another (as the bullet that comes of it).</summary>
         private bool Wait(Flying s)

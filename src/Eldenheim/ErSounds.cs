@@ -349,6 +349,10 @@ namespace Eldenheim
                 return null;  // another player's parry, heard without the data
             }
             string path = Path.Combine(GameData.Dir, "sounds", file);
+            if (!File.Exists(path))
+            {
+                path = Path.Combine(GameData.Dir, "spells", "sounds", file);
+            }
             if (Pending.Add(file) && File.Exists(path))
             {
                 // (Not on the player: gone before it has loaded, the recording was never asked for again and stayed silent.)
@@ -396,31 +400,7 @@ namespace Eldenheim
             }
             try
             {
-                using (var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8))
-                {
-                    if (new string(r.ReadChars(4)) != "ERSD" || r.ReadUInt32() != 2)
-                    {
-                        throw new InvalidDataException("not an ERSD v2 file");
-                    }
-                    var trees = new Tree[r.ReadUInt32()];
-                    for (int i = 0; i < trees.Length; i++)
-                    {
-                        trees[i] = ReadTree(r);
-                    }
-                    uint clips = r.ReadUInt32();
-                    for (int i = 0; i < clips; i++)
-                    {
-                        string name = Encoding.UTF8.GetString(r.ReadBytes(r.ReadByte()));
-                        int n = r.ReadUInt16();
-                        var list = new List<(float, int)>(n);
-                        for (int e = 0; e < n; e++)
-                        {
-                            list.Add((r.ReadSingle() / 30f, (int)r.ReadUInt32()));
-                        }
-                        Clips[name] = list;
-                    }
-                    _trees = trees;
-                }
+                Read(path);
                 foreach (var entry in Clips)
                 {
                     string family = entry.Key.Substring(entry.Key.Length - 3);
@@ -440,12 +420,54 @@ namespace Eldenheim
                         }
                     }
                 }
+                // (After: what the skills' own sounds are isn't the spells' to say.)
+                string spells = Path.Combine(GameData.Dir, "spells", "player_sounds.bin");
+                if (File.Exists(spells))
+                {
+                    Read(spells);
+                }
                 return true;
             }
             catch (System.Exception e)
             {
                 Plugin.Report($"sound: could not read {path}: {e.Message}");
                 return false;
+            }
+        }
+
+        /// <summary>Adds a file's sounds to those there are.</summary>
+        private static void Read(string path)
+        {
+            using (var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8))
+            {
+                if (new string(r.ReadChars(4)) != "ERSD" || r.ReadUInt32() != 2)
+                {
+                    throw new InvalidDataException("not an ERSD v2 file");
+                }
+                var trees = new Tree[r.ReadUInt32()];
+                for (int i = 0; i < trees.Length; i++)
+                {
+                    trees[i] = ReadTree(r);
+                }
+                int before = _trees?.Length ?? 0;
+                uint clips = r.ReadUInt32();
+                for (int i = 0; i < clips; i++)
+                {
+                    string name = Encoding.UTF8.GetString(r.ReadBytes(r.ReadByte()));
+                    int n = r.ReadUInt16();
+                    var list = new List<(float, int)>(n);
+                    for (int e = 0; e < n; e++)
+                    {
+                        float at = r.ReadSingle() / 30f;
+                        int tree = (int)r.ReadUInt32();
+                        list.Add((at, tree < 0 ? tree : tree + before));
+                    }
+                    if (!Clips.ContainsKey(name))
+                    {
+                        Clips[name] = list;
+                    }
+                }
+                _trees = (_trees ?? new Tree[0]).Concat(trees).ToArray();
             }
         }
 

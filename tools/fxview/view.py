@@ -6,6 +6,9 @@
     python tools/fxview/view.py [--sheets] DATA_DIR OUT_DIR cast [ID...]   whole spells as the mod casts them (all without
                                                             an ID), from the data the maker made (its spells folder's parent)
 
+    python tools/fxview/view.py bundle                      the effects' shader for the mod: build/eldenheimfx.bundle, which
+                                                            its next build takes into Eldenheim.dll
+
 FX_DIR is what tests/Eldenheim.Fx.Check copied out of the game for the effects wanted. Needs Unity (UNITY, by default
 the version below) and ffmpeg. The Unity project is made anew in build/fxview from the files beside this one and the
 mod's own FxDraw.cs, so what is seen here is what the mod draws.
@@ -37,7 +40,8 @@ def unity(method, *args):
 def main():
     args = [a for a in sys.argv[1:] if a != "--sheets"]
     sheets = len(args) < len(sys.argv) - 1
-    fx, out, rest = Path(args[0]).resolve(), Path(args[1]).resolve(), args[2:]
+    if args != ["bundle"]:
+        fx, out, rest = Path(args[0]).resolve(), Path(args[1]).resolve(), args[2:]
     subprocess.run(["dotnet", "build", str(REPO / "src/Eldenheim.Fx"), "-c", "Release", "-v", "q", "-nologo"], check=True, stdout=subprocess.DEVNULL)
     new = not (PROJECT / "ProjectSettings/ProjectSettings.asset").exists()
     for folder in ("Assets/Editor", "Assets/Plugins", "Packages"):
@@ -49,6 +53,10 @@ def main():
         shutil.copy2(source, PROJECT / to)
     if new:
         unity("Setup")
+    if args == ["bundle"]:
+        unity("Bundle", "-out", PROJECT / "bundle")
+        shutil.copy2(PROJECT / "bundle/eldenheimfx", REPO / "build/eldenheimfx.bundle")
+        return
     if rest and rest[0] == "cast":
         shots, fx = PROJECT / "casts.txt", fx / "spells" / "effects"
         unity("List", "-fx", fx, "-out", shots, "-only", ",".join(rest[1:]) or "all")

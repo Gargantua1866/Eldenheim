@@ -92,6 +92,8 @@ namespace Eldenheim.Sim
         public int Id;
         public bool Staff;
         public string Name, Model;
+        /// <summary>The effect it always has (a seal's sign), at which of its points; 0 or less none.</summary>
+        public int Effect, EffectAt;
         public Dictionary<int, FxPoint> Points;
     }
 
@@ -127,9 +129,9 @@ namespace Eldenheim.Sim
             Clear();
             using (var r = new BinaryReader(new MemoryStream(data)))
             {
-                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHSP" || r.ReadInt32() != 1)
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHSP" || r.ReadInt32() != 2)
                 {
-                    throw new IOException("not a spells.bin of version 1");
+                    throw new IOException("not a spells.bin of version 2");
                 }
                 for (int n = r.ReadInt32(); n > 0; n--)
                 {
@@ -162,7 +164,7 @@ namespace Eldenheim.Sim
                 Catalysts = new Catalyst[r.ReadInt32()];
                 for (int i = 0; i < Catalysts.Length; i++)
                 {
-                    Catalyst c = Catalysts[i] = new Catalyst { Id = r.ReadInt32(), Name = Str(r), Model = Str(r), Points = new Dictionary<int, FxPoint>() };
+                    Catalyst c = Catalysts[i] = new Catalyst { Id = r.ReadInt32(), Name = Str(r), Model = Str(r), Effect = r.ReadInt32(), EffectAt = r.ReadInt32(), Points = new Dictionary<int, FxPoint>() };
                     c.Staff = c.Id < 34000000;
                     foreach ((int id, FxPoint p) in Points(r))
                     {

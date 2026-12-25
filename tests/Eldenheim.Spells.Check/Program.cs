@@ -158,6 +158,7 @@ internal sealed class Field : IStage
     public Vec3 Feet => Ours(Caster.Pos);
     public Quat Facing => Quat.Look(Ours(Caster.Facing()), Vec3.UnitY);
     public Vec3? Aim(Vec3 from) => Target;
+    public Vec3? Locked => Target;
     public Vec3? Nearest(Vec3 to, float range) => Target.Distance(to) <= range ? Target : (Vec3?)null;
     public float Ground(Vec3 at) => 0f;
 
@@ -190,7 +191,7 @@ internal sealed class Field : IStage
     public bool Strike(Flying shot, Vec3 from, Vec3 to)
     {
         Armed |= Hurts(shot.Attack);
-        if (!Near(from, to, shot.Radius) || shot.Met.TryGetValue(this, out float when) && !(shot.Again > 0f && shot.Age - when >= shot.Again))
+        if ((shot.For & 1) == 0 || !Near(from, to, shot.Radius) || shot.Met.TryGetValue(this, out float when) && !(shot.Again > 0f && shot.Age - when >= shot.Again))
         {
             return false;
         }

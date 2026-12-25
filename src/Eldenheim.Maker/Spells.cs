@@ -13,10 +13,10 @@ namespace Eldenheim.Maker
     /// </summary>
     internal static class SpellFiles
     {
-        private const int Version = 1, CastTag = 17;  // ActionTag.Cast
+        private const int Version = 2, CastTag = 17;  // ActionTag.Cast
 
         // Rows' fields, by where they are (Smithbox's definitions).
-        private const int Motion = 0x29, GoodsIcon = 0x30, GoodsType = 0x3E, WeaponModel = 0xBC, WeaponIcon = 0xBE;
+        private const int Motion = 0x29, GoodsIcon = 0x30, GoodsType = 0x3E, WeaponModel = 0xBC, WeaponIcon = 0xBE, WeaponEffect = 0x1D4, WeaponEffectPoint = 0x1E4;
         private static readonly int[] MagicEffects = { 0x34, 0x38, 0x3C }, MagicCategories = { 0x1E, 0x20, 0x27, 0x2B, 0x49, 0x61, 0x64, 0x65, 0x66, 0x67 },
             MagicRefs = { 0x68, 0x6C, 0x70, 0x78, 0x7C, 0x80, 0x84, 0x88, 0x8C, 0x90 },
             BulletEffects = { 0x04, 0x08, 0x0C, 0xF4 }, BulletNext = { 0x68, 0xAC }, BulletStatus = { 0x60, 0x6C, 0x70, 0x74, 0x78, 0x7C }, BulletSounds = { 0xD8, 0xDC, 0xE0, 0xE4, 0xE8 },
@@ -104,6 +104,7 @@ namespace Eldenheim.Maker
                     effects.Add(e.S32(0));
                 }
             }
+            effects.UnionWith(Catalysts.Select(c => src.Weapons[c].I32(WeaponEffect)));
             tables.Follow(effects, sounds);
             effects.RemoveWhere(id => id <= 0);
 
@@ -153,6 +154,8 @@ namespace Eldenheim.Maker
                     w.Write(row);
                     w.Str(weapons[row]);
                     w.Str($"wp_a_{model:0000}");
+                    w.Write(src.Weapons[row].I32(WeaponEffect));
+                    w.Write(src.Weapons[row].I32(WeaponEffectPoint));
                     WritePoints(w, Model(Path.Combine(directory, "catalysts"), archives, $"wp_a_{model:0000}"));
                 }
             }

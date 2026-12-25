@@ -403,19 +403,22 @@ namespace Eldenheim
             if (!Icons.TryGetValue(name, out Sprite sprite))
             {
                 // (Written without colons: Eldenheim.Maker's IconFiles.)
-                string path = Path.Combine(GameData.Dir, "skill_icons", name.Replace(":", "") + ".png");
-                if (File.Exists(path))
-                {
-                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    if (LoadImage(tex, File.ReadAllBytes(path), false))
-                    {
-                        tex.wrapMode = TextureWrapMode.Clamp;
-                        sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
-                        sprite.name = "Eldenheim " + name;
-                    }
-                }
-                Icons[name] = sprite;
+                Icons[name] = sprite = Load(Path.Combine(GameData.Dir, "skill_icons", name.Replace(":", "") + ".png"));
             }
+            return sprite;
+        }
+
+        /// <summary>A picture's file as a sprite; null if there is none.</summary>
+        internal static Sprite Load(string path)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (!File.Exists(path) || !LoadImage(tex, File.ReadAllBytes(path), false))
+            {
+                return null;
+            }
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+            sprite.name = "Eldenheim " + Path.GetFileNameWithoutExtension(path);
             return sprite;
         }
 
@@ -817,17 +820,7 @@ namespace Eldenheim
         {
             if (!PluginIcons.TryGetValue(file, out Sprite sprite))
             {
-                string path = Path.Combine(Plugin.Dir, file);
-                if (File.Exists(path))
-                {
-                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    if (LoadImage(tex, File.ReadAllBytes(path), false))
-                    {
-                        tex.wrapMode = TextureWrapMode.Clamp;
-                        sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
-                    }
-                }
-                PluginIcons[file] = sprite;
+                PluginIcons[file] = sprite = Load(Path.Combine(Plugin.Dir, file));
             }
             return sprite;
         }

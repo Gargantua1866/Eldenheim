@@ -463,8 +463,8 @@ namespace Eldenheim
             return t;
         }
 
-        /// <summary>A picture as the game has it. Not as sRGB even where the file says so, as the shader squares it itself; but it doesn't square a glow (_em).</summary>
-        private static Texture2D Dds(byte[] d, string name)
+        /// <summary>A picture as the game has it (color: for a material of Unity's own). Not as sRGB even where the file says so, as the shader squares it itself; but it doesn't square a glow (_em).</summary>
+        internal static Texture2D Dds(byte[] d, string name, bool color = false)
         {
             int height = BitConverter.ToInt32(d, 12), width = BitConverter.ToInt32(d, 16), mips = Math.Max(1, BitConverter.ToInt32(d, 28));
             uint kind = BitConverter.ToUInt32(d, 84);
@@ -482,7 +482,7 @@ namespace Eldenheim
                     Debug.LogWarning($"Eldenheim: the effects' picture {name} has a format not known ({format})");
                     return null;
             }
-            var t = new Texture2D(width, height, f, mips, !(name.EndsWith("_em") && (format == 72 || format == 78 || format == 99))) { name = name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
+            var t = new Texture2D(width, height, f, mips, !(color || name.EndsWith("_em") && (format == 72 || format == 78 || format == 99))) { name = name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
             var bytes = new byte[d.Length - data];
             Buffer.BlockCopy(d, data, bytes, 0, bytes.Length);
             t.LoadRawTextureData(bytes);

@@ -49,7 +49,10 @@ namespace Eldenheim.Anim
         public Clip Get(string name) => name != null && _clips.TryGetValue(name, out Clip c) && c.Frames > 0 ? c : null;
         public int Bone(string name) => _index.TryGetValue(name, out int i) ? i : -1;
 
-        public static Clips Load(string path)
+        public static Clips Load(string path) => new Clips().Read(path);
+
+        /// <summary>Another file's clips (the spells') to these, of the same bones.</summary>
+        public Clips Read(string path)
         {
             using (var r = new BinaryReader(File.OpenRead(path)))
             {
@@ -58,7 +61,8 @@ namespace Eldenheim.Anim
                     throw new IOException("not an eldenheim_anims_all.bin (version 2)");
                 }
                 int bones = (int)r.ReadUInt32(), clips = (int)r.ReadUInt32();
-                var c = new Clips { Bones = new string[bones] };
+                Clips c = this;
+                c.Bones = new string[bones];
                 for (int i = 0; i < bones; i++)
                 {
                     c.Bones[i] = Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte()));

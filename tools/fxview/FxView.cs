@@ -50,6 +50,7 @@ public static class FxView
         public Vec3 Feet => Ours(Caster.Pos);
         public Quat Facing => Quat.Look(Ours(Caster.Facing()), Vec3.UnitY);
         public Vec3? Aim(Vec3 from) => V(Target);
+        public Vec3? Locked => V(Target);
         public Vec3? Nearest(Vec3 to, float range) => V(Target).Distance(to) <= range ? V(Target) : (Vec3?)null;
         public float Ground(Vec3 at) => 0f;
 
@@ -180,6 +181,19 @@ public static class FxView
         string only = Arg("-only");
         File.WriteAllLines(Arg("-out"), Spells.Ordered.Where(s => only == "all" || only.Split(',').Contains(s.Id.ToString()))
             .Select(s => $"shot {s.Id} 5 7.5 3.2 -3.5 0 1.3 4 8\ncast {s.Id}"));
+    }
+
+    /// <summary>The effects' shader as the mod loads it, for each way of drawing Valheim can be started with.</summary>
+    public static void Bundle()
+    {
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[]
+        {
+            UnityEngine.Rendering.GraphicsDeviceType.Direct3D11, UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
+        });
+        Directory.CreateDirectory(Arg("-out"));
+        BuildPipeline.BuildAssetBundles(Arg("-out"), new[] { new AssetBundleBuild { assetBundleName = "eldenheimfx", assetNames = new[] { "Assets/EldenheimFx.shader" } } },
+            BuildAssetBundleOptions.StrictMode, BuildTarget.StandaloneWindows64);
     }
 
     public static void Setup()
