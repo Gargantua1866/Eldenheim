@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace Eldenheim
 {
-    [BepInPlugin(Guid, "Eldenheim", "1.0.9")]
+    [BepInPlugin(Guid, "Eldenheim", "1.0.10")]
     // Loaded first when installed, so its dropdown style can be patched (InputDrawer.PatchDropdowns).
     [BepInDependency("_shudnal.ConfigurationManager", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
