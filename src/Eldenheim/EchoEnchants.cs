@@ -26,7 +26,7 @@ namespace Eldenheim
             if (!Fields.TryGetValue(field, out FieldInfo f))
             {
                 int dot = field.LastIndexOf('.');
-                System.Type type = AccessTools.TypeByName(field.Substring(0, dot));
+                System.Type type = Plugin.TypeNamed(field.Substring(0, dot));
                 Fields[field] = f = type != null ? AccessTools.Field(type, field.Substring(dot + 1)) : null;
                 if (f == null)
                 {

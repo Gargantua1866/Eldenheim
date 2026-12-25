@@ -51,7 +51,7 @@ namespace Eldenheim
 
         private static Func<string, string[]> Find(string type)
         {
-            var method = AccessTools.Method(AccessTools.TypeByName("EldenheimManager." + type), "Allowed", new[] { typeof(string) });
+            var method = AccessTools.Method(Plugin.TypeNamed("EldenheimManager." + type), "Allowed", new[] { typeof(string) });
             return method != null && method.IsStatic && method.ReturnType == typeof(string[])
                 ? (Func<string, string[]>)Delegate.CreateDelegate(typeof(Func<string, string[]>), method) : null;
         }

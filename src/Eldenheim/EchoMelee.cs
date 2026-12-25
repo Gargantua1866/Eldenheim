@@ -24,7 +24,7 @@ namespace Eldenheim
             if (!Called.TryGetValue(method, out MethodInfo m))
             {
                 int dot = method.LastIndexOf('.');
-                System.Type type = AccessTools.TypeByName(method.Substring(0, dot));
+                System.Type type = Plugin.TypeNamed(method.Substring(0, dot));
                 Called[method] = m = type != null ? AccessTools.Method(type, method.Substring(dot + 1)) : null;
                 if (m == null)
                 {
@@ -36,7 +36,7 @@ namespace Eldenheim
 
         /// <summary>What Warfare runs as a charge begins, fills or ends (ChargeThrow's delegates: the fists' glow and lightning).</summary>
         private static void Tell(string what, params object[] args) =>
-            (AccessTools.Field(AccessTools.TypeByName("TherzieLibrary.ChargeThrow"), what)?.GetValue(null) as System.Delegate)?.DynamicInvoke(args);
+            (AccessTools.Field(Plugin.TypeNamed("TherzieLibrary.ChargeThrow"), what)?.GetValue(null) as System.Delegate)?.DynamicInvoke(args);
 
         private static T Of<T>(object config, string field) => config != null && AccessTools.Field(config.GetType(), field)?.GetValue(config) is T t ? t : default;
 
@@ -53,7 +53,7 @@ namespace Eldenheim
         {
             get
             {
-                _currentCharge = _currentCharge ?? AccessTools.PropertyGetter(AccessTools.TypeByName("TherzieLibrary.ChargeThrow"), "CurrentCharge");
+                _currentCharge = _currentCharge ?? AccessTools.PropertyGetter(Plugin.TypeNamed("TherzieLibrary.ChargeThrow"), "CurrentCharge");
                 return Charging && _currentCharge != null ? (float)_currentCharge.Invoke(null, null) : (float?)null;
             }
         }

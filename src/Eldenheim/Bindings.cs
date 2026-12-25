@@ -103,7 +103,7 @@ namespace Eldenheim
             {
                 return false;
             }
-            if (binding.StartsWith("Valheim:"))
+            if (binding.StartsWith("Valheim:", System.StringComparison.Ordinal))
             {
                 return ZInput.GetButton(binding.Substring(8));
             }
@@ -326,7 +326,7 @@ namespace Eldenheim
             {
                 return;
             }
-            bool move = to != null && !string.IsNullOrEmpty(from) && !from.StartsWith("Valheim:");
+            bool move = to != null && !string.IsNullOrEmpty(from) && !from.StartsWith("Valheim:", System.StringComparison.Ordinal);
             Moved.TryGetValue(name, out string was);
             for (int i = 0; i < action.bindings.Count; i++)
             {

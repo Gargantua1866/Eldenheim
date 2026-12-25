@@ -63,8 +63,7 @@ namespace Eldenheim
 
         // --- Ammunition -------------------------------------------------------------
 
-        private static readonly System.Func<Humanoid, ItemDrop.ItemData> AmmoItem =
-            h => AccessTools.Field(typeof(Humanoid), "m_ammoItem").GetValue(h) as ItemDrop.ItemData;
+        private static readonly AccessTools.FieldRef<Humanoid, ItemDrop.ItemData> AmmoItem = AccessTools.FieldRefAccess<Humanoid, ItemDrop.ItemData>("m_ammoItem");
 
         /// <summary>Everything the player could shoot: what a quiver of Warfare's holds (its patches make the rest of the inventory's methods see that), then the inventory.</summary>
         private static List<ItemDrop.ItemData> Carried(VPlayer vp)

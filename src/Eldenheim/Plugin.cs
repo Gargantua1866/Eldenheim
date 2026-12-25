@@ -91,6 +91,18 @@ namespace Eldenheim
             }
         }
 
+        private static readonly Dictionary<string, Type> Named = new Dictionary<string, Type>();
+
+        /// <summary>A type of another mod's (or the game's), or null. (AccessTools.TypeByName goes through every type of every mod each time: a hitch in the middle of a fight.)</summary>
+        internal static Type TypeNamed(string name)
+        {
+            if (!Named.TryGetValue(name, out Type type))
+            {
+                Named[name] = type = AppDomain.CurrentDomain.GetAssemblies().Where(a => !a.IsDynamic).Select(a => a.GetType(name)).FirstOrDefault(t => t != null);
+            }
+            return type;
+        }
+
         /// <summary>Measurements made on every equip and swing: only with F1 → Debug → EventLog.</summary>
         public static void Trace(string line)
         {

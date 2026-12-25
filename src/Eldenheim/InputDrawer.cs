@@ -43,7 +43,7 @@ namespace Eldenheim
             _escapePatched = true;
             try
             {
-                var original = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("ConfigurationManager.ConfigurationManager"), "ConsoleHandlesEscape");
+                var original = HarmonyLib.AccessTools.Method(Plugin.TypeNamed("ConfigurationManager.ConfigurationManager"), "ConsoleHandlesEscape");
                 if (original == null)
                 {
                     Plugin.Report("patch: ConfigurationManager.ConsoleHandlesEscape not found (Escape closes the menu while setting a key)");
@@ -71,7 +71,7 @@ namespace Eldenheim
             {
                 return;
             }
-            var original = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("ConfigurationManager.ConfigurationManagerStyles"), "GetComboBoxStyle");
+            var original = HarmonyLib.AccessTools.Method(Plugin.TypeNamed("ConfigurationManager.ConfigurationManagerStyles"), "GetComboBoxStyle");
             if (original == null)
             {
                 Plugin.Report("patch: ConfigurationManagerStyles.GetComboBoxStyle not found (the moveset dividers show their colour tags)");

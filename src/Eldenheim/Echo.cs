@@ -28,7 +28,7 @@ namespace Eldenheim
 
         private static bool Install()
         {
-            if (AccessTools.TypeByName("Warfare.WarfarePlugin") == null)
+            if (Plugin.TypeNamed("Warfare.WarfarePlugin") == null)
             {
                 return false;
             }
@@ -211,7 +211,7 @@ namespace Eldenheim
             if (!Found.TryGetValue(type, out MethodInfo m))
             {
                 // (By type: one method of each is asked.)
-                Found[type] = m = AccessTools.Method(AccessTools.TypeByName(type), method, new[] { of });
+                Found[type] = m = AccessTools.Method(Plugin.TypeNamed(type), method, new[] { of });
                 if (m == null)
                 {
                     Plugin.Report($"Warfare: {type}.{method} not found");
@@ -231,7 +231,7 @@ namespace Eldenheim
         /// <summary>Seconds that draw takes, by the bow skill.</summary>
         public static float SteadyTime(VPlayer vp, ItemDrop.ItemData bow)
         {
-            _steadyTime = _steadyTime ?? AccessTools.Method(AccessTools.TypeByName("Warfare.EagleEye"), "FullTime");
+            _steadyTime = _steadyTime ?? AccessTools.Method(Plugin.TypeNamed("Warfare.EagleEye"), "FullTime");
             return _steadyTime == null ? 1f : Mathf.Max(0.1f, (float)_steadyTime.Invoke(null, new[] { vp, bow, Ask("Warfare.EagleEye", "Get", typeof(ItemDrop.ItemData), bow) }));
         }
 
@@ -249,12 +249,12 @@ namespace Eldenheim
         {
             get
             {
-                _charging = _charging ?? AccessTools.Field(AccessTools.TypeByName("TherzieLibrary.ChargeThrow"), "Charging");
+                _charging = _charging ?? AccessTools.Field(Plugin.TypeNamed("TherzieLibrary.ChargeThrow"), "Charging");
                 return _charging != null && (bool)_charging.GetValue(null);
             }
         }
 
-        public static void CancelCharge(VPlayer vp) => AccessTools.Method(AccessTools.TypeByName("TherzieLibrary.ChargeThrow"), "Cancel")?.Invoke(null, new object[] { vp });
+        public static void CancelCharge(VPlayer vp) => AccessTools.Method(Plugin.TypeNamed("TherzieLibrary.ChargeThrow"), "Cancel")?.Invoke(null, new object[] { vp });
 
         /// <summary>A crossbow whose guard button takes aim (Warfare's CrossbowSight).</summary>
         public static bool Sights(ItemDrop.ItemData crossbow) =>
@@ -269,7 +269,7 @@ namespace Eldenheim
             {
                 return;
             }
-            System.Type t = _releaseK == null ? AccessTools.TypeByName("TherzieLibrary.ChargeThrow") : null;
+            System.Type t = _releaseK == null ? Plugin.TypeNamed("TherzieLibrary.ChargeThrow") : null;
             _releaseK = _releaseK ?? AccessTools.Field(t, "LastReleaseK");
             _releaseTime = _releaseTime ?? AccessTools.Field(t, "LastReleaseTime");
             _releaseK?.SetValue(null, 1f);

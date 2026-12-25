@@ -29,7 +29,7 @@ namespace Eldenheim
             Patch(h, AccessTools.Method(typeof(ItemElement), "SetAmount"), prefix: nameof(SetAmount));
             Patch(h, AccessTools.Method(typeof(ItemElement), "SetDurability"), prefix: nameof(SetDurability));
             Patch(h, AccessTools.Method(typeof(ElementInfo), "Set",
-                new[] { typeof(RadialMenuElement), AccessTools.TypeByName("Valheim.UI.RadialMenuAnimationManager") }), postfix: nameof(CentreIcon));
+                new[] { typeof(RadialMenuElement), Plugin.TypeNamed("Valheim.UI.RadialMenuAnimationManager") }), postfix: nameof(CentreIcon));
             Patch(h, AccessTools.PropertySetter(typeof(ElementInfo), "Alpha"), postfix: nameof(CentreAlpha));
             Patch(h, AccessTools.Method(typeof(RadialBase), "Update"), postfix: nameof(MiddleClick));
         }

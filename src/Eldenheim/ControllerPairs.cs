@@ -229,6 +229,9 @@ namespace Eldenheim
 
         /// <summary>What each hand's claw strikes with, in the hand's space: its far end and its radius (0: a bare fist).</summary>
         private (Vector3 End, float Radius) _clawRight, _clawLeft;
+        /// <summary>By weapon: measuring every point of its meshes took 10 ms at each equip.</summary>
+        private static readonly Dictionary<string, ((Vector3 End, float Radius) Right, (Vector3 End, float Radius) Left)> ClawCache =
+            new Dictionary<string, ((Vector3 End, float Radius), (Vector3 End, float Radius))>();
 
         private void MeasureClaws(GameObject instance)
         {
@@ -237,9 +240,19 @@ namespace Eldenheim
             {
                 return;
             }
+            string key = Right.m_dropPrefab != null ? Right.m_dropPrefab.name : Right.m_shared.m_name;
+            if (ClawCache.TryGetValue(key, out var known))
+            {
+                (_clawRight, _clawLeft) = known;
+                return;
+            }
             SkinnedMeshRenderer[] skins = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(Strikes).ToArray();
             _clawRight = Claw(skins, "RightHand");
             _clawLeft = Claw(skins, "LeftHand");
+            if (_clawRight.Radius > 0f && _clawLeft.Radius > 0f)
+            {
+                ClawCache[key] = (_clawRight, _clawLeft);
+            }
             Plugin.Trace($"claws: right to {_clawRight.End:F2} radius {_clawRight.Radius:0.00}, left to {_clawLeft.End:F2} radius {_clawLeft.Radius:0.00}");
         }
 
