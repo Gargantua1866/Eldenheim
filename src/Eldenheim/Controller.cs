@@ -2543,6 +2543,9 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>Game.m_staminaRegenRate is the setting's now, not the world's.</summary>
+        private static bool _regenSet;
+
         private void Update()
         {
             KeepUpdateMode();
@@ -2569,11 +2572,19 @@ namespace Eldenheim
             if (!Settings.On)
             {
                 Hands.Release(_vp);
+                if (_regenSet)
+                {
+                    // Switched off in play: the world's own rate again, as Game.UpdateWorldRates reads it.
+                    _regenSet = false;
+                    Game.m_staminaRegenRate = ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey("staminaregenrate", out string rate)
+                        && float.TryParse(rate, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out float own) ? own / 100f : 1f;
+                }
             }
             else
             {
                 Hands.TakeCrossbow(_vp);
                 Game.m_staminaRegenRate = Settings.StaminaRegenRate.Value / 100f;
+                _regenSet = true;
             }
             bool wanted = Wanted(out Why);
             if (wanted && !Active)
