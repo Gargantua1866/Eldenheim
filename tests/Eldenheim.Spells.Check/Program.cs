@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Eldenheim.Fx;
 using Eldenheim.Sim;
 
 ErData.Load(Path.Combine(args[0], "eldenheim_data.bin"));
@@ -86,6 +87,144 @@ Check(Parts(6810, 0, 5).Take(4).SequenceEqual(new[] { 0, 10, 20, 30 }), "Stone o
 Check(Parts(4200, 400, 1).Take(3).SequenceEqual(new[] { 0, 10, 12 }), "Comet Azur isn't held on");
 Check(Spells.Get(4080).Fp == 38 && Spells.Get(6001).Fp == 16 && Spells.Get(4460).Fp == 25 && Spells.Get(6810).Fp == 15, "the four spells' prices");
 Check(Spells.Catalysts.Length == 14 && Spells.Catalysts[0].Name == "Astrologer's Staff" && Spells.Catalysts[7].Name == "Finger Seal", "the catalysts");
+bool One(Vec3 v) => Math.Abs(v.Length() - 1f) < 0.01f;
+foreach (FxPoint p in Spells.Body.Values.SelectMany(p => p).Concat(Spells.Catalysts.SelectMany(c => c.Points.Values)))
+{
+    Check(One(p.Forward) && One(p.Up), $"a point on {p.Bone} faces {p.Forward}, up {p.Up}");
+}
+Check(Spells.Ordered.SelectMany(s => Enumerable.Range(0, 256).Select(part => Spells.Cast(Spells.CastId(s.Motion, 0, part)))).Where(c => c != null)
+    .All(c => c.Tracks.All(f => Enumerable.Range(0, c.Bones.Length).All(b => Math.Abs(f.Skip(7 * b + 3).Take(4).Sum(v => v * v) - 1f) < 0.02f))), "a bone's turn isn't one");
+
+// Every whole cast, on a bare field at someone this far ahead: what flies ends, few at a time, and those that strike do.
+Fxr Load(int id)
+{
+    string file = Path.Combine(args[0], "spells", "effects", $"f{id:D9}.fxr");
+    return File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
+}
+int most = 0, azur = 0;
+var never = new List<string>();
+foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contains(s.Id)))
+{
+    bool enchants = ErData.Action(Spells.CastId(s.Motion, 0, Player.Launch)) == null, strikes = false, armed = false;
+    foreach (float far in new[] { 2.5f, 5f, 8f, 12f })
+    {
+        var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = s.Id, CastsRight = !enchants, CastsLeft = enchants };
+        var field = new Field { Caster = p, Target = new Vec3(0f, 1f, far) };
+        var caster = new Caster(field, shown.Length > 0 ? Load : _ => null, 1);
+        var level = BlockLevel.Arena();
+        for (int t = 0; t < 60 * 60 && (t < 10 || p.State == StateKind.Act || !caster.Idle); t++)
+        {
+            var b = new Button { Pressed = t == 0, Held = t < 300 };
+            p.Stamina = 100f;
+            p.Step(enchants ? new Input { Guard = b } : new Input { Light = b }, level, null, false);
+            caster.Update(1f / 60f, p.State == StateKind.Act && Player.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+            most = Math.Max(most, caster.Shots.Count);
+        }
+        Check(caster.Idle, $"{s.Name}: {caster.Shots.Count} shots ({string.Join(" ", caster.Shots.Select(b => b.Id).Distinct().Take(5))}) and {caster.Playing.Count} effects never end");
+        Check(field.Paid > 0, s.Name + ": costs nothing");
+        azur = s.Id == 4200 ? field.Paid : azur;
+        strikes |= field.Struck.Values.Sum() > 0;
+        armed |= field.Armed;
+        if (shown.Length > 0)
+        {
+            Console.WriteLine($"{s.Name} at {far} m: paid {field.Paid}, struck {string.Join(" ", field.Struck.Select(k => $"{k.Key}×{k.Value}"))}");
+        }
+    }
+    if (armed && !strikes)
+    {
+        never.Add($"{s.Id} {s.Name}");
+    }
+}
+Check(shown.Length > 0 || azur >= 8 && azur <= 14, $"Comet Azur, held for five seconds (two of them the beam's), takes its price {azur} times");
+// (Carian Slicer is a swing: a hand's reach is shorter than the nearest of those.)
+Check(never.TrueForAll(n => n == "4440 Carian Slicer"), "never struck: " + string.Join(", ", never));
+Console.WriteLine($"whole casts: at most {most} shots at once");
 Console.WriteLine($"{Spells.Ordered.Length} spells, {Spells.Bullets.Count} bullets, {Spells.Attacks.Count} attacks, {Spells.Lasting.Count} lasting effects; {string.Join(", ", Spells.Catalysts.Select(c => c.Name))}");
 Console.WriteLine(wrong == 0 ? "PASS" : $"FAIL: {wrong}");
 return wrong == 0 ? 0 : 1;
+
+/// <summary>Bare ground, someone standing on it; every point of the caster's is at chest height ahead.</summary>
+internal sealed class Field : IStage
+{
+    public Player Caster;
+    public Vec3 Target;
+    public int Paid;
+    /// <summary>Something that deals damage flew or swung.</summary>
+    public bool Armed;
+    public readonly SortedDictionary<int, int> Struck = new SortedDictionary<int, int>();
+
+    private static Vec3 Ours(Vec3 v) => new Vec3(-v.X, v.Y, v.Z);
+    private static bool Hurts(int attack) => Spells.Attacks.TryGetValue(attack, out Row a) && a.U16(0x50) + a.U16(0x52) + a.U16(0x54) + a.U16(0x56) + a.U16(0x188) > 0;
+    public Vec3 Feet => Ours(Caster.Pos);
+    public Quat Facing => Quat.Look(Ours(Caster.Facing()), Vec3.UnitY);
+    public Vec3? Aim(Vec3 from) => Target;
+    public Vec3? Nearest(Vec3 to, float range) => Target.Distance(to) <= range ? Target : (Vec3?)null;
+    public float Ground(Vec3 at) => 0f;
+
+    public bool Point(int id, out Vec3 at, out Quat turn)
+    {
+        (at, turn) = (Feet + (id == 900 ? Vec3.Zero : Facing * new Vec3(0f, 1.3f, 0.5f)), Facing);
+        return id >= 10000 || Spells.Body.ContainsKey(id);
+    }
+
+    public bool Wall(Vec3 from, Vec3 to, out Vec3 at, out Vec3 normal)
+    {
+        (at, normal) = (to, Vec3.UnitY);
+        if (from.Y <= 0f || to.Y > 0f)
+        {
+            return false;
+        }
+        at = from + (to - from) * (from.Y / (from.Y - to.Y));
+        return true;
+    }
+
+    private bool Near(Vec3 from, Vec3 to, float radius)
+    {
+        Vec3 way = to - from;
+        float t = way.LengthSquared() < 1e-8f ? 0f : Math.Max(0f, Math.Min(1f, (Target - from).Dot(way) / way.LengthSquared()));
+        Vec3 apart = Target - (from + way * t);
+        apart.Y = Math.Max(0f, Math.Abs(apart.Y) - 0.6f);
+        return apart.Length() <= radius + 0.35f;
+    }
+
+    public bool Strike(Flying shot, Vec3 from, Vec3 to)
+    {
+        Armed |= Hurts(shot.Attack);
+        if (!Near(from, to, shot.Radius) || shot.Met.TryGetValue(this, out float when) && !(shot.Again > 0f && shot.Age - when >= shot.Again))
+        {
+            return false;
+        }
+        shot.Met[this] = shot.Age;
+        if (Hurts(shot.Attack))
+        {
+            Struck[shot.Id] = Struck.TryGetValue(shot.Id, out int n) ? n + 1 : 1;
+        }
+        return true;
+    }
+
+    private object _swing;
+
+    public void Swing(int attack, object swing, List<(Vec3 A, Vec3 B, float Radius)> where)
+    {
+        Armed |= Hurts(attack);
+        if (Hurts(attack) && swing != _swing && where.Any(w => Near(w.A, w.B, w.Radius)))
+        {
+            _swing = swing;
+            Struck[attack] = Struck.TryGetValue(attack, out int n) ? n + 1 : 1;
+        }
+    }
+
+    public void Affect(int effect)
+    {
+    }
+
+    public void Pay(bool more) => Paid++;
+
+    public void Sound(int id, Vec3 at)
+    {
+    }
+
+    public void Shake(int id)
+    {
+    }
+}

@@ -3,6 +3,8 @@
     python tools/fxview/view.py FX_DIR OUT_DIR [SHOTS]      SHOTS: a list as spells.txt (the default)
     python tools/fxview/view.py FX_DIR OUT_DIR ID [ID...]   each effect by itself, let go after a second
     python tools/fxview/view.py --sheets FX_DIR OUT_DIR ... many at once: no films, eight pictures a row for each shot
+    python tools/fxview/view.py [--sheets] DATA_DIR OUT_DIR cast [ID...]   whole spells as the mod casts them (all without
+                                                            an ID), from the data the maker made (its spells folder's parent)
 
 FX_DIR is what tests/Eldenheim.Fx.Check copied out of the game for the effects wanted. Needs Unity (UNITY, by default
 the version below) and ffmpeg. The Unity project is made anew in build/fxview from the files beside this one and the
@@ -43,11 +45,14 @@ def main():
     (PROJECT / "Packages/manifest.json").write_text(MANIFEST)
     built = REPO / "src/Eldenheim.Fx/bin/Release/netstandard2.0"
     for source, to in ((HERE / "EldenheimFx.shader", "Assets"), (HERE / "FxViewPost.shader", "Assets"), (HERE / "FxView.cs", "Assets/Editor"),
-                       (REPO / "src/Eldenheim/FxDraw.cs", "Assets/Editor"), (built / "Eldenheim.Fx.dll", "Assets/Plugins"), (built / "Eldenheim.Sim.dll", "Assets/Plugins")):
+                       (REPO / "src/Eldenheim/FxDraw.cs", "Assets/Editor"), (REPO / "src/Eldenheim/Anim/Clips.cs", "Assets/Editor"), (built / "Eldenheim.Fx.dll", "Assets/Plugins"), (built / "Eldenheim.Sim.dll", "Assets/Plugins")):
         shutil.copy2(source, PROJECT / to)
     if new:
         unity("Setup")
-    if rest and rest[0].isdigit():
+    if rest and rest[0] == "cast":
+        shots, fx = PROJECT / "casts.txt", fx / "spells" / "effects"
+        unity("List", "-fx", fx, "-out", shots, "-only", ",".join(rest[1:]) or "all")
+    elif rest and rest[0].isdigit():
         shots = PROJECT / "alone.txt"
         shots.write_text("".join(f"shot {i} 2 3.2 1.9 -3.2 0 1.1 1\n0 {i} 0 1.2 1 1\n" for i in rest))
     else:

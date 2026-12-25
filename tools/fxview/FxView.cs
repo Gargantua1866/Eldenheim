@@ -6,10 +6,13 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Eldenheim;
+using Eldenheim.Anim;
 using Eldenheim.Fx;
+using Eldenheim.Sim;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using SimPlayer = Eldenheim.Sim.Player;
 using Vec3 = Eldenheim.Sim.Vec3;
 
 public static class FxView
@@ -24,6 +27,159 @@ public static class FxView
         public Vector3 At;
         public Quaternion Turn;
         public EffectPlayer Player;
+    }
+
+    /// <summary>A bare field with someone ahead (as far as the shot says), for spells to be cast on.</summary>
+    private sealed class Field : IStage
+    {
+        public Clips Clips;
+        public SimPlayer Caster;
+        public Vector3 Target;
+        public readonly ErPose Pose;
+        public readonly List<string> Told = new List<string>();
+        public int Struck, Paid;
+
+        public Field(Clips clips)
+        {
+            Clips = clips;
+            Pose = new ErPose(clips.Bones.Length);
+        }
+
+        private static Vec3 V(Vector3 v) => new Vec3(v.x, v.y, v.z);
+        private static Vec3 Ours(Vec3 v) => new Vec3(-v.X, v.Y, v.Z);  // (the simulation's axes, as Eldenheim's Space has them)
+        public Vec3 Feet => Ours(Caster.Pos);
+        public Quat Facing => Quat.Look(Ours(Caster.Facing()), Vec3.UnitY);
+        public Vec3? Aim(Vec3 from) => V(Target);
+        public Vec3? Nearest(Vec3 to, float range) => V(Target).Distance(to) <= range ? V(Target) : (Vec3?)null;
+        public float Ground(Vec3 at) => 0f;
+
+        public void Sample()
+        {
+            Clip clip = Caster.State == StateKind.Act ? Clips.Get(Caster.Act.Id.Def().Source) : null;
+            if (clip != null)
+            {
+                Clips.Sample(clip, Caster.Act.F, false, Pose);
+            }
+            else
+            {
+                Pose.CopyFrom(Clips.Rest);
+            }
+            Vector3 root = Pose.Pos[Clips.Bone("RootPos")];
+            for (int i = 0; i < Pose.Pos.Length; i++)
+            {
+                Pose.Pos[i] -= new Vector3(root.x, 0f, root.z);
+            }
+        }
+
+        /// <summary>(The clips hold only some bones' places: those between are laid on the way from the hips to the head.)</summary>
+        private bool Bone(string name, out Vec3 at, out Quat turn)
+        {
+            bool there = Still(name, out at, out turn);
+            (at, turn) = (Feet + Facing * at, Facing * turn);
+            return there;
+        }
+
+        private bool Still(string name, out Vec3 at, out Quat turn)
+        {
+            int i = Clips.Bone(name);
+            if (i < 0)
+            {
+                return Eldenheim.Fx.Caster.Track(Spells.Cast(Caster.Act.Id), name, Caster.Act.F, out at, out turn);
+            }
+            Quaternion q = Pose.Rot[i];
+            turn = new Quat(q.x, q.y, q.z, q.w);
+            int up = Array.IndexOf(new[] { "Pelvis", "Spine", "Spine1", "Spine2", "Neck" }, name);
+            at = V(up >= 0 ? Vector3.Lerp(Pose.Pos[Clips.Bone("Pelvis")], Pose.Pos[Clips.Bone("Head")], up / 5f)
+                : name.EndsWith("_Forearm") ? Pose.Pos[Clips.Bone(name.Substring(0, 2) + "Hand")] : Pose.Pos[i]);
+            return true;
+        }
+
+        public bool Point(int id, out Vec3 at, out Quat turn)
+        {
+            (at, turn) = (Vec3.Zero, Quat.Identity);
+            FxPoint p;
+            if (id >= 10000)
+            {
+                Catalyst c = Spells.Catalysts[Spells.Get(Caster.Casting).Sorcery ? 0 : 7];
+                Bone(id >= 20000 ? "L_Weapon" : "R_Weapon", out Vec3 hand, out Quat held);
+                if (!c.Points.TryGetValue(id % 10000, out p))
+                {
+                    p = new FxPoint { Forward = Vec3.UnitZ, Up = Vec3.UnitY };
+                }
+                Eldenheim.Fx.Caster.Place(p, hand, held, out at, out turn);
+                return true;
+            }
+            if (!Spells.Body.TryGetValue(id, out List<FxPoint> points))
+            {
+                Told.Add("no point " + id);
+                return false;
+            }
+            p = points[0];
+            Vec3 bone = Feet;
+            Quat turned = Facing;
+            if (p.Bone != null && !Bone(p.Bone, out bone, out turned))
+            {
+                Told.Add("no bone " + p.Bone + " (point " + id + ")");
+                return false;
+            }
+            Eldenheim.Fx.Caster.Place(p, bone, turned, out at, out turn);
+            return true;
+        }
+
+        public bool Wall(Vec3 from, Vec3 to, out Vec3 at, out Vec3 normal)
+        {
+            (at, normal) = (to, Vec3.UnitY);
+            if (from.Y <= 0f || to.Y > 0f)
+            {
+                return false;
+            }
+            at = from + (to - from) * (from.Y / (from.Y - to.Y));
+            return true;
+        }
+
+        public bool Strike(Flying shot, Vec3 from, Vec3 to)
+        {
+            Vec3 way = to - from, body = V(Target);
+            float t = way.LengthSquared() < 1e-8f ? 0f : Mathf.Clamp01((body - from).Dot(way) / way.LengthSquared());
+            Vec3 apart = body - (from + way * t);
+            apart.Y = Mathf.Max(0f, Mathf.Abs(apart.Y) - 0.6f);
+            bool again = !shot.Met.TryGetValue(this, out float when) || shot.Again > 0f && shot.Age - when >= shot.Again;
+            if (apart.Length() > shot.Radius + 0.35f || !again)
+            {
+                return false;
+            }
+            shot.Met[this] = shot.Age;
+            Struck += Spells.Attacks.ContainsKey(shot.Attack) ? 1 : 0;
+            return true;
+        }
+
+        public void Swing(int attack, object swing, List<(Vec3 A, Vec3 B, float Radius)> where) => Told.Add($"swings {attack} ({where.Count})");
+        public void Affect(int effect) => Told.Add("effect " + effect);
+        public void Pay(bool more) => Paid++;
+        public void Sound(int id, Vec3 at)
+        {
+        }
+
+        public void Shake(int id)
+        {
+        }
+    }
+
+    private static string Data => Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(Arg("-fx"))));
+
+    private static void LoadSpells()
+    {
+        ErData.Load(Path.Combine(Data, "eldenheim_data.bin"));
+        Spells.Load(File.ReadAllBytes(Path.Combine(Data, "spells", "spells.bin")));
+    }
+
+    /// <summary>The shots of whole spells: from the side, someone 8 m ahead.</summary>
+    public static void List()
+    {
+        LoadSpells();
+        string only = Arg("-only");
+        File.WriteAllLines(Arg("-out"), Spells.Ordered.Where(s => only == "all" || only.Split(',').Contains(s.Id.ToString()))
+            .Select(s => $"shot {s.Id} 5 7.5 3.2 -3.5 0 1.3 4 8\ncast {s.Id}"));
     }
 
     public static void Setup()
@@ -93,7 +249,7 @@ public static class FxView
             return g;
         }
         Thing(PrimitiveType.Cube, new Vector3(0f, -0.5f, 10f), new Vector3(60f, 1f, 60f), 0.42f);
-        Thing(PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 0.9f, 0.5f), 0.45f);  // the caster
+        GameObject self = Thing(PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 0.9f, 0.5f), 0.45f);  // the caster
         GameObject target = Thing(PrimitiveType.Capsule, Vector3.zero, new Vector3(0.6f, 1f, 0.6f), 0.45f);
         for (int i = -6; i <= 14; i++)
         {
@@ -115,6 +271,9 @@ public static class FxView
         var post = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/FxViewPost.shader"));
         var draw = new FxDraw(folder, AssetDatabase.LoadAssetAtPath<Shader>("Assets/EldenheimFx.shader"), null);
         var picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+        Clips clips = null;
+        var body = new Dictionary<string, GameObject>();
+        var level = BlockLevel.Arena();
 
         int few = int.Parse(Arg("-few")), all = 0;  // so many pictures of each shot, all in one row of numbers, in place of every one
         foreach (string shot in string.Concat(File.ReadAllLines(Arg("-shots")).Select(l => "\n" + l.Split('#')[0])).Split(new[] { "\nshot " }, StringSplitOptions.None).Skip(1))
@@ -127,6 +286,28 @@ public static class FxView
             camera.transform.LookAt(new Vector3(N(head, 5), N(head, 6), N(head, 7)));
             target.transform.position = new Vector3(0f, 1f, N(head, 8, -100f));
             // time effect x y z until [speed gravity yaw pitch]
+            Field field = null;
+            float hold = 1.5f;
+            Caster caster = null;
+            if (lines.Count > 1 && lines[1][0] == "cast")
+            {
+                if (clips == null)
+                {
+                    LoadSpells();
+                    clips = Clips.Load(Path.Combine(Data, "spells", "anims.bin"));
+                    foreach (string b in new[] { "Head", "Pelvis", "R_Hand", "L_Hand", "R_Foot", "L_Foot", "R_Weapon" })
+                    {
+                        body[b] = Thing(PrimitiveType.Cube, Vector3.zero, b == "R_Weapon" ? new Vector3(0.04f, 0.04f, 1.2f) : Vector3.one * (b == "Pelvis" ? 0.3f : b == "Head" ? 0.2f : 0.12f), 0.3f);
+                    }
+                    self.SetActive(false);
+                }
+                int spell = (int)N(lines[1], 1);
+                hold = lines[1].Length > 2 ? N(lines[1], 2) : hold;
+                bool left = ErData.Action(Spells.CastId(Spells.Get(spell).Motion, 0, SimPlayer.Launch)) == null;
+                field = new Field(clips) { Target = target.transform.position, Caster = new SimPlayer(Vec3.Zero) { Spell = spell, CastsRight = !left, CastsLeft = left } };
+                caster = new Caster(field, Load, 1);
+                lines.RemoveAt(1);
+            }
             List<Cue> cues = lines.Skip(1).Select(l => new Cue
             {
                 From = N(l, 0), Effect = (int)N(l, 1), At = new Vector3(N(l, 2), N(l, 3), N(l, 4)), Until = N(l, 5, 1000f),
@@ -139,6 +320,27 @@ public static class FxView
             for (int i = 0; i < count; i++)
             {
                 float t = i * Step;
+                if (caster != null)
+                {
+                    SimPlayer p = field.Caster;
+                    for (int tick = 0; tick < 2; tick++)
+                    {
+                        // Its button is down for the first second and a half (or as long as the shot says), so what can be charged is.
+                        var b = new Button { Pressed = i == 0 && tick == 0, Held = t < hold };
+                        p.Stamina = 100f;
+                        p.Step(p.CastsLeft ? new Eldenheim.Sim.Input { Guard = b } : new Eldenheim.Sim.Input { Light = b }, level, null, false);
+                    }
+                    field.Sample();
+                    caster.Update(Step, p.State == StateKind.Act && SimPlayer.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+                    draw.Playing.Clear();
+                    draw.Playing.AddRange(caster.Playing);
+                    foreach (KeyValuePair<string, GameObject> b in body)
+                    {
+                        int bone = clips.Bone(b.Key);
+                        var facing = new Quaternion(field.Facing.X, field.Facing.Y, field.Facing.Z, field.Facing.W);
+                        b.Value.transform.SetPositionAndRotation(new Vector3(field.Feet.X, field.Feet.Y, field.Feet.Z) + facing * field.Pose.Pos[bone], facing * field.Pose.Rot[bone]);
+                    }
+                }
                 foreach (Cue c in cues.Where(c => t >= c.From - 0.001f))
                 {
                     if (c.Player == null)
@@ -168,7 +370,8 @@ public static class FxView
                 picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 File.WriteAllBytes(few > 0 ? Path.Combine(into, $"{all++:D5}.png") : Path.Combine(frames, $"{i:D4}.png"), picture.EncodeToPNG());
             }
-            Debug.Log($"FXVIEW {name}: {count} pictures, at most {most} things drawn");
+            Debug.Log($"FXVIEW {name}: {count} pictures, at most {most} things drawn" + (field == null ? ""
+                : $"; {Spells.Get(field.Caster.Casting)?.Name}: paid {field.Paid}, struck {field.Struck}, {string.Join(", ", field.Told.Distinct().Take(8))}"));
         }
     }
 }

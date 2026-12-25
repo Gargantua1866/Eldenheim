@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Eldenheim.Sim\Eldenheim.Sim.csproj" />
+    <ProjectReference Include="..\..\src\Eldenheim.Fx\Eldenheim.Fx.csproj" />
   </ItemGroup>
 
 </Project>

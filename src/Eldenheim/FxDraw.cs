@@ -103,7 +103,7 @@ namespace Eldenheim
                 }
             }
             // Solid models first; then from the back to the front.
-            _order.Sort((a, b) => Stone(_drawn[a]) != Stone(_drawn[b]) ? (Stone(_drawn[a]) ? -1 : 1) : _drawn[b].Order != _drawn[a].Order ? _drawn[b].Order.CompareTo(_drawn[a].Order) : a - b);
+            _order.Sort((a, b) => Stone(_drawn[a]) != Stone(_drawn[b]) ? (Stone(_drawn[a]) ? -1 : 1) : _drawn[b].Order != _drawn[a].Order ? _drawn[b].Order.CompareTo(_drawn[a].Order) : b - a);
             Write();
         }
 

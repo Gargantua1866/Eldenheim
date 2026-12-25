@@ -342,7 +342,7 @@ namespace Eldenheim.Maker
                 w.Str(p.Bone ?? "");
                 foreach (double v in new[] { p.At.X, p.At.Y, p.At.Z, p.Forward.X, p.Forward.Y, p.Forward.Z, p.Up.X, p.Up.Y, p.Up.Z })
                 {
-                    w.Num(v, 10000);
+                    w.Write((float)v);
                 }
             }
         }
@@ -357,7 +357,9 @@ namespace Eldenheim.Maker
             {
                 return;
             }
-            int[] chain = src.Skeleton.Chain(bones);
+            // (Where the body has moved to is the simulation's: RootPos, taken off.)
+            int root = src.Skeleton.Index("RootPos");
+            int[] chain = src.Skeleton.Chain(bones.Append(root).ToArray());
             var needed = new HashSet<int>(chain);
             Animation anim = src.Animation(src.HkxName(c.File, c.Id));
             w.Write(anim.Frames + 1);
@@ -372,9 +374,9 @@ namespace Eldenheim.Maker
                 src.Skeleton.ToModel(chain, pose);
                 foreach (Bone b in bones.Select(b => pose[b]))
                 {
-                    foreach (double v in new[] { b.Pos.X, b.Pos.Y, b.Pos.Z, b.Rot.X, b.Rot.Y, b.Rot.Z, b.Rot.W })
+                    foreach (double v in new[] { b.Pos.X - pose[root].Pos.X, b.Pos.Y, b.Pos.Z - pose[root].Pos.Z, b.Rot.X, b.Rot.Y, b.Rot.Z, b.Rot.W })
                     {
-                        w.Num(v, 10000);
+                        w.Write((float)v);
                     }
                 }
             }
