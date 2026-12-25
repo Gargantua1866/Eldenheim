@@ -366,6 +366,8 @@ namespace Eldenheim
                 {
                     // (What the combo's charges add to the spin is set only as Valheim's first blow has gone.)
                     Echo.Run(attack, "OnAttackTrigger");
+                    // (Its spin wards off blows 0.2 to 0.45 s after its start: Elden Ring's heavies don't.)
+                    Echo.Set("Warfare.DualSwordDance._spinStart", -99f);
                 }
             });
             if (attack.m_attackHealthPercentage > health)

@@ -36,7 +36,7 @@ namespace Eldenheim
             return f;
         }
 
-        private static void Set(string field, object value) => Field(field)?.SetValue(null, value);
+        internal static void Set(string field, object value) => Field(field)?.SetValue(null, value);
 
         /// <summary>How much faster its infusions make the player's current attack (Onslaught, Flurry, Quick Hands, Eitr Edge...).</summary>
         public static float Pace(VPlayer vp) => Call(Affixes + "AttackSpeedScale", vp) is float f ? Mathf.Clamp(f, 0.5f, 3f) : 1f;
