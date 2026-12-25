@@ -22,12 +22,14 @@ Shader "Eldenheim/Fx"
     #define PLAIN 3
     #define DISTORTION 6
     #define BLUR 7
+    #define GLOW 28  // how bright the models' glow is, set by footage of the game (gavel, crystals): its own sum isn't known
 
     sampler2D _Tex1, _Tex2, _Tex3, _Normal, _FxScreen;
     UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
     int _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten;
     // The world's light: FxDraw's, as a command buffer has none.
     float3 _FxSun, _FxSunWay, _FxSky, _FxGround;
+    float4 _FxLightAt[8], _FxLightColor[8];
 
     struct Corner
     {
@@ -57,11 +59,13 @@ Shader "Eldenheim/Fx"
         float4 soft : TEXCOORD7;    // depth it counts as, fade, frame, -
         float3 normal : TEXCOORD8;
         float3 tangent : TEXCOORD9;
+        float3 world : TEXCOORD10;
     };
 
     Point Place(Corner v, float3 at)
     {
         Point o;
+        o.world = at;
         float3 eye = mul(UNITY_MATRIX_V, float4(at, 1)).xyz;
         o.pos = mul(UNITY_MATRIX_P, float4(eye, 1));
         // It is hidden by what is before this depth, not before its own.
@@ -116,6 +120,20 @@ Shader "Eldenheim/Fx"
         a = a <= much.w ? 0 : a;
         rgb = max(rgb, 0) * (_Brighten && a > 1 ? a : 1);  // (what is more than opaque goes into the light)
         return float4(rgb, saturate(a));
+    }
+
+    // The effects' own lights, falling off as Unity's do.
+    float3 Lights(float3 at, float3 normal)
+    {
+        float3 sum = 0;
+        for (int k = 0; k < 8; k++)
+        {
+            float3 to = _FxLightAt[k].xyz - at;
+            float far = dot(to, to) / (_FxLightAt[k].w * _FxLightAt[k].w);
+            // Half round the corner: these are often inside what they light.
+            sum += _FxLightColor[k].rgb * (0.5 + 0.5 * dot(normal, to) / max(length(to), 1e-4)) * saturate((1 - far) * 5) / (1 + 25 * far);
+        }
+        return sum;
     }
 
     float3 Light(float3 normal, float through)
@@ -288,7 +306,8 @@ Shader "Eldenheim/Fx"
             #pragma vertex Vert
             #pragma fragment Frag
 
-            float4 _FxColor, _FxMuch;
+            float4 _FxColor, _FxMuch, _FxGlow;
+            float _FxCut;
 
             Point Vert(appdata_full v)
             {
@@ -308,8 +327,10 @@ Shader "Eldenheim/Fx"
                 n.xy = tex2D(_Normal, i.uv12.xy).xy * 2 - 1;
                 n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
                 float3 normal = normalize(x * n.x + cross(z, x) * n.y + z * n.z);
-                float3 c = tex2D(_Tex1, i.uv12.xy).rgb * i.color.rgb;
-                return float4(c * c * i.much.x * Light(normal, 0), 1);
+                float4 t = tex2D(_Tex1, i.uv12.xy);
+                clip(t.a - _FxCut);
+                float3 c = i.color.rgb * i.color.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.rgb * _FxGlow.a;
+                return float4(c * (t.rgb * t.rgb * (Light(normal, 0) + Lights(i.world, normal)) + glow * GLOW * i.much.x), 1);
             }
             ENDCG
         }

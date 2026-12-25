@@ -62,13 +62,19 @@ int models = 0;
 Each(Directory.GetFiles(into, "*.flver"), Path.GetFileName, file =>
 {
     var model = new Flver(File.ReadAllBytes(file));
-    if (model.Triangles.Length == 0 || model.Triangles.Max() >= model.At.Length || model.At.Any(v => !(v.Length() < 1000f)))
+    if (model.Parts.Any(p => p.Triangles.Length == 0 || p.Triangles.Max() >= model.At.Length) || model.At.Any(v => !(v.Length() < 1000f)))
     {
         throw new InvalidDataException("not a shape");
     }
     Interlocked.Increment(ref models);
 });
-Console.WriteLine($"{models} models read");
+int materials = 0;
+Each(Directory.GetFiles(into, "*.matbin"), Path.GetFileName, file =>
+{
+    _ = new Matbin(File.ReadAllBytes(file));
+    Interlocked.Increment(ref materials);
+});
+Console.WriteLine($"{models} models and {materials} materials read");
 Console.WriteLine($"{all.Count} effects read, {drawn} of them show something, {bad} wrong");
 Console.WriteLine("actions not played yet (in how many effects): " + string.Join(", ", unplayed.OrderByDescending(u => u.Value).Select(u => $"{u.Key} ({u.Value})")));
 return bad > 0 || missing.Count > 0 ? 1 : 0;
@@ -78,8 +84,7 @@ internal static class Play
     // What the player acts on; and 130, 10100 and 10400, which every effect has and nobody knows the meaning of.
     private static readonly HashSet<int> Known = new HashSet<int>
     {
-        0, 130, 10100, 10400, 1, 34, 35, 36, 55, 60, 64, 65, 75, 84, 105, 128, 129, 131, 132, 199, 200, 300, 301, 399, 400, 401, 403, 404, 500, 501, 503,
-        600, 602, 603, 604, 605, 607, 608, 609, 700, 10012, 10015, 10500,
+        0, 1, 15, 34, 35, 36, 55, 60, 64, 65, 75, 83, 84, 105, 106, 120, 121, 122, 123, 128, 129, 130, 131, 132, 133, 199, 200, 201, 300, 301, 399, 400, 401, 402, 403, 404, 405, 500, 501, 502, 503, 600, 602, 603, 604, 605, 606, 607, 608, 609, 700, 701, 702, 10000, 10012, 10014, 10015, 10100, 10400, 10500,
     };
 
     public static IEnumerable<int> Unknown(Fxr.Node n) =>

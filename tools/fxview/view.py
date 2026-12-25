@@ -2,6 +2,7 @@
 
     python tools/fxview/view.py FX_DIR OUT_DIR [SHOTS]      SHOTS: a list as spells.txt (the default)
     python tools/fxview/view.py FX_DIR OUT_DIR ID [ID...]   each effect by itself, let go after a second
+    python tools/fxview/view.py --sheets FX_DIR OUT_DIR ... many at once: no films, eight pictures a row for each shot
 
 FX_DIR is what tests/Eldenheim.Fx.Check copied out of the game for the effects wanted. Needs Unity (UNITY, by default
 the version below) and ffmpeg. The Unity project is made anew in build/fxview from the files beside this one and the
@@ -32,7 +33,9 @@ def unity(method, *args):
 
 
 def main():
-    fx, out, rest = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3:]
+    args = [a for a in sys.argv[1:] if a != "--sheets"]
+    sheets = len(args) < len(sys.argv) - 1
+    fx, out, rest = Path(args[0]).resolve(), Path(args[1]).resolve(), args[2:]
     subprocess.run(["dotnet", "build", str(REPO / "src/Eldenheim.Fx"), "-c", "Release", "-v", "q", "-nologo"], check=True, stdout=subprocess.DEVNULL)
     new = not (PROJECT / "ProjectSettings/ProjectSettings.asset").exists()
     for folder in ("Assets/Editor", "Assets/Plugins", "Packages"):
@@ -50,9 +53,17 @@ def main():
     else:
         shots = Path(rest[0]).resolve() if rest else HERE / "spells.txt"
     names = [l.split()[1] for l in shots.read_text().splitlines() if l.startswith("shot ")]
-    for name in names:
+    for name in names if not sheets else ():
         shutil.rmtree(out / name, ignore_errors=True)
-    unity("Run", "-fx", fx, "-shots", shots, "-out", out)
+    if sheets:
+        shutil.rmtree(PROJECT / "few", ignore_errors=True)
+        unity("Run", "-fx", fx, "-shots", shots, "-out", PROJECT / "few", "-few", 8)
+        out.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(PROJECT / "few" / "%05d.png"), "-vf", "scale=240:-1,tile=8x8", str(out / "sheet%02d.png")], check=True)
+        for i in range(0, len(names), 8):
+            print(f"sheet{i // 8 + 1:02d}:", *names[i:i + 8])
+        return
+    unity("Run", "-fx", fx, "-shots", shots, "-out", out, "-few", 0)
     films = []
     for name in names:
         every = max(1, len(list((out / name).iterdir())) // 16)

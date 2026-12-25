@@ -96,6 +96,7 @@ public static class FxView
         var draw = new FxDraw(folder, AssetDatabase.LoadAssetAtPath<Shader>("Assets/EldenheimFx.shader"), null);
         var picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
 
+        int few = int.Parse(Arg("-few")), all = 0;  // so many pictures of each shot, all in one row of numbers, in place of every one
         foreach (string shot in string.Concat(File.ReadAllLines(Arg("-shots")).Select(l => "\n" + l.Split('#')[0])).Split(new[] { "\nshot " }, StringSplitOptions.None).Skip(1))
         {
             List<string[]> lines = shot.Split('\n').Select(l => l.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Where(l => l.Length > 0).ToList();
@@ -113,7 +114,7 @@ public static class FxView
             }).ToList();
             draw.Playing.Clear();
             string frames = Path.Combine(into, name);
-            Directory.CreateDirectory(frames);
+            Directory.CreateDirectory(few > 0 ? into : frames);
             int count = Mathf.RoundToInt(N(head, 1) / Step), most = 0;
             for (int i = 0; i < count; i++)
             {
@@ -135,13 +136,17 @@ public static class FxView
                     c.Player.Turn = new Quat(c.Turn.x, c.Turn.y, c.Turn.z, c.Turn.w);
                     c.Player.Update(i == 0 ? 0f : Step);
                 }
+                if (few > 0 && (i + 1) * few / count == i * few / count)
+                {
+                    continue;
+                }
                 draw.Show(camera);
                 most = Math.Max(most, draw.Count);
                 camera.Render();
                 Graphics.Blit(hdr, ldr, post);
                 RenderTexture.active = ldr;
                 picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
-                File.WriteAllBytes(Path.Combine(frames, $"{i:D4}.png"), picture.EncodeToPNG());
+                File.WriteAllBytes(few > 0 ? Path.Combine(into, $"{all++:D5}.png") : Path.Combine(frames, $"{i:D4}.png"), picture.EncodeToPNG());
             }
             Debug.Log($"FXVIEW {name}: {count} pictures, at most {most} things drawn");
         }
