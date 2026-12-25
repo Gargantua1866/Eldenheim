@@ -1410,7 +1410,9 @@ namespace Eldenheim.Sim
                     case Req.Heavy: opens = HeavyFollows(a.Id) && !ErFollowUps(a.Id.Skill) ? FollowUpOpens(def) : def.CancelHeavy; break;
                     case Req.Left: opens = def.CancelLeft; break;
                     case Req.Dodge: opens = def.CancelDodge; break;
-                    case Req.Skill: opens = def.CancelSkill; break;
+                    // (Earthshaker and Waves of Darkness have no window for the skill button, and the data gives their heavy follow-up's:
+                    // again only once any other attack may start.)
+                    case Req.Skill: opens = HeavyFollows(a.Id) && def.CancelSkill == def.CancelHeavy ? F.Max(def.CancelSkill, def.CancelLight) : def.CancelSkill; break;
                     default: opens = def.CancelJump; break;
                 }
                 opens = RangedOpens(a, req, opens);
