@@ -2242,7 +2242,7 @@ namespace Eldenheim
                         if (moon && !rime && anchor == null)
                         {
                             Skills.SkillType type = b.Item != null ? b.Item.m_shared.m_skillType : Skills.SkillType.None;
-                            _crystal = CrystalBlade(item, b.A, b.B, type == Skills.SkillType.Swords || type == Skills.SkillType.Knives);
+                            _crystal = CrystalBlade(item, b.A, b.B, type == Skills.SkillType.Swords || type == Skills.SkillType.Knives, Controller.IsScythe(b.Item));
                         }
                     }
                     if (shownAs == Combat.Element.DarkFire)

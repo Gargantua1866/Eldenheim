@@ -522,9 +522,10 @@ namespace Eldenheim
 
         /// <summary>
         /// The blade (not the hilt) of a weapon as glowing blue crystal, laid over its own mesh: deep blue and violet in its flats, its edges
-        /// bright. Null for a weapon whose mesh can't be read (or a skinned pair's). a, b: the blade's ends (world).
+        /// bright. Null for a weapon whose mesh can't be read (or a skinned pair's). a, b: the blade's ends (world; not a scythe's, whose blade
+        /// is a piece of its mesh by itself).
         /// </summary>
-        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool sword)
+        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool sword, bool scythe = false)
         {
             MeshFilter mf = item.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null && m.GetComponent<MeshRenderer>() != null && !m.name.StartsWith("Eldenheim"))
                 .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
@@ -539,15 +540,17 @@ namespace Eldenheim
                 {
                     return null;
                 }
-                Vector3 from = mf.transform.InverseTransformPoint(a), to = mf.transform.InverseTransformPoint(b), axis = (to - from).normalized;
+                Vector3 from = scythe ? Vector3.zero : mf.transform.InverseTransformPoint(a),
+                    to = scythe ? new Vector3(read.bounds.min.x, 0f, 0f) : mf.transform.InverseTransformPoint(b), axis = (to - from).normalized;
                 float length = Mathf.Max(1e-4f, (to - from).magnitude);
                 Vector3[] v = read.vertices, n = read.normals;
-                int[] old = read.triangles;
+                int[] old = scythe ? Reaching(v, read.triangles, to.x * 0.3f) : read.triangles;
                 // Across the blade: the way it is widest.
                 Vector3 one = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized, two = Vector3.Cross(axis, one), across = one;
                 float Along(Vector3 x) => Vector3.Dot(x - from, axis) / length;
-                float start = BladeFrom;
-                Vector3[] blade = v.Where(x => Along(x) > start).ToArray();
+                // (A scythe's from its shaft's side.)
+                float start = scythe ? 0.04f : BladeFrom;
+                Vector3[] blade = (scythe ? old.Select(i => v[i]) : v).Where(x => Along(x) > start).ToArray();
                 if (blade.Length == 0)
                 {
                     return null;
@@ -571,7 +574,8 @@ namespace Eldenheim
                 }
                 float left = blade.Min(x => Vector3.Dot(x - from, across));
                 // Cut into slices along and strips across (a blade may be one long face, with nowhere for the colours to change).
-                const int slices = 14, strips = 8;
+                const int strips = 8;
+                int slices = scythe ? 24 : 14;
                 float skin = 0.006f / Mathf.Max(1e-4f, mf.transform.lossyScale.x), end = Mathf.Max(1f, blade.Max(Along)) + 0.01f;
                 var points = new List<Vector3>();
                 var colours = new List<Color>();
@@ -593,6 +597,12 @@ namespace Eldenheim
                     if (cut.Count == 0)
                     {
                         continue;
+                    }
+                    if (scythe)
+                    {
+                        // (Curved: its edges are where they are in this slice.)
+                        left = cut.Min(face => face.Min(x => Vector3.Dot(x - from, across)));
+                        widest = cut.Max(face => face.Max(x => Vector3.Dot(x - from, across))) - left;
                     }
                     float here = Mathf.Max(1e-5f, cut.Max(face => face.Max(x => Mathf.Abs(Vector3.Dot(x - from, across) - left - widest * 0.5f))));
                     for (int k = 0; k < strips; k++)
@@ -639,6 +649,35 @@ namespace Eldenheim
             r.sharedMaterial = _crystal ? _crystal : (_crystal = Unlit(new Color(1.5f, 1.9f, 2.4f, 1f), false));
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
+        }
+
+        /// <summary>The triangles of a mesh's separate pieces that reach out past x (to its -x): a Warfare scythe's blade, without its shaft and fittings.</summary>
+        private static int[] Reaching(Vector3[] v, int[] triangles, float x)
+        {
+            // (A piece's points are doubled at its seams: one by where they are.)
+            var at = new Dictionary<Vector3Int, int>();
+            int[] piece = v.Select(p =>
+            {
+                Vector3Int spot = Vector3Int.RoundToInt(p * 2000f);
+                return at.TryGetValue(spot, out int known) ? known : at[spot] = at.Count;
+            }).ToArray();
+            int[] parent = Enumerable.Range(0, at.Count).ToArray();
+            int Root(int i)
+            {
+                while (parent[i] != i)
+                {
+                    i = parent[i] = parent[parent[i]];
+                }
+                return i;
+            }
+            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            {
+                parent[Root(piece[triangles[i + 1]])] = Root(piece[triangles[i]]);
+                parent[Root(piece[triangles[i + 2]])] = Root(piece[triangles[i]]);
+            }
+            var reach = new HashSet<int>(Enumerable.Range(0, v.Length).Where(i => v[i].x < x).Select(i => Root(piece[i])));
+            return Enumerable.Range(0, triangles.Length / 3).Where(i => reach.Contains(Root(piece[triangles[i * 3]])))
+                .SelectMany(i => new[] { triangles[i * 3], triangles[i * 3 + 1], triangles[i * 3 + 2] }).ToArray();
         }
 
         /// <summary>Where a sword's blade begins (of its length): just over its crossguard, the widest place below its middle; without one, over the hand.</summary>
