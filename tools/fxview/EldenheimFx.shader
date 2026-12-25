@@ -1,0 +1,317 @@
+// Elden Ring's effects in Unity's built-in renderer. The sums are those of the game's own effect shaders, written anew:
+// colours are taken in steps of a square, layers and blending go by the effect file's switches. FxDraw.cs feeds it.
+Shader "Eldenheim/Fx"
+{
+    Properties
+    {
+        _Tex1 ("Picture, or first layer", 2D) = "white" {}
+        _Tex2 ("Second layer", 2D) = "white" {}
+        _Tex3 ("Third layer", 2D) = "white" {}
+        _Normal ("Normals", 2D) = "bump" {}
+        _Src ("Source blend", Int) = 5
+        _Dst ("Destination blend", Int) = 10
+        _Op ("Blend operation", Int) = 0
+    }
+
+    CGINCLUDE
+    #include "UnityCG.cginc"
+    #pragma target 4.0
+
+    #define SPRITE 1
+    #define LAYERS 2
+    #define PLAIN 3
+    #define DISTORTION 6
+    #define BLUR 7
+
+    sampler2D _Tex1, _Tex2, _Tex3, _Normal, _FxScreen;
+    UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
+    int _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten;
+    // The world's light: FxDraw's, as a command buffer has none.
+    float3 _FxSun, _FxSunWay, _FxSky, _FxGround;
+
+    struct Corner
+    {
+        float3 at : POSITION;
+        float3 normal : NORMAL;
+        float4 tangent : TANGENT;
+        float4 color : TEXCOORD0;
+        float4 uv12 : TEXCOORD1;
+        float4 uv3 : TEXCOORD2;     // third layer, step to the next frame
+        float4 color1 : TEXCOORD3;  // the layers' colours; a distortion's or blur's strength and edge, its place
+        float4 color2 : TEXCOORD4;
+        float4 color3 : TEXCOORD5;
+        float4 much : TEXCOORD6;    // light, opacity, texture alpha to take off, opacity below which nothing is drawn
+        float4 soft : TEXCOORD7;    // metres nearer than it is, metres to fade over (0: none), how much of the next frame
+    };
+
+    struct Point
+    {
+        float4 pos : SV_POSITION;
+        float4 color : TEXCOORD0;
+        float4 uv12 : TEXCOORD1;
+        float4 uv3 : TEXCOORD2;
+        nointerpolation float4 color1 : TEXCOORD3;
+        nointerpolation float4 color2 : TEXCOORD4;
+        nointerpolation float4 color3 : TEXCOORD5;
+        nointerpolation float4 much : TEXCOORD6;
+        float4 soft : TEXCOORD7;    // depth it counts as, fade, frame, -
+        float3 normal : TEXCOORD8;
+        float3 tangent : TEXCOORD9;
+    };
+
+    Point Place(Corner v, float3 at)
+    {
+        Point o;
+        float3 eye = mul(UNITY_MATRIX_V, float4(at, 1)).xyz;
+        o.pos = mul(UNITY_MATRIX_P, float4(eye, 1));
+        // It is hidden by what is before this depth, not before its own.
+        float front = max(-eye.z - v.soft.x, _ProjectionParams.y * 1.02);
+        float4 moved = mul(UNITY_MATRIX_P, float4(eye.xy, -front, 1));
+        o.pos.z = moved.z / moved.w * o.pos.w;
+        o.color = float4(v.color.rgb, saturate(v.color.a));
+        o.uv12 = v.uv12;
+        o.uv3 = v.uv3;
+        o.color1 = v.color1;
+        o.color2 = v.color2;
+        o.color3 = v.color3;
+        o.much = v.much;
+        o.soft = float4(front, v.soft.yz, 0);
+        o.normal = v.normal;
+        o.tangent = v.tangent.xyz;
+        return o;
+    }
+
+    float3 Overlay(float3 a, float3 b)
+    {
+        return b < 0.5 ? 2 * a * b : 1 - 2 * (1 - a) * (1 - b);
+    }
+
+    float Bright(float3 c)
+    {
+        return saturate((c.r + c.g + c.b) / 3);
+    }
+
+    // One layer onto what is below it: 0 multiplies, 1 adds, 2 overlays, each by the layer's opacity.
+    float3 Onto(float3 below, float3 layer, float a, int how)
+    {
+        return how == 0 ? below * lerp(1, layer, a) : how == 1 ? below + layer * a : how == 2 ? lerp(below, Overlay(layer, below), a) : below;
+    }
+
+    // Texture and colour: multiplied (or overlaid) in roots, the colour's strength apart.
+    float3 Tint(float3 t, float a, float3 color)
+    {
+        float strength = length(color);
+        float3 hue = strength > 1e-5 ? color / strength : 0;
+        float3 c = _ColorMode == 2 ? Overlay(hue, t * a) : t * hue;
+        return c * c * strength;
+    }
+
+    float Depth(float2 screen)
+    {
+        return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, float4(screen, 0, 0)));
+    }
+
+    float4 Finish(float3 rgb, float a, float4 much)
+    {
+        a = a <= much.w ? 0 : a;
+        rgb = max(rgb, 0) * (_Brighten && a > 1 ? a : 1);  // (what is more than opaque goes into the light)
+        return float4(rgb, saturate(a));
+    }
+
+    float3 Light(float3 normal, float through)
+    {
+        return _FxSun * lerp(saturate(dot(normal, _FxSunWay)), 0.25, through) + lerp(_FxGround, _FxSky, normal.y * 0.5 + 0.5);
+    }
+
+    float4 Sum(Point i, float2 screen)
+    {
+        float soft = i.soft.y > 0 ? saturate((Depth(screen) - i.soft.x) / i.soft.y) : 1;
+        if (_Kind == PLAIN)
+        {
+            return Finish(i.color.rgb * i.much.x, i.color.a * i.much.y, i.much);
+        }
+        if (_Kind == DISTORTION)
+        {
+            // A push along the normals, none at the edge.
+            float2 off = abs(i.uv12.xy - 0.5) * 2;
+            float2 n = tex2D(_Normal, i.uv12.zw).xy * 2 - 1;
+            float2 to = screen + max(0, 1 - length(off) / max(i.color1.y, 1e-3)) * 0.01 * n * i.color1.x;
+            float3 behind = tex2Dlod(_FxScreen, float4(Depth(to) > i.soft.x ? to : screen, 0, 0)).rgb;
+            float4 mask = tex2D(_Tex1, i.uv12.xy);
+            float3 c = i.color.rgb * mask.rgb;
+            return Finish(behind * c * c * i.much.x, mask.a * i.color.a * i.much.y * soft, i.much);
+        }
+        if (_Kind == BLUR)
+        {
+            float a = tex2D(_Tex1, i.uv12.xy).a * i.color.a * soft;
+            float4 middle = mul(UNITY_MATRIX_VP, float4(i.color2.xyz, 1));
+            float2 step = (float2(0.5, 0.5) + float2(0.5, -0.5) * middle.xy / middle.w - screen) * i.color1.x;
+            float3 sum = 0;
+            for (int k = 0; k < 16; k++)
+            {
+                float2 seed = screen + k * step / 16;
+                float along = frac(sin(dot(seed, float2(12.9898, 78.233))) * 43758.5453);
+                float3 c = tex2Dlod(_FxScreen, float4(screen + along * step, 0, 0)).rgb;
+                sum += c * c;
+            }
+            return Finish(sqrt(sum / 16) * i.color.rgb * i.much.x, a * i.much.y, i.much);
+        }
+        float4 t = tex2D(_Tex1, i.uv12.xy);
+        if (i.soft.z > 0)
+        {
+            t = lerp(t, tex2D(_Tex1, i.uv12.xy + i.uv3.zw), i.soft.z);
+        }
+        t.a = saturate(t.a - i.much.z);
+        if (_Kind == LAYERS)
+        {
+            float4 t2 = tex2D(_Tex2, i.uv12.zw), t3 = tex2D(_Tex3, i.uv3.xy);
+            t2.a = saturate(t2.a - i.much.z);
+            t3.a = saturate(t3.a - i.much.z);
+            t *= i.color1;
+            t2 *= i.color2;
+            t3 *= i.color3;
+            if (_Premultiply)
+            {
+                t.rgb *= t.a;
+                t2.rgb *= t2.a;
+                t3.rgb *= t3.a;
+            }
+            // By the mode a layer is a mask (its brightness works on the opacity) or a colour.
+            if (_LayerMode == 1 || _LayerMode == 2)
+            {
+                t.a = Onto(t.a, Bright(t2.rgb), t2.a, _Layer2).x;
+            }
+            else
+            {
+                t.rgb = Onto(t.rgb, t2.rgb, t2.a, _Layer2);
+            }
+            if (_LayerMode == 1)
+            {
+                t.a = Onto(t.a, Bright(t3.rgb), t3.a, _Layer3).x;
+            }
+            else
+            {
+                t.rgb = Onto(t.rgb, t3.rgb, t3.a, _Layer3);
+            }
+        }
+        else if (_Premultiply)
+        {
+            t.rgb *= t.a;
+        }
+        float3 rgb = Tint(t.rgb, t.a, i.color.rgb) * i.much.x;
+        if (_Lit)
+        {
+            float3 normal = normalize(i.normal);
+            if (_Bump)
+            {
+                float3 x = normalize(i.tangent), n;
+                n.xy = tex2D(_Normal, i.uv12.xy).xy * 2 - 1;
+                n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
+                normal = normalize(x * n.x + cross(normal, x) * n.y + normal * n.z);
+            }
+            rgb = saturate(rgb) * (_Bump ? Light(normal, 1) : _FxSun + (_FxSky + _FxGround) * 0.5);
+        }
+        return Finish(rgb, t.a * i.color.a * i.much.y * soft, i.much);
+    }
+    ENDCG
+
+    SubShader
+    {
+        Tags { "Queue" = "Transparent" "RenderType" = "Transparent" }
+        ColorMask RGB
+        Cull Off
+        ZTest LEqual
+
+        // Flat things: made in world space, many to a mesh.
+        Pass
+        {
+            ZWrite Off
+            Blend [_Src] [_Dst]
+            BlendOp [_Op]
+
+            CGPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            Point Vert(Corner v)
+            {
+                return Place(v, v.at);
+            }
+
+            float4 Frag(Point i) : SV_Target
+            {
+                return Sum(i, i.pos.xy / _ScreenParams.xy);
+            }
+            ENDCG
+        }
+
+        // Models: one at a time, their numbers from the draw call.
+        Pass
+        {
+            ZWrite Off
+            Blend [_Src] [_Dst]
+            BlendOp [_Op]
+
+            CGPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            float4 _FxColor, _FxUv, _FxNext, _FxMuch;
+
+            Point Vert(appdata_full v)
+            {
+                Corner c = (Corner)0;
+                c.color = _FxColor * v.color;
+                c.uv12 = float4(_FxUv.xy + _FxUv.zw * v.texcoord.xy, 0, 0);
+                c.uv3 = float4(0, 0, _FxNext.xy);
+                c.much = _FxMuch;
+                c.soft = float4(0, 0, _FxNext.z, 0);
+                c.normal = UnityObjectToWorldNormal(v.normal);
+                c.tangent = float4(UnityObjectToWorldDir(v.tangent.xyz), 1);
+                return Place(c, mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz);
+            }
+
+            float4 Frag(Point i) : SV_Target
+            {
+                return Sum(i, i.pos.xy / _ScreenParams.xy);
+            }
+            ENDCG
+        }
+
+        // Solid models (stones): lit, and they hide what is behind them; what of them is see-through goes in dots.
+        Pass
+        {
+            ZWrite On
+            ColorMask RGBA
+
+            CGPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            float4 _FxColor, _FxMuch;
+
+            Point Vert(appdata_full v)
+            {
+                Corner c = (Corner)0;
+                c.color = float4(_FxColor.rgb, _FxColor.a * _FxMuch.y);
+                c.much = _FxMuch;
+                c.uv12 = v.texcoord.xyxy;
+                c.normal = UnityObjectToWorldNormal(v.normal);
+                c.tangent = float4(UnityObjectToWorldDir(v.tangent.xyz), 1);
+                return Place(c, mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz);
+            }
+
+            float4 Frag(Point i) : SV_Target
+            {
+                clip(i.color.a - (frac(52.9829189 * frac(dot(floor(i.pos.xy), float2(0.06711056, 0.00583715)))) + 0.002));
+                float3 z = normalize(i.normal), x = normalize(i.tangent), n;
+                n.xy = tex2D(_Normal, i.uv12.xy).xy * 2 - 1;
+                n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
+                float3 normal = normalize(x * n.x + cross(z, x) * n.y + z * n.z);
+                float3 c = tex2D(_Tex1, i.uv12.xy).rgb * i.color.rgb;
+                return float4(c * c * i.much.x * Light(normal, 0), 1);
+            }
+            ENDCG
+        }
+    }
+}

@@ -39,7 +39,7 @@ if valheim:
 if subprocess.run(cmd).returncode != 0:
     sys.exit("build failed")
 
-need = ["manifest.json", "icon.png", "README.md", "Eldenheim.dll", "Eldenheim.Sim.dll", "Eldenheim.Maker.dll",
+need = ["manifest.json", "icon.png", "README.md", "Eldenheim.dll", "Eldenheim.Sim.dll", "Eldenheim.Maker.dll", "Eldenheim.Fx.dll",
         "eldenheim_wheel.png", "LICENSE", "LICENSE-ww2ogg.txt"]
 missing = [n for n in need if not (stage / n).exists()]
 if missing:

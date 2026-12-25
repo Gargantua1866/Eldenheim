@@ -17,6 +17,7 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <ProjectReference Include="..\Eldenheim.Sim\Eldenheim.Sim.csproj" />
     <ProjectReference Include="..\Eldenheim.Maker\Eldenheim.Maker.csproj" />
+    <ProjectReference Include="..\Eldenheim.Fx\Eldenheim.Fx.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -53,7 +54,7 @@
        The plugin makes its data itself (GameData.cs); none is copied. -->
   <Target Name="Deploy" AfterTargets="Build" Condition="'$(SkipDeploy)' != 'true' And Exists('$(ValheimDir)')">
     <MakeDir Directories="$(PluginDir)" />
-    <Copy SourceFiles="$(TargetPath);$(TargetDir)Eldenheim.Sim.dll;$(TargetDir)Eldenheim.Maker.dll" DestinationFolder="$(PluginDir)" />
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)Eldenheim.Sim.dll;$(TargetDir)Eldenheim.Maker.dll;$(TargetDir)Eldenheim.Fx.dll" DestinationFolder="$(PluginDir)" />
     <!-- Thunderstore/Gale package files: zip the folder's contents (manifest.json at the zip root) for Gale's "Import local mod". -->
     <PropertyGroup>
       <ModVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(ProjectDir)Plugin.cs')), 'BepInPlugin\(Guid, "Eldenheim", "([\d.]+)"\)').Groups[1].Value)</ModVersion>

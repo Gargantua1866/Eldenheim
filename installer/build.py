@@ -22,7 +22,7 @@ STAGE = ROOT / "build" / "installer"
 PLUGIN = STAGE / "plugin"
 SCRIPTS = sorted((ROOT / "sandbox" / "tools").glob("*.py")) + [
     ROOT / "tools" / n for n in ("bake_unity.py", "export_data.py", "pick_sounds.py", "skill_text.py", "hyperarmor.py", "skill_icons.py")]
-PLUGIN_FILES = ["Eldenheim.dll", "Eldenheim.Sim.dll", "Eldenheim.Maker.dll", "manifest.json", "icon.png", "eldenheim_wheel.png", "README.md", "LICENSE", "LICENSE-ww2ogg.txt"]
+PLUGIN_FILES = ["Eldenheim.dll", "Eldenheim.Sim.dll", "Eldenheim.Maker.dll", "Eldenheim.Fx.dll", "manifest.json", "icon.png", "eldenheim_wheel.png", "README.md", "LICENSE", "LICENSE-ww2ogg.txt"]
 
 version = re.search(r'BepInPlugin\(Guid, "Eldenheim", "([\d.]+)"\)',
                     (ROOT / "src" / "Eldenheim" / "Plugin.cs").read_text(encoding="utf-8")).group(1)

@@ -58,6 +58,17 @@ Each(all.Values, fx => fx.Id.ToString(), fx =>
         unplayed.AddOrUpdate(type, 1, (_, n) => n + 1);
     }
 });
+int models = 0;
+Each(Directory.GetFiles(into, "*.flver"), Path.GetFileName, file =>
+{
+    var model = new Flver(File.ReadAllBytes(file));
+    if (model.Triangles.Length == 0 || model.Triangles.Max() >= model.At.Length || model.At.Any(v => !(v.Length() < 1000f)))
+    {
+        throw new InvalidDataException("not a shape");
+    }
+    Interlocked.Increment(ref models);
+});
+Console.WriteLine($"{models} models read");
 Console.WriteLine($"{all.Count} effects read, {drawn} of them show something, {bad} wrong");
 Console.WriteLine("actions not played yet (in how many effects): " + string.Join(", ", unplayed.OrderByDescending(u => u.Value).Select(u => $"{u.Key} ({u.Value})")));
 return bad > 0 || missing.Count > 0 ? 1 : 0;

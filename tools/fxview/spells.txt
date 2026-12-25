@@ -1,0 +1,50 @@
+# The four example spells, with the cast frames of their own animations (TAE, 30 a second). Where the hands are and how
+# the shots fly is by eye: the animations and bullets come with the spells themselves, in Valheim.
+# shot NAME SECONDS  camera x y z  looks at x y z  [the target's z]
+# FROM EFFECT  x y z  UNTIL  [speed  fall  yaw  pitch]
+# (a capsule stands for the caster at 0 0 0, facing z; lines on the ground are 2 m apart)
+
+shot cannon_charge 2.6  2.6 1.7 2.8  0.2 1.3 0.5
+0     523790  0.3 1.5 0.7   2.033
+2.033 523791  0.3 1.5 0.7   2.133
+2.033 523792  0.3 1.5 0.7   3 20 12 0 -12
+
+shot cannon_shot 2.6  9 3.2 -1.5  0 1.2 6.5 12
+0     523792  0.3 1.5 0.7   0.6 20 12 0 -12
+0.6   523793  0 0.9 11.6    2.6
+
+shot cannon_tap 2.2  7 2.6 -2  0 1.2 4 9
+0     523790  0.3 1.5 0.7   0.9
+0.9   523791  0.3 1.5 0.7   1
+0.9   523797  0.3 1.5 0.7   1.3 20 8 0 -6
+1.3   523798  0 0.9 8.6     2.2
+
+shot scholars_armament 3  -1.2 1.7 3  0.1 1.3 0.3
+0     523100  -0.4 1.3 0.5  1.333
+0     523101  0.45 1.45 0.55  1.333
+0.233 303071  0.45 1.15 0.5   3
+0.233 303071  0.45 1.3 0.53   3
+0.233 303071  0.45 1.45 0.56  3
+0.233 303071  0.45 1.6 0.59   3
+0.233 303071  0.45 1.75 0.62  3
+0.233 303071  0.45 1.9 0.65   3
+
+shot oflame_tap 1.6  3.2 1.9 -2.2  0 1.2 1.2
+0.133 524110  0.25 1.3 0.6   0.3
+0.167 524112  0.1 1.3 1.1    1.6
+
+shot oflame_charged 2  3.2 1.9 -2.2  0 1.2 1.2
+0.1   524110  0.25 1.3 0.6   0.5
+0.167 524114  0.25 1.3 0.6   0.267
+0.5   524115  0.25 1.3 0.6   0.6
+0.5   524117  0.1 1.3 1.3    2
+
+shot stone_throw 2.6  8 2.6 -2  0 1.1 5 10
+0     529500  0.35 1.9 -0.1  0.5
+0.5   529502  0.35 1.9 0.3   1.1 16 4 0 0
+1.1   529503  0 1.1 9.6      2.6
+
+shot stone_hand 1.4  2.4 1.9 1.6  0.2 1.6 0.2
+0     515831  0.35 1.9 -0.1  0.1
+0     529500  0.35 1.9 -0.1  0.9
+0.9   529502  0.35 1.9 -0.1  1.4 6 2 0 0

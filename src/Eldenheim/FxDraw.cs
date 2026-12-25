@@ -1,0 +1,412 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Eldenheim.Fx;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Vec3 = Eldenheim.Sim.Vec3;
+
+namespace Eldenheim
+{
+    /// <summary>
+    /// Draws Elden Ring's effects (Eldenheim.Fx plays them) with the EldenheimFx shader: one command buffer a camera,
+    /// after everything see-through. Pictures and models come from the folder EffectFiles made. Also used, as it is, by
+    /// the viewer (tools/fxview), so it knows Unity but not Valheim.
+    /// </summary>
+    internal sealed class FxDraw
+    {
+        public readonly List<EffectPlayer> Playing = new List<EffectPlayer>();
+        /// <summary>How many things the last picture had.</summary>
+        public int Count => _drawn.Count;
+        /// <summary>The effects' own brightness against the scene's.</summary>
+        public float Gain = 1f, LightGain = 0.1f;
+
+        private const int Flat = 0, Shape = 1, Solid = 2;
+        private static readonly int ScreenCopy = Shader.PropertyToID("_FxScreen"), Color = Shader.PropertyToID("_FxColor"), Uv = Shader.PropertyToID("_FxUv"),
+            Next = Shader.PropertyToID("_FxNext"), Much = Shader.PropertyToID("_FxMuch");
+
+        private readonly string _folder;
+        private readonly Shader _shader;
+        private readonly CommandBuffer _commands = new CommandBuffer { name = "Elden Ring effects" };
+        private readonly Mesh _mesh = new Mesh { name = "Elden Ring effects", indexFormat = IndexFormat.UInt32 };
+        private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
+        private readonly Dictionary<Drawing, Material> _materials = new Dictionary<Drawing, Material>();
+        private readonly Dictionary<string, Texture2D> _pictures = new Dictionary<string, Texture2D>();
+        private readonly Dictionary<int, KeyValuePair<Mesh, string>> _models = new Dictionary<int, KeyValuePair<Mesh, string>>();
+        private readonly List<Drawn> _drawn = new List<Drawn>();
+        private readonly List<int> _order = new List<int>(), _indices = new List<int>();
+        private readonly List<Vector3> _at = new List<Vector3>(), _normal = new List<Vector3>();
+        private readonly List<Vector4> _tangent = new List<Vector4>();
+        private readonly List<Vector4>[] _data = new List<Vector4>[8];
+        private readonly List<Vector2Int> _parts = new List<Vector2Int>();
+        private readonly List<Light> _lights = new List<Light>();
+        private readonly Transform _under;
+        private UnityEngine.Camera _camera;
+
+        public FxDraw(string folder, Shader shader, Transform under)
+        {
+            _folder = folder;
+            _shader = shader;
+            _under = under;
+            for (int i = 0; i < _data.Length; i++)
+            {
+                _data[i] = new List<Vector4>();
+            }
+        }
+
+        private static Vector3 V(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
+        private static Vector4 V(Vec4 v) => new Vector4(v.X, v.Y, v.Z, v.W);
+
+        /// <summary>Shows everything that plays, as it is now, to this camera.</summary>
+        public void Show(UnityEngine.Camera camera)
+        {
+            if (_camera != camera)
+            {
+                _camera?.RemoveCommandBuffer(CameraEvent.AfterForwardAlpha, _commands);
+                _camera = camera;
+                camera.AddCommandBuffer(CameraEvent.AfterForwardAlpha, _commands);
+                camera.depthTextureMode |= DepthTextureMode.Depth;
+            }
+            Quaternion turn = camera.transform.rotation;
+            Vector3 at = camera.transform.position;
+            var eye = new Eldenheim.Fx.Camera { At = new Vec3(at.x, at.y, at.z), Turn = new Quat(turn.x, turn.y, turn.z, turn.w) };
+            _drawn.Clear();
+            Playing.ForEach(p => p.Draw(eye, _drawn));
+            Lights();
+            _order.Clear();
+            for (int i = 0; i < _drawn.Count; i++)
+            {
+                if (_drawn[i].Look.Kind != Kind.Light)
+                {
+                    _order.Add(i);
+                }
+            }
+            // Solid models first; then from the back to the front.
+            _order.Sort((a, b) => Stone(_drawn[a]) != Stone(_drawn[b]) ? (Stone(_drawn[a]) ? -1 : 1) : _drawn[b].Order != _drawn[a].Order ? _drawn[b].Order.CompareTo(_drawn[a].Order) : a - b);
+            Write();
+        }
+
+        private static bool Stone(in Drawn d) => d.Look.Action.Type == 10015;
+
+        private void Write()
+        {
+            _commands.Clear();
+            _at.Clear();
+            _normal.Clear();
+            _tangent.Clear();
+            _indices.Clear();
+            _parts.Clear();
+            foreach (List<Vector4> list in _data)
+            {
+                list.Clear();
+            }
+            Light sun = RenderSettings.sun;
+            _commands.SetGlobalVector("_FxSun", sun == null || !sun.isActiveAndEnabled ? Color3(UnityEngine.Color.black) : Color3(sun.color.linear * sun.intensity));
+            _commands.SetGlobalVector("_FxSunWay", sun == null ? Vector3.up : -sun.transform.forward);
+            bool flat = RenderSettings.ambientMode == AmbientMode.Flat;
+            _commands.SetGlobalVector("_FxSky", Color3((flat ? RenderSettings.ambientLight : RenderSettings.ambientSkyColor).linear * RenderSettings.ambientIntensity));
+            _commands.SetGlobalVector("_FxGround", Color3((flat ? RenderSettings.ambientLight : RenderSettings.ambientGroundColor).linear * RenderSettings.ambientIntensity));
+
+            _mesh.Clear();
+            _mesh.subMeshCount = _order.Count;  // (DrawMesh takes only parts there already are; at the end there are as many as needed)
+            Drawing last = null;
+            for (int n = 0; n < _order.Count; n++)
+            {
+                Drawn d = _drawn[_order[n]];
+                d.Light *= Gain;
+                Drawing look = d.Look;
+                bool seesScreen = look.Kind == Kind.Distortion || look.Kind == Kind.Blur;
+                if (look.Kind == Kind.Model)
+                {
+                    Model(d);
+                    last = null;
+                    continue;
+                }
+                int first = _indices.Count;
+                Add(d);
+                if (look == last && !seesScreen)
+                {
+                    Vector2Int part = _parts[_parts.Count - 1];
+                    _parts[_parts.Count - 1] = new Vector2Int(part.x, _indices.Count - part.x);
+                    continue;
+                }
+                last = look;
+                if (seesScreen)
+                {
+                    _commands.GetTemporaryRT(ScreenCopy, -1, -1, 0, FilterMode.Bilinear, RenderTextureFormat.DefaultHDR);
+                    _commands.Blit(BuiltinRenderTextureType.CurrentActive, ScreenCopy);
+                    _commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+                }
+                _commands.DrawMesh(_mesh, Matrix4x4.identity, For(look), _parts.Count, Flat);
+                _parts.Add(new Vector2Int(first, _indices.Count - first));
+            }
+            _mesh.SetVertices(_at);
+            _mesh.SetNormals(_normal);
+            _mesh.SetTangents(_tangent);
+            for (int i = 0; i < _data.Length; i++)
+            {
+                _mesh.SetUVs(i, _data[i]);
+            }
+            _mesh.subMeshCount = _parts.Count;
+            for (int i = 0; i < _parts.Count; i++)
+            {
+                _mesh.SetIndices(_indices, _parts[i].x, _parts[i].y, MeshTopology.Triangles, i, false);
+            }
+        }
+
+        private static Vector4 Color3(Color c) => new Vector4(c.r, c.g, c.b, 0f);
+
+        private void Add(in Drawn d)
+        {
+            switch (d.Look.Kind)
+            {
+                case Kind.Trail:
+                    Trail(d);
+                    return;
+                case Kind.Distortion when d.Look.Round > 0:
+                    Ball(d);
+                    return;
+            }
+            int first = _at.Count;
+            for (int i = 0; i < 4; i++)
+            {
+                float x = i % 2 - 0.5f, y = i / 2 - 0.5f;
+                Point(d, V(d.At) + V(d.X) * x + V(d.Y) * y, x + 0.5f, 0.5f - y, V(d.Look.Kind == Kind.Line && i < 2 ? d.Color2 : d.Color), Math.Max(d.X.Length(), d.Y.Length()));
+            }
+            Quad(first, first + 1, first + 2, first + 3);
+        }
+
+        private void Quad(int a, int b, int c, int d)
+        {
+            _indices.Add(a);
+            _indices.Add(c);
+            _indices.Add(b);
+            _indices.Add(b);
+            _indices.Add(c);
+            _indices.Add(d);
+        }
+
+        private void Point(in Drawn d, Vector3 at, float u, float v, Vector4 color, float size)
+        {
+            _at.Add(at);
+            _normal.Add(-V(d.Z).normalized);
+            Vector3 x = V(d.X).normalized;
+            _tangent.Add(new Vector4(x.x, x.y, x.z, 1f));
+            Vector2 In(Vec4 r) => new Vector2(r.X + r.Z * u, r.Y + r.W * v);
+            Vector2 one = In(d.Uv1), two = In(d.Uv2), three = In(d.Uv3);
+            _data[0].Add(color);
+            _data[1].Add(new Vector4(one.x, one.y, two.x, two.y));
+            _data[2].Add(new Vector4(three.x, three.y, d.Next.X, d.Next.Y));
+            bool screen = d.Look.Kind == Kind.Distortion || d.Look.Kind == Kind.Blur;
+            _data[3].Add(screen ? new Vector4(d.Strength, d.Radius) : V(d.Color1));
+            _data[4].Add(screen ? new Vector4(d.At.X, d.At.Y, d.At.Z) : V(d.Color2));
+            _data[5].Add(V(d.Color3));
+            _data[6].Add(new Vector4(d.Light, d.Alpha, d.Fade, d.Cut));
+            float half = size * 0.5f * d.Look.SoftSize;
+            _data[7].Add(d.Look.Soft ? new Vector4(d.Nearer + half + d.Look.SoftMetres, Math.Max(half + 2f * d.Look.SoftMetres, 0.0001f), d.Next.Z) : new Vector4(d.Nearer, 0f, d.Next.Z));
+        }
+
+        private void Trail(in Drawn d)
+        {
+            int count = d.Trail.Count, first = _at.Count;
+            if (count < 2)
+            {
+                return;
+            }
+            Vector3 eye = _camera.transform.position;
+            for (int i = 0; i < count; i++)
+            {
+                TrailPoint p = d.Trail[i];
+                Vector3 at = V(p.At), side = V(p.Side);
+                if (side == Vector3.zero)
+                {
+                    side = Vector3.Cross(V(d.Trail[Math.Min(i + 1, count - 1)].At) - V(d.Trail[Math.Max(i - 1, 0)].At), at - eye).normalized;
+                }
+                // From its oldest end (0) to where it is now (1).
+                float f = i / (count - 1f), seen = Math.Min(d.FadeIn > 0f ? Math.Min(1f, f / d.FadeIn) : 1f, d.FadeOut > 0f ? Math.Min(1f, (1f - f) / d.FadeOut) : 1f);
+                float u = d.Uv1.X + (d.Uv1.Z > 0f ? (1f - f) * d.Uv1.Z : p.U);
+                Vector4 color = V(d.Color);
+                color.w = Mathf.Clamp01(color.w) * seen;
+                Drawn flat = d;
+                flat.Uv1 = new Vec4(u, 0f, 0f, 1f);
+                Point(flat, at - side * (d.Width / 2f), 0f, 0f, color, d.Width / 2f);
+                Point(flat, at + side * (d.Width / 2f), 0f, 1f, color, d.Width / 2f);
+                if (i > 0)
+                {
+                    int now = first + 2 * i;
+                    Quad(now - 2, now - 1, now, now + 1);
+                }
+            }
+        }
+
+        /// <summary>A distortion in the shape of a ball, or of the half of one that faces its -Z.</summary>
+        private void Ball(in Drawn d)
+        {
+            const int around = 16, rings = 6;
+            int first = _at.Count, all = d.Look.Round == 2 ? rings * 2 : rings;
+            for (int r = 0; r <= all; r++)
+            {
+                for (int a = 0; a <= around; a++)
+                {
+                    float up = r * Mathf.PI / 2f / rings, turn = a * 2f * Mathf.PI / around;
+                    float x = Mathf.Sin(up) * Mathf.Cos(turn) / 2f, y = Mathf.Sin(up) * Mathf.Sin(turn) / 2f;
+                    Point(d, V(d.At) + V(d.X) * x + V(d.Y) * y - V(d.Z) * (Mathf.Cos(up) / 2f), x + 0.5f, 0.5f - y, V(d.Color), d.X.Length());
+                    if (r > 0 && a > 0)
+                    {
+                        int now = first + r * (around + 1) + a;
+                        Quad(now - around - 2, now - around - 1, now - 1, now);
+                    }
+                }
+            }
+        }
+
+        private void Model(in Drawn d)
+        {
+            if (!_models.TryGetValue(d.Look.Model, out KeyValuePair<Mesh, string> model))
+            {
+                _models[d.Look.Model] = model = LoadModel(d.Look.Model);
+            }
+            if (model.Key == null)
+            {
+                return;
+            }
+            Material material = For(d.Look);
+            if (material.GetTexture("_Tex1") == Texture2D.whiteTexture && model.Value != null)
+            {
+                material.SetTexture("_Tex1", Picture(model.Value));
+                material.SetTexture("_Normal", Picture(model.Value.Substring(0, model.Value.Length - 1) + "n", Texture2D.normalTexture));
+            }
+            _block.SetVector(Color, V(d.Color));
+            _block.SetVector(Uv, V(d.Uv1));
+            _block.SetVector(Next, V(d.Next));
+            _block.SetVector(Much, new Vector4(d.Light, d.Alpha, d.Fade, d.Cut));
+            var place = new Matrix4x4(V(d.X), V(d.Y), V(d.Z), new Vector4(d.At.X, d.At.Y, d.At.Z, 1f));
+            _commands.DrawMesh(model.Key, place, material, 0, Stone(d) ? Solid : Shape, _block);
+        }
+
+        private Material For(Drawing look)
+        {
+            if (_materials.TryGetValue(look, out Material m))
+            {
+                return m;
+            }
+            _materials[look] = m = new Material(_shader);
+            int b = look.Blend;
+            bool adds = b == 0 || b == 4 || b == 7;
+            m.SetInt("_Src", (int)(b == 1 ? BlendMode.One : b == 3 ? BlendMode.DstColor : BlendMode.SrcAlpha));
+            m.SetInt("_Dst", (int)(b == 1 || b == 3 ? BlendMode.Zero : adds || b == 5 ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            m.SetInt("_Op", (int)(b == 5 ? BlendOp.ReverseSubtract : BlendOp.Add));
+            m.SetInt("_Brighten", adds || b == 2 || b == 6 ? 1 : 0);
+            m.SetInt("_Kind", look.Kind == Kind.Layers ? 2 : look.Kind == Kind.Line ? 3 : look.Kind == Kind.Distortion ? 6 : look.Kind == Kind.Blur ? 7 : 1);
+            m.SetInt("_ColorMode", look.ColorMode);
+            m.SetInt("_LayerMode", look.LayerMode);
+            m.SetInt("_Layer2", look.Layer2);
+            m.SetInt("_Layer3", look.Layer3);
+            m.SetInt("_Premultiply", look.Premultiply ? 1 : 0);
+            m.SetInt("_Lit", look.Lit ? 1 : 0);
+            m.SetInt("_Bump", look.Normal > 0 && look.Kind == Kind.Sprite ? 1 : 0);
+            m.SetTexture("_Tex1", Picture(look.Texture));
+            m.SetTexture("_Tex2", Picture(look.Texture2));
+            m.SetTexture("_Tex3", Picture(look.Texture3));
+            m.SetTexture("_Normal", look.Normal > 0 ? Picture($"s{look.Normal:D5}_n", Texture2D.normalTexture) : Texture2D.normalTexture);
+            return m;
+        }
+
+        private Texture2D Picture(int number) => number <= 0 ? Texture2D.whiteTexture : Picture($"s{number:D5}_a");
+
+        private Texture2D Picture(string name, Texture2D missing = null)
+        {
+            if (!_pictures.TryGetValue(name, out Texture2D t))
+            {
+                string file = Path.Combine(_folder, name + ".dds");
+                t = File.Exists(file) ? Dds(File.ReadAllBytes(file), name) : null;
+                if (t == null && missing == null)
+                {
+                    Debug.LogWarning("Eldenheim: the effects' picture " + name + " is missing");
+                }
+                t = t ?? missing ?? Texture2D.whiteTexture;
+                _pictures[name] = t;
+            }
+            return t;
+        }
+
+        /// <summary>A picture as the game has it. Not as sRGB even where the file says so: the shader squares it itself.</summary>
+        private static Texture2D Dds(byte[] d, string name)
+        {
+            int height = BitConverter.ToInt32(d, 12), width = BitConverter.ToInt32(d, 16), mips = Math.Max(1, BitConverter.ToInt32(d, 28));
+            uint kind = BitConverter.ToUInt32(d, 84);
+            int data = kind == 0x30315844 ? 148 : 128;  // DX10: a longer header, which says the format
+            int format = kind == 0x31545844 ? 71 : kind == 0x35545844 ? 77 : kind == 0x31495441 ? 80 : kind == 0x32495441 ? 83 : data == 148 ? BitConverter.ToInt32(d, 128) : 0;
+            TextureFormat f;
+            switch (format)
+            {
+                case 71: case 72: f = TextureFormat.DXT1; break;
+                case 77: case 78: f = TextureFormat.DXT5; break;
+                case 80: f = TextureFormat.BC4; break;
+                case 83: f = TextureFormat.BC5; break;
+                case 98: case 99: f = TextureFormat.BC7; break;
+                default:
+                    Debug.LogWarning($"Eldenheim: the effects' picture {name} has a format not known ({format})");
+                    return null;
+            }
+            var t = new Texture2D(width, height, f, mips, true) { name = name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
+            var bytes = new byte[d.Length - data];
+            Buffer.BlockCopy(d, data, bytes, 0, bytes.Length);
+            t.LoadRawTextureData(bytes);
+            t.Apply(false, true);
+            return t;
+        }
+
+        private KeyValuePair<Mesh, string> LoadModel(int number)
+        {
+            string file = Path.Combine(_folder, $"s{number:D5}.flver");
+            if (!File.Exists(file))
+            {
+                Debug.LogWarning("Eldenheim: the effects' model " + number + " is missing");
+                return default;
+            }
+            var f = new Flver(File.ReadAllBytes(file));
+            var mesh = new Mesh { name = "s" + number };
+            mesh.vertices = Array.ConvertAll(f.At, V);
+            mesh.normals = Array.ConvertAll(f.Normal, V);
+            mesh.tangents = Array.ConvertAll(f.Tangent, t => new Vector4(t.X, t.Y, t.Z, 1f));
+            mesh.colors = Array.ConvertAll(f.Color, c => new Color(c.X, c.Y, c.Z, c.W));
+            var uv = new Vector2[f.U.Length];
+            for (int i = 0; i < uv.Length; i++)
+            {
+                uv[i] = new Vector2(f.U[i], f.V[i]);
+            }
+            mesh.uv = uv;
+            mesh.triangles = f.Triangles;
+            return new KeyValuePair<Mesh, string>(mesh, f.Picture);
+        }
+
+        private void Lights()
+        {
+            int n = 0;
+            foreach (Drawn d in _drawn)
+            {
+                if (d.Look.Kind != Kind.Light)
+                {
+                    continue;
+                }
+                if (n == _lights.Count)
+                {
+                    var made = new GameObject("Elden Ring effect's light");
+                    made.transform.SetParent(_under, false);
+                    _lights.Add(made.AddComponent<Light>());
+                }
+                Light light = _lights[n++];
+                light.enabled = true;
+                light.transform.position = V(d.At);
+                light.range = d.Radius;
+                light.color = new Color(d.Color.X, d.Color.Y, d.Color.Z).gamma;
+                light.intensity = d.Light * LightGain;
+            }
+            for (; n < _lights.Count; n++)
+            {
+                _lights[n].enabled = false;
+            }
+        }
+    }
+}
