@@ -230,7 +230,8 @@ namespace Eldenheim.Maker
                 (int a, int na) = tag.Items[i];
                 (int b, int nb) = tag.Items[i + 1];
                 (int c, int nc) = tag.Items[i + 2];
-                if (na > 8 && na == nb && nb == nc && c - b == na * 16 && b - a >= na * 2)
+                if (na > 1 && na == nb && nb == nc && c - b == na * 16 && b - a >= na * 2
+                    && Enumerable.Range(0, na).All(j => d.I16(a + j * 2) >= -1 && d.I16(a + j * 2) < j))
                 {
                     n = na;
                     break;
@@ -254,7 +255,7 @@ namespace Eldenheim.Maker
                     strings.Add(d.Ascii(at, count - 1));
                 }
             }
-            Names = strings.Skip(1).Take(n).ToArray();
+            Names = strings.Skip(strings.Count == n ? 0 : 1).Take(n).ToArray();  // (an effect's root bone shares the skeleton's own name)
             if (Names.Length != n)
             {
                 throw new InvalidDataException("skeleton names not found");

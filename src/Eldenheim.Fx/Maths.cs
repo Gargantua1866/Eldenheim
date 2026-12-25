@@ -49,6 +49,14 @@ namespace Eldenheim.Fx
             return 2f * u.Dot(v) * u + (q.W * q.W - u.Dot(u)) * v + 2f * q.W * Cross(u, v);
         }
 
+        /// <summary>Between two (or past them), the short way.</summary>
+        public static Quat Lerp(Quat a, Quat b, float t)
+        {
+            float s = a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W < 0f ? -t : t, k = 1f - t;
+            float x = a.X * k + b.X * s, y = a.Y * k + b.Y * s, z = a.Z * k + b.Z * s, w = a.W * k + b.W * s, l = (float)Math.Sqrt(x * x + y * y + z * z + w * w);
+            return l < 1e-6f ? a : new Quat(x / l, y / l, z / l, w / l);
+        }
+
         public Quat Inverse() => new Quat(-X, -Y, -Z, W);
 
         public static Vec3 Cross(Vec3 a, Vec3 b) => new Vec3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);

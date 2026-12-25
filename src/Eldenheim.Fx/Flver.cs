@@ -6,17 +6,34 @@ using Eldenheim.Sim;
 namespace Eldenheim.Fx
 {
     /// <summary>
-    /// The shape of an effect's model (sfx/*.ffxbnd's .flver): its first mesh at full detail, which is all those
-    /// models have.
+    /// The shape of an effect's model (sfx/*.ffxbnd's .flver), at full detail.
     /// </summary>
     public sealed class Flver
     {
-        public Vec3[] At, Normal, Tangent;
-        public Vec4[] Color;
-        public float[] U, V;
-        public int[] Triangles;
-        /// <summary>The colour texture's name, as s34031_a; null if there is none.</summary>
-        public string Picture;
+        /// <summary>What has one material. Its pictures are the model's own, before the material's; as s34031_a, or null.</summary>
+        public sealed class Part
+        {
+            public int[] Triangles;
+            public string Material, Picture, Bumps, Glow;
+        }
+
+        /// <summary>A bone's place in the still model.</summary>
+        public struct Bone
+        {
+            public string Name;
+            public int Parent;
+            public Vec3 At;
+            public Quat Turn;
+        }
+
+        public Bone[] Bones;
+        /// <summary>Four bones for each corner, and how much each counts; empty if nothing is to move.</summary>
+        public byte[] Holds = new byte[0];
+        public float[] Weights = new float[0];
+        public Vec3[] At = new Vec3[0], Normal = new Vec3[0], Tangent = new Vec3[0];
+        public Vec4[] Color = new Vec4[0];
+        public float[] U = new float[0], V = new float[0];
+        public Part[] Parts;
 
         private readonly byte[] _d;
 
@@ -27,37 +44,96 @@ namespace Eldenheim.Fx
             {
                 throw new InvalidDataException("not a model of Elden Ring's");
             }
-            int data = I(0xC), materials = I(0x18), meshes = I(0x20), sets = I(0x50), buffers = I(0x24), layouts = I(0x54), textures = I(0x58);
+            int data = I(0xC), materials = I(0x18), meshes = I(0x20), sets = I(0x50), buffers = I(0x24), layouts = I(0x54);
             int mesh = 0x80 + I(0x14) * 64 + materials * 32 + I(0x1C) * 128, set = mesh + meshes * 48, buffer = set + sets * 32;
             int layout = buffer + buffers * 32, texture = layout + layouts * 16;
 
-            int faces = set + 32 * I(I(mesh + 36));
-            for (int i = 0; i < I(mesh + 32) && I(faces) != 0; i++)  // (the others are coarser, for afar)
+            Bones = new Bone[I(0x1C)];
+            for (int i = 0; i < Bones.Length; i++)
             {
-                faces = set + 32 * I(I(mesh + 36) + 4 * i);
-            }
-            if (_d[faces + 4] != 0 || I(faces + 24) == 32)
-            {
-                throw new InvalidDataException("a model made another way than the effects' are");
-            }
-            Triangles = new int[I(faces + 8)];
-            for (int i = 0; i < Triangles.Length; i++)
-            {
-                Triangles[i] = BitConverter.ToUInt16(_d, data + I(faces + 12) + 2 * i);
+                int p = 0x80 + I(0x14) * 64 + materials * 32 + 128 * i;
+                var turn = new Vec3(F(p + 16), F(p + 20), F(p + 24)) * (180f / (float)Math.PI);
+                Bone b = Bones[i] = new Bone
+                {
+                    Name = Text(I(p + 12)), Parent = BitConverter.ToInt16(_d, p + 28), At = new Vec3(F(p), F(p + 4), F(p + 8)),
+                    Turn = Quat.Axis(Vec3.UnitY, turn.Y) * Quat.Axis(Vec3.UnitZ, turn.Z) * Quat.Axis(new Vec3(1f, 0f, 0f), turn.X),
+                };
+                if (b.Parent >= 0 && b.Parent < i)
+                {
+                    Bone of = Bones[b.Parent];
+                    (Bones[i].At, Bones[i].Turn) = (of.At + of.Turn * b.At, of.Turn * b.Turn);
+                }
             }
 
-            int vb = buffer + 32 * I(I(mesh + 44)), size = I(vb + 8), count = I(vb + 12), from = data + I(vb + 28), parts = layout + 16 * I(vb + 4);
-            (At, Normal, Tangent, Color, U, V) = (new Vec3[count], new Vec3[count], new Vec3[count], new Vec4[count], new float[count], new float[count]);
-            for (int v = 0; v < count; v++)
+            Parts = new Part[meshes];
+            var made = new int[buffers];  // (vertices from a buffer several parts use are read once)
+            int all = 0;
+            for (int m = 0; m < meshes; m++, mesh += 48)
+            {
+                int faces = set + 32 * I(I(mesh + 36));
+                for (int i = 0; i < I(mesh + 32) && I(faces) != 0; i++)  // (the others are coarser, for afar)
+                {
+                    faces = set + 32 * I(I(mesh + 36) + 4 * i);
+                }
+                if (_d[faces + 4] != 0 || I(faces + 24) == 32)
+                {
+                    throw new InvalidDataException("a model made another way than the effects' are");
+                }
+                int which = I(I(mesh + 44));
+                if (made[which] == 0)
+                {
+                    Vertices(buffer + 32 * which, data, layout);
+                    made[which] = 1 + all;
+                    all = At.Length;
+                }
+                Part part = Parts[m] = new Part { Triangles = new int[I(faces + 8)] };
+                for (int i = 0; i < part.Triangles.Length; i++)
+                {
+                    part.Triangles[i] = made[which] - 1 + BitConverter.ToUInt16(_d, data + I(faces + 12) + 2 * i);
+                }
+                int of = 0x80 + I(0x14) * 64 + 32 * I(mesh + 4);
+                part.Material = Matbin.Name(Text(I(of + 4)));
+                for (int i = I(of + 12); i < I(of + 12) + I(of + 8); i++)
+                {
+                    string name = Matbin.Name(Text(I(texture + 32 * i)));
+                    part.Picture = part.Picture == null && name.EndsWith("_a") ? name : part.Picture;
+                    part.Bumps = part.Bumps == null && name.EndsWith("_n") ? name : part.Bumps;
+                    part.Glow = part.Glow == null && name.EndsWith("_em") ? name : part.Glow;
+                }
+            }
+        }
+
+        private void Vertices(int vb, int data, int layout)
+        {
+            int size = I(vb + 8), count = I(vb + 12), from = data + I(vb + 28), parts = layout + 16 * I(vb + 4);
+            int first = At.Length;
+            Array.Resize(ref At, first + count);
+            Array.Resize(ref Normal, first + count);
+            Array.Resize(ref Tangent, first + count);
+            Array.Resize(ref Color, first + count);
+            Array.Resize(ref U, first + count);
+            Array.Resize(ref V, first + count);
+            Array.Resize(ref Holds, 4 * (first + count));
+            Array.Resize(ref Weights, 4 * (first + count));
+            for (int v = first; v < first + count; v++)
             {
                 Color[v] = Vec4.All(1f);
                 for (int i = 0; i < I(parts); i++)
                 {
-                    int p = I(parts + 12) + 20 * i, at = from + size * v + I(p + 4), type = I(p + 8);
+                    int p = I(parts + 12) + 20 * i, at = from + size * (v - first) + I(p + 4), type = I(p + 8);
                     switch (I(p + 12))
                     {
                         case 0 when type == 2:
                             At[v] = new Vec3(F(at), F(at + 4), F(at + 8));
+                            break;
+                        case 1 when type == 19:
+                            for (int k = 0; k < 4; k++)
+                            {
+                                Weights[4 * v + k] = _d[at + k] / 255f;
+                            }
+                            break;
+                        case 2 when type == 17:
+                            Buffer.BlockCopy(_d, at, Holds, 4 * v, 4);
                             break;
                         case 3 when type == 17 || type == 19:
                             Normal[v] = Way(at);
@@ -73,11 +149,6 @@ namespace Eldenheim.Fx
                             break;
                     }
                 }
-            }
-            for (int i = 0; i < textures; i++)
-            {
-                string name = Path.GetFileNameWithoutExtension(Text(I(texture + 32 * i)).Replace('\\', '/'));
-                Picture = Picture == null && name.EndsWith("_a", StringComparison.OrdinalIgnoreCase) ? name.ToLowerInvariant() : Picture;
             }
         }
 

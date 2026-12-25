@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Eldenheim.Sim;
 
 namespace Eldenheim.Fx
@@ -28,6 +29,8 @@ namespace Eldenheim.Fx
         private int _state;
         private uint _random;
         private bool _begun;
+        /// <summary>What is left of it once ended, 1 to 0: some effects play on and fade, some are gone at once.</summary>
+        private float _left = 1f;
 
         /// <param name="load">Gives the effects this one plays by id; null for one that isn't there.</param>
         public EffectPlayer(Fxr effect, Func<int, Fxr> load, uint seed)
@@ -43,7 +46,7 @@ namespace Eldenheim.Fx
         public void Stop() => _ending = 1f;
 
         /// <summary>Nothing is left to see, nor to come.</summary>
-        public bool Over => _begun && Idle(_root);
+        public bool Over => _begun && (_left <= 0f || Idle(_root));
 
         public void Update(float dt)
         {
@@ -78,7 +81,15 @@ namespace Eldenheim.Fx
             }
             if (_state < 0)
             {
-                End(_root);
+                Fxr.Action how = Array.Find(_effect.Root.Actions, a => a.Type == 701 || a.Type == 702);
+                if (how == null)
+                {
+                    End(_root);
+                }
+                else
+                {
+                    _left -= how.Type == 702 ? 1f : dt / Math.Max(how.P[0].At(0f, _root.Id), 0.001f);
+                }
             }
             Step(_root, dt, At, Turn);
         }
@@ -94,6 +105,15 @@ namespace Eldenheim.Fx
             /// <summary>Where it is in the parent (or the effect, or the world: its attachment says).</summary>
             public Vec3 EmitAt, BaseAt, Offset, Moved, Speed, Spun;
             public Quat EmitTurn = Quat.Identity, BaseTurn = Quat.Identity, LocalTurn = Quat.Identity;
+            /// <summary>Its way in itself, once random turns have changed it; and the way it goes, if it is to face it.</summary>
+            public Quat Heading = Quat.Identity;
+            public Quat? Facing;
+            public float NextTurn, Rise;
+            /// <summary>How far it has risen in the world by itself.</summary>
+            public Vec3 Risen;
+            /// <summary>Where its parent was, to follow it in part.</summary>
+            public Vec3 ParentAt;
+            public Quat ParentTurn = Quat.Identity;
             /// <summary>Where it is in the world.</summary>
             public Vec3 At;
             public Quat Turn = Quat.Identity;
@@ -126,6 +146,8 @@ namespace Eldenheim.Fx
             public Quat NodeTurn;
             public float[] Scroll;
             public List<TrailPoint> Trail;
+            public List<Grain> Grains;
+            public int Emissions;
         }
 
         /// <summary>Emitters are done and particles gone, here and below.</summary>
@@ -209,7 +231,7 @@ namespace Eldenheim.Fx
             // shortcut: a node keeps the config of the state it began in; restart it when an effect with several states is played
             n.Config = n.Of.Configs.Length > 0 ? n.Of.Config(Math.Max(_state, 0)) : null;
             n.Life = n[Attributes] == null ? -1f : n[Attributes].P[0].At(0f, n.Id, _external);
-            n.Wait = n[Attributes] == null ? 0f : Fxr.Action.Float(n[Attributes].A, 0);
+            n.Wait = n[Attributes]?.Type == 128 ? Fxr.Action.Float(n[Attributes].A, 0) : 0f;
         }
 
         private void TurnOn(Live n, Vec3 parentAt, Quat parentTurn)
@@ -224,7 +246,8 @@ namespace Eldenheim.Fx
             }
             n.BaseAt = parentAt + parentTurn * n.EmitAt;
             n.BaseTurn = parentTurn * n.EmitTurn;
-            if (n[Movement]?.Type == 1)
+            (n.ParentAt, n.ParentTurn) = (parentAt, parentTurn);
+            if (n[Movement]?.Type == 1 || n[Movement]?.Type == 83 || n[Movement]?.Type == 106)
             {
                 n.Speed.Z = n[Movement].P[0].At(0f, n.Id, _external);
             }
@@ -245,7 +268,8 @@ namespace Eldenheim.Fx
             }
             for (int i = 0; i < nodes.Length; i++)
             {
-                // shortcut: always the nearest of the levels of detail; choose by distance if many effects at once cost too much
+                // shortcut: always the nearest of the levels of detail (it is good up to 133's second number, in metres);
+                // choose by distance if many effects at once cost too much
                 if (n.Of.Type != Fxr.Node.Distance || i == 0)
                 {
                     n.Nodes.Add(new Live { Of = nodes[i], Id = NextId() });
@@ -256,18 +280,48 @@ namespace Eldenheim.Fx
         private void Move(Live n, float dt, Vec3 parentAt, Quat parentTurn)
         {
             Fxr.Action a = n[Movement];
-            if (a != null && a.Type == 1)
+            float P(int i) => a.P[i].At(n.Age, n.Id, _external);
+            void Spin(int i) => n.Spun += new Vec3(P(i) * P(i + 1), P(i + 2) * P(i + 3), P(i + 4) * P(i + 5)) * dt;
+            Vec3 moved = n.Moved, rose = n.Risen;
+            int kind = a?.Type ?? 0;
+            // 1, 83 and 106 speed up from a first speed; 120 to 123 have one that changes with time (a guess: the reference has it constant).
+            bool gains = kind == 1 || kind == 83 || kind == 106, given = kind >= 120 && kind <= 123;
+            if (gains || given)
             {
-                n.Speed.Z += a.P[1].At(n.Age, n.Id, _external) * a.P[2].At(n.Age, n.Id, _external) * dt;
-                n.Speed.Y += a.P[3].At(n.Age, n.Id, _external) * dt;
-                n.Moved += n.LocalTurn * n.Speed * dt;
+                int turns = kind == 83 || kind == 106 ? 4 : kind == 121 || kind == 122 ? 3 : -1;
+                n.Speed.Z = gains ? n.Speed.Z + P(1) * P(2) * dt : P(0) * P(1);
+                float up = P(gains ? 3 : 2) * dt;
+                if (kind == 106 || kind == 122)  // (these two rise in the world, the others in themselves)
+                {
+                    n.Rise += up;
+                    n.Risen += Vec3.UnitY * (n.Rise * dt);
+                }
+                else
+                {
+                    n.Speed.Y += up;
+                }
+                n.NextTurn -= dt;
+                if (turns >= 0 && a.A.Length > 2 && a.A[2] > 0 && n.NextTurn <= 0f && P(turns) != 0f)
+                {
+                    n.NextTurn += a.A[2] * 0.02f;
+                    n.Heading *= Aside(P(turns) * Random());
+                }
+                n.Moved += n.LocalTurn * (n.Heading * n.Speed) * dt;
+                if (kind == 123)
+                {
+                    Spin(3);
+                }
             }
-            else if (a != null && a.Type == 34)
+            else if (kind == 15)
             {
-                float By(int i) => a.P[i].At(n.Age, n.Id, _external) * a.P[i + 1].At(n.Age, n.Id, _external) * dt;
-                n.Spun += new Vec3(By(0), By(2), By(4));
+                Vec4 to = a.P[0].At4(n.Age, n.Id, _external);
+                n.Moved = n.LocalTurn * new Vec3(to.X, to.Y, to.Z);
             }
-            switch (n[Attributes] == null ? 1 : n[Attributes].A[2])
+            else if (kind == 34)
+            {
+                Spin(0);
+            }
+            switch (n[Attributes]?.Type == 128 ? n[Attributes].A[2] : 1)
             {
                 case 1:
                     n.BaseAt = parentAt + parentTurn * n.EmitAt;
@@ -285,16 +339,42 @@ namespace Eldenheim.Fx
                     n.BaseAt = At;
                     n.BaseTurn = Quat.Identity;
                     break;
+                default:
+                    float follow = kind == 106 ? P(5) : kind == 122 ? P(4) : 0f;
+                    if (follow != 0f)
+                    {
+                        bool turned = a.A.Length < 4 || a.A[3] != 0;
+                        Quat by = turned ? parentTurn * n.ParentTurn.Inverse() : Quat.Identity;
+                        Vec3 way = n.BaseTurn * (n.Offset + n.Moved) + n.Risen, now = n.BaseAt + way;
+                        n.BaseTurn = Quat.Lerp(Quat.Identity, by, follow) * n.BaseTurn;
+                        n.BaseAt = now + (parentAt + by * (now - n.ParentAt) - now) * follow - (n.BaseTurn * (n.Offset + n.Moved) + n.Risen);
+                    }
+                    break;
             }
-            n.At = n.BaseAt + n.BaseTurn * (n.Offset + n.Moved);
+            (n.ParentAt, n.ParentTurn) = (parentAt, parentTurn);
+            n.At = n.BaseAt + n.BaseTurn * (n.Offset + n.Moved) + n.Risen;
             n.Turn = n.BaseTurn * n.LocalTurn * Quat.Euler(n.Spun.X, n.Spun.Y, n.Spun.Z);
+            int faces = gains || kind == 15 || kind == 121 || kind == 122 ? 0 : kind == 120 ? 1 : 2;
+            if (kind != 34 && a != null && a.A.Length > faces && a.A[faces] == 1)
+            {
+                Vec3 path = n.BaseTurn * (n.Moved - moved) + n.Risen - rose;
+                n.Facing = path.LengthSquared() > 1e-10f ? Quat.Look(path, Vec3.UnitY) : n.Facing;
+                n.Turn = n.Facing ?? n.Turn;
+            }
+        }
+
+        /// <summary>A turn by this much from Z, to a random side.</summary>
+        private Quat Aside(float degrees)
+        {
+            float a = 2f * (float)Math.PI * Random();
+            return Quat.Axis(new Vec3((float)Math.Cos(a), (float)Math.Sin(a), 0f), degrees);
         }
 
         private void Emit(Live n, float dt)
         {
             Fxr.Action a = n[Emitter];
             float P(int i) => a.P[i].At(n.Age, n.Id, _external);
-            int alive = n.Of.Type == Fxr.Node.Emitter ? n.Nodes.Count / Math.Max(1, n.Of.Nodes.Length) : n.Particles.Count;
+            int alive = n.Of.Type == Fxr.Node.Emitter ? n.Nodes.Count / Math.Max(1, n[Modifier]?.Type == 201 ? 1 : n.Of.Nodes.Length) : n.Particles.Count;
             if (a.Type == 399)
             {
                 if (n.Emissions == 0)
@@ -345,9 +425,13 @@ namespace Eldenheim.Fx
             if (n.Of.Type == Fxr.Node.Emitter)
             {
                 at += n.Turn.Inverse() * (origin - n.At);
-                foreach (Fxr.Node node in n.Of.Nodes)
+                int only = n[Modifier]?.Type == 201 ? Pick(n[Modifier].Lists.SelectMany(l => l).Take(n.Of.Nodes.Length).ToArray()) : -1;
+                for (int i = 0; i < n.Of.Nodes.Length; i++)
                 {
-                    n.Nodes.Add(new Live { Of = node, Id = NextId(), EmitAt = at, EmitTurn = turn });
+                    if (only < 0 || i == only)
+                    {
+                        n.Nodes.Add(new Live { Of = n.Of.Nodes[i], Id = NextId(), EmitAt = at, EmitTurn = turn });
+                    }
                 }
                 return;
             }
@@ -376,6 +460,18 @@ namespace Eldenheim.Fx
             n.Particles.Add(p);
         }
 
+        /// <summary>One of these at random, by their weights.</summary>
+        private int Pick(int[] weights)
+        {
+            float at = Random() * weights.Sum();
+            int i = 0;
+            for (; i < weights.Length - 1 && at >= weights[i]; i++)
+            {
+                at -= weights[i];
+            }
+            return i;
+        }
+
         private static bool Attached(Live n) => n[OfParticles] == null || n[OfParticles].A[0] != 0;
 
         /// <summary>Where in the node something is emitted, and its way (Z).</summary>
@@ -384,6 +480,7 @@ namespace Eldenheim.Fx
             Fxr.Action s = n[Shape], d = n[Spread];
             float P(Fxr.Action a, int i) => a.P[i].At(n.Age, n.Id, _external);
             float Side() => 2f * Random() - 1f;
+            bool Set(Fxr.Action a, int i) => a.A.Length <= i || a.A[i] != 0;  // (older ones have fewer fields)
             at = Vec3.Zero;
             Vec3 way = Vec3.UnitZ;
             Vec3 Any()
@@ -397,6 +494,22 @@ namespace Eldenheim.Fx
                 {
                     float r = P(s, 0) * Spare(P(s, 1)), a = 2f * (float)Math.PI * Random();
                     at = new Vec3(r * (float)Math.Cos(a), r * (float)Math.Sin(a), 0f);
+                    break;
+                }
+                case 402:
+                {
+                    // shortcut: the distribution moves both sides alike (a guess); none of the spells' differs from even
+                    float x = Side(), y = Side(), k = P(s, 2), m = Math.Max(Math.Max(Math.Abs(x), Math.Abs(y)), 1e-6f);
+                    float far = k >= 0f ? 1f - k : 1f + (1f / m - 1f) * -k;
+                    at = new Vec3(P(s, 0) / 2f * x * far, P(s, 1) / 2f * y * far, 0f);
+                    break;
+                }
+                case 405:
+                {
+                    float a = 2f * (float)Math.PI * Random(), r = P(s, 0) * (Set(s, 1) ? (float)Math.Sqrt(Random()) : 1f), h = P(s, 1) / 2f * Side();
+                    bool stands = Set(s, 2);
+                    way = stands ? new Vec3((float)Math.Cos(a), 0f, (float)Math.Sin(a)) : new Vec3((float)Math.Cos(a), (float)Math.Sin(a), 0f);
+                    at = way * r + (stands ? Vec3.UnitY : Vec3.UnitZ) * h;
                     break;
                 }
                 case 403:
@@ -433,8 +546,14 @@ namespace Eldenheim.Fx
             turn = way == Vec3.UnitZ ? Quat.Identity : Quat.Look(way, Vec3.UnitY);
             if (d?.Type == 501)
             {
-                float a = 2f * (float)Math.PI * Random();
-                turn *= Quat.Axis(new Vec3((float)Math.Cos(a), (float)Math.Sin(a), 0f), P(d, 0) * Spare(P(d, 1)));
+                turn *= Aside(P(d, 0) * Spare(P(d, 1)));
+            }
+            else if (d?.Type == 502)
+            {
+                float a = 2f * (float)Math.PI * Random(), far = Spare(P(d, 2));
+                float x = P(d, 0) * (float)Math.Cos(a) * far, y = P(d, 1) * (float)Math.Sin(a) * far, all = (float)Math.Sqrt(x * x + y * y);
+                y = d.A.Length > 0 && d.A[0] != 0 ? Math.Abs(y) : y;  // (which half it keeps is a guess)
+                turn *= all < 1e-4f ? Quat.Identity : Quat.Axis(new Vec3(x / all, y / all, 0f), all);
             }
             else if (d?.Type == 503)
             {
@@ -454,7 +573,13 @@ namespace Eldenheim.Fx
         private bool Step(Live n, Particle p, float dt, Vec3 nodeWasAt, Quat nodeWasTurn)
         {
             Drawing look = Drawing.Of(n[Appearance]);
-            if (p.Fading < 0f && p.Life >= 0f && p.Age + dt >= p.Life - 0.0001f)
+            bool done = p.Life >= 0f && p.Age + dt >= p.Life - 0.0001f;
+            if (look.Kind == Kind.Swarm)
+            {
+                p.Age += dt;
+                return Swarm(n, p, dt, !done);
+            }
+            if (p.Fading < 0f && done)
             {
                 if (p.Trail == null)
                 {
@@ -493,9 +618,7 @@ namespace Eldenheim.Fx
                     if (angle != 0f && each > 0f && p.NextTurn <= 0f)
                     {
                         p.NextTurn += each;
-                        Quat q = Quat.Look(p.Way, Vec3.UnitY);
-                        float around = 2f * (float)Math.PI * Random();
-                        p.Way = q * (Quat.Axis(new Vec3((float)Math.Cos(around), (float)Math.Sin(around), 0f), angle * Random()) * Vec3.UnitZ);
+                        p.Way = Quat.Look(p.Way, Vec3.UnitY) * (Aside(angle * Random()) * Vec3.UnitZ);
                     }
                 }
                 p.Speed = a.Type == 60 || a.Type == 64 || a.Type == 65 ? P(1) * P(2) : p.Speed + P(1) * P(2) * dt;

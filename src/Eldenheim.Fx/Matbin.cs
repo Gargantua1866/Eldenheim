@@ -1,0 +1,70 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Eldenheim.Sim;
+
+namespace Eldenheim.Fx
+{
+    /// <summary>What a model's surface is made of (the material packs' .matbin): the pictures and numbers drawn with here.</summary>
+    public sealed class Matbin
+    {
+        /// <summary>Names of the colour, bump and glow pictures, as s34050_a; null where it has none of its own.</summary>
+        public string Picture, Bumps, Glow;
+        /// <summary>The glow's colour and strength (the material's color_1 and float_1).</summary>
+        public Vec4 Glows = Vec4.All(1f);
+        /// <summary>Where the colour picture's alpha is under this there is nothing.</summary>
+        public float Cut;
+
+        public Matbin(byte[] d)
+        {
+            int I(int at) => BitConverter.ToInt32(d, at);
+            float F(int at) => BitConverter.ToSingle(d, at);
+            string Text(int at)
+            {
+                int end = at;
+                while (d[end] != 0 || d[end + 1] != 0)
+                {
+                    end += 2;
+                }
+                return Encoding.Unicode.GetString(d, at, end - at);
+            }
+            if (d.Length < 0x38 || I(0) != 0x42414D)
+            {
+                throw new InvalidDataException("not a material of Elden Ring's");
+            }
+            int numbers = I(0x1C), pictures = I(0x20), p = 0x38;
+            for (int i = 0; i < numbers; i++, p += 0x28)
+            {
+                string name = Text(I(p));
+                int at = I(p + 8);
+                if (name == "g_AlphaRef")
+                {
+                    Cut = I(at) / 255f;
+                }
+                else if (name.EndsWith("0_color_1"))
+                {
+                    Glows = new Vec4(F(at), F(at + 4), F(at + 8), Glows.W);
+                }
+                else if (name.EndsWith("0_float_1"))
+                {
+                    Glows.W = F(at);
+                }
+            }
+            for (int i = 0; i < pictures; i++, p += 0x30)
+            {
+                string kind = Text(I(p)), path = Text(I(p + 8)), file = Name(path);
+                if (file.Length < 2 || file[0] != 's' || !char.IsDigit(file[1]))  // (the world's own, in packs of their own)
+                {
+                    continue;
+                }
+                Picture = kind.Contains("AlbedoMap") ? Picture ?? file : Picture;
+                Bumps = kind.Contains("NormalMap") ? Bumps ?? file : Bumps;
+                Glow = kind.Contains("EmissiveMap") && file.EndsWith("_em") ? Glow ?? file : Glow;
+            }
+        }
+
+        /// <summary>A path's file name in small letters without its ending, as the effects' files are named here.</summary>
+        public static string Name(string path) => Path.GetFileNameWithoutExtension(path.Replace('\\', '/')).ToLowerInvariant();
+    }
+}

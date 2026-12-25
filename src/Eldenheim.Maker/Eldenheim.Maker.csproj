@@ -18,4 +18,8 @@
     <EmbeddedResource Include="..\..\sandbox\tools\ww2ogg\packed_codebooks_aoTuV_603.bin" LogicalName="codebooks" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Eldenheim.Fx\Eldenheim.Fx.csproj" />
+  </ItemGroup>
+
 </Project>

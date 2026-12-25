@@ -4,7 +4,7 @@ using Eldenheim.Sim;
 
 namespace Eldenheim.Fx
 {
-    public enum Kind { None, Sprite, Layers, Line, Trail, Model, Distortion, Blur, Light }
+    public enum Kind { None, Sprite, Layers, Line, Trail, Model, Distortion, Blur, Light, Flare, Swarm }
 
     /// <summary>What an appearance action always looks like (one object per action, so a renderer can key materials by it).</summary>
     public sealed class Drawing
@@ -23,6 +23,11 @@ namespace Eldenheim.Fx
         /// <summary>A distortion's: 0 stirs, 1 and 3 by the normal map, 2 twists; 0 flat, 1 half a ball, 2 a ball.</summary>
         public int Mode, Round;
 
+        /// <summary>How a model's bones move: the pack's number (0 if not at all), clip, whether over and over, how fast.</summary>
+        public int Pack, Clip;
+        public bool Loops;
+        internal float Speed;
+        internal Drawing[] Layers;
         internal int Orientation, Size = -1, Offset = -1, Angle = -1, Spin = -1, Color = -1, Fade = -1, Frame = -1, Columns = 1, Frames = 1, Depth = -1, Vary = -1;
         internal bool Uniform, ScaleFirst = true, Smooth, ScrollTimes;
         internal int[] Scroll = new int[0];
@@ -88,6 +93,7 @@ namespace Eldenheim.Fx
                     d.Lit = true;
                     (d.Orientation, d.Vary, d.Uniform) = (a.A[0], 1, a.A[4] != 0);
                     (d.Size, d.Angle, d.Spin, d.Color) = (1, 4, 7, 13);
+                    (d.Pack, d.Clip, d.Loops, d.Speed) = (a.A[10], a.A[11], a.A[12] != 0, Fxr.Action.Float(a.A, 13, 1f));
                     d.Scroll = a.P.Length > 26 ? new[] { 23, 25 } : d.Scroll;  // (older ones have no moving texture)
                     d.ScrollTimes = true;
                     break;
@@ -109,6 +115,7 @@ namespace Eldenheim.Fx
                 case 609:
                     d.Kind = Kind.Light;
                     break;
+                case 606:
                 case 10012:
                     d.Kind = Kind.Trail;
                     d.Texture = P(0);
@@ -116,8 +123,24 @@ namespace Eldenheim.Fx
                     d.Orientation = a.A[0];
                     d.Soft = true;
                     (d.TrailLife, d.TrailFade) = (Fxr.Action.Float(a.A, 3), Fxr.Action.Float(a.A, 7));
-                    (d.Color, d.Fade) = (6, 9);
+                    (d.Color, d.Fade, d.Frame, d.Columns, d.Frames) = (6, 9, 10, Math.Max(1, a.A[8]), a.A[9]);
                     d.Scroll = new[] { 13 };
+                    break;
+                case 10000:
+                    d.Kind = Kind.Swarm;
+                    d.Texture = a.A[1];
+                    d.Blend = a.A[105];
+                    d.Premultiply = false;
+                    (d.Columns, d.Frames) = (Math.Max(1, a.A[106]), Math.Max(1, a.A[107]));
+                    break;
+                case 10014:
+                    // Up to four pictures at the same spot, each its own thing to draw.
+                    d.Kind = Kind.Flare;
+                    d.Layers = new Drawing[4];
+                    for (int i = 0; i < 4; i++)
+                    {
+                        d.Layers[i] = new Drawing { Action = a, Kind = Kind.Sprite, Texture = a.A[i], Blend = a.A[4] };
+                    }
                     break;
             }
             return d;
@@ -158,14 +181,20 @@ namespace Eldenheim.Fx
         /// <summary>A distortion's or blur's strength; a distortion's edge (0 to 1); a light's reach.</summary>
         public float Strength, Radius;
         public List<TrailPoint> Trail;
-        /// <summary>A trail's: seconds since each point's Born; width; how far (0 to 1) it takes to fade in from its oldest end and out to its newest.</summary>
+        /// <summary>How far into its animation a model is. A trail's: seconds since each point's Born; width; how far (0 to 1) it takes to fade in from its oldest end and out to its newest.</summary>
         public float Age, Width, FadeIn, FadeOut;
     }
 
     public sealed partial class EffectPlayer
     {
         /// <summary>Adds everything to be seen now.</summary>
-        public void Draw(Camera camera, List<Drawn> into) => Draw(_root, camera, into);
+        public void Draw(Camera camera, List<Drawn> into)
+        {
+            if (_left > 0f)
+            {
+                Draw(_root, camera, into);
+            }
+        }
 
         private void Draw(Live n, Camera camera, List<Drawn> into)
         {
@@ -194,13 +223,13 @@ namespace Eldenheim.Fx
             var d = new Drawn
             {
                 Look = look, At = at, Order = to.Dot(ahead) + (n[Attributes] == null ? 0f : Fxr.Action.Float(n[Attributes].A, 3)),
-                Light = Q(0, 1f), Alpha = Q(1, 1f), Cut = Q(6, 0f) / 255f, Fade = look.Fade < 0 ? 0f : P(look.Fade) / 255f, Nearer = P(look.Depth),
+                Light = Q(0, 1f), Alpha = Q(1, 1f) * _left, Cut = Q(6, 0f) / 255f, Fade = look.Fade < 0 ? 0f : P(look.Fade) / 255f, Nearer = P(look.Depth),
                 Color1 = Vec4.All(1f), Color2 = Vec4.All(1f), Color3 = Vec4.All(1f), Uv1 = new Vec4(0f, 0f, 1f, 1f),
             };
             if (look.Kind == Kind.Light)
             {
                 d.Color = a.P[0].At4(n.Age, n.Id, _external) * all;
-                d.Light = Q(3, 1f) * Flicker(a, n);
+                d.Light = Q(3, 1f) * Flicker(a, n) * _left;
                 d.Radius = a.P[2].At(n.Age, n.Id, _external);
                 into.Add(d);
                 return;
@@ -208,6 +237,30 @@ namespace Eldenheim.Fx
             float seen = Seen(a.B, to.Length());
             if (seen <= 0f)
             {
+                return;
+            }
+            if (look.Kind == Kind.Swarm)
+            {
+                d.Color = all;
+                d.Color.W *= seen;
+                DrawSwarm(n, p, look, d, camera, into);
+                return;
+            }
+            if (look.Kind == Kind.Flare)
+            {
+                d.Nearer = 1000f;  // shortcut: seen through everything; fade it by whether its source is in sight before one is used in Valheim
+                for (int i = 0; i < look.Layers.Length; i++)
+                {
+                    if (look.Layers[i].Texture > 0)
+                    {
+                        float F(int k) => Fxr.Action.Float(a.A, 9 + 12 * i + k, 1f);
+                        float w = P(3 * i), h = a.A[12 + 12 * i] != 0 ? w : P(3 * i + 1);
+                        d.Look = look.Layers[i];
+                        d.Color = P4(3 * i + 2).Clamp01() * new Vec4(F(4), F(5), F(6), F(7)) * all;
+                        (d.X, d.Y, d.Z) = (camera.Turn * new Vec3(w, 0f, 0f), camera.Turn * new Vec3(0f, h, 0f), ahead);
+                        into.Add(d);
+                    }
+                }
                 return;
             }
             // What is given at emission is kept; brightness goes above 1 only in the third colour.
@@ -230,7 +283,9 @@ namespace Eldenheim.Fx
             {
                 (d.Trail, d.Age, d.Width) = (p.Trail, p.Age, P(2) * p.EmitWidth * p.Scale.X);
                 (d.FadeIn, d.FadeOut) = (P(4) / 100f, P(5) / 100f);
-                d.Uv1 = new Vec4(p.Scroll[0], 0f, a.A[10] != 0 ? P(12) : 0f, 1f);
+                int rows = Math.Max(1, look.Frames / look.Columns), row = (int)(P(look.Frame) + P(look.Frame + 1)) % Math.Max(1, look.Frames) / look.Columns;
+                // shortcut: a trail's frames are taken as rows; none of the spells' has several to a row
+                d.Uv1 = new Vec4(p.Scroll[0], row / (float)rows, a.A[10] != 0 ? P(12) : 0f, 1f / rows);
                 d.Alpha *= p.Fading < 0f ? 1f : Math.Max(0f, 1f - p.Fading / look.TrailFade);
                 into.Add(d);
                 return;
@@ -274,6 +329,7 @@ namespace Eldenheim.Fx
             }
             else if (look.Kind == Kind.Model && look.Frames <= 1)
             {
+                d.Age = p.Age * look.Speed;
                 int uv = a.Type == 605 ? 20 : 21;
                 if (look.Scroll.Length > 0)
                 {

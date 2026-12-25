@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Eldenheim.Fx;
 
 namespace Eldenheim.Maker
 {
@@ -14,11 +15,14 @@ namespace Eldenheim.Maker
     {
         private static readonly string[] Packs = { "/sfx/sfxbnd_commoneffects.ffxbnd.dcx", "/sfx/sfxbnd_commoneffects_dlc02.ffxbnd.dcx" };
 
+        /// <summary>What the models are made of; of the same name, the later pack's counts.</summary>
+        private static readonly string[] Materials = { "/material/allmaterial.matbinbnd.dcx", "/material/allmaterial_dlc01.matbinbnd.dcx", "/material/allmaterial_dlc02.matbinbnd.dcx" };
+
         /// <summary>Every file of the packs, by name in small letters.</summary>
         private static Dictionary<string, Blob> Open(Archives archives)
         {
             var files = new Dictionary<string, Blob>();
-            foreach (string pack in Packs)
+            foreach (string pack in Packs.Concat(Materials))
             {
                 foreach (Packed f in Archives.Bnd4(archives.Unpack(archives.ReadFile(pack))))
                 {
@@ -59,6 +63,21 @@ namespace Eldenheim.Maker
                         missing.Add(name);
                         continue;
                     }
+                    if (name.EndsWith(".anibnd"))
+                    {
+                        Copy(name.Replace(".anibnd", ".poses"), new Blob(Poses(archives, data)));
+                        continue;
+                    }
+                    if (name.EndsWith(".matbin"))
+                    {
+                        Copy(name, data);
+                        var material = new Matbin(data.ToArray());
+                        foreach (string picture in new[] { material.Picture, material.Bumps, material.Glow }.Where(n => n != null))
+                        {
+                            todo.Enqueue(picture + ".tpf");
+                        }
+                        continue;
+                    }
                     if (!name.EndsWith(".fxr"))
                     {
                         Copy(name.Replace(".tpf", ".dds"), name.EndsWith(".tpf") ? IconFiles.Tpf(archives, data).Values.First() : data);
@@ -80,7 +99,7 @@ namespace Eldenheim.Maker
                         string file = line.Substring(line.LastIndexOf('\\') + 1).Trim().ToLowerInvariant();
                         if (file != "")
                         {
-                            todo.Enqueue(file.Replace(".tif", ".tpf").Replace(".sib", ".flver"));
+                            todo.Enqueue(file.Replace(".tif", ".tpf").Replace(".sib", ".flver").Replace("_skeleton.hkt", ".anibnd"));
                         }
                     }
                 }
@@ -88,7 +107,47 @@ namespace Eldenheim.Maker
             return missing;
         }
 
-        /// <summary>A model's own textures (the lists don't have them all).</summary>
+        /// <summary>A pack's animations as Eldenheim.Fx.Poses reads them.</summary>
+        private static byte[] Poses(Archives archives, Blob pack)
+        {
+            List<Packed> files = Archives.Bnd4(archives.Unpack(pack));
+            var skeleton = new Skeleton(files.First(f => f.File.EndsWith("skeleton.hkx", StringComparison.OrdinalIgnoreCase)).Data);
+            int[] all = Enumerable.Range(0, skeleton.Names.Length).ToArray();
+            var wanted = new HashSet<int>(all);
+            List<Packed> clips = files.Where(f => f.Stem.Contains("_a000_")).ToList();
+            using (var m = new MemoryStream())
+            using (var w = new BinaryWriter(m))
+            {
+                w.Write(all.Length);
+                foreach (string name in skeleton.Names)
+                {
+                    w.Write(name);
+                }
+                w.Write(clips.Count);
+                foreach (Packed clip in clips)
+                {
+                    var moves = new Animation(clip.Data);
+                    w.Write(int.Parse(clip.Stem.Substring(clip.Stem.LastIndexOf('_') + 1)));
+                    w.Write(moves.Frames + 1);
+                    for (int i = 0; i <= moves.Frames; i++)
+                    {
+                        var pose = (Bone[])skeleton.Rest.Clone();
+                        moves.Sample(i, wanted, pose);
+                        skeleton.ToModel(all, pose);
+                        foreach (Bone b in pose)
+                        {
+                            foreach (double v in new[] { b.Pos.X, b.Pos.Y, b.Pos.Z, b.Rot.X, b.Rot.Y, b.Rot.Z, b.Rot.W })
+                            {
+                                w.Write((float)v);
+                            }
+                        }
+                    }
+                }
+                return m.ToArray();
+            }
+        }
+
+        /// <summary>A model's own textures (the lists don't have them all) and materials.</summary>
         private static void Textures(Blob d, Queue<string> todo)
         {
             // Past the dummies (64 bytes each), materials, bones, meshes, face sets, vertex buffers and layouts.
@@ -97,6 +156,10 @@ namespace Eldenheim.Maker
             {
                 string path = d.Text(d.I32(at + i * 32));
                 todo.Enqueue(path.Substring(path.LastIndexOf('\\') + 1).ToLowerInvariant().Replace(".tif", ".tpf"));
+            }
+            foreach (Flver.Part part in new Flver(d.ToArray()).Parts)
+            {
+                todo.Enqueue(part.Material + ".matbin");
             }
         }
     }
