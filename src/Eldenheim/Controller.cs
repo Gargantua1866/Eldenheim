@@ -482,7 +482,7 @@ namespace Eldenheim
             Vec3 at = Space.ToSim(transform.position), went = (at - Sim.Pos) * (1f / dt);
             went = new Vec3(went.X, 0f, went.Z);
             // How it walks in a stance isn't sent: from how the body moves (a leap: teleported).
-            Sim.StanceWalk = Sim.State == StateKind.Act && SimPlayer.Walks(Sim.Act.Id) && went.Length() < 12f
+            Sim.StanceWalk = Sim.State == StateKind.Act && SimPlayer.Walking(Sim.Act) && went.Length() < 12f
                 ? Sim.StanceWalk + (went - Sim.StanceWalk) * (1f - Mathf.Exp(-dt / 0.1f)) : Vec3.Zero;
             Sim.Pos = at;
             Sim.Yaw = Space.YawToSim(transform.eulerAngles.y);

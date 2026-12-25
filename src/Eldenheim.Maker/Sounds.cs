@@ -248,7 +248,13 @@ namespace Eldenheim.Maker
         private const int SoundEvent = 129, Character = 1, Effect = 5, Floor = 8, Armour = 15, FloorMaterial = 5;
         private static readonly int[] ArmourMaterials = { 55, 56, 57, 58, 59 };
 
-        public static void Write(string directory, Archives archives, Source src, Actions actions, List<(string File, int Id)> wanted)
+        public static void Write(string directory, Archives archives, Source src, Actions actions, List<(string File, int Id)> wanted) =>
+            Write(directory, archives, src, actions, wanted.Concat(Tables.SoundClips), Tables.EffectSounds.Select(s => ('s', s)).Concat(Tables.CharacterSounds.Select(s => ('c', s))),
+                Tables.FixedMedia, Tables.AllSounds.Contains);
+
+        /// <summary>The sounds of these clips and of these ids; recordings only for the ids', the clips' that `whole` picks, and the media named.</summary>
+        public static void Write(string directory, Archives archives, Source src, Actions actions, IEnumerable<(string File, int Id)> wanted,
+            IEnumerable<(char Letter, int Sound)> alone, IEnumerable<uint> fixedMedia, Func<string, bool> whole)
         {
             Blob? main = archives.Sound("/enus/cs_main.bnk"), small = archives.Sound("/cs_smain.bnk");
             if (main == null || small == null)
@@ -288,7 +294,7 @@ namespace Eldenheim.Maker
             }
 
             var clips = new List<(string Name, (double At, int Tree)[] Events)>();
-            foreach ((string file, int id) in wanted.Concat(Tables.SoundClips))
+            foreach ((string file, int id) in wanted)
             {
                 offsets.TryGetValue(file, out int offset);
                 var events = new List<(double At, int Tree)>();
@@ -321,7 +327,7 @@ namespace Eldenheim.Maker
                 }
             }
             // The skills' effect sounds, which ErSounds plays by id.
-            foreach ((char letter, int sound) in Tables.EffectSounds.Select(s => ('s', s)).Concat(Tables.CharacterSounds.Select(s => ('c', s))))
+            foreach ((char letter, int sound) in alone)
             {
                 int index = Resolve(letter, sound);
                 if (index >= 0)
@@ -385,7 +391,7 @@ namespace Eldenheim.Maker
 
             string into = Path.Combine(directory, "sounds");
             Directory.CreateDirectory(into);
-            foreach (uint m in Played(trees, clips))
+            foreach (uint m in Played(trees, clips, fixedMedia, whole))
             {
                 if (Convert(m) is byte[] ogg)
                 {
@@ -395,15 +401,15 @@ namespace Eldenheim.Maker
         }
 
         /// <summary>The recordings the mod plays: the skills' effect sounds, whole clips', and each guard counter's own.</summary>
-        private static HashSet<uint> Played(List<SoundTree> trees, List<(string Name, (double At, int Tree)[] Events)> clips)
+        private static HashSet<uint> Played(List<SoundTree> trees, List<(string Name, (double At, int Tree)[] Events)> clips, IEnumerable<uint> fixedMedia, Func<string, bool> whole)
         {
             string Family(string clip) => clip.Substring(clip.Length - 3);
             var families = clips.SelectMany(c => c.Events.SelectMany(e => trees[e.Tree].Every()).Select(m => (Media: m, Family: Family(c.Name))))
                 .ToLookup(x => x.Media, x => x.Family);
-            var played = new HashSet<uint>(Tables.FixedMedia);
+            var played = new HashSet<uint>(fixedMedia);
             foreach ((string name, (double At, int Tree)[] events) in clips)
             {
-                bool all = Tables.AllSounds.Contains(name) || (name[0] == 's' || name[0] == 'c') && name.Skip(1).All(char.IsDigit);
+                bool all = whole(name) || (name[0] == 's' || name[0] == 'c') && name.Skip(1).All(char.IsDigit);
                 foreach (uint[] sounds in events.Select(e => trees[e.Tree].Every().ToArray()))
                 {
                     if (all || Family(name) == "700" && name.EndsWith("700") && sounds.All(m => families[m].All(f => f == "700")))

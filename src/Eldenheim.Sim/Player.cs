@@ -388,7 +388,7 @@ namespace Eldenheim.Sim
             }
         }
 
-        public bool Paired() => Grip == Grip.OneHand && (Left == Weapon || Left == PairsLeft && Weapon == PairsRight || PairByType && SameType())
+        public bool Paired() => Grip == Grip.OneHand && !CastsRight && !CastsLeft && (Left == Weapon || Left == PairsLeft && Weapon == PairsRight || PairByType && SameType())
                                 && Moveset().Has(AttackKind.PairedLight1);
 
         private bool SameType()
@@ -403,14 +403,14 @@ namespace Eldenheim.Sim
         }
 
         public LeftButton LeftButtonDoes() =>
-            AimsWithGuard() ? LeftButton.Aim : Grip == Grip.OneHand && Left != ErData.SHIELD && !GuardsWithRight() ? LeftButton.Attack : LeftButton.Guard;
+            AimsWithGuard() ? LeftButton.Aim : CastsLeft && Grip == Grip.OneHand ? LeftButton.Attack : Grip == Grip.OneHand && Left != ErData.SHIELD && !GuardsWithRight() ? LeftButton.Attack : LeftButton.Guard;
 
         /// <summary>
         /// The right weapon guards: one-handed with nothing in the left hand and
         /// EmptyHandGuards on, or paired weapons (PairedOnLight); a crossbow with RangedGuards on.
         /// </summary>
         public bool GuardsWithRight() => Grip == Grip.OneHand && Weapon != ErData.FIST &&
-            (IsRanged(Weapon) ? RangedGuards && RangedAlone() : EmptyHandGuards && Left == ErData.FIST || PairedOnLight && Left == Weapon);
+            (IsRanged(Weapon) ? RangedGuards && RangedAlone() : EmptyHandGuards && Left == ErData.FIST || PairedOnLight && Left == Weapon && !CastsLeft);
 
         private ActionId? PickLeft(AttackKind[] paired, AttackKind[] single)
         {
@@ -915,6 +915,10 @@ namespace Eldenheim.Sim
                 Buffer = null;
                 if (Stamina > 0f)
                 {
+                    if (Casts(req) && StartCast(req, null, 0f))
+                    {
+                        return false;
+                    }
                     ActionId? attack;
                     switch (req)
                     {
@@ -1151,6 +1155,10 @@ namespace Eldenheim.Sim
             bool hasWish = inp.Wish(out Vec3 wish);
             float prev = a.F;
 
+            if (IsCast(a.Id) && CastAct(a, def, inp))
+            {
+                return false;
+            }
             if (IsRangedAct(a.Id) && RangedAct(ref a, def, inp))
             {
                 if (State == StateKind.Act && PacesAiming(Act.Id))
@@ -1300,7 +1308,7 @@ namespace Eldenheim.Sim
                 TurnToAim();
             }
             // (With no blow of its own, a stance or a buff, until it can be left.)
-            bool aimed = !target.HasValue && (Aims(a.Id) || AttacksFaceCamera && a.Id.IsAttack && !IsRangedAct(a.Id) && a.F < (def.Hits.Length > 0 ? def.LastHitEnd : def.CancelMove));
+            bool aimed = !target.HasValue && (Aims(a.Id) || AttacksFaceCamera && Strikes(a.Id) && !IsRangedAct(a.Id) && a.F < (def.Hits.Length > 0 ? def.LastHitEnd : def.CancelMove));
             float look = Aims(a.Id) ? ShotYaw ?? inp.CamYaw : inp.CamYaw;
             if (Aims(a.Id))
             {
@@ -1357,11 +1365,12 @@ namespace Eldenheim.Sim
             {
                 step += StanceWalk * Consts.DT;
             }
-            if (Walks(a.Id) && aimed)
+            bool walks = Walking(a);
+            if (walks && aimed)
             {
                 Yaw = SimMath.TurnToward(Yaw, look, F.ToRadians(StanceTurnRate) * Consts.DT);
             }
-            if (Walks(a.Id) && hasWish && !paces)
+            if (walks && hasWish && !paces)
             {
                 StanceWalk = wish * (ErData.WALK_SPEED * StanceWalkScale * F.Max(inp.Tilt(), 0.5f));
                 step += StanceWalk * Consts.DT;
@@ -1382,10 +1391,20 @@ namespace Eldenheim.Sim
                 DoJump(a, def, step, inp, level, target.HasValue);
                 return false;
             }
+            if (ActFalling && a.Id.C >= FireInAir && IsCast(a.Id) && !Hovers(a))
+            {
+                level.Slide(ref Pos, _castCarry * Consts.DT);
+            }
             Vec3 carry = (step / Consts.DT).ClampLengthMax(ErData.SPRINT_SPEED);
-            ActFalling &= a.Id.IsAttack;
+            ActFalling &= Strikes(a.Id);
+            bool wasFalling = ActFalling;
             if (FallsOnInAct(a, level))
             {
+                if (IsCast(a.Id) && a.Id.C >= QuickUp && a.Id.C <= QuickFall && (wasFalling && !ActFalling ? GoOn(QuickLand) : ActFalling && a.F >= def.Total && GoOn(QuickFall)))
+                {
+                    ActFalling = a.Id.C != QuickLand && Act.Id.C == QuickFall;
+                    return false;
+                }
                 if (ActFalling && (Buffer == Req.Light || Buffer == Req.Heavy || Buffer == Req.Left)
                     && a.F >= (Buffer == Req.Light ? def.CancelLight : Buffer == Req.Heavy ? def.CancelHeavy : def.CancelLeft))
                 {
@@ -1421,6 +1440,10 @@ namespace Eldenheim.Sim
                     Buffer = null;
                     if (Stamina > 0f)
                     {
+                        if (Casts(req) && StartCast(req, a.Id, a.F))
+                        {
+                            return false;
+                        }
                         AltAmmo = req == Req.Heavy;
                         ActionId? next;
                         switch (req)
@@ -1495,6 +1518,10 @@ namespace Eldenheim.Sim
         {
             float up = def.UpAt(a.F);
             float ground = level.Height(Pos.X, Pos.Z);
+            if (a.F >= def.CancelLight && up > 0f && TryAirCast(step / Consts.DT + Vec3.UnitY * ((up - def.UpAt(a.F - Consts.DF)) * JumpScale / Consts.DT)))
+            {
+                return;
+            }
             TryAirAttack(a.F >= def.CancelLight);
 
             if (up <= 0f)
@@ -1563,6 +1590,10 @@ namespace Eldenheim.Sim
             Pos.Y += a.Vel.Y * Consts.DT;
             _peak = F.Max(_peak, Pos.Y);
             float ground = level.Height(Pos.X, Pos.Z);
+            if ((a.Jumped || Pos.Y - ground > FALL_ATTACK_HEIGHT) && !a.Thrown && TryAirCast(a.Vel))
+            {
+                return;
+            }
             // Eldenheim (FallAttacks): falling off a ledge without a jump, an air attack starts too
             // (once clear of the ground: a step down is no fall to attack from).
             TryAirAttack(a.Jumped || FallAttacks && !a.Thrown && Pos.Y - ground > FALL_ATTACK_HEIGHT);
@@ -1584,7 +1615,7 @@ namespace Eldenheim.Sim
         private bool FallsOnInAct(Act a, ILevel level)
         {
             AttackKind k = a.Id.IsAttack ? a.Id.Kind : AttackKind.JumpLightLand;
-            if (!AttacksOffLedges || !a.Id.IsAttack || k == AttackKind.JumpLightLand || k == AttackKind.JumpHeavyLand || k == AttackKind.PairedJumpLand)
+            if (!AttacksOffLedges || !Strikes(a.Id) || k == AttackKind.JumpLightLand || k == AttackKind.JumpHeavyLand || k == AttackKind.PairedJumpLand)
             {
                 return false;
             }
@@ -1603,7 +1634,7 @@ namespace Eldenheim.Sim
                 Crouching = false;
                 _peak = Pos.Y;
             }
-            _actFallVel = F.Max(_actFallVel - Consts.GRAVITY * Consts.DT, -Consts.TERMINAL_VELOCITY);
+            _actFallVel = Hovers(a) ? 0f : F.Max(_actFallVel - Consts.GRAVITY * Consts.DT, -Consts.TERMINAL_VELOCITY);
             Pos.Y += _actFallVel * Consts.DT;
             if (Pos.Y <= ground)
             {
@@ -1859,7 +1890,7 @@ namespace Eldenheim.Sim
                 return;
             }
             // A fresh attack is aimed; one that goes on from another, a roll or a backstep only turns as far as its own tracking.
-            if (id.IsAttack && (State == StateKind.Ground || State == StateKind.Act && !Act.Id.IsAttack && !Act.Id.IsRollLike
+            if (Strikes(id) && (State == StateKind.Ground || State == StateKind.Act && !Strikes(Act.Id) && !Act.Id.IsRollLike
                                 && Act.Id.Tag != ActionTag.Backstep && Act.Id.Tag != ActionTag.Jump))
             {
                 _aimYaw = _camYaw;

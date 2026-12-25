@@ -9,7 +9,7 @@ namespace Eldenheim.Maker
     internal static class Texts
     {
         /// <summary>An FMG v2 text table.</summary>
-        private static Dictionary<int, string> Fmg(Blob d)
+        internal static Dictionary<int, string> Fmg(Blob d)
         {
             var texts = new Dictionary<int, string>();
             long table = d.I64(0x18);

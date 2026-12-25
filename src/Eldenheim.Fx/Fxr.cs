@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Eldenheim.Fx
 {
@@ -27,6 +29,11 @@ namespace Eldenheim.Fx
             States = List(I32(0x18), I32(0x1C), 0x10, ReadState);
             Root = ReadNode(I32(0x28));
         }
+
+        /// <summary>The ids of the sounds it can play.</summary>
+        public IEnumerable<int> Sounds() => Below(Root).SelectMany(n => n.Configs).SelectMany(c => c).Where(a => a.Type == 75 && a.A.Length > 0).Select(a => a.A[0]);
+
+        private static IEnumerable<Node> Below(Node n) => new[] { n }.Concat(n.Nodes.SelectMany(Below));
 
         private short I16(int at) => BitConverter.ToInt16(_d, at);
         private int I32(int at) => BitConverter.ToInt32(_d, at);

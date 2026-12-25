@@ -7,6 +7,100 @@ using System.Threading.Tasks;
 
 namespace Eldenheim.Maker
 {
+    /// <summary>Writes the data as Eldenheim.Sim reads it.</summary>
+    internal sealed class DataWriter : BinaryWriter
+    {
+        public DataWriter(Stream into) : base(into)
+        {
+        }
+
+        // Every number is rounded as the Python tools' text form of it.
+        public void Num(double v, int scale) => Write((float)Py.Round(v, scale));
+        public void Str(string s)
+        {
+            byte[] raw = Encoding.UTF8.GetBytes(s);
+            Write(raw.Length);
+            Write(raw);
+        }
+        public void Rows(double[][] rows)
+        {
+            Write(rows.Length);
+            foreach (double v in rows.SelectMany(r => r))
+            {
+                Num(v, 1000);
+            }
+        }
+        public void Speed((double, double, double, double)[] speed)
+        {
+            Write(speed.Length);
+            foreach ((double from, double to, double a, double b) in speed)
+            {
+                Num(from, 10);
+                Num(to, 10);
+                Num(a, 1000);
+                Num(b, 1000);
+            }
+        }
+        public void Action(ActionDef d)
+        {
+            Str(d.Name);
+            Str(d.Source);
+            foreach (double v in new[] { d.Total, d.InputFrom, d.InputDodgeFrom, d.Light, d.Heavy, d.Dodge, d.Jump, d.Guard, d.Move, d.Left, d.Skill, d.Iframes.Item1, d.Iframes.Item2 })
+            {
+                Num(v, 10);
+            }
+            Write(d.JumpFrames);
+            Num(d.Stamina, 10);
+            Write(d.Hits.Count);
+            foreach (HitDef h in d.Hits)
+            {
+                Num(h.From, 10);
+                Num(h.To, 10);
+                Num(h.Damage, 100);
+                Num(h.GuardDamage, 100);
+                Num(h.Stamina, 10);
+                Num(h.Stop, 1000);
+                Num(DataFile.BladeRadius, 100);
+                Rows(h.Blade);
+                Write((byte)h.Throw);
+            }
+            Write(d.Charge.HasValue);
+            if (d.Charge.HasValue)
+            {
+                Num(d.Charge.Value.Item1, 10);
+                Num(d.Charge.Value.Item2, 10);
+            }
+            Write(d.NoTurn.Length);
+            foreach ((double from, double to) in d.NoTurn)
+            {
+                Num(from, 10);
+                Num(to, 10);
+            }
+            Write(d.Turn.Length);
+            foreach ((double from, double to, double speed) in d.Turn)
+            {
+                Num(from, 10);
+                Num(to, 10);
+                Num(speed, 10);
+            }
+            Write(d.Motion.Length);
+            foreach (V3 m in d.Motion)
+            {
+                Num(m.X, 1000);
+                Num(m.Y, 1000);
+                Num(m.Z, 1000);
+            }
+            Speed(d.Speed);
+            Num(d.GuardWindow.Item1, 10);
+            Num(d.GuardWindow.Item2, 10);
+            Num(d.ChainLight.Item1, 10);
+            Num(d.ChainLight.Item2, 10);
+            Write((byte)d.ChainLight.Item3);
+            Num(d.ChainHeavy.Item1, 10);
+            Num(d.ChainHeavy.Item2, 10);
+        }
+    }
+
     /// <summary>Writes eldenheim_data.bin (tools/export_data.py; read by Eldenheim.Sim's ErData).</summary>
     internal static class DataFile
     {
@@ -60,101 +154,15 @@ namespace Eldenheim.Maker
 
         public static void Write(string path, Source src, Actions actions)
         {
-            using (var w = new BinaryWriter(File.Create(path)))
+            using (var w = new DataWriter(File.Create(path)))
             {
-                // Every number is rounded as the Python tools' text form of it.
-                void Num(double v, int scale) => w.Write((float)Py.Round(v, scale));
-                void Str(string s)
-                {
-                    byte[] raw = Encoding.UTF8.GetBytes(s);
-                    w.Write(raw.Length);
-                    w.Write(raw);
-                }
-                void Rows(double[][] rows)
-                {
-                    w.Write(rows.Length);
-                    foreach (double v in rows.SelectMany(r => r))
-                    {
-                        Num(v, 1000);
-                    }
-                }
-                void Speed((double, double, double, double)[] speed)
-                {
-                    w.Write(speed.Length);
-                    foreach ((double from, double to, double a, double b) in speed)
-                    {
-                        Num(from, 10);
-                        Num(to, 10);
-                        Num(a, 1000);
-                        Num(b, 1000);
-                    }
-                }
-                void Action(ActionDef d)
-                {
-                    Str(d.Name);
-                    Str(d.Source);
-                    foreach (double v in new[] { d.Total, d.InputFrom, d.InputDodgeFrom, d.Light, d.Heavy, d.Dodge, d.Jump, d.Guard, d.Move, d.Left, d.Skill, d.Iframes.Item1, d.Iframes.Item2 })
-                    {
-                        Num(v, 10);
-                    }
-                    w.Write(d.JumpFrames);
-                    Num(d.Stamina, 10);
-                    w.Write(d.Hits.Count);
-                    foreach (HitDef h in d.Hits)
-                    {
-                        Num(h.From, 10);
-                        Num(h.To, 10);
-                        Num(h.Damage, 100);
-                        Num(h.GuardDamage, 100);
-                        Num(h.Stamina, 10);
-                        Num(h.Stop, 1000);
-                        Num(BladeRadius, 100);
-                        Rows(h.Blade);
-                        w.Write((byte)h.Throw);
-                    }
-                    w.Write(d.Charge.HasValue);
-                    if (d.Charge.HasValue)
-                    {
-                        Num(d.Charge.Value.Item1, 10);
-                        Num(d.Charge.Value.Item2, 10);
-                    }
-                    w.Write(d.NoTurn.Length);
-                    foreach ((double from, double to) in d.NoTurn)
-                    {
-                        Num(from, 10);
-                        Num(to, 10);
-                    }
-                    w.Write(d.Turn.Length);
-                    foreach ((double from, double to, double speed) in d.Turn)
-                    {
-                        Num(from, 10);
-                        Num(to, 10);
-                        Num(speed, 10);
-                    }
-                    w.Write(d.Motion.Length);
-                    foreach (V3 m in d.Motion)
-                    {
-                        Num(m.X, 1000);
-                        Num(m.Y, 1000);
-                        Num(m.Z, 1000);
-                    }
-                    Speed(d.Speed);
-                    Num(d.GuardWindow.Item1, 10);
-                    Num(d.GuardWindow.Item2, 10);
-                    Num(d.ChainLight.Item1, 10);
-                    Num(d.ChainLight.Item2, 10);
-                    w.Write((byte)d.ChainLight.Item3);
-                    Num(d.ChainHeavy.Item1, 10);
-                    Num(d.ChainHeavy.Item2, 10);
-                }
-
                 w.Write(Encoding.ASCII.GetBytes("EHDT"));
                 w.Write(Version);
                 foreach ((string _, int id) in Tables.Speeds)
                 {
                     V3[] motion = src.Motion("a00", id);
                     V3 end = motion[motion.Length - 1];
-                    Num(Math.Sqrt(end.X * end.X + end.Z * end.Z) / ((motion.Length - 1) / 30.0), 1000);
+                    w.Num(Math.Sqrt(end.X * end.X + end.Z * end.Z) / ((motion.Length - 1) / 30.0), 1000);
                 }
                 (int health, int stamina) = actions.Vitals();
                 w.Write((float)health);
@@ -167,10 +175,10 @@ namespace Eldenheim.Maker
                 w.Write(actions.Weapons.Length);
                 foreach (Weapon x in actions.Weapons)
                 {
-                    Str(x.Name);
+                    w.Str(x.Name);
                     w.Write((byte)x.Category);
-                    Num(x.Attack, 10);
-                    Num(x.Weight, 10);
+                    w.Num(x.Attack, 10);
+                    w.Num(x.Weight, 10);
                     w.Write((byte)x.StanceOne);
                     w.Write((byte)x.StanceTwo);
                 }
@@ -195,7 +203,7 @@ namespace Eldenheim.Maker
                 foreach ((byte[] key, ActionDef d) in all)
                 {
                     w.Write(key);
-                    Action(d);
+                    w.Action(d);
                 }
 
                 AirDef[] airs = actions.Airs.GroupBy(x => (x.Weapon, x.Two, x.Kind)).Select(g => g.First())
@@ -206,29 +214,29 @@ namespace Eldenheim.Maker
                     w.Write((byte)d.Weapon);
                     w.Write(d.Two);
                     w.Write((byte)d.Kind);
-                    Num(d.From, 10);
-                    Num(d.To, 10);
-                    Num(d.Stamina, 10);
-                    Str(Source.ClipName(d.File, d.Id));
-                    Num(BladeRadius, 100);
-                    Rows(d.Blade);
-                    Speed(d.Speed);
+                    w.Num(d.From, 10);
+                    w.Num(d.To, 10);
+                    w.Num(d.Stamina, 10);
+                    w.Str(Source.ClipName(d.File, d.Id));
+                    w.Num(BladeRadius, 100);
+                    w.Rows(d.Blade);
+                    w.Speed(d.Speed);
                     w.Write((byte)d.Throw);
                 }
 
                 foreach ((string _, int start, int end) in Tables.Swaps)
                 {
-                    Str(Source.ClipName("a00", start));
-                    Str(Source.ClipName("a00", end));
-                    Num(actions.Length(start), 10);
-                    Num(actions.Length(end), 10);
-                    Num(actions.Applies(start), 10);
-                    Num(actions.Free(end), 10);
+                    w.Str(Source.ClipName("a00", start));
+                    w.Str(Source.ClipName("a00", end));
+                    w.Num(actions.Length(start), 10);
+                    w.Num(actions.Length(end), 10);
+                    w.Num(actions.Applies(start), 10);
+                    w.Num(actions.Free(end), 10);
                 }
                 w.Write(Tables.Skills.Length);
                 foreach ((string name, int row, string layout) in Tables.Skills)
                 {
-                    Str(name);
+                    w.Str(name);
                     w.Write(layout.StartsWith("stance") || layout == "bow" || layout == "crossbow");
                     for (int i = 0; i < 4; i++)
                     {
@@ -247,7 +255,7 @@ namespace Eldenheim.Maker
         /// Thickness of the hit capsule around a weapon's striking line (extract.py: an estimate, slimmer than the
         /// game's, whose targets are slim too).
         /// </summary>
-        private const double BladeRadius = 0.1;
+        public const double BladeRadius = 0.1;
     }
 
     /// <summary>Writes eldenheim_anims_all.bin (tools/bake_unity.py --all; read by Anim/Clips.cs).</summary>

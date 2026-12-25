@@ -342,7 +342,7 @@ namespace Eldenheim.Maker
         /// isn't invincibility, and a hurt frees everything where it frees movement. A knockdown's flags are taken
         /// as written.
         /// </summary>
-        private ActionDef Define(string name, string file, int id, Weapon weapon, bool reaction = false, bool throws = false,
+        internal ActionDef Define(string name, string file, int id, Weapon weapon, bool reaction = false, bool throws = false,
             bool spins = false, bool skill = false, int charging = Charging, int arrows = 0)
         {
             if (!_src.Has(file, id))

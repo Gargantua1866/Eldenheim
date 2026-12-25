@@ -298,6 +298,8 @@ namespace Eldenheim.Sim
     {
         Roll, CrouchRoll, Backstep, SprintStop, Jump, LandLight, LandRun, LandSprint, LandStrafeWalk, LandStrafe,
         LandHeavy, LandFall, Attack, GuardHit, GuardBreak, Hurt, GuardBlow,
+        /// <summary>A spell's: A the motion, B the hand (0 right, 1 left, 2 both), C the part (SpellFiles.Parts in Eldenheim.Maker).</summary>
+        Cast,
     }
 
     /// <summary>

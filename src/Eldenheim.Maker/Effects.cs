@@ -32,75 +32,81 @@ namespace Eldenheim.Maker
             return files;
         }
 
-        /// <summary>Writes the effects, or with none named all of them (only the .fxr files). Returns what isn't in the packs.</summary>
         public static List<string> Write(string game, string directory, IEnumerable<int> effects = null)
+        {
+            using (var archives = new Archives(game))
+            {
+                return Write(archives, directory, effects);
+            }
+        }
+
+        /// <summary>Writes the effects, or with none named all of them (only the .fxr files). Returns what isn't in the packs.</summary>
+        internal static List<string> Write(Archives archives, string directory, IEnumerable<int> effects, HashSet<int> sounds = null)
         {
             Directory.CreateDirectory(directory);
             var missing = new List<string>();
-            using (var archives = new Archives(game))
+            Dictionary<string, Blob> files = Open(archives);
+            void Copy(string name, Blob data) => File.WriteAllBytes(Path.Combine(directory, name), data.ToArray());
+            if (effects == null)
             {
-                Dictionary<string, Blob> files = Open(archives);
-                void Copy(string name, Blob data) => File.WriteAllBytes(Path.Combine(directory, name), data.ToArray());
-                if (effects == null)
+                foreach (KeyValuePair<string, Blob> f in files.Where(f => f.Key.EndsWith(".fxr")))
                 {
-                    foreach (KeyValuePair<string, Blob> f in files.Where(f => f.Key.EndsWith(".fxr")))
-                    {
-                        Copy(f.Key, f.Value);
-                    }
-                    return missing;
+                    Copy(f.Key, f.Value);
                 }
-                var todo = new Queue<string>(effects.Select(id => $"f{id:D9}.fxr"));
-                var done = new HashSet<string>();
-                while (todo.Count > 0)
+                return missing;
+            }
+            var todo = new Queue<string>(effects.Select(id => $"f{id:D9}.fxr"));
+            var done = new HashSet<string>();
+            while (todo.Count > 0)
+            {
+                string name = todo.Dequeue();
+                if (!done.Add(name))
                 {
-                    string name = todo.Dequeue();
-                    if (!done.Add(name))
-                    {
-                        continue;
-                    }
-                    if (!files.TryGetValue(name, out Blob data))
-                    {
-                        missing.Add(name);
-                        continue;
-                    }
-                    if (name.EndsWith(".anibnd"))
-                    {
-                        Copy(name.Replace(".anibnd", ".poses"), new Blob(Poses(archives, data)));
-                        continue;
-                    }
-                    if (name.EndsWith(".matbin"))
-                    {
-                        Copy(name, data);
-                        var material = new Matbin(data.ToArray());
-                        foreach (string picture in new[] { material.Picture, material.Bumps, material.Glow }.Where(n => n != null))
-                        {
-                            todo.Enqueue(picture + ".tpf");
-                        }
-                        continue;
-                    }
-                    if (!name.EndsWith(".fxr"))
-                    {
-                        Copy(name.Replace(".tpf", ".dds"), name.EndsWith(".tpf") ? IconFiles.Tpf(archives, data).Values.First() : data);
-                        if (name.EndsWith(".flver"))
-                        {
-                            Textures(data, todo);
-                        }
-                        continue;
-                    }
+                    continue;
+                }
+                if (!files.TryGetValue(name, out Blob data))
+                {
+                    missing.Add(name);
+                    continue;
+                }
+                if (name.EndsWith(".anibnd"))
+                {
+                    Copy(name.Replace(".anibnd", ".poses"), new Blob(Poses(archives, data)));
+                    continue;
+                }
+                if (name.EndsWith(".matbin"))
+                {
                     Copy(name, data);
-                    for (int i = 0; i < data.I32(0x74); i++)
+                    var material = new Matbin(data.ToArray());
+                    foreach (string picture in new[] { material.Picture, material.Bumps, material.Glow }.Where(n => n != null))
                     {
-                        todo.Enqueue($"f{data.I32(data.I32(0x70) + i * 4):D9}.fxr");
+                        todo.Enqueue(picture + ".tpf");
                     }
-                    // What it draws with: a path a line, each as its source file's name.
-                    Blob list = files[name.Replace(".fxr", ".ffxreslist")];
-                    foreach (string line in Encoding.ASCII.GetString(list.ToArray()).Split('\r', '\n', '\0'))
+                    continue;
+                }
+                if (!name.EndsWith(".fxr"))
+                {
+                    Copy(name.Replace(".tpf", ".dds"), name.EndsWith(".tpf") ? IconFiles.Tpf(archives, data).Values.First() : data);
+                    if (name.EndsWith(".flver"))
                     {
-                        string file = line.Substring(line.LastIndexOf('\\') + 1).Trim().ToLowerInvariant();
-                        if (file != "")
-                        {
-                            todo.Enqueue(file.Replace(".tif", ".tpf").Replace(".sib", ".flver").Replace("_skeleton.hkt", ".anibnd"));
-                        }
+                        Textures(data, todo);
+                    }
+                    continue;
+                }
+                Copy(name, data);
+                sounds?.UnionWith(new Fxr(data.ToArray()).Sounds());
+                for (int i = 0; i < data.I32(0x74); i++)
+                {
+                    todo.Enqueue($"f{data.I32(data.I32(0x70) + i * 4):D9}.fxr");
+                }
+                // What it draws with: a path a line, each as its source file's name.
+                Blob list = files[name.Replace(".fxr", ".ffxreslist")];
+                foreach (string line in Encoding.ASCII.GetString(list.ToArray()).Split('\r', '\n', '\0'))
+                {
+                    string file = line.Substring(line.LastIndexOf('\\') + 1).Trim().ToLowerInvariant();
+                    if (file != "")
+                    {
+                        todo.Enqueue(file.Replace(".tif", ".tpf").Replace(".sib", ".flver").Replace("_skeleton.hkt", ".anibnd"));
                     }
                 }
             }

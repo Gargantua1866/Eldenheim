@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace Eldenheim.Sim
+{
+    /// <summary>A row of one of the game's tables: read by where a value is in it (Smithbox's definitions say).</summary>
+    public class Row
+    {
+        private byte[] _d;
+
+        internal T Read<T>(BinaryReader r) where T : Row
+        {
+            _d = r.ReadBytes(r.ReadInt32());
+            return (T)this;
+        }
+
+        public int I32(int at) => BitConverter.ToInt32(_d, at);
+        public float F32(int at) => BitConverter.ToSingle(_d, at);
+        public int I16(int at) => BitConverter.ToInt16(_d, at);
+        public int U16(int at) => BitConverter.ToUInt16(_d, at);
+        public int U8(int at) => _d[at];
+        public int I8(int at) => (sbyte)_d[at];
+        public bool Bit(int at, int bit) => (_d[at] >> bit & 1) != 0;
+        public int Bits(int at, int first, int count) => _d[at] >> first & (1 << count) - 1;
+    }
+
+    /// <summary>A sorcery or an incantation (Magic.param).</summary>
+    public sealed class Spell : Row
+    {
+        public int Id, Order;
+        public bool Sorcery;
+        public string Name, Line, Text;
+
+        public byte Motion => (byte)U8(0x29);
+        public int Fp => I16(0x10);
+        public int Stamina => I16(0x12);
+        /// <summary>The stronger version's own (0: it has none), and each turn's of one held on.</summary>
+        public int FpMore => I16(0x5C);
+        public int StaminaMore => I16(0x5E);
+        public int CastEffect => I32(0x34);
+        public int FireEffect => I32(0x38);
+        public int HitEffect => I32(0x3C);
+
+        private static readonly int[] Kinds = { 0x1E, 0x20, 0x27, 0x2B, 0x49, 0x61, 0x64, 0x65, 0x66, 0x67 }, Ids = { 0x68, 0x6C, 0x70, 0x78, 0x7C, 0x80, 0x84, 0x88, 0x8C, 0x90 };
+        public const int Strike = 0, Shot = 1, Lasting = 2;
+
+        /// <summary>What its cast's nth is (Strike: an attack of the hand, Shot: a bullet, Lasting: an effect on the caster) and its row; how it is paid: 0 the spell's price, 1 the stronger one's, 2 not.</summary>
+        public (int Kind, int Row, int Pay) Part(int n) => n < 0 || n >= 10 ? (Shot, 0, 2) : (U8(Kinds[n]), I32(Ids[n]), U8(0x94 + n));
+
+        /// <summary>For the weapon in the other hand (or, its second, the shield).</summary>
+        public bool Enchants => Bit(0x31, 2) || Bit(0x31, 3);
+    }
+
+    /// <summary>What an animation does at a time: Type as the game numbers them (64 casts, 96-123 effects, 66 and 67 lasting effects, 0 flags...).</summary>
+    public struct CastEvent
+    {
+        public int Type;
+        public float From, To;
+        public byte[] Params;
+
+        public int I32(int at) => BitConverter.ToInt32(Params, at);
+        public int I16(int at) => BitConverter.ToInt16(Params, at);
+    }
+
+    /// <summary>A cast's animation's events, and the way of the bones only its effects use.</summary>
+    public sealed class CastInfo
+    {
+        public CastEvent[] Events;
+        /// <summary>From when the wind-up goes on to the cast; without, and for a cast that is held on, its last frame.</summary>
+        public float Next;
+        /// <summary>The frames its legs are its own, not the walk's.</summary>
+        public float StandFrom = Consts.NEVER, StandTo;
+        /// <summary>The frames gravity doesn't pull (a spell cast on wings), from the first.</summary>
+        public float Hovers;
+        public string[] Bones = new string[0];
+        /// <summary>For each frame, each bone's place (3) and turn (4), in the game's own axes.</summary>
+        public float[][] Tracks = new float[0][];
+    }
+
+    /// <summary>A point on a body or a weapon that effects and bullets come from, from its bone (null: the ground under the body), in the game's own axes.</summary>
+    public struct FxPoint
+    {
+        public string Bone;
+        public Vec3 At, Forward, Up;
+    }
+
+    public sealed class Catalyst
+    {
+        public int Id;
+        public bool Staff;
+        public string Name, Model;
+        public Dictionary<int, FxPoint> Points;
+    }
+
+    /// <summary>The spells' data (spells.bin, SpellFiles in Eldenheim.Maker).</summary>
+    public static class Spells
+    {
+        /// <summary>The motion of the casts that fail.</summary>
+        public const byte CantCast = 255;
+
+        public static readonly Dictionary<int, Spell> All = new Dictionary<int, Spell>();
+        /// <summary>In the game's own order.</summary>
+        public static Spell[] Ordered = new Spell[0];
+        public static readonly Dictionary<int, Row> Bullets = new Dictionary<int, Row>(), Attacks = new Dictionary<int, Row>(), Lasting = new Dictionary<int, Row>(),
+            Looks = new Dictionary<int, Row>(), Behaviours = new Dictionary<int, Row>();
+        private static readonly Dictionary<int, CastInfo> Casts = new Dictionary<int, CastInfo>();
+        public static readonly Dictionary<int, List<FxPoint>> Body = new Dictionary<int, List<FxPoint>>();
+        public static Catalyst[] Catalysts = new Catalyst[0];
+
+        public static Spell Get(int id) => All.TryGetValue(id, out Spell s) ? s : null;
+        public static CastInfo Cast(ActionId id) => Casts.TryGetValue(id.Key, out CastInfo c) ? c : null;
+        public static ActionId CastId(byte motion, int hand, int part) => new ActionId(ActionTag.Cast, motion, (byte)hand, (byte)part);
+
+        public static void Clear()
+        {
+            All.Clear();
+            Ordered = new Spell[0];
+            Catalysts = new Catalyst[0];
+        }
+
+        /// <summary>After ErData's own load, which its actions join.</summary>
+        public static void Load(byte[] data)
+        {
+            Clear();
+            using (var r = new BinaryReader(new MemoryStream(data)))
+            {
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "EHSP" || r.ReadInt32() != 1)
+                {
+                    throw new IOException("not a spells.bin of version 1");
+                }
+                for (int n = r.ReadInt32(); n > 0; n--)
+                {
+                    var s = new Spell { Id = r.ReadInt32(), Sorcery = r.ReadBoolean(), Order = r.ReadInt32(), Name = Str(r), Line = Str(r), Text = Str(r) };
+                    All[s.Id] = s.Read<Spell>(r);
+                }
+                Ordered = All.Values.OrderBy(s => !s.Sorcery).ThenBy(s => s.Order).ThenBy(s => s.Id).ToArray();
+                foreach (Dictionary<int, Row> table in new[] { Bullets, Attacks, Lasting, Looks, Behaviours })
+                {
+                    table.Clear();
+                    for (int n = r.ReadInt32(); n > 0; n--)
+                    {
+                        table[r.ReadInt32()] = new Row().Read<Row>(r);
+                    }
+                }
+                Casts.Clear();
+                foreach (ActionId id in ErData.ReadCasts(r, data))
+                {
+                    Casts[id.Key] = ReadCast(r, id.Def().Total);
+                }
+                Body.Clear();
+                foreach ((int id, FxPoint p) in Points(r))
+                {
+                    if (!Body.TryGetValue(id, out List<FxPoint> same))
+                    {
+                        Body[id] = same = new List<FxPoint>();
+                    }
+                    same.Add(p);
+                }
+                Catalysts = new Catalyst[r.ReadInt32()];
+                for (int i = 0; i < Catalysts.Length; i++)
+                {
+                    Catalyst c = Catalysts[i] = new Catalyst { Id = r.ReadInt32(), Name = Str(r), Model = Str(r), Points = new Dictionary<int, FxPoint>() };
+                    c.Staff = c.Id < 34000000;
+                    foreach ((int id, FxPoint p) in Points(r))
+                    {
+                        c.Points[id] = p;
+                    }
+                }
+            }
+        }
+
+        private static CastInfo ReadCast(BinaryReader r, float total)
+        {
+            var c = new CastInfo { Events = new CastEvent[r.ReadInt32()], Next = total - Consts.DF };
+            for (int i = 0; i < c.Events.Length; i++)
+            {
+                CastEvent e = c.Events[i] = new CastEvent { Type = r.ReadInt16(), From = r.ReadSingle(), To = r.ReadSingle(), Params = r.ReadBytes(16) };
+                if (e.Type == 300)
+                {
+                    c.Next = e.From;
+                }
+                else if (e.Type == 0 && e.I32(0) == 89)
+                {
+                    c.StandFrom = F.Min(c.StandFrom, e.From);
+                    c.StandTo = F.Max(c.StandTo, e.To);
+                }
+                else if (e.Type == 67 && e.I32(0) == 35 || e.Type == 66 && e.I32(0) == 35)
+                {
+                    c.Hovers = F.Max(c.Hovers, e.To);
+                }
+            }
+            c.Bones = new string[r.ReadByte()];
+            if (c.Bones.Length > 0)
+            {
+                c.Tracks = new float[r.ReadInt32()][];
+                for (int i = 0; i < c.Bones.Length; i++)
+                {
+                    c.Bones[i] = Str(r);
+                }
+                for (int i = 0; i < c.Tracks.Length; i++)
+                {
+                    float[] row = c.Tracks[i] = new float[c.Bones.Length * 7];
+                    for (int k = 0; k < row.Length; k++)
+                    {
+                        row[k] = r.ReadSingle();
+                    }
+                }
+            }
+            return c;
+        }
+
+        private static List<(int, FxPoint)> Points(BinaryReader r)
+        {
+            var points = new List<(int, FxPoint)>();
+            for (int n = r.ReadInt32(); n > 0; n--)
+            {
+                int id = r.ReadInt16();
+                string bone = Str(r);
+                Vec3 V() => new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                points.Add((id, new FxPoint { Bone = bone == "" ? null : bone, At = V(), Forward = V(), Up = V() }));
+            }
+            return points;
+        }
+
+        internal static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
+    }
+}

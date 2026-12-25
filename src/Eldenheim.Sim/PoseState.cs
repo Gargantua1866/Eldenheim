@@ -63,6 +63,7 @@ namespace Eldenheim.Sim
                 w.Write((byte)((p.LoadedRight ? 1 : 0) | (p.LoadedLeft ? 2 : 0) | (p.Lobs ? 4 : 0)));
                 w.Write(p.DrawPace);
                 w.Write(p.AttackPace);
+                w.Write(p.Casting);
             }
             return m.ToArray();
         }
@@ -122,6 +123,7 @@ namespace Eldenheim.Sim
                         p.Lobs = (loaded & 4) != 0;
                         p.DrawPace = r.BaseStream.Position + 4 <= r.BaseStream.Length ? r.ReadSingle() : 1f;
                         p.AttackPace = r.BaseStream.Position + 4 <= r.BaseStream.Length ? r.ReadSingle() : 1f;
+                        p.Casting = r.BaseStream.Position + 4 <= r.BaseStream.Length ? r.ReadInt32() : 0;
                     }
                     if (weapon >= ErData.Weapons.Length || left >= ErData.Weapons.Length)
                     {

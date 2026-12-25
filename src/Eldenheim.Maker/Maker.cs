@@ -12,6 +12,8 @@ namespace Eldenheim.Maker
     public static class DataMaker
     {
         private const string StampFile = "made.txt";
+        /// <summary>Where the spells' data is, in the data's folder; not there if it couldn't be made.</summary>
+        public const string SpellFolder = "spells";
 
         /// <summary>What's wrong with this as Elden Ring's Game folder, or null.</summary>
         public static string Problem(string game)
@@ -110,9 +112,11 @@ namespace Eldenheim.Maker
                     DataFile.Write(Path.Combine(making, "eldenheim_data.bin"), src, actions);
                     Texts.Hyperarmor(Path.Combine(making, "hyperarmor.txt"), src, actions);
                     progress("Converting animations", 0.7);
-                    AnimsFile.Write(Path.Combine(making, "eldenheim_anims_all.bin"), src, wanted, p => progress("Converting animations", 0.7 + 0.25 * p));
-                    progress("Converting sounds", 0.95);
+                    AnimsFile.Write(Path.Combine(making, "eldenheim_anims_all.bin"), src, wanted, p => progress("Converting animations", 0.7 + 0.15 * p));
+                    progress("Converting sounds", 0.85);
                     Optional("sounds", () => SoundFiles.Write(making, archives, src, actions, wanted));
+                    progress("Converting spells", 0.87);
+                    Optional("spells", () => SpellFiles.Write(Path.Combine(making, SpellFolder), archives, src, actions, p => progress("Converting spells", 0.87 + 0.13 * p)));
                 }
                 File.WriteAllLines(Path.Combine(making, StampFile), new[] { Id, fingerprint });
                 Delete(directory);

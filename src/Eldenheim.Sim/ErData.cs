@@ -146,6 +146,22 @@ namespace Eldenheim.Sim
             Loaded = true;
         }
 
+        /// <summary>The spells' casts, from their own file's bytes: actions like the others.</summary>
+        internal static List<ActionId> ReadCasts(BinaryReader r, byte[] data)
+        {
+            _data = data;
+            var ids = new List<ActionId>();
+            for (int n = r.ReadInt32(); n > 0; n--)
+            {
+                var id = new ActionId((ActionTag)r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte());
+                Actions[id.Key] = ReadAction(r);
+                ids.Add(id);
+            }
+            _data = null;
+            Known.Clear();
+            return ids;
+        }
+
         private static ActionDef ReadAction(BinaryReader r)
         {
             var d = new ActionDef

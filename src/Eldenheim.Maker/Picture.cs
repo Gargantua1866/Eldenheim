@@ -437,7 +437,12 @@ namespace Eldenheim.Maker
             // The Ash of War tab's symbol: MENU_Tab_32_MagicStone in the SB_Tab atlas.
             Picture tab = Picture.FromDds(Tpf(archives, archives.ReadFile("/menu/hi/01_common.tpf.dcx"))["SB_Tab"]).Crop(0, 0, 148, 150).Centred();
             File.WriteAllBytes(Path.Combine(into, "_ashofwar.png"), tab.Fit(Side).Png());
+            Save(into, archives, icons, progress);
+        }
 
+        /// <summary>Icons by their number in the game, as PNGs of these names.</summary>
+        public static void Save(string into, Archives archives, List<(string Name, int Icon, bool Bright)> icons, Action<double> progress)
+        {
             Func<long, int, Blob> solo = archives.Parts("/menu/hi/00_solo.tpfbdt");
             var places = new Dictionary<string, Packed>();
             foreach (Packed p in Archives.Bhf4(archives.ReadFile("/menu/hi/00_solo.tpfbhd")))
