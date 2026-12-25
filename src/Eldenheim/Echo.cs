@@ -55,8 +55,14 @@ namespace Eldenheim
             foreach ((System.Type type, string name, string prefix, string postfix) in new[]
             {
                 (typeof(Projectile), "Setup", nameof(AreaShot), (string)null), (typeof(StatusEffect), "TriggerStartEffects", (string)null, nameof(ColouredBurns)),
+                (Plugin.TypeNamed("TherzieLibrary.BowBendTW"), "UpdateArrow", nameof(OwnArrow), null),
+                (Plugin.TypeNamed("TherzieLibrary.Scythes.GripKeys"), "Pose", nameof(OwnGrip), null),
             })
             {
+                if (type == null)
+                {
+                    continue;  // an older TherzieLibrary
+                }
                 try
                 {
                     h.Patch(AccessTools.Method(type, name), prefix != null ? new HarmonyMethod(typeof(Echo), prefix) : null,
@@ -79,6 +85,17 @@ namespace Eldenheim
             Plugin.Report("Warfare: its weapons' own effects run on Eldenheim's attacks");
             return true;
         }
+
+        private static bool Posed(VPlayer vp) => vp != null && vp.GetComponent<Controller>() is Controller c && c.Active;
+
+        /// <summary>Warfare nocks an arrow of its own on the bow; Eldenheim's is there already.</summary>
+        private static void OwnArrow(MonoBehaviour __instance, ref bool show) => show = show && !Posed(__instance.GetComponentInParent<VPlayer>());
+
+        /// <summary>
+        /// Warfare shifts and turns a scythe in the hand, and moves the left hand, to fit its own clips on Valheim's animator. Its block
+        /// clip still runs there under Eldenheim's pose.
+        /// </summary>
+        private static bool OwnGrip(VPlayer p) => !Posed(p);
 
         /// <summary>The weapon whose area special is going off.</summary>
         public static ItemDrop.ItemData AreaOf;
