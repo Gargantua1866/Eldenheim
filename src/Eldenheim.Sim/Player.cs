@@ -805,6 +805,8 @@ namespace Eldenheim.Sim
                     break;
             }
 
+            // (Eldenheim: casting has nothing to do with stamina.)
+            regen |= State == StateKind.Act && IsCast(Act.Id);
             Regenerating = regen;
             if (regen)
             {
@@ -913,12 +915,12 @@ namespace Eldenheim.Sim
             else if (Buffer is Req req)
             {
                 Buffer = null;
+                if (Casts(req) && StartCast(req, null, 0f))
+                {
+                    return false;
+                }
                 if (Stamina > 0f)
                 {
-                    if (Casts(req) && StartCast(req, null, 0f))
-                    {
-                        return false;
-                    }
                     ActionId? attack;
                     switch (req)
                     {
@@ -1438,12 +1440,12 @@ namespace Eldenheim.Sim
                 if (a.F >= opens)
                 {
                     Buffer = null;
+                    if (Casts(req) && StartCast(req, a.Id, a.F))
+                    {
+                        return false;
+                    }
                     if (Stamina > 0f)
                     {
-                        if (Casts(req) && StartCast(req, a.Id, a.F))
-                        {
-                            return false;
-                        }
                         AltAmmo = req == Req.Heavy;
                         ActionId? next;
                         switch (req)

@@ -115,7 +115,7 @@ namespace Eldenheim.Sim
             {
                 return false;
             }
-            bool more = CastHeld(inp) && Stamina > 0f && (CanCast == null || CanCast(Casting, CastsWithLeft, true));
+            bool more = CastHeld(inp) && (CanCast == null || CanCast(Casting, CastsWithLeft, true));
             bool holds = Part(a.Id.A, a.Id.B, Held) != null;
             int part = a.Id.C;
             if (def.HasCharge && a.F >= def.ChargeFrom && a.F < def.ChargeTo && !more && GoOn(part + 1))
@@ -168,7 +168,7 @@ namespace Eldenheim.Sim
         /// <summary>A spell cast in the air: a dragon's breath, or a quick one; others wait for the ground.</summary>
         private bool TryAirCast(Vec3 velocity)
         {
-            if (!(Buffer is Req req) || !Casts(req) || AirAttackState.HasValue || Stamina <= 0f)
+            if (!(Buffer is Req req) || !Casts(req) || AirAttackState.HasValue)
             {
                 return false;
             }
