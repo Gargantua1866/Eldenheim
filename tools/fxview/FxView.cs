@@ -39,6 +39,7 @@ public static class FxView
         public readonly ErPose Pose;
         public readonly List<string> Told = new List<string>();
         public int Struck, Paid;
+        private float Lift;
 
         public Field(Clips clips)
         {
@@ -50,9 +51,10 @@ public static class FxView
         private static Vec3 Ours(Vec3 v) => new Vec3(-v.X, v.Y, v.Z);  // (the simulation's axes, as Eldenheim's Space has them)
         public Vec3 Feet => Ours(Caster.Pos);
         public Quat Facing => Quat.Look(Ours(Caster.Facing()), Vec3.UnitY);
-        public Vec3? Aim(Vec3 from) => V(Target);
+        public Vec3 Aim(Vec3 from) => V(Target);
+        public float Pitch => 0f;
         public Vec3? Locked => V(Target);
-        public Vec3? Nearest(Vec3 to, float range) => V(Target).Distance(to) <= range ? V(Target) : (Vec3?)null;
+        public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default) => V(Target).Distance(to) <= range ? V(Target) : (Vec3?)null;
         public float Ground(Vec3 at) => 0f;
 
         public void Sample()
@@ -67,9 +69,10 @@ public static class FxView
                 Pose.CopyFrom(Clips.Rest);
             }
             Vector3 root = Pose.Pos[Clips.Bone("RootPos")];
+            Lift = clip != null ? Caster.Act.Id.Def().Lifted(Caster.Act.F) : 0f;
             for (int i = 0; i < Pose.Pos.Length; i++)
             {
-                Pose.Pos[i] -= new Vector3(root.x, 0f, root.z);
+                Pose.Pos[i] -= new Vector3(root.x, -Lift, root.z);
             }
         }
 
@@ -86,7 +89,9 @@ public static class FxView
             int i = Clips.Bone(name);
             if (i < 0)
             {
-                return Eldenheim.Fx.Caster.Track(Spells.Cast(Caster.Act.Id), name, Caster.Act.F, out at, out turn);
+                bool tracked = Eldenheim.Fx.Caster.Track(Spells.Cast(Caster.Act.Id), name, Caster.Act.F, out at, out turn);
+                at += Vec3.UnitY * Lift;
+                return tracked;
             }
             Quaternion q = Pose.Rot[i];
             turn = new Quat(q.x, q.y, q.z, q.w);
@@ -145,12 +150,13 @@ public static class FxView
             float t = way.LengthSquared() < 1e-8f ? 0f : Mathf.Clamp01((body - from).Dot(way) / way.LengthSquared());
             Vec3 apart = body - (from + way * t);
             apart.Y = Mathf.Max(0f, Mathf.Abs(apart.Y) - 0.6f);
-            bool again = !shot.Met.TryGetValue(this, out float when) || shot.Again > 0f && shot.Age - when >= shot.Again;
+            bool again = !shot.Met.TryGetValue(this, out float when) || shot.Again > 0f && shot.Now - when >= shot.Again;
             if (apart.Length() > shot.Radius + 0.35f || !again)
             {
                 return false;
             }
-            shot.Met[this] = shot.Age;
+            shot.Met[this] = shot.Now;
+            shot.MetAt = from + way * t;
             Struck += Spells.Attacks.ContainsKey(shot.Attack) ? 1 : 0;
             return true;
         }
@@ -158,11 +164,15 @@ public static class FxView
         public void Swing(int attack, object swing, List<(Vec3 A, Vec3 B, float Radius)> where) => Told.Add($"swings {attack} ({where.Count})");
         public void Affect(int effect) => Told.Add("effect " + effect);
         public void Pay(bool more) => Paid++;
-        public void Sound(int id, Vec3 at)
+        public void Sound(int id, Vec3 at, Func<bool> over = null)
         {
         }
 
         public void Shake(int id)
+        {
+        }
+
+        public void Born(Flying shot)
         {
         }
 
@@ -197,7 +207,7 @@ public static class FxView
             UnityEngine.Rendering.GraphicsDeviceType.Direct3D11, UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
         });
         Directory.CreateDirectory(Arg("-out"));
-        BuildPipeline.BuildAssetBundles(Arg("-out"), new[] { new AssetBundleBuild { assetBundleName = "eldenheimfx", assetNames = new[] { "Assets/EldenheimFx.shader" } } },
+        BuildPipeline.BuildAssetBundles(Arg("-out"), new[] { new AssetBundleBuild { assetBundleName = "eldenheimfx", assetNames = new[] { "Assets/EldenheimFx.shader", "Assets/EldenheimUnseen.shader" } } },
             BuildAssetBundleOptions.StrictMode, BuildTarget.StandaloneWindows64);
     }
 

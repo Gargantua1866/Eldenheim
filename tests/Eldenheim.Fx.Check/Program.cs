@@ -90,6 +90,32 @@ internal static class Play
     public static IEnumerable<int> Unknown(Fxr.Node n) =>
         n.Actions.Concat(n.Configs.SelectMany(c => c)).Select(a => a.Type).Where(t => !Known.Contains(t)).Concat(n.Nodes.SelectMany(Unknown));
 
+    private static readonly Sorter Order = new Sorter();
+    private static readonly List<int> Places = new List<int>();
+
+    /// <summary>Everything but the lights is drawn once, solid things first, and nothing before what is well behind it.</summary>
+    private static void Sorted(List<Drawn> all)
+    {
+        bool screen = Order.Order(all, Places);
+        int Turn(Drawing look) => Sorter.Solid(look) ? 0 : screen && Sorter.Sees(look) ? 1 : 2;
+        if (!Places.OrderBy(i => i).SequenceEqual(Enumerable.Range(0, all.Count).Where(i => all[i].Look.Kind != Kind.Light)))
+        {
+            throw new Exception("not everything is drawn once");
+        }
+        int turn = 0;
+        float nearest = float.MaxValue;
+        foreach (Drawn d in Places.Select(i => all[i]))
+        {
+            int now = Turn(d.Look);
+            nearest = now == turn ? nearest : float.MaxValue;
+            if (now < turn || d.Order > nearest + Sorter.Step + 0.01f)
+            {
+                throw new Exception($"drawn out of order: {d.Order} after {nearest}");
+            }
+            (turn, nearest) = (now, Math.Min(nearest, d.Order));
+        }
+    }
+
     /// <summary>Plays it a second on the move, then lets it end: numbers stay numbers, and it does end.</summary>
     public static void Check(Fxr fx, Func<int, Fxr> load, ref int drawn)
     {
@@ -108,6 +134,13 @@ internal static class Play
             list.Clear();
             player.Draw(camera, list);
             most = Math.Max(most, list.Count);
+            if (i == 20)
+            {
+                lock (Order)
+                {
+                    Sorted(list);
+                }
+            }
             foreach (Drawn d in list)
             {
                 float sum = d.At.Length() + d.X.Length() + d.Y.Length() + d.Color.X + d.Color.Y + d.Color.Z + d.Color.W + d.Uv1.X + d.Uv1.Z + d.Light + d.Alpha + d.Order;

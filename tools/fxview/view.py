@@ -52,7 +52,7 @@ def main():
         (PROJECT / folder).mkdir(parents=True, exist_ok=True)
     (PROJECT / "Packages/manifest.json").write_text(MANIFEST)
     built = REPO / "src/Eldenheim.Fx/bin/Release/netstandard2.0"
-    for source, to in ((HERE / "EldenheimFx.shader", "Assets"), (HERE / "FxViewPost.shader", "Assets"), (HERE / "FxView.cs", "Assets/Editor"),
+    for source, to in ((HERE / "EldenheimFx.shader", "Assets"), (HERE / "EldenheimUnseen.shader", "Assets"), (HERE / "FxViewPost.shader", "Assets"), (HERE / "FxView.cs", "Assets/Editor"),
                        (REPO / "src/Eldenheim/FxDraw.cs", "Assets/Editor"), (REPO / "src/Eldenheim/Anim/Clips.cs", "Assets/Editor"), (built / "Eldenheim.Fx.dll", "Assets/Plugins"), (built / "Eldenheim.Sim.dll", "Assets/Plugins")):
         shutil.copy2(source, PROJECT / to)
     if new:

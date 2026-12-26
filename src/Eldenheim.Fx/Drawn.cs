@@ -34,10 +34,38 @@ namespace Eldenheim.Fx
         internal bool Uniform, ScaleFirst = true, Smooth, ScrollTimes;
         internal int[] Scroll = new int[0];
         internal float TrailLife, TrailFade;
+        /// <summary>The first that needs the same of a renderer: what has the same one can be one draw.</summary>
+        public Drawing Same;
+        /// <summary>Sorter's own.</summary>
+        internal int Step, Place;
+        private static readonly Dictionary<string, Drawing> All = new Dictionary<string, Drawing>();
 
-        public static Drawing Of(Fxr.Action a) => a == null ? Nothing : a.Drawing ?? (a.Drawing = Make(a));
+        public static Drawing Of(Fxr.Action a) => a == null ? Nothing : a.Drawing ?? (a.Drawing = Alike(Make(a)));
 
-        private static readonly Drawing Nothing = new Drawing();
+        private static readonly Drawing Nothing = Alike(new Drawing());
+
+        private static Drawing Alike(Drawing d)
+        {
+            foreach (Drawing layer in d.Layers ?? new Drawing[0])
+            {
+                Alike(layer);
+            }
+            // (Models are drawn one by one, and their surfaces are kept by look.)
+            string key = d.Kind == Kind.Model ? "" : string.Join(" ", d.Kind, d.Texture, d.Texture2, d.Texture3, d.Normal, d.Blend, d.LayerMode, d.Layer2, d.Layer3,
+                d.ColorMode, d.Premultiply, d.Lit, d.Halo.X, d.Halo.Y, d.Halo.Z, d.Halo.W, Sorter.Sees(d) ? d.Mode + "/" + d.Round : "");
+            lock (All)
+            {
+                if (key.Length == 0 || !All.TryGetValue(key, out d.Same))
+                {
+                    d.Same = d;
+                    if (key.Length > 0)
+                    {
+                        All[key] = d;
+                    }
+                }
+            }
+            return d;
+        }
 
         private static Drawing Make(Fxr.Action a)
         {
@@ -324,7 +352,9 @@ namespace Eldenheim.Fx
                 float f = Math.Max(0f, Math.Min(P(look.Frame) + P(look.Frame + 1), look.Frames - 1));
                 int i = (int)f, j = Math.Min(i + 1, look.Frames - 1), rows = (look.Frames + look.Columns - 1) / look.Columns;
                 float w = 1f / look.Columns, h = 1f / rows;
-                d.Uv1 = new Vec4(i % look.Columns * w, i / look.Columns * h, w, h);
+                // (A model's texture coordinates are those of its first frame already.)
+                bool whole = look.Kind == Kind.Model;
+                d.Uv1 = new Vec4(i % look.Columns * w, i / look.Columns * h, whole ? 1f : w, whole ? 1f : h);
                 d.Next = new Vec4((j % look.Columns - i % look.Columns) * w, (j / look.Columns - i / look.Columns) * h, look.Smooth ? f - i : 0f, 0f);
             }
             if (look.Kind == Kind.Layers)

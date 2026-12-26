@@ -284,6 +284,34 @@ Shader "Eldenheim/Fx"
     {
         return tex2D(_MainTex, uv + float2(x, y) * _MainTex_TexelSize.xy);
     }
+
+    // A model's bones: how each has turned (as a quaternion), how far it has moved. The corners' two more sets say which four hold them, and how much each.
+    float4 _FxBones[900];
+    float _FxBent;
+
+    float3 Turned(float4 q, float3 v)
+    {
+        return v + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+    }
+
+    void Bend(inout appdata_full v)
+    {
+        if (_FxBent > 0.5)
+        {
+            float3 at = 0, normal = 0, tangent = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                int bone = 2 * (int)(v.texcoord1[k] + 0.5);
+                float4 turn = _FxBones[bone];
+                at += (_FxBones[bone + 1].xyz + Turned(turn, v.vertex.xyz)) * v.texcoord2[k];
+                normal += Turned(turn, v.normal) * v.texcoord2[k];
+                tangent += Turned(turn, v.tangent.xyz) * v.texcoord2[k];
+            }
+            v.vertex.xyz = at;
+            v.normal = normal;
+            v.tangent.xyz = tangent;
+        }
+    }
     ENDCG
 
     SubShader
@@ -331,6 +359,7 @@ Shader "Eldenheim/Fx"
 
             Point Vert(appdata_full v)
             {
+                Bend(v);
                 Corner c = (Corner)0;
                 c.color = _FxColor * v.color;
                 c.uv12 = float4(_FxUv.xy + _FxUv.zw * v.texcoord.xy, 0, 0);
@@ -360,10 +389,11 @@ Shader "Eldenheim/Fx"
             #pragma fragment Frag
 
             float4 _FxColor, _FxMuch, _FxGlow;
-            float _FxCut;
+            float _FxCut, _FxInside;
 
             Point Vert(appdata_full v)
             {
+                Bend(v);
                 Corner c = (Corner)0;
                 c.color = float4(_FxColor.rgb, _FxColor.a * _FxMuch.y);
                 c.much = _FxMuch;
@@ -387,7 +417,7 @@ Shader "Eldenheim/Fx"
                 Both o;
                 float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
                 float edge = 1 - saturate(abs(dot(look, normal)));
-                glow = Tame((glow + _FxGlow.rgb * _FxGlow.a * (0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
+                glow = Tame((glow + _FxInside * _FxGlow.rgb * _FxGlow.a * (0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
                 // (Both colour and picture unsquared or nearly: made for a dim world, dark stone was a black hole by Valheim's day.)
                 o.color = float4(c * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
                 // What it mirrors: most at the edges.
