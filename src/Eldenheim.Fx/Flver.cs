@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Eldenheim.Sim;
 
@@ -109,14 +111,7 @@ namespace Eldenheim.Fx
         {
             int size = I(vb + 8), count = I(vb + 12), from = data + I(vb + 28), parts = layout + 16 * I(vb + 4);
             int first = At.Length;
-            Array.Resize(ref At, first + count);
-            Array.Resize(ref Normal, first + count);
-            Array.Resize(ref Tangent, first + count);
-            Array.Resize(ref Color, first + count);
-            Array.Resize(ref U, first + count);
-            Array.Resize(ref V, first + count);
-            Array.Resize(ref Holds, 4 * (first + count));
-            Array.Resize(ref Weights, 4 * (first + count));
+            Vertices(first + count);
             for (int v = first; v < first + count; v++)
             {
                 Color[v] = Vec4.All(1f);
@@ -152,6 +147,54 @@ namespace Eldenheim.Fx
                     }
                 }
             }
+        }
+
+        /// <summary>Closes the open ends wider than this, each with a point in its middle (the shoulder's end of Dragonclaw's arm: the game hides it in smoke).</summary>
+        public void Close(float wide)
+        {
+            var one = new Dictionary<Vec3, int>();
+            int Same(int v) => one.TryGetValue(At[v], out int first) ? first : one[At[v]] = v;
+            var edges = new HashSet<(int From, int To)>();
+            foreach (Part part in Parts)
+            {
+                for (int i = 0; i < part.Triangles.Length; i++)
+                {
+                    edges.Add((Same(part.Triangles[i]), Same(part.Triangles[i % 3 == 2 ? i - 2 : i + 1])));
+                }
+            }
+            Dictionary<int, int> next = edges.Where(e => e.From != e.To && !edges.Contains((e.To, e.From))).GroupBy(e => e.From).ToDictionary(e => e.Key, e => e.First().To);
+            while (next.Count > 0)
+            {
+                var rim = new List<int>();
+                for (int v = next.Keys.First(); next.TryGetValue(v, out int to); v = to)
+                {
+                    rim.Add(v);
+                    next.Remove(v);
+                }
+                Vec3 middle = rim.Aggregate(Vec3.Zero, (sum, v) => sum + At[v]) * (1f / rim.Count);
+                if (rim.Max(v => At[v].Distance(middle)) < wide)
+                {
+                    continue;
+                }
+                int m = At.Length;
+                Vertices(m + 1);
+                (At[m], Normal[m], Tangent[m], Color[m], U[m], V[m]) = (middle, rim.Aggregate(Vec3.Zero, (sum, v) => sum + Normal[v]).NormalizeOrZero(), Tangent[rim[0]], Color[rim[0]], U[rim[0]], V[rim[0]]);
+                Array.Copy(Holds, 4 * rim[0], Holds, 4 * m, 4);
+                Array.Copy(Weights, 4 * rim[0], Weights, 4 * m, 4);
+                Parts[0].Triangles = Parts[0].Triangles.Concat(rim.SelectMany((v, i) => new[] { rim[(i + 1) % rim.Count], v, m })).ToArray();
+            }
+        }
+
+        private void Vertices(int count)
+        {
+            Array.Resize(ref At, count);
+            Array.Resize(ref Normal, count);
+            Array.Resize(ref Tangent, count);
+            Array.Resize(ref Color, count);
+            Array.Resize(ref U, count);
+            Array.Resize(ref V, count);
+            Array.Resize(ref Holds, 4 * count);
+            Array.Resize(ref Weights, 4 * count);
         }
 
         private int I(int at) => BitConverter.ToInt32(_d, at);

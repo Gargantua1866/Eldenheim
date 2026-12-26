@@ -54,7 +54,7 @@ public static class FxView
         public Vec3 Aim(Vec3 from) => V(Target);
         public float Pitch => 0f;
         public Vec3? Locked => V(Target);
-        public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default) => V(Target).Distance(to) <= range ? V(Target) : (Vec3?)null;
+        public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default, float off = 30f) => V(Target).Distance(to) <= range ? V(Target) : (Vec3?)null;
         public Vec3? Ahead(Vec3 from, Vec3 way, float range) => Nearest(from, range);
         public float Ground(Vec3 at) => 0f;
 

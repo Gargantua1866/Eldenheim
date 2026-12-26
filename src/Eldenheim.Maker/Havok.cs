@@ -367,7 +367,7 @@ namespace Eldenheim.Maker
         private readonly int _frames, _each;
         private readonly int[] _bones;
         // By block, then track: place and rotation.
-        private readonly (Track Pos, Track Rot)[][] _blocks;
+        private readonly (Track Pos, Track Rot, Track Size)[][] _blocks;
         private int _at;
 
         public Animation(Blob file)
@@ -406,18 +406,18 @@ namespace Eldenheim.Maker
                 }
             }
 
-            _blocks = new (Track, Track)[blocks][];
+            _blocks = new (Track, Track, Track)[blocks][];
             for (int b = 0; b < blocks; b++)
             {
                 int start = data + _d.I32(offsets + b * 4), masks = start;
                 _at = start + tracks * 4;
-                _blocks[b] = new (Track, Track)[tracks];
+                _blocks[b] = new (Track, Track, Track)[tracks];
                 for (int t = 0; t < tracks; t++)
                 {
                     int quant = _d.U8(masks + t * 4);
                     _blocks[b][t].Pos = Vector(start, _d.U8(masks + t * 4 + 1), quant & 3, 0.0);
                     _blocks[b][t].Rot = Rotation(start, _d.U8(masks + t * 4 + 2), (quant >> 2) & 15);
-                    Vector(start, _d.U8(masks + t * 4 + 3), (quant >> 6) & 3, 1.0);  // the scale
+                    _blocks[b][t].Size = Vector(start, _d.U8(masks + t * 4 + 3), (quant >> 6) & 3, 1.0);
                 }
             }
         }
@@ -579,7 +579,7 @@ namespace Eldenheim.Maker
                 {
                     continue;
                 }
-                (Track pos, Track rot) = _blocks[block][t];
+                (Track pos, Track rot, Track _) = _blocks[block][t];
                 pos.At(local, 3, v);
                 pose[_bones[t]].Pos = new V3(v[0], v[1], v[2]);
                 rot.At(local, 4, v);
@@ -590,6 +590,19 @@ namespace Eldenheim.Maker
                     n = n == 0.0 ? 1.0 : n;
                 }
                 pose[_bones[t]].Rot = new Q4(v[0] / n, v[1] / n, v[2] / n, v[3] / n);
+            }
+        }
+
+        /// <summary>How large every animated bone is at a 1/30 s step, beside its parent (the rest are left). Only effects' models have any that change.</summary>
+        public void Sizes(int step, V3[] size)
+        {
+            double frame = _frameTime <= 0.0 ? 0.0 : Math.Min(Math.Max(step / 30.0 / _frameTime, 0.0), _frames - 1);
+            int block = Math.Min((int)Py.FloorDiv(frame, _each), _blocks.Length - 1);
+            var v = new double[4];
+            for (int t = 0; t < _bones.Length; t++)
+            {
+                _blocks[block][t].Size.At(frame - block * _each, 3, v);
+                size[_bones[t]] = new V3(v[0], v[1], v[2]);
             }
         }
     }

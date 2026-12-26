@@ -139,10 +139,18 @@ namespace Eldenheim.Maker
                     {
                         var pose = (Bone[])skeleton.Rest.Clone();
                         moves.Sample(i, wanted, pose);
-                        skeleton.ToModel(all, pose);
-                        foreach (Bone b in pose)
+                        var size = Enumerable.Repeat(new V3(1.0, 1.0, 1.0), all.Length).ToArray();
+                        moves.Sizes(i, size);
+                        foreach (int b in all.Where(b => skeleton.Parents[b] >= 0))
                         {
-                            foreach (double v in new[] { b.Pos.X, b.Pos.Y, b.Pos.Z, b.Rot.X, b.Rot.Y, b.Rot.Z, b.Rot.W })
+                            // As large as all it hangs on together, but no nearer or farther for it (Havok's own rule; the other way tears the wings).
+                            V3 of = size[skeleton.Parents[b]];
+                            size[b] = new V3(size[b].X * of.X, size[b].Y * of.Y, size[b].Z * of.Z);
+                        }
+                        skeleton.ToModel(all, pose);
+                        foreach ((Bone b, V3 z) in pose.Zip(size, (b, z) => (b, z)))
+                        {
+                            foreach (double v in new[] { b.Pos.X, b.Pos.Y, b.Pos.Z, b.Rot.X, b.Rot.Y, b.Rot.Z, b.Rot.W, z.X, z.Y, z.Z })
                             {
                                 w.Write((float)v);
                             }

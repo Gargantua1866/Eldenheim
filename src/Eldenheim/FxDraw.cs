@@ -24,8 +24,8 @@ namespace Eldenheim
         /// <summary>How much glow what is bright gets: more where the game's own bloom is off.</summary>
         public float Bloom = 1f;
 
-        private const int Flat = 0, Shape = 1, Solid = 2, Shrink = 3, Grow = 4;
-        private static readonly int ScreenCopy = Shader.PropertyToID("_FxScreen"), Color = Shader.PropertyToID("_FxColor"), Uv = Shader.PropertyToID("_FxUv"),
+        private const int Flat = 0, Shape = 1, Solid = 2, Shrink = 3, Grow = 4, Hides = 5, Fades = 6;
+        private static readonly int ScreenCopy = Shader.PropertyToID("_FxScreen"), Color = Shader.PropertyToID("_FxColor"), Plain = Shader.PropertyToID("_FxPlain"), Uv = Shader.PropertyToID("_FxUv"),
             HaloPicture = Shader.PropertyToID("_FxHaloPicture"), HaloMuch = Shader.PropertyToID("_FxHaloMuch"), Next = Shader.PropertyToID("_FxNext"), Much = Shader.PropertyToID("_FxMuch"),
             Bones = Shader.PropertyToID("_FxBones"), IsBent = Shader.PropertyToID("_FxBent");
 
@@ -44,8 +44,8 @@ namespace Eldenheim
         private readonly Dictionary<int, Shaped> _models = new Dictionary<int, Shaped>();
         private readonly Dictionary<int, Poses> _poses = new Dictionary<int, Poses>();
         /// <summary>A model's bones as they are now: how each has turned and moved (as many as the shader has room for; the most any spell's has is 420).</summary>
-        private readonly Vector4[] _bones = new Vector4[900];
-        private readonly (Vec3 By, Quat Turn)[] _bent = new (Vec3 By, Quat Turn)[450];
+        private readonly Vector4[] _bones = new Vector4[3 * 256];
+        private readonly Vec4[] _bent = new Vec4[3 * 450];
         private readonly Dictionary<(Drawing, int), Material> _surfaces = new Dictionary<(Drawing, int), Material>();
         private readonly List<Drawn> _drawn = new List<Drawn>();
         private readonly List<int> _order = new List<int>();
@@ -411,6 +411,8 @@ namespace Eldenheim
             }
         }
 
+        private const int Ring = 83022;
+
         private void Model(in Drawn d)
         {
             Shaped model = ModelOf(d.Look);
@@ -421,12 +423,21 @@ namespace Eldenheim
             _block.SetVector(Color, V(d.Color));
             _block.SetVector(Uv, V(d.Uv1));
             _block.SetVector(Next, new Vector4(d.Next.X, d.Next.Y, d.Next.Z, d.Dark));
-            _block.SetVector(Much, new Vector4(d.Light * Gain, d.Alpha, d.Fade, d.Cut));
-            var place = new Matrix4x4(V(d.X), V(d.Y), V(d.Z), new Vector4(d.At.X, d.At.Y, d.At.Z, 1f));
+            // The rings of light: 2 cm thick, so nearly nothing from behind them, where the caster is. There a bloom as thick as an arm hid that.
+            bool ring = d.Look.Model == Ring;
+            _block.SetVector(Much, new Vector4(d.Light * Gain * (ring ? 9f : 1f), d.Alpha, d.Fade, d.Cut));
+            var place = new Matrix4x4(V(d.X), V(d.Y) * (ring ? 6f : 1f), V(d.Z), new Vector4(d.At.X, d.At.Y, d.At.Z, 1f));
             _block.SetFloat(IsBent, Bent(d, model) ? 1f : 0f);
+            bool solid = Sorter.Solid(d.Look), fades = solid && d.Color.W * d.Alpha < 0.995f;
+            for (int i = 0; fades && i < model.Parts.Length; i++)
+            {
+                _commands.DrawMesh(model.Mesh, place, Surface(d.Look, i, model.Parts[i]), i, Hides, _block);
+            }
             for (int i = 0; i < model.Parts.Length; i++)
             {
-                _commands.DrawMesh(model.Mesh, place, Surface(d.Look, i, model.Parts[i]), i, Sorter.Solid(d.Look) ? Solid : Shape, _block);
+                Material m = Surface(d.Look, i, model.Parts[i]);
+                _block.SetVector(Color, Vector4.Scale(V(d.Color), m.GetVector(Plain)));
+                _commands.DrawMesh(model.Mesh, place, m, i, fades ? Fades : solid ? Solid : Shape, _block);
             }
         }
 
@@ -443,24 +454,20 @@ namespace Eldenheim
                 _poses[d.Look.Pack] = poses = File.Exists(file) ? new Poses(File.ReadAllBytes(file)) : null;
             }
             Flver f = model.Shape;
-            if (poses == null || f.Weights.Length == 0 || f.Bones.Length * 2 > _bones.Length)
+            if (poses == null || f.Weights.Length == 0 || f.Bones.Length * 3 > _bent.Length)
             {
                 return false;
             }
             poses.Move(f.Bones, d.Look.Clip, d.Age, d.Look.Loops, _bent);
-            for (int i = 0; i < f.Bones.Length; i++)
+            for (int i = 0; i < Math.Min(3 * f.Bones.Length, _bones.Length); i++)  // (a corner's four are bytes: none is held by one past the 256th)
             {
-                (Vec3 by, Quat turn) = _bent[i];
-                _bones[2 * i] = new Vector4(turn.X, turn.Y, turn.Z, turn.W);
-                _bones[2 * i + 1] = V(by);
+                _bones[i] = V(_bent[i]);
             }
             _block.SetVectorArray(Bones, _bones);
             return true;
         }
 
         /// <summary>One part's material: the model's own pictures, else those of the game's material.</summary>
-        private const int Tail = 88810;
-
         private Material Surface(Drawing look, int part, Flver.Part of)
         {
             if (_surfaces.TryGetValue((look, part), out Material m))
@@ -483,13 +490,9 @@ namespace Eldenheim
             m.SetFloat("_FxInside", glows.X * glows.Y * glows.Z < 0.99f ? 1f : 0f);
             glows.W *= of.Material.Contains("petal") ? 0.12f : 1f;
             Vec4 halo = made?.Halo ?? new Vec4(0f, 0f, 0f, -1f);
-            if (look.Model == Tail)
-            {
-                // The Crucible's tail is of light there, though nothing in its files says so: its scales glow, and it from within.
-                m.SetTexture("_Tex2", Picture(picture));
-                m.SetFloat("_FxInside", 1f);
-                (glows, halo) = (new Vec4(1f, 0.58f, 0.16f, 0.9f), new Vec4(1f, 0.7f, 0.3f, 0.5f));
-            }
+            // (The Crucible's thorns: their picture is plain white, the colour a number of the material's.)
+            glows.W *= made?.Plain == null ? 1f : 0.02f;
+            m.SetVector(Plain, made?.Plain is Vec3 plain ? new Vector4(plain.X * 0.45f, plain.Y * 0.45f, plain.Z * 0.45f, 1f) : Vector4.one);
             m.SetVector("_FxGlow", V(glows));
             m.SetFloat("_FxCut", made?.Cut ?? 0f);
             m.SetVector("_FxHalo", new Vector4(halo.X * look.Halo.X, halo.Y * look.Halo.Y, halo.Z * look.Halo.Z, halo.W * look.Halo.W));
@@ -505,8 +508,9 @@ namespace Eldenheim
             _materials[look] = m = new Material(_shader);
             int b = look.Blend;
             bool adds = b == 0 || b == 4 || b == 7;
-            m.SetInt("_Src", (int)(b == 1 ? BlendMode.One : b == 3 ? BlendMode.DstColor : BlendMode.SrcAlpha));
-            m.SetInt("_Dst", (int)(b == 1 || b == 3 ? BlendMode.Zero : adds || b == 5 ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            m.SetInt("_Src", (int)(b == 1 || adds ? BlendMode.One : b == 3 ? BlendMode.DstColor : BlendMode.SrcAlpha));
+            m.SetInt("_Dst", (int)(b == 1 || b == 3 ? BlendMode.Zero : b == 5 ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            m.SetInt("_Adds", adds ? 1 : 0);
             m.SetInt("_Op", (int)(b == 5 ? BlendOp.ReverseSubtract : BlendOp.Add));
             m.SetInt("_Brighten", adds || b == 2 || b == 6 ? 1 : 0);
             m.SetInt("_Glows", (b == 2 || b == 6) && !look.Lit ? 1 : 0);
@@ -627,7 +631,9 @@ namespace Eldenheim
             var hue = new Color(tint.X, tint.Y, tint.Z);
             // (The game's wood is dark, made for its own light; its metal's picture is what it reflects.)
             float light = f.Parts[0].Material.EndsWith("_metal") ? 0.9f : 1.4f;
-            return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? 1f : 0f)), Of(hue * 1.4f, looks, hue) });
+            // (Azur's is crystal nearly all over: as bright as a stone set in wood it was a lamp.)
+            float shine = Path.GetFileName(model) == "wp_a_1340" ? 0.18f : 1f;
+            return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? 1f : 0f)), Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * shine) });
         }
 
         /// <summary>
@@ -670,6 +676,10 @@ namespace Eldenheim
                 return null;
             }
             var f = new Flver(File.ReadAllBytes(file));
+            if (number == 88674 || number == 88675)
+            {
+                f.Close(0.3f);
+            }
             var mesh = new Mesh { name = "s" + number };
             mesh.vertices = Array.ConvertAll(f.At, V);
             mesh.normals = Array.ConvertAll(f.Normal, V);

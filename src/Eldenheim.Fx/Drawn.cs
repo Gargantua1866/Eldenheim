@@ -446,7 +446,7 @@ namespace Eldenheim.Fx
                 into.Add(d);
                 return;
             }
-            Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, camera);
+            Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, attached ? n.Turn * p.Way : p.Way, camera);
             Quat turn = Quat.Euler(P(look.Angle) + p.Angles.X, look.Angle < 0 ? 0f : P(look.Angle + 1) + p.Angles.Y, look.Angle < 0 ? 0f : P(look.Angle + 2) + p.Angles.Z);
             Vec3 Axis(Vec3 v, float size)
             {
@@ -553,7 +553,7 @@ namespace Eldenheim.Fx
         }
 
         /// <summary>A flat particle's: its Z points away from who should see it.</summary>
-        private static Quat Facing(int mode, Vec3 to, Quat node, Camera camera)
+        private static Quat Facing(int mode, Vec3 to, Quat node, Vec3 way, Camera camera)
         {
             switch (mode)
             {
@@ -563,8 +563,10 @@ namespace Eldenheim.Fx
                 case 5: return Quat.Euler(0f, -90f, 0f);
                 case 6: return Quat.Look(to, camera.Turn * Vec3.UnitY);
                 case 7:
-                    Vec3 up = node * Vec3.UnitY;
-                    return Quat.Look(to - up * to.Dot(up), up);
+                    // Its X along the way it was sent, turned about that to be seen: streaks and lightning lie along their pictures' width, and flames, whose pictures
+                    // stand, are all rolled by -90. (About the emitter's Y, Catch Flame's four tongues were a blob, and the wind behind a boulder went across it.)
+                    Vec3 seen = to - way * to.Dot(way);
+                    return Quat.Look(seen, Quat.Cross(seen, way));
                 default: return Quat.Identity;
             }
         }

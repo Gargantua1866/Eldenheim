@@ -19,8 +19,8 @@ namespace Eldenheim.Fx
         float Pitch { get; }
         /// <summary>Who is locked on, their middle: what homing shots go after; null: no one.</summary>
         Vec3? Locked { get; }
-        /// <summary>The nearest enemy's middle within this far, or null; with a way: of those no more than 30 degrees off it as seen from there.</summary>
-        Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default);
+        /// <summary>The nearest enemy's middle within this far, or null; with a way: of those no more than so many degrees off it as seen from there.</summary>
+        Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default, float off = 30f);
         /// <summary>The middle of the enemy least off this way from there, within this far and 45 degrees, or null.</summary>
         Vec3? Ahead(Vec3 from, Vec3 way, float range);
         /// <summary>The first thing solid between the two, and which way its face is.</summary>
@@ -306,6 +306,7 @@ namespace Eldenheim.Fx
                 Begin(_frame, frame, null);
             }
             _frame = frame;
+            KeepHeads(false);
             for (int i = _running.Count - 1; i >= 0; i--)
             {
                 Running r = _running[i];
@@ -347,6 +348,8 @@ namespace Eldenheim.Fx
                         break;
                     case 114:
                     case 115:
+                        _headOf = _spell.Id;
+                        KeepHeads(e.Type == 114 && Heads.Contains(_headOf));
                         // The spell's own effect of that kind (or, of the few that say so, one by number).
                         int id = e.Params[13] == 0 ? e.Params[14] == 0 ? _spell.CastEffect : e.Params[14] == 1 ? _spell.FireEffect : _spell.HitEffect : e.I32(0);
                         int source = e.I16(4), dummy = e.I16(6);
@@ -408,6 +411,8 @@ namespace Eldenheim.Fx
 
         private bool Where(int dummy, out Vec3 at, out Quat turn)
         {
+            // (Some casts of the left hand's still name the right hand, or what it holds: half of Flame, Fall Upon Them's fireballs came out of it.)
+            dummy = _act.B != 1 ? dummy : dummy == 1 ? 3 : dummy >= 10000 && dummy < 20000 ? dummy + 10000 : dummy;
             if (dummy >= 0 && _stage.Point(dummy, out at, out turn))
             {
                 return true;
@@ -441,6 +446,8 @@ namespace Eldenheim.Fx
                 {
                     r.Look.At = at;
                     r.Look.Turn = r.Event.Type != 112 && (r.Event.Type == 118 || r.Event.Type == 119 || r.Event.Type == 121 || r.Event.Params[12] == 0) ? turn : _stage.Facing;
+                    // (Crucible Breath's fire goes as the back is bent, which against Valheim's flat ground was straight into it.)
+                    r.Look.Turn = r.Effect == CrucibleFire ? Quat.Axis(_stage.Facing * new Vec3(1f, 0f, 0f), -6f) * r.Look.Turn : r.Look.Turn;
                 }
                 return;
             }
@@ -511,11 +518,43 @@ namespace Eldenheim.Fx
             }
         }
 
-        private static void End(Running r)
+        private void End(Running r)
         {
-            if (r.Ends)
+            if (r.Ends && r.Look != null && r.Event.Type == 114 && Heads.Contains(_headOf) && !_running.Exists(o => o.Effect == r.Effect))
+            {
+                Quat faces = _stage.Facing.Inverse();
+                _heads.Add((r.Look, faces * (r.Look.At - _stage.Feet), faces * r.Look.Turn, _clock + 1f));
+            }
+            else if (r.Ends)
             {
                 r.Look?.Stop();
+                // The Crucible's horn goes in a burst of gold, as it came: its own sparks were too few to be seen by day, and it was simply gone.
+                if ((r.Effect == RightHorn || r.Effect == LeftHorn) && r.Look != null && Play(HornBurst, r.Look.At + r.Look.Turn * new Vec3(r.Effect == RightHorn ? 0.3f : -0.3f, 0.2f, -0.2f), r.Look.Turn) is EffectPlayer burst)
+                {
+                    Quat faces = _stage.Facing.Inverse();
+                    _heads.Add((burst, faces * (burst.At - _stage.Feet), faces * burst.Turn, _clock + 0.1f));
+                }
+            }
+        }
+
+        private const int CrucibleFire = 530021, RightHorn = 530012, LeftHorn = 530017, HornBurst = 530011;
+
+        /// <summary>The dragons' breaths, whose head stays a second longer than its motion says: gone with it, it left the last of the breath hanging in the air.</summary>
+        private static readonly HashSet<int> Heads = new HashSet<int> { 7000, 7001, 7010, 7011, 7020, 7021, 7030, 7031, 7040, 7041, 2007020 };
+        private readonly List<(EffectPlayer Look, Vec3 At, Quat Turn, float Till)> _heads = new List<(EffectPlayer, Vec3, Quat, float)>();
+        private int _headOf;
+
+        private void KeepHeads(bool another)
+        {
+            for (int i = _heads.Count - 1; i >= 0; i--)
+            {
+                (EffectPlayer look, Vec3 at, Quat turn, float till) = _heads[i];
+                (look.At, look.Turn) = (_stage.Feet + _stage.Facing * at, _stage.Facing * turn);
+                if (another || _clock > till)
+                {
+                    look.Stop();
+                    _heads.RemoveAt(i);
+                }
             }
         }
 
@@ -536,6 +575,7 @@ namespace Eldenheim.Fx
             Vec3 way = turn * Vec3.UnitZ;
             float Up(Vec3 v) => (float)(Math.Asin(Math.Max(-1f, Math.Min(1f, v.NormalizeOrZero().Y))) * 180.0 / Math.PI);
             float most = b.U8(0x91) > 0 ? b.U8(0x91) : 60f, is_ = Up(way), up = is_ + Math.Max(-most, Math.Min(most, Up(to - at) - is_));
+            up = b.F32(0x1C) < 0f ? Math.Max(up, -10f) : up;  // (Crucible Breath's rises by itself on its way; as low as the bowed head points it went into the ground two steps ahead)
             return Math.Abs(way.Y) > 0.99f ? turn : Quat.Look(new Vec3(way.X, 0f, way.Z), Vec3.UnitY) * Quat.Euler(-up, 0f, 0f);
         }
 
@@ -562,6 +602,9 @@ namespace Eldenheim.Fx
         }
 
         private static bool Has(int id) => id > 0 && Spells.Bullets.ContainsKey(id);
+
+        /// <summary>Discus of Light on its way out: the game's 30 m in a second was three times as far as it comes back.</summary>
+        private const int Discus = 10670000;
 
         /// <summary>A volley of a bullet's, from a place that way; from the one before it (parent) or the caster.</summary>
         public void Fire(int id, Vec3 at, Quat way, Flying parent = null, Dictionary<object, float> shared = null, Vec3 aimed = default, bool last = false)
@@ -609,6 +652,10 @@ namespace Eldenheim.Fx
                         // (A lump of it that struck someone drops at their feet.)
                         place.Y = _stage.Ground(place) + 0.15f;
                         break;
+                    case 0 when id == TibiasSkeletons:
+                        // (Its skeletons stand 1.7 m under the middle of it: what the game's shot hits is that high.)
+                        place.Y = _stage.Ground(place + Vec3.UnitY * 0.5f) + 1.7f;
+                        break;
                     case 6:
                         // Over and behind what is aimed at (how far is a guess).
                         Vec3 aim = _stage.Locked ?? _stage.Aim(at);
@@ -620,18 +667,24 @@ namespace Eldenheim.Fx
                 float life = b.F32(0x10) + Roll(2f * b.F32(0xD0)), wide = b.F32(0x54);
                 var s = new Flying
                 {
-                    Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Math.Max(life, 0.01f),
+                    Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : id == Discus ? 0.4f : Math.Max(life, 0.01f),
                     Radius = b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
                     From = parent?.From ?? at, Way = parent?.Way ?? (aimed == Vec3.Zero ? way * Vec3.UnitZ : aimed), Aside = new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                 };
                 // (As fast as the one before went, if that says so.)
                 s.Goes = s.Turn * new Vec3(0f, 0f, last && parent.Of.Bit(0xC3, 0) ? parent.Goes.Length() : b.F32(0x28));
                 s.Struck = last && parent.Struck && s.Goes == Vec3.Zero;
-                Quat stands = Stands(b, s.Turn, way);
-                if (Array.IndexOf(Thrown, b.I32(4)) >= 0)
+                if (Blades.Contains(id))
                 {
-                    stands *= Quat.Euler(-90f, 0f, 0f);
+                    s.Prey = parent?.Prey ?? _stage.Locked ?? _stage.Nearest(place, 25f, place, s.Turn * Vec3.UnitZ);
+                    if (s.Prey is Vec3 prey)
+                    {
+                        s.Turn = s.Base = Quat.Look(prey - place, Vec3.UnitY);
+                        (s.From, s.Way) = (place, (prey - place).NormalizeOrZero());
+                    }
+                    s.Goes = s.Turn * new Vec3(0f, 0f, 28f);
                 }
+                Quat stands = Stands(b, s.Turn, way);
                 if (parent?.Look != null && b.Bit(0x9C, 7))
                 {
                     s.Look = parent.Look;
@@ -659,13 +712,10 @@ namespace Eldenheim.Fx
         }
 
         /// <summary>(One that does no harm, as a moon on its way, keeps no one from what comes of it.)</summary>
-        public static bool Hurts(int attack) => Spells.Attacks.TryGetValue(attack, out Row a) && a.U16(0x50) + a.U16(0x52) + a.U16(0x54) + a.U16(0x56) + a.U16(0x188) > 0;
+        public static bool Hurts(int attack) => Spells.Hurts(attack);
 
         /// <summary>How long till it lets go of the next of its own (the first too: Ancient Dragons' Lightning Strike's drop one each in their 0.3 seconds, after 0.15 to 0.25).</summary>
         private float Every(Row b) => Math.Max(0.02f, b.F32(0xB0) + (b.F32(0xB4) - b.F32(0xB0)) * (float)_random.NextDouble());
-
-        /// <summary>The flames of Catch Flame and O, Flame!: made to shoot out along their -Y (and to rise along their Z).</summary>
-        private static readonly int[] Thrown = { 524102, 524112, 524117 };
 
         /// <summary>How a bullet's effect stands: as it goes, or (1) upright.</summary>
         private static Quat Stands(Row b, Quat turn, Quat way)
@@ -683,6 +733,11 @@ namespace Eldenheim.Fx
             }
             return Quat.Look(ahead, Vec3.UnitY);
         }
+
+        private const int TibiasSkeletons = 10503011;
+
+        /// <summary>The glintblades that waited over the caster, on their way: as the skill Glintblade Phalanx's, fast and straight at whom they are for.</summary>
+        private static readonly HashSet<int> Blades = new HashSet<int> { 10430001, 10430101, 10430201, 10439003, 10439053, 210431006, 210431056 };
 
         /// <summary>One that waits about its caster (Glintblade Phalanx's blades) for an enemy to come near.</summary>
         private static bool Waits(Flying s) => s.Of.I32(0x64) > 0;
@@ -775,8 +830,8 @@ namespace Eldenheim.Fx
         private void Move(Flying s, float dt, int follow)
         {
             Row b = s.Of;
-            bool near = b.F32(0x14) <= 0f || s.Far < b.F32(0x14);  // (one without a reach is always within it)
-            float gravity = b.F32(near ? 0x1C : 0x20), gains = b.F32(near ? 0x2C : 0x30);
+            bool near = b.F32(0x14) <= 0f || s.Far < b.F32(0x14), blade = Blades.Contains(s.Id);  // (one without a reach is always within it)
+            float gravity = blade ? 0f : b.F32(near ? 0x1C : 0x20), gains = blade ? 0f : b.F32(near ? 0x2C : 0x30);
             if (s.Age >= b.F32(0x3C))
             {
                 Vec3 way = s.Goes == Vec3.Zero ? s.Turn * Vec3.UnitZ : s.Goes.NormalizeOrZero();
@@ -805,7 +860,7 @@ namespace Eldenheim.Fx
             {
                 s.Goes = -Vec3.UnitY * s.Goes.Length();  // (dropped out of the sky, on what is right below)
             }
-            float speed = s.Goes.Length(), within = Math.Max(b.F32(0x38), b.F32(0x34) > 0f ? Math.Min(b.F32(0x34), speed) : speed);
+            float speed = s.Goes.Length(), within = blade ? speed : Math.Max(b.F32(0x38), b.F32(0x34) > 0f ? Math.Min(b.F32(0x34), speed) : speed);
             if (speed > 0f && within != speed)
             {
                 s.Goes = s.Goes * (within / speed);
@@ -832,7 +887,7 @@ namespace Eldenheim.Fx
             {
                 return locked;
             }
-            if (s.Of.Bit(0x9C, 4) && s.Age >= s.Looks)
+            if ((s.Of.Bit(0x9C, 4) || Blades.Contains(s.Id)) && s.Age >= s.Looks)
             {
                 s.Looks = s.Age + 0.1f;
                 s.Prey = _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f, s.From, s.Way);
@@ -851,11 +906,11 @@ namespace Eldenheim.Fx
             float across = s.Count > 1 ? (s.Index / (s.Count - 1f) - 0.5f) * 2f : 0f, turn = across * 75f * (float)Math.PI / 180f, wide = 0.9f + b.F32(0xFC);
             Vec3 place = _stage.Feet + facing * new Vec3((float)Math.Sin(turn) * wide, 1.35f + b.F32(0xC8) + (float)Math.Cos(turn) * wide, -0.35f);
             s.At = s.Age < 0.05f ? place : s.At + (place - s.At) * 0.35f;
-            // How far its think (NpcThinkParam) sees: 13 m; the one that only shoots others sees none.
-            const float sees = 13f;
-            Vec3? enemy = Has(b.I32(0xAC)) ? null : _stage.Nearest(_stage.Feet, sees);
+            // As the skill Glintblade Phalanx's: each looks out for itself, for who comes this near it before the caster. (The one that only shoots others sees none.)
+            const float sees = 7f;
+            Vec3? enemy = s.Prey = Has(b.I32(0xAC)) ? null : _stage.Nearest(s.At, sees, _stage.Feet, facing * Vec3.UnitZ, 90f);
             s.Turn = enemy is Vec3 e ? Quat.Look(e - s.At, Vec3.UnitY) : facing;
-            return enemy != null && s.Age > 0.8f + 0.12f * s.Index;
+            return enemy != null && s.Age > 0.5f + 0.12f * s.Index;
         }
 
         /// <summary>It ends: struck, or its time is up. What comes of it, if that is when it does.</summary>

@@ -17,6 +17,8 @@ namespace Eldenheim.Fx
         public Vec4 Halo = new Vec4(0f, 0f, 0f, -1f);
         /// <summary>A crystal's colour (its picture is grey), or null: how deep it is and how it is lit, together, and as deep again as light that went through it.</summary>
         public Vec3? Crystal;
+        /// <summary>The colour of one whose picture is plain white, or null.</summary>
+        public Vec3? Plain;
         /// <summary>Where the colour picture's alpha is under this there is nothing.</summary>
         public float Cut;
 
@@ -55,6 +57,10 @@ namespace Eldenheim.Fx
                 {
                     tint += new Vec3(F(at), F(at + 4), F(at + 8)) * Math.Min(F(at + 16), 1f);
                 }
+                else if (name.EndsWith("__Glow_snp_0_color_0"))
+                {
+                    Plain = new Vec3(F(at) * F(at), F(at + 4) * F(at + 4), F(at + 8) * F(at + 8));
+                }
                 else if (name.EndsWith("0_color_1"))
                 {
                     Glows = new Vec4(F(at), F(at + 4), F(at + 8), Glows.W);
@@ -80,7 +86,10 @@ namespace Eldenheim.Fx
                 Bumps = kind.Contains("NormalMap") ? Bumps ?? file : Bumps;
                 Glow = kind.Contains("EmissiveMap") && file.EndsWith("_em") ? Glow ?? file : Glow;
             }
+            Plain = Picture == White ? Plain : null;
         }
+
+        private const string White = "s00001_a";
 
         /// <summary>A path's file name in small letters without its ending, as the effects' files are named here.</summary>
         public static string Name(string path) => Path.GetFileNameWithoutExtension(path.Replace('\\', '/')).ToLowerInvariant();

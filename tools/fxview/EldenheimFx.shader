@@ -9,6 +9,9 @@ Shader "Eldenheim/Fx"
         _Tex3 ("Third layer", 2D) = "white" {}
         _Normal ("Normals", 2D) = "bump" {}
         _MainTex ("What a halo spreads from", 2D) = "black" {}
+        _FxPlain ("The colour of one whose picture is plain", Vector) = (1, 1, 1, 1)
+        // (A copy of a material, as every model's is, has only what is named here. The looks of models were settled by eye without the rest of For's switches.)
+        _Adds ("Light that only adds", Int) = 0
         _Src ("Source blend", Int) = 5
         _Dst ("Destination blend", Int) = 10
         _Op ("Blend operation", Int) = 0
@@ -24,11 +27,12 @@ Shader "Eldenheim/Fx"
     #define DISTORTION 6
     #define BLUR 7
     #define MOST 0.7  // brighter than this nothing gets: Valheim's exposure would burn it white (by eye)
+    #define COVERS 1  // how much of what is behind it the brightest light hides (by eye)
     #define GLOW 7  // how bright the models' glow is, by eye for Valheim's day (the game's own sum isn't known)
 
     sampler2D _Tex1, _Tex2, _Tex3, _Normal, _FxScreen;
     UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
-    int _Src, _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten, _Glows;
+    int _Src, _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten, _Glows, _Adds;
     // The world's light: FxDraw's, as a command buffer has none.
     float3 _FxSun, _FxSunWay, _FxSky, _FxGround;
     float4 _FxLightAt[8], _FxLightColor[8];
@@ -145,6 +149,12 @@ Shader "Eldenheim/Fx"
             return float4(rgb, saturate(a));
         }
         rgb = Tame(rgb);
+        if (_Adds)
+        {
+            // Light only added to Valheim's day is lost in it: gold went white, or nothing. So the brighter it is, the more it also covers what is behind.
+            rgb *= saturate(a);
+            return float4(rgb, COVERS * saturate(Most(rgb) / MOST));
+        }
         // What glows is laid over a dim world in the game: by Valheim's day its dark parts would be black spots, so those let through what is behind (unless it is to be dark).
         a *= _Glows ? lerp(max(dark, 0.1), 1, smoothstep(0, 0.25, Most(rgb))) : 1;
         return float4(rgb, saturate(a));
@@ -286,13 +296,8 @@ Shader "Eldenheim/Fx"
     }
 
     // A model's bones: how each has turned (as a quaternion), how far it has moved. The corners' two more sets say which four hold them, and how much each.
-    float4 _FxBones[900];
+    float4 _FxBones[768];  // three rows a bone
     float _FxBent;
-
-    float3 Turned(float4 q, float3 v)
-    {
-        return v + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
-    }
 
     void Bend(inout appdata_full v)
     {
@@ -301,16 +306,55 @@ Shader "Eldenheim/Fx"
             float3 at = 0, normal = 0, tangent = 0;
             for (int k = 0; k < 4; k++)
             {
-                int bone = 2 * (int)(v.texcoord1[k] + 0.5);
-                float4 turn = _FxBones[bone];
-                at += (_FxBones[bone + 1].xyz + Turned(turn, v.vertex.xyz)) * v.texcoord2[k];
-                normal += Turned(turn, v.normal) * v.texcoord2[k];
-                tangent += Turned(turn, v.tangent.xyz) * v.texcoord2[k];
+                int bone = 3 * (int)(v.texcoord1[k] + 0.5);
+                float3x4 to = float3x4(_FxBones[bone], _FxBones[bone + 1], _FxBones[bone + 2]);
+                at += mul(to, float4(v.vertex.xyz, 1)) * v.texcoord2[k];
+                normal += mul((float3x3)to, v.normal) * v.texcoord2[k];
+                tangent += mul((float3x3)to, v.tangent.xyz) * v.texcoord2[k];
             }
             v.vertex.xyz = at;
-            v.normal = normal;
-            v.tangent.xyz = tangent;
+            v.normal = normalize(normal + 1e-6);
+            v.tangent.xyz = normalize(tangent + 1e-6);
         }
+    }
+
+    // Solid models: lit as Valheim's own.
+    float4 _FxColor, _FxUv, _FxNext, _FxMuch, _FxGlow;
+    float _FxCut, _FxInside;
+
+    Point StoneVert(appdata_full v)
+    {
+        Bend(v);
+        Corner c = (Corner)0;
+        c.color = float4(_FxColor.rgb, _FxColor.a * _FxMuch.y);
+        c.much = _FxMuch;
+        c.uv12 = v.texcoord.xyxy;
+        c.normal = UnityObjectToWorldNormal(v.normal);
+        c.tangent = float4(Unit(mul((float3x3)unity_ObjectToWorld, v.tangent.xyz)), 1);
+        return Place(c, mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz);
+    }
+
+    Both Stone(Point i)
+    {
+        float3 z = Unit(i.normal), x = Unit(i.tangent), n = tex2D(_Normal, i.uv12.xy).xyz;
+        float smooth = _Bump ? n.z * n.z : 0;  // (its blue says how smooth it is)
+        n.xy = n.xy * 2 - 1;
+        n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
+        float3 normal = Unit(x * n.x + cross(z, x) * n.y + z * n.z);
+        float4 t = tex2D(_Tex1, i.uv12.xy);
+        clip(t.a - _FxCut);
+        float3 c = i.color.rgb * lerp(t.rgb, 1, 0.2) * t.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.a;
+        Both o;
+        float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
+        float edge = 1 - saturate(abs(dot(look, normal)));
+        glow = Tame((glow + _FxInside * _FxGlow.rgb * _FxGlow.a * (0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
+        // (Both colour and picture unsquared or nearly: made for a dim world, dark stone was a black hole by Valheim's day.)
+        o.color = float4(c * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
+        // What it mirrors: most at the edges.
+        float shine = smooth * (0.04 + 0.96 * pow(edge, 5));
+        o.color.rgb += shine * (lerp(_FxGround, _FxSky, away.y * 0.5 + 0.5) + _FxSun * 8 * pow(saturate(dot(away, _FxSunWay)), 40) + Lights(i.world, away) * 2);
+        o.halo = float4(glow * (_FxHalo.rgb * max(_FxHalo.w, 0) + _FxBloom * smoothstep(0.15, 0.7, Most(glow))), 1);
+        return o;
     }
     ENDCG
 
@@ -355,8 +399,6 @@ Shader "Eldenheim/Fx"
             #pragma vertex Vert
             #pragma fragment Frag
 
-            float4 _FxColor, _FxUv, _FxNext, _FxMuch;
-
             Point Vert(appdata_full v)
             {
                 Bend(v);
@@ -378,53 +420,20 @@ Shader "Eldenheim/Fx"
             ENDCG
         }
 
-        // Solid models (stones): lit, and they hide what is behind them; what of them is see-through goes in dots.
+        // Solid models (stones): lit, and they hide what is behind them.
         Pass
         {
             ZWrite On
             ColorMask RGBA
 
             CGPROGRAM
-            #pragma vertex Vert
+            #pragma vertex StoneVert
             #pragma fragment Frag
-
-            float4 _FxColor, _FxMuch, _FxGlow;
-            float _FxCut, _FxInside;
-
-            Point Vert(appdata_full v)
-            {
-                Bend(v);
-                Corner c = (Corner)0;
-                c.color = float4(_FxColor.rgb, _FxColor.a * _FxMuch.y);
-                c.much = _FxMuch;
-                c.uv12 = v.texcoord.xyxy;
-                c.normal = UnityObjectToWorldNormal(v.normal);
-                c.tangent = float4(Unit(mul((float3x3)unity_ObjectToWorld, v.tangent.xyz)), 1);
-                return Place(c, mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz);
-            }
 
             Both Frag(Point i)
             {
                 clip(i.color.a - (frac(52.9829189 * frac(dot(floor(i.pos.xy), float2(0.06711056, 0.00583715)))) + 0.002));
-                float3 z = Unit(i.normal), x = Unit(i.tangent), n = tex2D(_Normal, i.uv12.xy).xyz;
-                float smooth = _Bump ? n.z * n.z : 0;  // (its blue says how smooth it is)
-                n.xy = n.xy * 2 - 1;
-                n.z = sqrt(saturate(1 - dot(n.xy, n.xy)));
-                float3 normal = Unit(x * n.x + cross(z, x) * n.y + z * n.z);
-                float4 t = tex2D(_Tex1, i.uv12.xy);
-                clip(t.a - _FxCut);
-                float3 c = i.color.rgb * lerp(t.rgb, 1, 0.2) * t.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.a;
-                Both o;
-                float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
-                float edge = 1 - saturate(abs(dot(look, normal)));
-                glow = Tame((glow + _FxInside * _FxGlow.rgb * _FxGlow.a * (0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
-                // (Both colour and picture unsquared or nearly: made for a dim world, dark stone was a black hole by Valheim's day.)
-                o.color = float4(c * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
-                // What it mirrors: most at the edges.
-                float shine = smooth * (0.04 + 0.96 * pow(edge, 5));
-                o.color.rgb += shine * (lerp(_FxGround, _FxSky, away.y * 0.5 + 0.5) + _FxSun * 8 * pow(saturate(dot(away, _FxSunWay)), 40) + Lights(i.world, away) * 2);
-                o.halo = float4(glow * (_FxHalo.rgb * max(_FxHalo.w, 0) + _FxBloom * smoothstep(0.15, 0.7, Most(glow))), 1);
-                return o;
+                return Stone(i);
             }
             ENDCG
         }
@@ -462,6 +471,42 @@ Shader "Eldenheim/Fx"
             {
                 return _FxHaloMuch * (Around(i.uv, 0, 0) / 4 + (Around(i.uv, -1, 0) + Around(i.uv, 1, 0) + Around(i.uv, 0, -1) + Around(i.uv, 0, 1)) / 8
                     + (Around(i.uv, -1, -1) + Around(i.uv, 1, -1) + Around(i.uv, -1, 1) + Around(i.uv, 1, 1)) / 16);
+            }
+            ENDCG
+        }
+
+        // A solid model that comes or goes: first how deep it is, so that its far side doesn't show through...
+        Pass
+        {
+            ZWrite On
+            ColorMask 0
+
+            CGPROGRAM
+            #pragma vertex StoneVert
+            #pragma fragment Frag
+
+            Both Frag(Point i)
+            {
+                return Stone(i);
+            }
+            ENDCG
+        }
+
+        // ...then what is seen of it. (In dots, as the game does it, it was a grid: Valheim has no smoothing over time to hide them.)
+        Pass
+        {
+            ZWrite Off
+            Blend SrcAlpha OneMinusSrcAlpha
+
+            CGPROGRAM
+            #pragma vertex StoneVert
+            #pragma fragment Frag
+
+            Both Frag(Point i)
+            {
+                Both o = Stone(i);
+                o.color.a = o.halo.a = i.color.a;
+                return o;
             }
             ENDCG
         }
