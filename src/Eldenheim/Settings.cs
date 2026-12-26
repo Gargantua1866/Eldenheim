@@ -49,6 +49,7 @@ namespace Eldenheim
         public static ConfigEntry<float> DamageScale;
         public static ConfigEntry<float> SkillDamageScale;
         public static ConfigEntry<float> StartingEitr, EitrPerBoss;
+        public static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> BossRewardKey;
         /// <summary>For the spells carried; below 0: no limit.</summary>
         public static ConfigEntry<int> MemorySlots;
         public static ConfigEntry<SpellSwitching> SpellSwitch;
@@ -679,7 +680,7 @@ namespace Eldenheim
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim attack. At 1, a first light attack does the weapon's normal damage."), balance);
             StartingEitr = Bind(c, COMBAT, "StartingEitr", 20f, Combat("Eitr everyone has without eating for it, for casting spells."));
-            EitrPerBoss = Bind(c, COMBAT, "EitrPerBoss", 10f, Combat("Eitr added to StartingEitr for each boss, the first time your character beats it. Bosses it beat earlier count too."));
+            EitrPerBoss = Bind(c, COMBAT, "EitrPerBoss", 10f, Combat("Eitr added to StartingEitr for each boss, the first time your character beats it. Everyone near the boss when it dies gets it. Bosses beaten earlier count too."));
             MemorySlots = Bind(c, COMBAT, "MemorySlots", 12, Combat("How many memory slots you have for the spells you carry. Most spells take one slot, some take two or three. " +
                 "12 is the most Elden Ring gives. 0: you carry no spells. -1: no limit."));
             SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
@@ -847,6 +848,8 @@ namespace Eldenheim
             HitboxDebug = Bind(c, DEBUG, "HitboxDebug", false,
                 "Shows weapon hitboxes. Green is your weapon, which turns red while it can hit. Yellow is the path of Elden Ring's blade during the swing. " +
                 "A hit lands where either one touches.");
+            BossRewardKey = Bind(c, DEBUG, "BossRewardKey", BepInEx.Configuration.KeyboardShortcut.Empty,
+                "For testing. Key that plays the reward for a boss beaten the first time (EitrPerBoss). The Eitr it adds is gone when you log out. Not set by default.");
             CombatLog = Bind(c, DEBUG, "CombatLog", false,
                 "Lists recent stamina use and damage dealt on screen, with totals. Turning it off clears the list.");
             EventLog = Bind(c, DEBUG, "EventLog", false,

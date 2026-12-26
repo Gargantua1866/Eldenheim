@@ -313,11 +313,15 @@ namespace Eldenheim.Fx
                     {
                         r.Player.Draw(r.Node, r.Node.Particles[i], r.Look, r.All, camera, Drawn);
                     }
-                    for (int i = first; r.Player.Blue && i < Drawn.Count; i++)
+                    for (int i = first; r.Player.Blue > 0f && i < Drawn.Count; i++)
                     {
                         // shortcut: not a line's end nor a layer's own colour (the Rune Arc has none); needed for an effect that does.
                         Drawn d = Drawn[i];
-                        d.Color = new Vec4(d.Color.Z * 1.3f, d.Color.Y * 2.4f, d.Color.X * 3.5f, d.Color.W);
+                        // (As bright as the gold, what is thin and half clear was lost in Valheim, by day even its glow. The light it casts, brighter, turned the day's ground white behind it.)
+                        bool trail = d.Look.Kind == Kind.Trail, thin = trail || !d.Look.Lit && Math.Min(d.X.Length(), d.Y.Length()) < 0.2f;
+                        float blue = d.Look.Lit ? 4f : d.Look.Kind == Kind.Light ? 1.5f : trail ? 2f * r.Player.Blue : r.Player.Blue, thick = thin ? r.Player.Thick : 1f;
+                        d.Color = new Vec4(d.Color.Z * 0.12f * blue, d.Color.Y * 0.45f * blue, d.Color.X * blue, d.Color.W);
+                        (d.X, d.Y, d.Width, d.Alpha) = (d.X * thick, d.Y * thick, d.Width * thick, d.Alpha * (thick * thick));
                         Drawn[i] = d;
                     }
                 }

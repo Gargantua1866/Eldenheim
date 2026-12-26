@@ -185,6 +185,10 @@ namespace Eldenheim
                 Settings.Enabled.Value = !Settings.Enabled.Value;
                 MessageHud.instance?.ShowMessage(MessageHud.MessageType.TopLeft, "Eldenheim " + (Settings.Enabled.Value ? "on" : "off"));
             }
+            if (Settings.BossRewardKey.Value.IsDown())
+            {
+                BossEitr.Try();
+            }
             if (Time.unscaledTime >= _nextPoll)
             {
                 _nextPoll = Time.unscaledTime + 0.25f;

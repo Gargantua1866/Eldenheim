@@ -1,7 +1,7 @@
 # The four example spells, with the cast frames of their own animations (TAE, 30 a second). Where the hands are and how
 # the shots fly is by eye: the animations and bullets come with the spells themselves, in Valheim.
 # shot NAME SECONDS  camera x y z  looks at x y z  [the target's z]
-# FROM EFFECT  x y z  UNTIL  [speed  fall  yaw  pitch]
+# FROM EFFECT  x y z  UNTIL  [speed  fall  yaw  pitch  blue  thick]
 # (a capsule stands for the caster at 0 0 0, facing z; lines on the ground are 2 m apart)
 
 shot cannon_charge 2.6  2.6 1.7 2.8  0.2 1.3 0.5
