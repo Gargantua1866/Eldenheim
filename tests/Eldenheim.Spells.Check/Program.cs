@@ -105,6 +105,11 @@ foreach ((int coat, int kind, float much) in new[] { (1446000, 1, 75f), (1626000
 {
     Check(Math.Abs(Spells.Adds(Spells.Lasting[coat])[kind] - much) < 0.01f, $"coat {coat} adds {string.Join(" ", Spells.Adds(Spells.Lasting[coat]))}");
 }
+// What a spell brings, and whom of (1 enemies, 2 allies, 4 the caster): on the caster alone, by shots, of a coat, and by one of no time (Darkness).
+foreach ((int id, int effect, int on) in new[] { (6421, 1642100, 4), (6421, 1642101, 3), (6600, 1660000, 6), (4460, 1446000, 4), (6530, 1653001, 1) })
+{
+    Check(Spells.Brings(Spells.Get(id)).TryGetValue(effect, out int whom) && whom == on, $"{Spells.Get(id).Name} brings {string.Join(" ", Spells.Brings(Spells.Get(id)))}, not {effect} on {on}");
+}
 // What a sword's point leaves goes round with it: half of a quarter turn, seen from the hand, is as far out as its ends.
 {
     Vec3 hand = new Vec3(3f, 1f, -2f), blade = new Vec3(0f, 0f, 1.4f);

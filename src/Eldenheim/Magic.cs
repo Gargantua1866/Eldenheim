@@ -53,12 +53,15 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Unseen Form: seen from half as far. (Sneaking, the effect itself is asked: SpellStatus.)</summary>
+        /// <summary>Upright under Unseen Form: seen from half as far.</summary>
+        internal const float UnseenUpright = 0.5f;
+
+        /// <summary>Unseen Form. (Sneaking, the effect itself is asked: SpellStatus.)</summary>
         private static void Stealthy(Player __instance, ref float __result)
         {
             if (!__instance.IsCrouching() && Controller.For(__instance)?.Unseen == true)
             {
-                __result *= 0.5f;
+                __result *= UnseenUpright;
             }
         }
 

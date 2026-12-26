@@ -248,16 +248,10 @@ namespace Eldenheim
                 }
                 return;
             }
-            float lasts = e.F32(8), every = e.F32(0xC);
-            // (Bloodflame's builds up a little each tenth of a second for two: all of it at once.)
-            if (Builds(e, out int kind) is float builds && builds > 0f)
+            float lasts = e.F32(8);
+            if (BuildsUp(id, out int kind, out int full) is float builds && builds > 0f)
             {
-                Fill(by, on, id, kind, builds, foe, cast);
-                return;
-            }
-            if (Spells.Lasting.TryGetValue(e.I32(0x128), out Row child) && Builds(child, out kind) > 0f)
-            {
-                Fill(by, on, e.I32(0x128), kind, Builds(child, out _) * Mathf.Max(1f, every > 0f ? lasts / every : 1f), foe, cast);
+                Fill(by, on, full, kind, builds, foe, cast);
                 return;
             }
             bool heals = e.I32(0xA0) < 0;
@@ -286,16 +280,34 @@ namespace Eldenheim
         }
 
         /// <summary>Carried with the effect: above 1.5 an enemy's, the spell's power; else a friend's, how much of a heal or a coat the caster's skill gives.</summary>
-        private static float Strength(Cast cast, bool foe) => foe ? Mathf.Max(2f, cast.Power * Mathf.Lerp(0.4f, 1f, cast.Factor) * Settings.DamageScale.Value) : Mathf.Lerp(0.6f, 1f, cast.Factor);
+        internal static float Strength(Cast cast, bool foe) => foe ? Mathf.Max(2f, cast.Power * Mathf.Lerp(0.4f, 1f, cast.Factor) * Settings.DamageScale.Value) : Mathf.Lerp(0.6f, 1f, cast.Factor);
 
         // Poison, rot, bleeding, frostbite, madness. (Death blight kills only players in the game: not here.)
         internal static readonly int[] BuildUps = { 0xCC, 0xD0, 0xD4, 0x1A8, 0x33C };
-        private const int Bleeding = 2, Mad = 4;
+        internal static readonly string[] BuildUpNames = { "poison", "rot", "bleeding", "frostbite", "madness" };
+        internal const int Bleeding = 2;
+        private const int Mad = 4;
+        /// <summary>How much fills someone's bar the first time, and a boss's.</summary>
+        internal const float Bar = 200f, BossBar = 350f;
 
         private static float Builds(Row e, out int kind)
         {
             kind = Array.FindIndex(BuildUps, at => e.I32(at) > 0);
             return kind < 0 ? 0f : e.I32(BuildUps[kind]);
+        }
+
+        /// <summary>How much this effect fills which of the bars, and the effect that comes of a full one; 0: none.</summary>
+        internal static float BuildsUp(int id, out int kind, out int full)
+        {
+            Row e = Spells.Lasting[full = id];
+            float much = Builds(e, out kind);
+            if (much <= 0f && Spells.Lasting.TryGetValue(e.I32(0x128), out Row child))
+            {
+                // (Bloodflame's builds up a little each tenth of a second for two: all of it at once.)
+                full = e.I32(0x128);
+                much = Builds(child, out kind) * Mathf.Max(1f, e.F32(0xC) > 0f ? e.F32(8) / e.F32(0xC) : 1f);
+            }
+            return much;
         }
 
         private sealed class Meter
@@ -308,11 +320,11 @@ namespace Eldenheim
 
         /// <summary>
         /// Fills someone's bar; full, the effect itself comes, and the bar is longer the next time. (Elden Ring's enemies have bars of
-        /// about 150 to 600; here 200, a boss's 350.) Kept by each caster's own game: two casters fill one each.
+        /// about 150 to 600; here Bar, a boss's BossBar.) Kept by each caster's own game: two casters fill one each.
         /// </summary>
         private static void Fill(VPlayer by, Character on, int id, int kind, float much, bool foe, Cast cast)
         {
-            float full = Combat.Boss(on) ? 350f : 200f;
+            float full = Combat.Boss(on) ? BossBar : Bar;
             if (foe && kind < Bleeding)
             {
                 // Valheim's poison, at once: as long of it as this is of a full bar (SpellStatus.Poison).
@@ -354,7 +366,7 @@ namespace Eldenheim
             {
                 on.Stagger((on.transform.position - by.transform.position).normalized);
             }
-            Plugin.Trace($"spell build-up: {new[] { "poison", "rot", "bleeding", "frostbite", "madness" }[kind]} on {on.name}, time {m.Times}");
+            Plugin.Trace($"spell build-up: {BuildUpNames[kind]} on {on.name}, time {m.Times}");
         }
 
         internal static void Forget(Character on)

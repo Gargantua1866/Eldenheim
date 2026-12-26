@@ -46,6 +46,9 @@ namespace Eldenheim
         /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite: Valheim's frost.</summary>
         internal const int Blight = 1502000, Chill = 1442000;
         private const float MistLasts = 10f, BlightEach = 30f;
+        /// <summary>The weapon a coat's numbers are for (Spells.Adds), and how many hits Law of Causality waits for.</summary>
+        private const float PerBlow = 250f;
+        private const int Blows = 5;
 
         // ---- made from the row ----
 
@@ -80,26 +83,31 @@ namespace Eldenheim
             s = CreateInstance<SpellStatus>();
             s.name = "EldenheimSpell" + id;
             s.m_name = "";
-            s.Id = id;
-            s.m_ttl = Mathf.Max(row.F32(8), id == Bait ? 4f : 1f) / (Sickens(row) ? Sooner : 1f);  // (one of a moment stays a second, for the others to see what it looks like)
+            s.Read(id, row);
+            Made[id] = s;
+            return s;
+        }
+
+        private void Read(int id, Row row)
+        {
+            Id = id;
+            m_ttl = Mathf.Max(row.F32(8), id == Bait ? 4f : 1f) / (Sickens(row) ? Sooner : 1f);  // (one of a moment stays a second, for the others to see what it looks like)
             var rows = new List<Row> { row };
             for (Row r = row; rows.Count < 4 && Spells.Lasting.TryGetValue(r.I32(0x128), out Row next) && !rows.Contains(next) && r.F32(0xC) > 0f && r.F32(0xC) <= 1f; r = next)
             {
                 rows.Add(next);
             }
-            s._rows = rows.ToArray();
-            s._deals = s.Rates(false, 0x2A0, 0x2A4, 0x2A8, 0x2AC, 0x2B0);
-            float[] takes = s.Rates(false, 0x274, 0x278, 0x27C, 0x280, 0x284), cuts = s.Rates(false, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
-            s._takes = takes.Select((t, i) => t * cuts[i]).ToArray();
-            s._takes[4] = Mathf.Max(1f, s._takes[4]);  // (no buff against holy damage: nothing in Valheim deals it)
-            s.Resist();
-            s._guards = id == Immutable ? new[] { 0.2f, 0.2f, 0.2f, 0.2f, 0.2f } : s.Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
-            s._stamina = rows.Sum(r => r.I32(0xB8)) / 45f;  // (against the 45 a second everyone has)
+            _rows = rows.ToArray();
+            _deals = Rates(false, 0x2A0, 0x2A4, 0x2A8, 0x2AC, 0x2B0);
+            float[] takes = Rates(false, 0x274, 0x278, 0x27C, 0x280, 0x284), cuts = Rates(false, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
+            _takes = takes.Select((t, i) => t * cuts[i]).ToArray();
+            _takes[4] = Mathf.Max(1f, _takes[4]);  // (no buff against holy damage: nothing in Valheim deals it)
+            Resist();
+            _guards = id == Immutable ? new[] { 0.2f, 0.2f, 0.2f, 0.2f, 0.2f } : Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
+            _stamina = rows.Sum(r => r.I32(0xB8)) / 45f;  // (against the 45 a second everyone has)
             bool shows = Spells.Looks.TryGetValue(row.I32(0x170), out Row look) && (look.I32(0) > 0 || look.I32(8) > 0);
-            s.Matters = shows || s._resists.Count > 0 || s._deals.Concat(s._takes).Concat(s._guards).Any(r => r != 1f) || rows.Any(r => Changes(r) || Judge(r) > 0) || row.U8(0x158) == 1
+            Matters = shows || _resists.Count > 0 || _deals.Concat(_takes).Concat(_guards).Any(r => r != 1f) || rows.Any(r => Changes(r) || Judge(r) > 0) || row.U8(0x158) == 1
                 || new[] { Bait, Causality, Thorns, Unseen, Unheard, UnheardToo, Dark }.Contains(id) || Magic.BuildUps.Any(at => row.I32(at) < 0);
-            Made[id] = s;
-            return s;
         }
 
         /// <summary>Poison and rot: in the game 90 seconds of little harm, against health far beyond Valheim's. Here a fifth as long, each second twice as bad.</summary>
@@ -335,10 +343,9 @@ namespace Eldenheim
         private void Tick(Row r)
         {
             float share = r.F32(0x9C) / 100f, points = r.I32(0xA0), max = m_character.GetMaxHealth();
-            if (share < 0f || points < 0f)
+            if (Heals(r) > 0f)
             {
-                // (Points of health as a share of a middling caster's in Elden Ring; Valheim's health is a tenth to a quarter of that.)
-                m_character.Heal(-(share + points / 660f) * max * Mathf.Min(_level, 1f), r.F32(0xC) <= 0f);
+                m_character.Heal(Heals(r) * max * Mathf.Min(_level, 1f), r.F32(0xC) <= 0f);
             }
             else if (Foe)
             {
@@ -354,6 +361,12 @@ namespace Eldenheim
                 p.UseEitr(Mathf.Min(p.GetEitr(), p.GetMaxEitr() * r.F32(0xA4) / 100f + r.I32(0xA8)));
             }
         }
+
+        /// <summary>
+        /// How much of someone's health it gives each time, by the strongest caster. (Points of health as a share of a middling caster's in Elden Ring;
+        /// Valheim's health is a tenth to a quarter of that.)
+        /// </summary>
+        private static float Heals(Row r) => r.F32(0x9C) < 0f || r.I32(0xA0) < 0 ? -(r.F32(0x9C) / 100f + r.I32(0xA0) / 660f) : 0f;
 
         private void Cure()
         {
@@ -400,7 +413,7 @@ namespace Eldenheim
             {
                 return;
             }
-            float share = hitData.m_damage.GetTotalPhysicalDamage() / 250f * _level;
+            float share = hitData.m_damage.GetTotalPhysicalDamage() / PerBlow * _level;
             float[] adds = Spells.Adds(_rows[0]);
             Character who = hitData.m_hitCollider != null ? Projectile.FindHitObject(hitData.m_hitCollider)?.GetComponent<Character>() : null;
             hitData.m_damage.m_damage += share * (adds[1] * (Magic.Resists(who) ? 0.5f : 1f) + adds[4]);
@@ -424,7 +437,7 @@ namespace Eldenheim
             {
                 Scale(hit, _guards);
             }
-            if (Id == Causality && attacker != null && hit.GetTotalDamage() > 0f && ++_blows == 5 && m_character is VPlayer p)
+            if (Id == Causality && attacker != null && hit.GetTotalDamage() > 0f && ++_blows == Blows && m_character is VPlayer p)
             {
                 // (How many it takes is a guess: the game's count isn't in the tables.)
                 m_ttl = 0.01f;
@@ -438,23 +451,134 @@ namespace Eldenheim
 
         public override void ModifyStaminaRegen(ref float staminaRegen) => staminaRegen += _stamina;
 
-        public override void ModifyStealth(float baseStealth, ref float stealth)
+        /// <summary>How far one who sneaks is seen from, of how far they are without it. (Upright: Magic.Stealthy.)</summary>
+        private float Seen => (_rows[0].I16(0x156) == 8 || Id == Dark ? 0.3f : 1f) * (Id == Unseen ? 0.35f : 1f);
+
+        public override void ModifyStealth(float baseStealth, ref float stealth) => stealth *= Seen;
+
+        private bool Quiet => Id == Unheard || Id == UnheardToo;
+
+        public override void ModifyNoise(float baseNoise, ref float noise) => noise = Quiet ? 0f : noise;
+
+        // ---- what it says of itself ----
+
+        private static readonly string[] Kinds = { "physical", "magic", "fire", "lightning", "holy", "frost" };
+
+        /// <summary>
+        /// A spell's healing, buffs and debuffs in numbers, a line each, as strong as this caster's are (Magic.Strength) and, where the skill makes them
+        /// stronger, as strong as they get. "" for one that only strikes.
+        /// </summary>
+        public static string Numbers(Spell spell, float level)
         {
-            if (_rows[0].I16(0x156) == 8 || Id == Dark)
+            // What it says, and whom of (as Spells.Brings has it): the same for the caster and for allies is one line.
+            var lines = new Dictionary<string, int>();
+            void Add(string line, int on) => lines[line] = on | (lines.TryGetValue(line, out int had) ? had : 0);
+            var brings = Spells.Brings(spell).Where(b => b.Key != 474 && b.Key != 475).Select(b => (Of: Of(b.Key), On: b.Value)).ToList();
+            foreach (int on in new[] { 4, 2 })
             {
-                stealth *= 0.3f;
+                // At once, all that reaches someone together.
+                float heals = brings.Where(b => (b.On & on) != 0).Sum(b => b.Of._rows.Where(b.Of.Once).Sum(Heals)), now = Mathf.Min(1f, heals * level);
+                if (heals > 0f)
+                {
+                    Add($"<color=orange>Heal:</color> {{0}} recover {Percent(now)} of maximum health{Later(now, Mathf.Min(1f, heals))}.", on);
+                }
             }
-            if (Id == Unseen)
+            foreach ((SpellStatus s, int on) in brings)
             {
-                stealth *= 0.35f;  // (on top of sneaking; upright: Magic.Stealthy)
+                bool foe = on == 1, brief = s.m_ttl < 5f;
+                // (What a bar filled does is the bar's, not the spell's. The caster's brief ones only go with the cast.)
+                if (!s.Matters || Magic.BuildUps.Any(at => s._rows[0].I32(at) > 0) || brief && (on & 2) == 0)
+                {
+                    continue;
+                }
+                bool coat = s._rows[0].U8(0x158) == 1;
+                string what = And(coat ? s.Coats(level) : s.Does(level, foe));
+                if (what.Length > 0)
+                {
+                    Add($"<color=orange>{(foe ? "Debuff" : "Buff")}:</color> {(brief ? "within its reach" : $"for {s.m_ttl:0} seconds")}, {(coat ? "the armament" : "{0}")} {what}.", on);
+                }
+                else if (!foe && !brief)
+                {
+                    Add($"<color=orange>Buff:</color> lasts {s.m_ttl:0} seconds.", on);
+                }
             }
+            return string.Join("\n", lines.Select(l => string.Format(l.Key, l.Value == 1 ? "enemies hit" : (l.Value & 6) == 6 ? "you and allies" : (l.Value & 4) != 0 ? "you" : "allies")));
         }
 
-        public override void ModifyNoise(float baseNoise, ref float noise)
+        private static string Percent(float share) => $"{share * 100f:0.#}%";
+
+        /// <summary>What it comes to with the skill at its most, if that is more.</summary>
+        private static string Later(float now, float most) => Percent(now) == Percent(most) ? "" : $" ({Percent(most)} at full skill)";
+
+        private static string And(IEnumerable<string> all)
         {
-            if (Id == Unheard || Id == UnheardToo)
+            string[] a = all.ToArray();
+            return a.Length < 2 ? string.Concat(a) : string.Join(", ", a.Take(a.Length - 1)) + " and " + a[a.Length - 1];
+        }
+
+        /// <summary>"10% less damage", "20% more physical and fire damage": rates by Kinds, those of the same together.</summary>
+        private static string Rates(string verb, Func<int, float> rate, string when = "", params int[] kinds)
+        {
+            string said = And(kinds.GroupBy(k => Mathf.RoundToInt(rate(k) * 1000f)).Where(g => g.Key != 1000).Select(g =>
+                $"{Percent(Mathf.Abs(g.Key - 1000) / 1000f)} {(g.Key > 1000 ? "more" : "less")} {(g.Count() == kinds.Length ? "" : And(g.Select(k => Kinds[k])) + " ")}damage"));
+            return said.Length > 0 ? $"{verb} {said}{when}" : "";
+        }
+
+        /// <summary>How much of a kind of damage gets through, by Valheim's own resistances too (what Resist made of it).</summary>
+        private float Takes(int kind)
+        {
+            if (kind == 1 || kind == 5 && _resists.Count == 0)
             {
-                noise = 0f;
+                return _takes[1];
+            }
+            HitData.DamageType type = kind == 0 ? HitData.DamageType.Slash : kind == 2 ? HitData.DamageType.Fire : kind == 3 ? HitData.DamageType.Lightning : HitData.DamageType.Frost;
+            float resists = _resists.Where(r => r.m_type == type).Select(r => r.m_modifier == HitData.DamageModifier.Resistant ? 0.5f : 0.75f).DefaultIfEmpty(1f).First();
+            return resists * (kind == 5 ? 1f : _takes[kind]);
+        }
+
+        private IEnumerable<string> Does(float level, bool foe)
+        {
+            float heals = _rows.Where(r => !Once(r)).Sum(r => Heals(r) / r.F32(0xC));
+            string takes = Rates("take", Takes, "", 0, 1, 2, 3, 5);
+            return new[]
+            {
+                Rates("deal", k => _deals[k == 5 ? 1 : k], "", 0, 1, 2, 3, 4, 5),
+                takes,
+                Rates(takes.Length > 0 ? "take a further" : "take", k => _guards[k == 5 ? 1 : k], " while blocking", 0, 1, 2, 3, 5),
+                _stamina > 0f ? $"recover stamina {Percent(_stamina)} faster" : "",
+                heals > 0f ? $"recover {Percent(heals * level)} of maximum health a second{Later(heals * level, heals)}" : "",
+                Id == Unseen ? $"are seen from {Percent(1f - Magic.UnseenUpright)} less far ({Percent(1f - Seen)} while sneaking)" : Seen < 1f && !foe ? $"are seen from {Percent(1f - Seen)} less far while sneaking" : "",
+                Quiet ? "make no noise" : "",
+                Id == Causality ? $"strike back at those around you after {Blows} hits taken" : "",
+            }.Where(s => s.Length > 0);
+        }
+
+        /// <summary>What a coat does for its armament: what it adds (ModifyAttack), and what each of its hits brings.</summary>
+        private IEnumerable<string> Coats(float level)
+        {
+            float[] adds = Spells.Adds(_rows[0]);
+            for (int i = 1; i < adds.Length; i++)
+            {
+                if (adds[i] > 0f)
+                {
+                    yield return $"deals {Percent(adds[i] / PerBlow * level)} of its physical damage as additional {Kinds[i]} damage{Later(adds[i] / PerBlow * level, adds[i] / PerBlow)}";
+                }
+            }
+            if (!Spells.Lasting.TryGetValue(_rows[0].I32(0x12C), out Row hit))
+            {
+                yield break;
+            }
+            float builds = Magic.BuildsUp(_rows[0].I32(0x12C), out int kind, out int full);
+            if (builds > 0f)
+            {
+                yield return kind < Magic.Bleeding
+                    ? $"adds {builds / Magic.Bar * Of(full).m_ttl:0.#} seconds of {Magic.BuildUpNames[kind]} with each hit (at most {Of(full).m_ttl:0.#})"
+                    : $"fills {Percent(builds / Magic.Bar)} of an enemy's {Magic.BuildUpNames[kind]} meter with each hit ({Percent(builds / Magic.BossBar)} of a boss's)";
+            }
+            else if (hit.F32(0x9C) > 0f && hit.F32(0xC) > 0f)
+            {
+                float burns = hit.F32(0x9C) / 100f * hit.F32(8) / hit.F32(0xC);
+                yield return $"burns away {Percent(burns)} of an enemy's maximum health with each hit, over {hit.F32(8):0.#} seconds ({Percent(burns * 0.1f)} of a boss's)";
             }
         }
     }

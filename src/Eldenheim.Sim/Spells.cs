@@ -155,6 +155,64 @@ namespace Eldenheim.Sim
             return (null, null);
         }
 
+        /// <summary>
+        /// The effects a spell brings, as its casting and its shots do and not as they hurt, each with whom it is for (bits: 1 enemies, 2 allies, 4 the caster).
+        /// Of one that lasts no time, what it brings on in turn too.
+        /// </summary>
+        public static Dictionary<int, int> Brings(Spell s)
+        {
+            var all = new Dictionary<int, int>();
+            var seen = new HashSet<int>();
+            void Add(int id, int on)
+            {
+                for (int far = 0; far < 5 && Lasting.TryGetValue(id, out Row e); far++)
+                {
+                    all[id] = on | (all.TryGetValue(id, out int had) ? had : 0);
+                    id = e.F32(8) == 0f ? e.I32(0x124) : 0;
+                }
+            }
+            void Blow(int id, int on)
+            {
+                for (int i = 0; i < 5 && Attacks.TryGetValue(id, out Row a); i++)
+                {
+                    Add(a.I32(0x18 + 4 * i), on);
+                }
+            }
+            void Shot(int id)
+            {
+                if (!seen.Add(id) || !Bullets.TryGetValue(id, out Row b))
+                {
+                    return;
+                }
+                int on = Attacks.TryGetValue(b.I32(0), out Row a) ? a.Bits(0x81, 0, 3) : 1;
+                Add(b.I32(0x60), 4);
+                Blow(b.I32(0), on);
+                for (int i = 0; i < 5; i++)
+                {
+                    Add(b.I32(0x6C + 4 * i), on);
+                }
+                Shot(b.I32(0x68));
+                Shot(b.I32(0xAC));
+            }
+            for (int n = 0; n < 10; n++)
+            {
+                (int kind, int id, int _) = s.Part(n);
+                if (kind == Spell.Lasting)
+                {
+                    Add(id, 4);
+                }
+                else if (kind == Spell.Shot)
+                {
+                    Shot(id);
+                }
+                else
+                {
+                    Blow(id, 1);
+                }
+            }
+            return all;
+        }
+
         /// <summary>What a coat adds to its weapon's blows, for a weapon of 250: physical, magic, fire, lightning, holy.</summary>
         public static float[] Adds(Row coat) => new float[] { coat.I32(0x58), coat.I32(0x5C), coat.I32(0x60), coat.I32(0x64), coat.I32(0x1E4) };
 
