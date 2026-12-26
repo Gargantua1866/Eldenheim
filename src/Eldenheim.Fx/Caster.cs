@@ -437,6 +437,7 @@ namespace Eldenheim.Fx
                 return null;
             }
             var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : 0f };
+            p.Update(0f);  // (it begins here, however far a shot goes in its first step: Placidusax's beam is what a shot leaves behind)
             Playing.Add(p);
             return p;
         }
@@ -636,6 +637,10 @@ namespace Eldenheim.Fx
             {
                 way = Quat.Look(Home - at, Vec3.UnitY);
             }
+            if (Rings.Contains(id) && parent != null)
+            {
+                way = Quat.Look(parent.Way, Vec3.UnitY) * Quat.Euler(0f, -b.I16(0x84), 0f);
+            }
             shared = parent?.Shared ?? shared ?? new Dictionary<object, float>();
             for (int i = 0; i < count; i++)
             {
@@ -672,15 +677,15 @@ namespace Eldenheim.Fx
                 }
                 float up = b.I8(0x90) + i * b.I16(0x88) + Roll(b.F32(0xA8));
                 Quat aside = way * Quat.Euler(0f, b.I16(0x84) + i * b.I16(0x86) + Roll(b.F32(0xA4)), 0f), angles = Quat.Euler(-up, 0f, 0f);
-                float life = b.F32(0x10) + Roll(2f * b.F32(0xD0)), wide = b.F32(0x54);
+                float life = b.F32(0x10) + b.F32(0xD0) * (float)_random.NextDouble(), wide = b.F32(0x54);
                 var s = new Flying
                 {
                     Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Returns(b) && !Has(b.I32(0x68)) ? 10f : Math.Max(life, 0.01f),
                     Radius = b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
                     From = parent?.From ?? at, Way = parent?.Way ?? (aimed == Vec3.Zero ? way * Vec3.UnitZ : aimed), Aside = new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                 };
-                // (As fast as the one before went, if that says so.)
-                s.Goes = s.Turn * new Vec3(0f, 0f, last && parent.Of.Bit(0xC3, 0) ? parent.Goes.Length() : b.F32(0x28));
+                // (As fast as the one before went, if that says so, but only as this one may.)
+                s.Goes = s.Turn * new Vec3(0f, 0f, last && parent.Of.Bit(0xC3, 0) ? Math.Max(b.F32(0x38), Math.Min(b.F32(0x34), parent.Goes.Length())) : b.F32(0x28));
                 s.Struck = last && parent.Struck && s.Goes == Vec3.Zero;
                 if (Blades.Contains(id))
                 {
@@ -743,6 +748,12 @@ namespace Eldenheim.Fx
         }
 
         private const int TibiasSkeletons = 10503011;
+
+        /// <summary>
+        /// Rings of Spectral Light, once out at the caster's sides: from there they go the way of the cast. (By the table they turn the same way
+        /// twice, which is backwards; the game's go forwards.)
+        /// </summary>
+        private static readonly HashSet<int> Rings = new HashSet<int> { 210500002, 210500003, 210500052, 210500053 };
 
         /// <summary>The glintblades that waited over the caster, on their way: as the skill Glintblade Phalanx's, fast and straight at whom they are for.</summary>
         private static readonly HashSet<int> Blades = new HashSet<int> { 10430001, 10430101, 10430201, 10439003, 10439053, 210431006, 210431056 };
@@ -967,6 +978,7 @@ namespace Eldenheim.Fx
             }
             if (s.Look != null)
             {
+                s.Look.Update(0.001f);  // (up to where it ended)
                 if (s.Of.I8(struck ? 0x9E : 0x9F) == 1)
                 {
                     Playing.Remove(s.Look);

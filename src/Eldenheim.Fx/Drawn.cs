@@ -25,6 +25,11 @@ namespace Eldenheim.Fx
         /// <summary>A distortion's: 0 stirs, 1 and 3 by the normal map, 2 twists; 0 flat, 1 half a ball, 2 a ball.</summary>
         public int Mode, Round;
 
+        /// <summary>
+        /// The model's unskinned meshes lie in their bones, as the glowing kind's do (605): all that are rolled about Z are round about it only then. Those drawn
+        /// as solid things (10015: skulls, thorns, rocks) lie in the model, as weapons do: the thorns that grow by their height stand up only so.
+        /// </summary>
+        public bool InBone;
         /// <summary>How a model's bones move: the pack's number (0 if not at all), clip, whether over and over, how fast.</summary>
         public int Pack, Clip;
         public bool Loops;
@@ -121,6 +126,7 @@ namespace Eldenheim.Fx
                 case 605:
                     d.Kind = Kind.Model;
                     d.Model = P(0);
+                    d.InBone = true;
                     d.Blend = P(13);
                     (d.Orientation, d.Vary, d.Uniform, d.Columns, d.Frames) = (a.A[0], 1, a.A[4] != 0, a.A[5], a.A[6]);
                     (d.Size, d.Angle, d.Spin, d.Color, d.Frame) = (1, 4, 7, 14, 18);

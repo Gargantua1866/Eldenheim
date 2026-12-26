@@ -1179,7 +1179,48 @@ namespace Eldenheim
                 case 10683000: case 10683050:
                     SkillFx.SpellClaw(V(shot.At), way, 0f, 0.8f, 4.5f);
                     break;
+                // Blasts too small, or harmless by themselves, for Burst: Catch Flame's; Flame, Fall Upon Them's; where a Lightning Spear struck;
+                // Noble Presence's; Black Flame Ritual's pillars; Bloodboon's pools; the bolt of Florissax on the caster.
+                case 10600001: case 10600006: case 10602002: case 10602052:
+                    if (Room())
+                    {
+                        SkillFx.SpellBursts(SkillFx.SpellKind.Fire, V(shot.At), 1f);
+                    }
+                    break;
+                case 10690001: case 10690054: case 210690007: case 210690060:
+                    if (Room())
+                    {
+                        SkillFx.SpellStrikes(SkillFx.SpellKind.Lightning, V(shot.At));
+                    }
+                    break;
+                case 10624000: case 10624050:
+                    SkillFx.SpellBursts(SkillFx.SpellKind.BlackFlame, V(shot.At), shot.Id == 10624050 ? 3f : 2f);
+                    break;
+                case 10625002: case 10625052:
+                    SkillFx.SpellStrikes(SkillFx.SpellKind.BlackFlame, V(shot.At));
+                    break;
+                case 10631002:
+                    SkillFx.SpellStrikes(SkillFx.SpellKind.Blood, V(shot.At));
+                    break;
+                case 210691001:
+                    SkillFx.SpellBursts(SkillFx.SpellKind.RedLightning, V(shot.At), 2f);
+                    break;
             }
+        }
+
+        /// <summary>Whether one more may burst: at most five in half a second, a rain of them is Elden Ring's effects' to show.</summary>
+        private bool Room()
+        {
+            while (_bursts.Count > 0 && Time.time - _bursts.Peek() > 0.5f)
+            {
+                _bursts.Dequeue();
+            }
+            if (_bursts.Count >= 5)
+            {
+                return false;
+            }
+            _bursts.Enqueue(Time.time);
+            return true;
         }
 
         void IStage.Burst(Flying shot, float radius)
@@ -1195,16 +1236,10 @@ namespace Eldenheim
                 return;
             }
             int[] does = Spells.Attacks.TryGetValue(shot.Attack, out Row a) ? new int[] { a.U16(0x50), a.U16(0x52), a.U16(0x54), a.U16(0x56), a.U16(0x188) } : null;
-            // At most five in half a second: a rain of them is Elden Ring's effects' to show.
-            while (_bursts.Count > 0 && Time.time - _bursts.Peek() > 0.5f)
-            {
-                _bursts.Dequeue();
-            }
-            if (does == null || does.Max() == 0 || (shot.For & 1) == 0 || _bursts.Count >= 5 || shot.Spell == OFlame)  // (whose own flame is all there is to see)
+            if (does == null || does.Max() == 0 || (shot.For & 1) == 0 || shot.Spell == OFlame || !Room())  // (O, Flame!: its own flame is all there is to see)
             {
                 return;
             }
-            _bursts.Enqueue(Time.time);
             SkillFx.SpellKind burst = SkillFx.KindOf(shot.Spell, Array.IndexOf(does, does.Max()));
             if (radius > 0f)
             {

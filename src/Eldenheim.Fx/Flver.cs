@@ -41,7 +41,8 @@ namespace Eldenheim.Fx
 
         private readonly byte[] _d;
 
-        public Flver(byte[] file)
+        /// <param name="inBone">What isn't skinned lies in its bone (see Drawing.InBone).</param>
+        public Flver(byte[] file, bool inBone = false)
         {
             _d = file;
             if (file.Length < 0x80 || Encoding.ASCII.GetString(file, 0, 5) != "FLVER")
@@ -87,6 +88,10 @@ namespace Eldenheim.Fx
                 if (made[which] == 0)
                 {
                     Vertices(buffer + 32 * which, data, layout);
+                    if (inBone && _d[mesh] == 0)
+                    {
+                        Still(all, Math.Max(0, I(mesh + 16)));
+                    }
                     made[which] = 1 + all;
                     all = At.Length;
                 }
@@ -103,6 +108,23 @@ namespace Eldenheim.Fx
                     part.Picture = part.Picture == null && name.EndsWith("_a") ? name : part.Picture;
                     part.Bumps = part.Bumps == null && name.EndsWith("_n") ? name : part.Bumps;
                     part.Glow = part.Glow == null && name.EndsWith("_em") ? name : part.Glow;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Glintstone Pebble's tail and the streaks of Comet Azur and Placidusax's Ruin lie along the way they fly by their bones' turns. (Taken as they are, they
+        /// stood across it, rolled about it at random.)
+        /// </summary>
+        private void Still(int first, int node)
+        {
+            for (int v = first; v < At.Length; v++)
+            {
+                int bone = Holds.Length > 0 && Holds[4 * v] < Bones.Length ? Holds[4 * v] : node;
+                if (bone < Bones.Length)
+                {
+                    Bone b = Bones[bone];
+                    (At[v], Normal[v], Tangent[v]) = (b.At + b.Turn * (At[v] * b.Size), b.Turn * Normal[v], b.Turn * Tangent[v]);
                 }
             }
         }

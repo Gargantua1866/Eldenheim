@@ -160,6 +160,21 @@ Fxr Load(int id)
     string file = Path.Combine(args[0], "spells", "effects", $"f{id:D9}.fxr");
     return File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
 }
+// A coat comes over the weapon in the other hand, a shield's over the left one's.
+foreach ((int id, int coat, bool shield) in new[] { (4460, 1446000, false), (4490, 1449000, false), (6770, 1677000, false), (4470, 1447000, true), (6740, 1674000, true) })
+{
+    var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = id, CastsRight = shield, CastsLeft = !shield };
+    var field = new Field { By = p, Target = new Vec3(0f, 1f, 8f) };
+    var caster = new Caster(field, _ => null, 1);
+    for (int t = 0; t < 60 * 5; t++)
+    {
+        var b = new Button { Pressed = t == 0, Held = t < 10 };
+        p.Stamina = 100f;
+        p.Step(shield ? new Input { Light = b } : new Input { Guard = b }, BlockLevel.Arena(), null, false);
+        caster.Update(1f / 60f, p.State == StateKind.Act && Player.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+    }
+    Check(field.Paid == 1 && field.Brought.Contains(coat), $"{Spells.Get(id).Name}: paid {field.Paid}, brought {string.Join(" ", field.Brought)}");
+}
 // The Rune Arc of a boss beaten (Eldenheim.BossEitr), with its sounds.
 string soundNames = System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(args[0], "spells", "player_sounds.bin")));
 Check(new[] { 304570, 304571, 304573 }.All(id => Load(id) != null) && new[] { "s304570", "s806975", "s806976" }.All(soundNames.Contains), "the Rune Arc's effects or sounds are missing");
@@ -167,7 +182,7 @@ int most = 0, azur = 0;
 var never = new List<string>();
 foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contains(s.Id)))
 {
-    bool enchants = ErData.Action(Spells.CastId(s.Motion, 0, Player.Launch)) == null, strikes = false, armed = false;
+    bool enchants = ErData.Action(Spells.CastId(s.Motion, 0, Player.Launch)) == null, strikes = false, armed = false, behind = false;
     var dealt = new List<int>();
     int paid = 0;
     foreach (float far in new[] { 2.5f, 5f, 8f, 12f })
@@ -183,9 +198,11 @@ foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contain
             p.Step(enchants ? new Input { Guard = b } : new Input { Light = b }, level, null, false);
             caster.Update(1f / 60f, p.State == StateKind.Act && Player.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
             most = Math.Max(most, caster.Shots.Count);
+            behind |= s.Id == 2005000 && caster.Shots.Any(x => x.At.Z < 0f);
         }
         Check(caster.Idle, $"{s.Name}: {caster.Shots.Count} shots ({string.Join(" ", caster.Shots.Select(b => b.Id).Distinct().Take(5))}) and {caster.Playing.Count} effects never end");
         Check(field.Paid > 0, s.Name + ": costs nothing");
+        Check(!behind, s.Name + ": sets off behind the caster");
         paid = Math.Max(paid, field.Paid);
         azur = s.Id == 4200 ? field.Paid : azur;
         dealt.Add(field.Dealt);
@@ -294,9 +311,9 @@ internal sealed class Field : IStage
         }
     }
 
-    public void Affect(int effect)
-    {
-    }
+    public readonly HashSet<int> Brought = new HashSet<int>();
+
+    public void Affect(int effect) => Brought.Add(effect);
 
     public void Pay(bool more) => Paid++;
 

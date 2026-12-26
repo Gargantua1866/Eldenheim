@@ -411,8 +411,6 @@ namespace Eldenheim
             }
         }
 
-        private const int Ring = 83022;
-
         private void Model(in Drawn d)
         {
             Shaped model = ModelOf(d.Look);
@@ -423,10 +421,8 @@ namespace Eldenheim
             _block.SetVector(Color, V(d.Color));
             _block.SetVector(Uv, V(d.Uv1));
             _block.SetVector(Next, new Vector4(d.Next.X, d.Next.Y, d.Next.Z, d.Dark));
-            // The rings of light: 2 cm thick, so nearly nothing from behind them, where the caster is. There a bloom as thick as an arm hid that.
-            bool ring = d.Look.Model == Ring;
-            _block.SetVector(Much, new Vector4(d.Light * Gain * (ring ? 9f : 1f), d.Alpha, d.Fade, d.Cut));
-            var place = new Matrix4x4(V(d.X), V(d.Y) * (ring ? 6f : 1f), V(d.Z), new Vector4(d.At.X, d.At.Y, d.At.Z, 1f));
+            _block.SetVector(Much, new Vector4(d.Light * Gain, d.Alpha, d.Fade, d.Cut));
+            var place = new Matrix4x4(V(d.X), V(d.Y), V(d.Z), new Vector4(d.At.X, d.At.Y, d.At.Z, 1f));
             _block.SetFloat(IsBent, Bent(d, model) ? 1f : 0f);
             bool solid = Sorter.Solid(d.Look), fades = solid && d.Color.W * d.Alpha < 0.995f;
             for (int i = 0; fades && i < model.Parts.Length; i++)
@@ -493,7 +489,8 @@ namespace Eldenheim
             // (The Crucible's thorns: their picture is plain white, the colour a number of the material's.)
             // Maliketh's blade is the other way round: all but black, with a glow of its own; that is made up for what the black takes from it (Draw multiplies by it).
             glows.W *= made?.Plain is Vec3 dark ? made.Fall > 0f ? 0.13f / Math.Max(0.45f * dark.X, 1e-4f) : 0.02f : 1f;
-            m.SetVector(Plain, made?.Plain is Vec3 plain ? new Vector4(plain.X * 0.45f, plain.Y * 0.45f, plain.Z * 0.45f, 1f) : Vector4.one);
+            float power = made?.Power ?? 1f;
+            m.SetVector(Plain, made?.Plain is Vec3 plain ? new Vector4(plain.X * 0.45f, plain.Y * 0.45f, plain.Z * 0.45f, 1f) : new Vector4(power, power, power, 1f));
             m.SetVector("_FxGlow", V(glows));
             m.SetFloat("_FxFall", made?.Fall ?? 0f);
             m.SetFloat("_FxCut", made?.Cut ?? 0f);
@@ -667,9 +664,9 @@ namespace Eldenheim
             }
         }
 
-        private Shaped ModelOf(Drawing look) => _models.TryGetValue(look.Model, out Shaped model) ? model : _models[look.Model] = LoadModel(look.Model);
+        private Shaped ModelOf(Drawing look) => _models.TryGetValue(look.Model, out Shaped model) ? model : _models[look.Model] = LoadModel(look.Model, look.InBone);
 
-        private Shaped LoadModel(int number)
+        private Shaped LoadModel(int number, bool inBone)
         {
             string file = Path.Combine(_folder, $"s{number:D5}.flver");
             if (!File.Exists(file))
@@ -677,7 +674,7 @@ namespace Eldenheim
                 Debug.LogWarning("Eldenheim: the effects' model " + number + " is missing");
                 return null;
             }
-            var f = new Flver(File.ReadAllBytes(file));
+            var f = new Flver(File.ReadAllBytes(file), inBone);
             if (number == 88674 || number == 88675)
             {
                 f.Close(0.3f);

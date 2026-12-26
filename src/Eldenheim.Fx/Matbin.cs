@@ -22,6 +22,8 @@ namespace Eldenheim.Fx
         /// <summary>What such a one shines with, how strongly, the more the further it is turned from the eye, and by what power of that (Maliketh's black blade: a red all over but for black flecks); no power: it doesn't.</summary>
         public Vec4 Edge;
         public float Fall;
+        /// <summary>How many times brighter than its picture it is: 20 for the plain glowing kind (S[A]_add), which most shots' tails and rings are of.</summary>
+        public float Power = 1f;
         /// <summary>Where the colour picture's alpha is under this there is nothing.</summary>
         public float Cut;
 
@@ -51,6 +53,10 @@ namespace Eldenheim.Fx
                 if (name == "g_AlphaRef")
                 {
                     Cut = I(at) / 255f;
+                }
+                else if (name == "g_DiffuseColorPower")
+                {
+                    Power = F(at);
                 }
                 else if (name == "g_GlowScale")
                 {
