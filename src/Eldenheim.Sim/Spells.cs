@@ -75,6 +75,8 @@ namespace Eldenheim.Sim
         public float Next;
         /// <summary>The frames its legs are its own, not the walk's.</summary>
         public float StandFrom = Consts.NEVER, StandTo;
+        /// <summary>From when another spell may be cast (flag 29): the follow-up's window opens here, long before a weapon's attack may.</summary>
+        public float Again = Consts.NEVER;
         /// <summary>The frames gravity doesn't pull (a spell cast on wings), from the first; 0: the cast doesn't say.</summary>
         public float Hovers;
         public string[] Bones = new string[0];
@@ -112,8 +114,9 @@ namespace Eldenheim.Sim
         };
         /// <summary>Whether this is such a cast of the left (or the right) hand.</summary>
         public static bool PutsAway(ActionId cast, bool left) => cast.Tag == ActionTag.Cast && cast.B == (left ? 1 : 0) && PutAway.Contains(cast.A);
-        /// <summary>Those that only guard against holy damage, which no creature of Valheim deals: Divine Fortification, Lord's Divine Fortification.</summary>
-        private static readonly int[] Needless = { 6480, 6490 };
+        /// <summary>Left out. Against holy damage, which no creature of Valheim deals: Divine Fortification, Lord's Divine Fortification. For what
+        /// Valheim lacks or has its own way: Lucidity, Order Healing, Bestial Constitution, Dragonbolt Blessing, Vyke's Dragonbolt.</summary>
+        private static readonly int[] Needless = { 6480, 6490, 4480, 6780, 6850, 6971, 6970 };
         /// <summary>The motion of the casts that fail.</summary>
         public const byte CantCast = 255;
 
@@ -210,6 +213,10 @@ namespace Eldenheim.Sim
                 {
                     c.StandFrom = F.Min(c.StandFrom, e.From);
                     c.StandTo = F.Max(c.StandTo, e.To);
+                }
+                else if (e.Type == 0 && e.I32(0) == 29)
+                {
+                    c.Again = F.Min(c.Again, e.From);
                 }
                 else if (e.Type == 67 && e.I32(0) == 35 || e.Type == 66 && e.I32(0) == 35)
                 {

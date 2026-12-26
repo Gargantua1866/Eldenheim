@@ -290,7 +290,7 @@ F is Valheim's Use on some setups (and so the default two-hand modifier):
 rebind one of them if you want both. In Valheim's alternative gamepad
 layouts LT is the radial wheel and, tapped, sheathing: while LT is the skill
 button the wheel moves to D-pad down (hold; a tap still sits,
-`RadialWheelButton` in F1 → 2 - Controls) and LT no longer sheathes while
+`RadialWheelButton` in F1 → 4 - Gamepad) and LT no longer sheathes while
 Eldenheim plays. `SkillsFree` (F1 → Debug) makes skills cost nothing, for
 testing, and `NoDamageRoll` turns off Valheim's random roll on each blow (±15%
 round its skill's factor), so damage buffs compare hit for hit.

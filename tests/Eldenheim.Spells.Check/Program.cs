@@ -1,6 +1,7 @@
 // Casts every spell in the simulation, with each hand, tapped and held, from the made data.
 //
 //     dotnet run --project tests/Eldenheim.Spells.Check -c Release -- DATA_DIR [SPELL_ID...]
+//     (with DAMAGE set in the environment: what each does to one enemy at 2.5, 5, 8 and 12 m, held for five seconds)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -77,7 +78,8 @@ foreach (Spell s in Spells.Ordered)
         Console.WriteLine($"{s.Id} {s.Name} ({(s.Sorcery ? "sorcery" : "incantation")}, FP {s.Fp}/{s.FpMore}, stamina {s.Stamina}/{s.StaminaMore}): tapped {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 0))}; held {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 400).Take(8))}; pressed on {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 0, 5))}");
     }
 }
-Check(Spells.Ordered.Length == 211, $"{Spells.Ordered.Length} spells");
+Check(Spells.Ordered.Length == 206, $"{Spells.Ordered.Length} spells");
+Check(Spells.Ordered.Select(s => s.Name).Distinct().Count() == 206 && !Spells.Ordered.Any(s => s.Name.Contains('|')), "each has a name of its own (the wheel's favourites are kept by name)");
 Check(Cast(4080, 0, 0, 1, (_, _, _) => false)[0].Part == -1, "one that can't be cast is cast");
 int[] Parts(int id, int hold, int presses) => Cast(id, 0, hold, presses).Select(p => p.Part).ToArray();
 Check(Parts(4080, 0, 1).SequenceEqual(new[] { 0, 10, 11 }), "Cannon of Haima, tapped, isn't cut short");
@@ -86,7 +88,7 @@ Check(Parts(4080, 400, 1).SequenceEqual(new[] { 0, 10 }), "Cannon of Haima, held
 Check(Parts(6810, 0, 5).Take(4).SequenceEqual(new[] { 0, 10, 20, 30 }), "Stone of Gurranq doesn't go on: " + string.Join(" ", Parts(6810, 0, 5)));
 Check(Parts(4200, 400, 1).Take(3).SequenceEqual(new[] { 0, 10, 12 }), "Comet Azur isn't held on");
 Check(Spells.Get(4080).Fp == 38 && Spells.Get(6001).Fp == 16 && Spells.Get(4460).Fp == 25 && Spells.Get(6810).Fp == 15, "the four spells' prices");
-Check(Spells.Catalysts.Length == 14 && Spells.Catalysts[0].Name == "Astrologer's Staff" && Spells.Catalysts[7].Name == "Finger Seal", "the catalysts");
+Check(Spells.Catalysts.Length == 17 && Spells.Catalysts[14].Name == "Lusat's Glintstone Staff" && Spells.Catalysts[15].Name == "Giant's Seal" && Spells.Catalysts[16].Name == "Staff of the Great Beyond" && Spells.Catalysts[0].Name == "Astrologer's Staff" && Spells.Catalysts[7].Name == "Finger Seal", "the catalysts");
 
 // Cast off a jump: the great dragons' breaths, and no others, hold their caster where they are until it is over.
 var hang = new HashSet<string>();
@@ -132,10 +134,12 @@ var never = new List<string>();
 foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contains(s.Id)))
 {
     bool enchants = ErData.Action(Spells.CastId(s.Motion, 0, Player.Launch)) == null, strikes = false, armed = false;
+    var dealt = new List<int>();
+    int paid = 0;
     foreach (float far in new[] { 2.5f, 5f, 8f, 12f })
     {
         var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = s.Id, CastsRight = !enchants, CastsLeft = enchants };
-        var field = new Field { Caster = p, Target = new Vec3(0f, 1f, far) };
+        var field = new Field { By = p, Target = new Vec3(0f, 1f, far) };
         var caster = new Caster(field, shown.Length > 0 ? Load : _ => null, 1);
         var level = BlockLevel.Arena();
         for (int t = 0; t < 60 * 60 && (t < 10 || p.State == StateKind.Act || !caster.Idle); t++)
@@ -148,13 +152,19 @@ foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contain
         }
         Check(caster.Idle, $"{s.Name}: {caster.Shots.Count} shots ({string.Join(" ", caster.Shots.Select(b => b.Id).Distinct().Take(5))}) and {caster.Playing.Count} effects never end");
         Check(field.Paid > 0, s.Name + ": costs nothing");
+        paid = Math.Max(paid, field.Paid);
         azur = s.Id == 4200 ? field.Paid : azur;
+        dealt.Add(field.Dealt);
         strikes |= field.Struck.Values.Sum() > 0;
         armed |= field.Armed;
         if (shown.Length > 0)
         {
             Console.WriteLine($"{s.Name} at {far} m: paid {field.Paid}, struck {string.Join(" ", field.Struck.Select(k => $"{k.Key}×{k.Value}"))}");
         }
+    }
+    if (shown.Length > 0 || Environment.GetEnvironmentVariable("DAMAGE") != null)
+    {
+        Console.WriteLine($"damage {s.Id} {s.Name}: FP {s.Fp}/{s.FpMore} paid {paid}x, to one enemy {string.Join(" ", dealt)}");
     }
     if (armed && !strikes)
     {
@@ -172,20 +182,24 @@ return wrong == 0 ? 0 : 1;
 /// <summary>Bare ground, someone standing on it; every point of the caster's is at chest height ahead.</summary>
 internal sealed class Field : IStage
 {
-    public Player Caster;
+    public Player By;
     public Vec3 Target;
     public int Paid;
     /// <summary>Something that deals damage flew or swung.</summary>
     public bool Armed;
+    /// <summary>All of its damage to the one who stands there, in the game's own numbers.</summary>
+    public int Dealt;
+    private static int Damage(int attack) => Spells.Attacks[attack] is Row a ? a.U16(0x50) + a.U16(0x52) + a.U16(0x54) + a.U16(0x56) + a.U16(0x188) : 0;
     public readonly SortedDictionary<int, int> Struck = new SortedDictionary<int, int>();
 
     private static Vec3 Ours(Vec3 v) => new Vec3(-v.X, v.Y, v.Z);
-    private static bool Hurts(int attack) => Spells.Attacks.TryGetValue(attack, out Row a) && a.U16(0x50) + a.U16(0x52) + a.U16(0x54) + a.U16(0x56) + a.U16(0x188) > 0;
-    public Vec3 Feet => Ours(Caster.Pos);
-    public Quat Facing => Quat.Look(Ours(Caster.Facing()), Vec3.UnitY);
-    public Vec3? Aim(Vec3 from) => Target;
+    private static bool Hurts(int attack) => Caster.Hurts(attack);
+    public Vec3 Feet => Ours(By.Pos);
+    public Quat Facing => Quat.Look(Ours(By.Facing()), Vec3.UnitY);
+    public Vec3 Aim(Vec3 from) => Target;
+    public float Pitch => 0f;
     public Vec3? Locked => Target;
-    public Vec3? Nearest(Vec3 to, float range) => Target.Distance(to) <= range ? Target : (Vec3?)null;
+    public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default) => Target.Distance(to) <= range ? Target : (Vec3?)null;
     public float Ground(Vec3 at) => 0f;
 
     public bool Point(int id, out Vec3 at, out Quat turn)
@@ -205,11 +219,13 @@ internal sealed class Field : IStage
         return true;
     }
 
+    private Vec3 _nearest;
+
     private bool Near(Vec3 from, Vec3 to, float radius)
     {
         Vec3 way = to - from;
         float t = way.LengthSquared() < 1e-8f ? 0f : Math.Max(0f, Math.Min(1f, (Target - from).Dot(way) / way.LengthSquared()));
-        Vec3 apart = Target - (from + way * t);
+        Vec3 apart = Target - (_nearest = from + way * t);
         apart.Y = Math.Max(0f, Math.Abs(apart.Y) - 0.6f);
         return apart.Length() <= radius + 0.35f;
     }
@@ -217,27 +233,29 @@ internal sealed class Field : IStage
     public bool Strike(Flying shot, Vec3 from, Vec3 to)
     {
         Armed |= Hurts(shot.Attack);
-        if ((shot.For & 1) == 0 || !Near(from, to, shot.Radius) || shot.Met.TryGetValue(this, out float when) && !(shot.Again > 0f && shot.Age - when >= shot.Again))
+        if ((shot.For & 1) == 0 || !Near(from, to, shot.Radius) || shot.Met.TryGetValue(this, out float when) && !(shot.Again > 0f && shot.Now - when >= shot.Again))
         {
             return false;
         }
-        shot.Met[this] = shot.Age;
+        shot.Met[this] = shot.Now;
+        shot.MetAt = _nearest;
         if (Hurts(shot.Attack))
         {
             Struck[shot.Id] = Struck.TryGetValue(shot.Id, out int n) ? n + 1 : 1;
+            Dealt += Damage(shot.Attack);
         }
         return true;
     }
 
-    private object _swing;
+    private readonly HashSet<object> _swings = new HashSet<object>();
 
     public void Swing(int attack, object swing, List<(Vec3 A, Vec3 B, float Radius)> where)
     {
         Armed |= Hurts(attack);
-        if (Hurts(attack) && swing != _swing && where.Any(w => Near(w.A, w.B, w.Radius)))
+        if (Hurts(attack) && where.Any(w => Near(w.A, w.B, w.Radius)) && _swings.Add(swing))
         {
-            _swing = swing;
             Struck[attack] = Struck.TryGetValue(attack, out int n) ? n + 1 : 1;
+            Dealt += Damage(attack);
         }
     }
 
@@ -247,11 +265,15 @@ internal sealed class Field : IStage
 
     public void Pay(bool more) => Paid++;
 
-    public void Sound(int id, Vec3 at)
+    public void Sound(int id, Vec3 at, Func<bool> over = null)
     {
     }
 
     public void Shake(int id)
+    {
+    }
+
+    public void Born(Flying shot)
     {
     }
 

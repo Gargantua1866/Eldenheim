@@ -23,6 +23,7 @@ namespace Eldenheim
         {
             public int Media;
             public float Db, DbFrom, DbTo, Cents, CentsFrom, CentsTo;
+            public bool Loops;
         }
 
         private abstract class Tree
@@ -85,16 +86,16 @@ namespace Eldenheim
         private static bool _tried;
 
         // (Volume: a share, its setting's when queued.)
-        private readonly List<(float At, int Tree, float Volume, float Keep)> _due = new List<(float, int, float, float)>();
+        private readonly List<(float At, int Tree, float Volume, float Keep, System.Func<bool> Over)> _due = new List<(float, int, float, float, System.Func<bool>)>();
         // A skill's effect sounds, due at their times: (when, tree, seconds kept, where; null: on the body).
-        private readonly List<(float At, int Tree, float Keep, Vector3? Where, float Gain)> _effects = new List<(float, int, float, Vector3?, float)>();
+        private readonly List<(float At, int Tree, float Keep, Vector3? Where, float Gain, System.Func<bool> Over)> _effects = new List<(float, int, float, Vector3?, float, System.Func<bool>)>();
 
         /// <summary>
         /// One of a skill's effect sounds (tools: bake_sounds.EFFECT_SOUNDS, clip "s<id>"), after a delay,
         /// cut with a fade after keep seconds (several are long loops the game stops with their effect).
-        /// At a point, or on the body. Every client plays its own.
+        /// At a point, or on the body. Every client plays its own. One marked as a loop (a spell's) goes on until `over`.
         /// </summary>
-        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null, float gain = 1f)
+        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null, float gain = 1f, System.Func<bool> over = null)
         {
             // A negative id is a character sound (bake_sounds.EFFECT_CHARACTER_SOUNDS, clip "c<id>").
             if (who == null || !Load() || !Clips.TryGetValue(id >= 0 ? "s" + id : "c" + -id, out var events))
@@ -106,7 +107,7 @@ namespace Eldenheim
             {
                 if (tree >= 0 && tree < _trees.Length)
                 {
-                    s._effects.Add((Time.time + delay + t, tree, keep, at, gain));
+                    s._effects.Add((Time.time + delay + t, tree, keep, at, gain, over));
                     foreach (int media in _trees[tree].All())
                     {
                         s.Clip(media + ".ogg");
@@ -128,7 +129,7 @@ namespace Eldenheim
             {
                 if (Own(tree, clip))
                 {
-                    s._due.Add((Time.time + at - late, tree, Settings.GuardCounterVolume.Value / 100f, float.MaxValue));
+                    s._due.Add((Time.time + at - late, tree, Settings.GuardCounterVolume.Value / 100f, float.MaxValue, null));
                     queued++;
                     foreach (int media in _trees[tree].All())
                     {
@@ -150,7 +151,7 @@ namespace Eldenheim
         /// the clip's start: the Stamp's stomp and brace, a607_040000. With a frame it is played from, only those due since
         /// (called as the clip goes on: a bow skill's shot, which may be broken off). Any it can play start loading.
         /// </summary>
-        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f, float keep = LongestShotSound)
+        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f, float keep = LongestShotSound, System.Func<bool> over = null)
         {
             if (who == null || !Load() || !Clips.TryGetValue(clip, out var events))
             {
@@ -163,7 +164,7 @@ namespace Eldenheim
                 {
                     if (at * 30f <= toFrame && (since == null || at * 30f > since))
                     {
-                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : keep));
+                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : keep, over));
                         Plugin.Trace($"skill sound: {clip} at {at * 30f:0}, {_trees[tree].All().Count(m => Loaded.ContainsKey(m + ".ogg"))} of {_trees[tree].All().Count()} recordings loaded");
                     }
                     foreach (int media in _trees[tree].All())
@@ -258,7 +259,7 @@ namespace Eldenheim
                 _due.RemoveAt(i);
                 foreach (Recording sound in _trees[due.Tree].Pick())
                 {
-                    Play(sound, due.Volume, due.Keep);
+                    Play(sound, due.Volume, due.Keep, due.Over);
                 }
             }
             for (int i = _effects.Count - 1; i >= 0; i--)
@@ -275,8 +276,11 @@ namespace Eldenheim
                     if (clip != null)
                     {
                         AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * e.Gain * Settings.SkillVolume.Value / 100f,
-                            Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where);
-                        source.gameObject.AddComponent<FadeOut>().Begin(source, Mathf.Min(e.Keep, clip.length / Mathf.Max(0.05f, source.pitch)));
+                            Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where, sound.Loops ? e.Over : null);
+                        if (!sound.Loops || e.Over == null)
+                        {
+                            source.gameObject.AddComponent<FadeOut>().Begin(source, Mathf.Min(e.Keep, clip.length / Mathf.Max(0.05f, source.pitch)));
+                        }
                     }
                 }
             }
@@ -300,21 +304,21 @@ namespace Eldenheim
             return true;
         }
 
-        private void Play(Recording sound, float volume, float keep = float.MaxValue)
+        private void Play(Recording sound, float volume, float keep = float.MaxValue, System.Func<bool> over = null)
         {
             AudioClip clip = Clip(sound.Media + ".ogg");
             if (clip != null)
             {
                 AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * volume,
-                    Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f));
-                if (clip.length > keep)
+                    Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), null, sound.Loops ? over : null);
+                if (clip.length > keep && !(sound.Loops && over != null))
                 {
                     source.gameObject.AddComponent<FadeOut>().Begin(source, keep);
                 }
             }
         }
 
-        private AudioSource Emit(AudioClip clip, float volume, float pitch, Vector3? at = null)
+        private AudioSource Emit(AudioClip clip, float volume, float pitch, Vector3? at = null, System.Func<bool> over = null)
         {
             var host = new GameObject("eldenheim-sound");
             host.transform.position = at ?? transform.position + Vector3.up * 1.2f;
@@ -331,8 +335,41 @@ namespace Eldenheim
             source.volume = Mathf.Clamp01(volume);
             source.pitch = pitch;
             source.Play();
-            Destroy(host, clip.length / Mathf.Max(0.05f, source.pitch) + 0.2f);
+            if (over == null)
+            {
+                Destroy(host, clip.length / Mathf.Max(0.05f, source.pitch) + 0.2f);
+            }
+            else
+            {
+                host.AddComponent<Loop>().Begin(source, over);
+            }
             return source;
+        }
+
+        /// <summary>Goes on until what it belongs to is over (a minute at most), then fades.</summary>
+        private sealed class Loop : MonoBehaviour
+        {
+            private AudioSource _source;
+            private System.Func<bool> _over;
+            private float _till, _volume;
+
+            public void Begin(AudioSource source, System.Func<bool> over)
+            {
+                (_source, _over, _volume, _till) = (source, over, source.volume, Time.time + 60f);
+                source.loop = true;
+            }
+
+            private void Update()
+            {
+                if (_over != null && (_over() || Time.time > _till))
+                {
+                    _over = null;
+                }
+                if (_over == null && (_source.volume -= _volume * Time.deltaTime / 0.35f) <= 0f)
+                {
+                    Destroy(gameObject);
+                }
+            }
         }
 
         private static UnityEngine.Audio.AudioMixerGroup _sfx;
@@ -489,12 +526,13 @@ namespace Eldenheim
         private static Tree ReadTree(BinaryReader r)
         {
             byte kind = r.ReadByte();
-            if (kind == 0)
+            if (kind == 0 || kind == 3)  // (3: one that loops, in the spells' file)
             {
                 return new Leaf
                 {
                     Sound = new Recording
                     {
+                        Loops = kind == 3,
                         Media = (int)r.ReadUInt32(),
                         Db = r.ReadSingle(), DbFrom = r.ReadSingle(), DbTo = r.ReadSingle(),
                         Cents = r.ReadSingle(), CentsFrom = r.ReadSingle(), CentsTo = r.ReadSingle(),

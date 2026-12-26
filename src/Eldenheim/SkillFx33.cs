@@ -744,30 +744,41 @@ namespace Eldenheim
             // A small spout of it (Valheim's lava bomb burst was a house high): flame and embers thrown up.
             FlameBurst(at + Vector3.up * 0.2f, Vector3.up, 0.25f);
             Sound(at, 2f, "fx_fireball_staff_explosion");
+            Magma(at, Combat.PoolRadius33, Combat.PoolLast, false);
+        }
+
+        /// <summary>The pool of it. Small: one of the many a sorcery throws about, plainer, and a light for each third alone.</summary>
+        internal static void Magma(Vector3 at, float radius, float lasts, bool small)
+        {
             var go = new GameObject("EldenheimLavaPool");
             go.transform.position = at + Vector3.up * 0.04f;
             // Valheim's own lava, a thick puddle of it over the ground's shape.
             GameObject puddle = new GameObject("Lava");
             puddle.transform.position = at;
-            puddle.AddComponent<MeshFilter>().sharedMesh = Puddle(at, Combat.PoolRadius33);
+            puddle.AddComponent<MeshFilter>().sharedMesh = Puddle(at, radius, lasts, small);
             MeshRenderer r = puddle.AddComponent<MeshRenderer>();
             r.sharedMaterial = Lava();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            puddle.AddComponent<Puddled>().Set(Combat.PoolLast);
+            puddle.AddComponent<Puddled>().Set(lasts);
             ParticleSystem embers = Particles(go.transform, "Embers", new Color(3f, 1.2f, 0.3f, 1f), 0.08f, 1f, 2f);
             ParticleSystem.ShapeModule shape = embers.shape;
             shape.shapeType = ParticleSystemShapeType.Circle;
             shape.rotation = new Vector3(-90f, 0f, 0f);
-            shape.radius = Combat.PoolRadius33 * 0.8f;
+            shape.radius = radius * 0.8f;
             ParticleSystem.MainModule main = embers.main;
             main.gravityModifier = 0.6f;
             ParticleSystem.EmissionModule e = embers.emission;
-            e.rateOverTime = 40f;
+            e.rateOverTime = small ? 8f : 40f;
+            if (small && ++_pools % 3 != 0)
+            {
+                go.AddComponent<Fade>().Set(lasts);
+                return;
+            }
             ParticleSystem smoke = Particles(go.transform, "Smoke", new Color(0.15f, 0.12f, 0.1f, 0.35f), 0.9f, 1.6f, 0.4f);
             ParticleSystem.ShapeModule ss = smoke.shape;
             ss.shapeType = ParticleSystemShapeType.Circle;
             ss.rotation = new Vector3(-90f, 0f, 0f);
-            ss.radius = Combat.PoolRadius33 * 0.7f;
+            ss.radius = radius * 0.7f;
             ParticleSystem.MainModule sm = smoke.main;
             sm.gravityModifier = -0.15f;
             ParticleSystem.EmissionModule se = smoke.emission;
@@ -779,14 +790,16 @@ namespace Eldenheim
             light.color = new Color(1f, 0.45f, 0.1f);
             light.range = 5f;
             light.intensity = 1.1f;
-            go.AddComponent<Fade>().Set(Combat.PoolLast);
+            go.AddComponent<Fade>().Set(lasts);
         }
 
+        private static int _pools;
+
         /// <summary>A puddle about this wide: domed, its edge uneven and rounded off into the ground, lying on the ground's own shape.</summary>
-        private static Mesh Puddle(Vector3 at, float radius)
+        private static Mesh Puddle(Vector3 at, float radius, float lasts, bool small)
         {
-            const int rings = 10, around = 40;
-            const float thick = 0.16f;
+            int rings = small ? 4 : 10, around = small ? 18 : 40;
+            float thick = small ? 0.09f : 0.16f;
             float seed = Random.Range(0f, 100f);
             var v = new List<Vector3>();
             var uv = new List<Vector2>();
@@ -815,7 +828,7 @@ namespace Eldenheim
             m.RecalculateTangents();
             m.RecalculateBounds();
             // (A Unity mesh isn't collected with its object.)
-            Object.Destroy(m, Combat.PoolLast + 2f);
+            Object.Destroy(m, lasts + 2f);
             return m;
         }
 

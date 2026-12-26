@@ -310,7 +310,7 @@ namespace Eldenheim.Sim
         public bool AttacksOffLedges;
         /// <summary>AttacksOffLedges: the attack is falling, at this speed (m/s, up positive).</summary>
         public bool ActFalling;
-        private float _actFallVel;
+        private float _actFallVel, _actGravity = 1f;
         /// <summary>How high above the ground a fall has to be for FallAttacks (m). ESTIMATE.</summary>
         public const float FALL_ATTACK_HEIGHT = 1f;
         /// <summary>
@@ -1402,9 +1402,9 @@ namespace Eldenheim.Sim
             bool wasFalling = ActFalling;
             if (FallsOnInAct(a, level))
             {
-                if (IsCast(a.Id) && a.Id.C >= QuickUp && a.Id.C <= QuickFall && (wasFalling && !ActFalling ? GoOn(QuickLand) : ActFalling && a.F >= def.Total && GoOn(QuickFall)))
+                if (IsCast(a.Id) && a.Id.C >= QuickUp && a.Id.C <= QuickFall && (wasFalling && !ActFalling ? LandCast(a) : ActFalling && a.F >= def.Total && GoOn(QuickFall)))
                 {
-                    ActFalling = a.Id.C != QuickLand && Act.Id.C == QuickFall;
+                    ActFalling = Act.Id.C == QuickFall;
                     return false;
                 }
                 if (ActFalling && (Buffer == Req.Light || Buffer == Req.Heavy || Buffer == Req.Left)
@@ -1437,6 +1437,10 @@ namespace Eldenheim.Sim
                     default: opens = def.CancelJump; break;
                 }
                 opens = RangedOpens(a, req, opens);
+                if (IsCast(a.Id) && Casts(req) && Spells.Cast(a.Id) is CastInfo cast)
+                {
+                    opens = F.Min(opens, cast.Again);
+                }
                 if (a.F >= opens)
                 {
                     Buffer = null;
@@ -1520,9 +1524,19 @@ namespace Eldenheim.Sim
         {
             float up = def.UpAt(a.F);
             float ground = level.Height(Pos.X, Pos.Z);
-            if (a.F >= def.CancelLight && up > 0f && TryAirCast(step / Consts.DT + Vec3.UnitY * ((up - def.UpAt(a.F - Consts.DF)) * JumpScale / Consts.DT)))
+            if (Buffer != null && a.F >= def.CancelLight && up > 0f)
             {
-                return;
+                // Going up, on as high as the jump would have gone (at the clip's own speed, much faster than a fall's, it flew far over that).
+                float lift = (up - def.UpAt(a.F - Consts.DF)) * JumpScale / Consts.DT;
+                if (lift > 0f)
+                {
+                    lift = F.Sqrt(2f * Consts.GRAVITY * F.Max(_jumpBase + JumpPeak(def) * JumpScale - Pos.Y, 0f));
+                }
+                Vec3 on = step / Consts.DT;
+                if (TryAirCast(new Vec3(on.X, lift, on.Z), 1f))
+                {
+                    return;
+                }
             }
             TryAirAttack(a.F >= def.CancelLight);
 
@@ -1592,7 +1606,7 @@ namespace Eldenheim.Sim
             Pos.Y += a.Vel.Y * Consts.DT;
             _peak = F.Max(_peak, Pos.Y);
             float ground = level.Height(Pos.X, Pos.Z);
-            if ((a.Jumped || Pos.Y - ground > FALL_ATTACK_HEIGHT) && !a.Thrown && TryAirCast(a.Vel))
+            if ((a.Jumped || Pos.Y - ground > FALL_ATTACK_HEIGHT) && !a.Thrown && TryAirCast(a.Vel, a.Gravity > 0f ? a.Gravity : 1f))
             {
                 return;
             }
@@ -1631,12 +1645,13 @@ namespace Eldenheim.Sim
                 }
                 ActFalling = true;
                 _actFallVel = 0f;
+                _actGravity = 1f;
                 Sprinting = false;
                 Guarding = false;
                 Crouching = false;
                 _peak = Pos.Y;
             }
-            _actFallVel = Hovers(a) ? 0f : F.Max(_actFallVel - Consts.GRAVITY * Consts.DT, -Consts.TERMINAL_VELOCITY);
+            _actFallVel = Hovers(a) ? 0f : F.Max(_actFallVel - Consts.GRAVITY * _actGravity * Consts.DT, -Consts.TERMINAL_VELOCITY);
             Pos.Y += _actFallVel * Consts.DT;
             if (Pos.Y <= ground)
             {
@@ -1650,7 +1665,7 @@ namespace Eldenheim.Sim
         {
             ActFalling = false;
             State = StateKind.Air;
-            Air = new Air { Vel = new Vec3(carry.X, _actFallVel, carry.Z), Jumped = false, F = 0f };
+            Air = new Air { Vel = new Vec3(carry.X, _actFallVel, carry.Z), Jumped = false, F = 0f, Gravity = _actGravity };
         }
 
         /// <summary>ResumeAirAttacks: a jump attack's landing gone over an edge mid-swing is its air attack again, at the same frame.</summary>

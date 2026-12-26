@@ -32,16 +32,17 @@ namespace Eldenheim.Maker
         /// </summary>
         private static readonly int[] Parts = { 0, 10, 11, 12, 13, 14, 20, 21, 30, 31, 40, 45, 50, 60, 61, 70, 71, 72, 73, 74, 75, 76, 77, 78, 90, 91, 92, 93 };
 
-        /// <summary>The one catalyst of each kind for each of Valheim's biomes, weakest first: staves, then seals (EquipParamWeapon rows).</summary>
+        /// <summary>The one catalyst of each kind for each of Valheim's biomes, weakest first: staves, then seals, then the Deep North's two and the staff that is both (EquipParamWeapon rows).</summary>
         private static readonly int[] Catalysts =
         {
             33130000, 33120000, 33050000, 33040000, 33060000, 33090000, 33250000,
             34000000, 34040000, 34520000, 34030000, 34070000, 34090000, 34510000,
+            33240000, 34020000, 33510000,
         };
 
         /// <summary>What a cast's animation says that the mod acts on, besides what ActionDef holds.</summary>
         private static readonly int[] Kept = { 64, 66, 67, 96, 110, 112, 114, 115, 118, 119, 120, 121, 122, 123, 138, 139, 145, 193, 320, 795 };
-        private static readonly int[] KeptFlags = { 24, 89, 90, 91 };
+        private static readonly int[] KeptFlags = { 24, 29, 89, 90, 91 };
         /// <summary>Of the event that names the frames something may follow from: the wind-up's cast, and holding on.</summary>
         private const int MayFollow = 300, Follow = 93;
 
@@ -168,7 +169,7 @@ namespace Eldenheim.Maker
             AnimsFile.Write(Path.Combine(directory, "anims.bin"), src, clips, p => progress(0.3 + 0.4 * p));
             EffectFiles.Write(archives, Path.Combine(directory, "effects"), effects, sounds);
             progress(0.8);
-            SoundFiles.Write(directory, archives, src, actions, clips, sounds.Where(s => s > 0).OrderBy(s => s).Select(s => ('s', s)), new uint[0], _ => true);
+            SoundFiles.Write(directory, archives, src, actions, clips, sounds.Where(s => s > 0).OrderBy(s => s).Select(s => ('s', s)), new uint[0], _ => true, true);
         }
 
         private static IEnumerable<Cast> Casts(Source src, Actions actions, int motion)

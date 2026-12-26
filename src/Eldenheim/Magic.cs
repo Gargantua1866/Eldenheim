@@ -41,6 +41,7 @@ namespace Eldenheim
             After(typeof(HitData), "ApplyResistance", nameof(Resisted));
             After(typeof(Character), "AddStaggerDamage", null, nameof(Staggers));
             After(typeof(HotkeyBar), "Update", null, nameof(HotbarWaits));
+            After(typeof(Player), "GetStealthFactor", nameof(Stealthy));
         }
 
         /// <summary>A template for one of Elden Ring's effects, where Valheim has none of that name.</summary>
@@ -49,6 +50,15 @@ namespace Eldenheim
             if (__result == null)
             {
                 __result = SpellStatus.ByHash(nameHash);
+            }
+        }
+
+        /// <summary>Unseen Form: seen from half as far. (Sneaking, the effect itself is asked: SpellStatus.)</summary>
+        private static void Stealthy(Player __instance, ref float __result)
+        {
+            if (!__instance.IsCrouching() && Controller.For(__instance)?.Unseen == true)
+            {
+                __result *= 0.5f;
             }
         }
 

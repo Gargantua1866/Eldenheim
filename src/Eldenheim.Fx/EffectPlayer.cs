@@ -46,6 +46,8 @@ namespace Eldenheim.Fx
 
         /// <summary>Ends the effect: it emits no more, and what it has emitted lives its time out.</summary>
         public void Stop() => _ending = 1f;
+        /// <summary>Stopped, or on its way out by itself.</summary>
+        public bool Ends => _ending > 0f || _state < 0 || Over;
 
         /// <summary>Nothing is left to see, nor to come.</summary>
         public bool Over => _begun && (_left <= 0f || Idle(_root));

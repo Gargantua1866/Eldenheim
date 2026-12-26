@@ -34,6 +34,7 @@ namespace Eldenheim
                 new[] { typeof(RadialMenuElement), Plugin.TypeNamed("Valheim.UI.RadialMenuAnimationManager") }), postfix: nameof(CentreIcon));
             Patch(h, AccessTools.PropertySetter(typeof(ElementInfo), "Alpha"), postfix: nameof(CentreAlpha));
             Patch(h, AccessTools.Method(typeof(RadialBase), "Update"), postfix: nameof(MiddleClick));
+            Patch(h, AccessTools.Method(typeof(RadialBase), "UpdateSelectionIndex"), prefix: nameof(GoRound));
         }
 
         private static void Patch(Harmony h, System.Reflection.MethodInfo method, string prefix = null, string postfix = null)
@@ -62,12 +63,9 @@ namespace Eldenheim
             GroupElement movesets = Object.Instantiate(RadialData.SO.GroupElement);
             movesets.Init(MovesetConfig(), __instance, radial);
             elements.Add(movesets);
-            if (Controller.Local.HoldsCatalyst)
-            {
-                GroupElement spells = Object.Instantiate(RadialData.SO.GroupElement);
-                spells.Init(SpellConfig(), __instance, radial);
-                elements.Add(spells);
-            }
+            GroupElement spells = Object.Instantiate(RadialData.SO.GroupElement);
+            spells.Init(SpellConfig(), __instance, radial);
+            elements.Add(spells);
             // The winged sword a little smaller; the EH a little lower (its letters sat high in the ring).
             if (IconOf(group) is UnityEngine.UI.Image sword)
             {
@@ -141,6 +139,44 @@ namespace Eldenheim
                     Hud.instance.m_radialMenu.QueuedClose();
                 }
             }
+        }
+
+        private static readonly System.Action<RadialBase> Lay = AccessTools.MethodDelegate<System.Action<RadialBase>>(AccessTools.Method(typeof(RadialBase), "SetRadialLayout"));
+
+        /// <summary>
+        /// Back past a long page's first entry (Back, at the top) comes its last: Valheim stops there. The entries are laid anew,
+        /// so that the last stands just before the first; on past it is the first again.
+        /// </summary>
+        private static void GoRound(RadialBase __instance, RadialArray<RadialMenuElement> ___m_elements, int ___m_nrOfLayers, int ___m_inputDirection,
+                                    ref int ___m_closestPoint, ref int ___m_previousClosestPoint, ref int ___m_currentLayer, ref bool ___m_cursorLocked, ref bool ___m_reFade)
+        {
+            if (___m_nrOfLayers == 0 || ___m_inputDirection == 0 || !(__instance.CurrentConfig is SkillGroupConfig || __instance.CurrentConfig is MovesetGroupConfig || __instance.CurrentConfig is SpellGroupConfig))
+            {
+                return;
+            }
+            int per = __instance.MaxElementsPerLayer, last = ___m_elements.MaxIndex, from = __instance.StartOffset;
+            int Turn(int n) => (n % per + per) % per;
+            int at = Turn(___m_closestPoint + from), index;
+            if (___m_inputDirection < 0 && ___m_currentLayer == 0 && ___m_closestPoint > ___m_previousClosestPoint)
+            {
+                index = last - Turn(from - 1 - at);
+                __instance.StartOffset = Turn(from - 1 - last);
+            }
+            else if (___m_inputDirection > 0 && ___m_closestPoint + per * (___m_currentLayer + (___m_closestPoint < ___m_previousClosestPoint ? 1 : 0)) > last
+                     && (from != 0 || Turn(last + 1) == 0))
+            {
+                __instance.StartOffset = Turn(last + from + 1);
+                index = Turn(at - __instance.StartOffset);
+            }
+            else
+            {
+                return;
+            }
+            Lay(__instance);
+            ___m_currentLayer = index / per;
+            ___m_previousClosestPoint = ___m_closestPoint = index % per;
+            ___m_cursorLocked = false;
+            ___m_reFade = true;
         }
 
         // --- Favourites: middle click stars an entry; starred ones list first (after the per-weapon switch), in the order starred.
@@ -836,17 +872,16 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// The spells to carry: those carried first, in their order, then all the staff or the seal in hand casts, in Elden Ring's.
+        /// The spells to carry: those starred, those carried, in their order, then all the staff or the seal in hand casts (every one
+        /// without either), in Elden Ring's.
         /// Picking one takes it up or puts it away; the page stays open.
         /// </summary>
         internal class SpellGroupConfig : ItemGroupConfig, IRadialConfig
         {
             string IRadialConfig.LocalizedName => "Spells";
 
-            Sprite IRadialConfig.Sprite => Controller.Local?.Equipped.FirstOrDefault() is Eldenheim.Sim.Spell first ? Controller.Picture(first.Id) : Catalyst()?.GetIcon();
-
-            private static ItemDrop.ItemData Catalyst() =>
-                Controller.Local is Controller c ? Catalysts.Of(c.Right) != null ? c.Right : Catalysts.Of(c.Left) != null ? c.Left : null : null;
+            Sprite IRadialConfig.Sprite => Controller.Local?.Equipped.FirstOrDefault() is Eldenheim.Sim.Spell first ? Controller.Picture(first.Id)
+                : Eldenheim.Sim.Spells.Ordered.Length > 0 ? Controller.Picture(Eldenheim.Sim.Spells.Ordered[0].Id) : null;
 
             void IRadialConfig.InitRadialConfig(RadialBase radial)
             {
@@ -855,13 +890,13 @@ namespace Eldenheim
                 Shown.Clear();
                 Starrable.Clear();
                 Controller ctl = Controller.Local;
-                ItemDrop.ItemData held = Catalyst();
-                if (held == null || RadialData.SO?.ItemElement == null)
+                ItemDrop.ItemData held = ctl?.SkillItem ?? Player.m_localPlayer?.m_unarmedWeapon?.m_itemData;
+                if (ctl == null || held == null || RadialData.SO?.ItemElement == null)
                 {
                     radial.ConstructRadial(list);
                     return;
                 }
-                bool Suits(Eldenheim.Sim.Spell s) => Catalysts.Of(ctl.Right)?.Staff == s.Sorcery || Catalysts.Of(ctl.Left)?.Staff == s.Sorcery;
+                bool Suits(Eldenheim.Sim.Spell s) => !ctl.HoldsCatalyst || Catalysts.Of(ctl.Right)?.Casts(s) == true || Catalysts.Of(ctl.Left)?.Casts(s) == true;
                 var entries = new List<(Eldenheim.Sim.Spell Spell, ItemElement El)>();
                 // Which are carried, and how many slots are left, on the page as it stands.
                 void Say()
@@ -872,21 +907,23 @@ namespace Eldenheim
                         el.m_data.m_equipped = at >= 0;
                         Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : s.Name;
                         SetDescription(el, $"Eitr Cost: <color=orange>{s.Fp}{(s.FpMore > 0 ? $" ( {s.FpMore} )" : "")}</color>\n" +
-                            $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsUsed} of {Controller.MemorySlots} used)\n\n{s.Text}");
+                            $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsSay})\n\n{s.Text}");
                     }
                 }
-                foreach (Eldenheim.Sim.Spell spell in ctl.Equipped.Concat(Eldenheim.Sim.Spells.Ordered.Where(s => Suits(s) && !ctl.Equipped.Contains(s))).ToList())
+                List<string> names = ctl.Equipped.Concat(Eldenheim.Sim.Spells.Ordered.Where(s => Suits(s) && !ctl.Equipped.Contains(s))).Select(s => s.Name).ToList();
+                foreach (string name in Starred(radial, Settings.FavoriteSpells, names))
                 {
+                    Eldenheim.Sim.Spell spell = System.Array.Find(Eldenheim.Sim.Spells.Ordered, s => s.Name == name);
                     ItemElement el = Entry(held, spell.Name, spell.Name, "", Controller.Picture(spell.Id), false, () =>
                     {
                         bool room = ctl.Equip(spell);
                         Player.m_localPlayer?.Message(room ? MessageHud.MessageType.TopLeft : MessageHud.MessageType.Center,
-                            $"{(room ? "Memory slots" : "Not enough memory slots")}: {ctl.SlotsUsed} of {Controller.MemorySlots} used");
+                            $"{(room ? "Memory slots" : "Not enough memory slots")}: {ctl.SlotsSay}");
                         Say();
                         return true;
                     }, closes: false);
                     entries.Add((spell, el));
-                    list.Add(el);
+                    list.Add(Star(el, Settings.FavoriteSpells, name));
                 }
                 Say();
                 Construct(radial, list);

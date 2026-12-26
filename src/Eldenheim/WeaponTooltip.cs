@@ -37,7 +37,7 @@ namespace Eldenheim
             }
             if (Catalysts.Of(item) is Catalysts.Kind kind)
             {
-                __result += $"\nCasts: <color=orange>{(kind.Staff ? "Sorceries" : "Incantations")}</color>";
+                __result += $"\nCasts: <color=orange>{(kind.Both ? "Sorceries and Incantations" : kind.Staff ? "Sorceries" : "Incantations")}</color>";
                 return;
             }
             string moveset = Settings.MenuName(Controller.MovesetClass(item));

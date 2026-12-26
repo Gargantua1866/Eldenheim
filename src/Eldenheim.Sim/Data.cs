@@ -212,6 +212,9 @@ namespace Eldenheim.Sim
             return up;
         }
 
+        /// <summary>How far off the ground its root is: a part that comes down from where the one before it rose to starts up there.</summary>
+        public float Lifted(float frame) => F.Max(0f, UpAt(frame) - F.Min(0f, UpAt(Total)));
+
         public Hit FirstHit => Hits.Length > 0 ? Hits[0] : null;
 
         /// <summary>The frame its last blow is over (0: it has none).</summary>

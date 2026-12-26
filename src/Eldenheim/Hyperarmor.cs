@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Eldenheim.Sim;
@@ -14,7 +15,14 @@ namespace Eldenheim
         private static Dictionary<string, List<(float From, float To)>> _windows;
 
         public static bool On(SimPlayer p) =>
-            p != null && p.State == StateKind.Act && !p.AirAttackState.HasValue && !Unpaid(p) && Windows().TryGetValue(p.Act.Id.Def().Source, out var windows)
+            p != null && p.State == StateKind.Act && !p.AirAttackState.HasValue && !Unpaid(p) && (SimPlayer.IsCast(p.Act.Id) ? Cast(p.Act) : Skill(p));
+
+        /// <summary>A cast's own events say (the same two as a skill's: extra poise, or never staggered).</summary>
+        private static bool Cast(Act a) =>
+            Spells.Cast(a.Id) is CastInfo c && Array.Exists(c.Events, e => (e.Type == 795 && e.Params[1] != 0 || e.Type == 0 && e.I32(0) == 24) && a.F >= e.From && a.F < e.To);
+
+        private static bool Skill(SimPlayer p) =>
+            Windows().TryGetValue(p.Act.Id.Def().Source, out var windows)
             && windows.Exists(w => p.Act.F >= w.From && p.Act.F < w.To);
 
         /// <summary>A skill used without its adrenaline has none. In a stance, which is paid for only as it strikes or looses: one that couldn't be.</summary>

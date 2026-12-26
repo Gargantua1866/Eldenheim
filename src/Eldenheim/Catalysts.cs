@@ -26,13 +26,19 @@ namespace Eldenheim
             public int Tier;
             public (string Item, int Amount, int More)[] Of;
             public bool Staff => Id < 34000000;
+            /// <summary>The Staff of the Great Beyond, for sorceries and incantations.</summary>
+            public bool Both => Id == GreatBeyond;
+            public bool Casts(Spell s) => Both || Staff == s.Sorcery;
             public GameObject Made;
         }
+
+        private const int GreatBeyond = 33510000;
 
         private static Kind New(int tier, int id, string prefab, string name, string station, string about, params (string, int, int)[] of) => new Kind
         {
             Tier = tier, Id = id, Prefab = "Eldenheim" + prefab, Name = name, Station = station, About = about, Of = of,
-            Power = new[] { 16f, 32f, 52f, 72f, 92f, 112f, 132f }[tier - 1], PowerMore = tier == 1 ? 4f : 6f,
+            // (The Great Beyond's is 13% under its tier's: a third less, as was asked first, would put it under the Plains' 92.)
+            Power = id == GreatBeyond ? 97f : new[] { 16f, 32f, 52f, 72f, 92f, 112f, 132f, 152f }[tier - 1], PowerMore = id == GreatBeyond ? 5.5f : tier == 1 ? 4f : 6f,
         };
 
         private const string Bench = "piece_workbench", Forge = "forge", Galdr = "piece_magetable";
@@ -53,6 +59,10 @@ namespace Eldenheim
                 ("YggdrasilWood", 15, 5), ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackCore", 1, 0)),
             New(7, 33250000, "StaffMeteorite", "Meteorite Staff", Galdr, "Casts sorceries. Set with a stone that fell from the sky.",
                 ("Blackwood", 15, 5), ("FlametalNew", 10, 5), ("Eitr", 12, 6), ("GemstoneBlue", 1, 0)),
+            New(8, 33240000, "StaffLusat", "Lusat's Glintstone Staff", Galdr, "Casts sorceries. A great master's, heavy with raw glintstone.",
+                ("Frostwood", 15, 5), ("Gold", 10, 5), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)),
+            New(6, GreatBeyond, "StaffGreatBeyond", "Staff of the Great Beyond", Galdr, "Casts both sorceries and incantations, each a little weaker than a staff or a seal of the Mistlands would. Something far away listens.",
+                ("YggdrasilWood", 15, 5), ("Eitr", 16, 8), ("GiantBloodSack", 4, 2), ("BlackCore", 2, 0)),
 
             New(1, 34000000, "SealFinger", "Finger Seal", Bench, "Casts incantations. A plain seal, given to those with little but faith.",
                 ("Resin", 8, 4), ("LeatherScraps", 4, 2), ("Flint", 2, 1), ("Dandelion", 5, 2)),
@@ -68,6 +78,8 @@ namespace Eldenheim
                 ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackMarble", 10, 5), ("BlackCore", 1, 0)),
             New(7, 34510000, "SealFireKnight", "Fire Knight's Seal", Galdr, "Casts incantations. A knight's, sworn to a flame.",
                 ("FlametalNew", 8, 4), ("CharredBone", 10, 5), ("SulfurStone", 5, 2), ("GemstoneRed", 1, 0)),
+            New(8, 34020000, "SealGiant", "Giant's Seal", Galdr, "Casts incantations. It belonged to the giants of a snowbound peak, who served a flame.",
+                ("Gold", 8, 4), ("MooseHide", 4, 2), ("NornThread", 5, 2), ("OrbThunderBlood", 1, 0)),
         };
 
         private static readonly Dictionary<string, Kind> ByName = All.ToDictionary(k => k.Name);
@@ -191,6 +203,7 @@ namespace Eldenheim
             s.m_value = 0;
             s.m_toolTier = k.Tier - 1;
             s.m_damages = new HitData.DamageTypes { m_damage = k.Power };
+            s.m_attack.m_attackStamina = s.m_secondaryAttack.m_attackStamina = 0f;
             s.m_damagesPerLevel = new HitData.DamageTypes { m_damage = k.PowerMore };
             s.m_attackForce = 10f;
             s.m_backstabBonus = 1f;
@@ -199,6 +212,7 @@ namespace Eldenheim
             s.m_useDurability = false;
             s.m_movementModifier = 0f;
             made.GetComponent<ItemDrop>().m_itemData.m_dropPrefab = made;
+            k.Made = made;  // (now: it is dressed only once it is there)
             Dress(k);
             return made;
         }

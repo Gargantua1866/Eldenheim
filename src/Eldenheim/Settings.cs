@@ -49,6 +49,8 @@ namespace Eldenheim
         public static ConfigEntry<float> DamageScale;
         public static ConfigEntry<float> SkillDamageScale;
         public static ConfigEntry<float> BaseEitr;
+        /// <summary>For the spells carried; below 0: no limit.</summary>
+        public static ConfigEntry<int> MemorySlots;
         public static ConfigEntry<SpellSwitching> SpellSwitch;
         public static ConfigEntry<float> PoiseScale;
         public static ConfigEntry<bool> SwingTrails;
@@ -179,13 +181,15 @@ namespace Eldenheim
             new[] { "Walk", "Valheim:ToggleWalk", "", "Switch between walking and running." },
             new[] { "Skill", "<Keyboard>/z", "<Gamepad>/leftTrigger", "Use the weapon's skill (Elden Ring's Ash of War). Choose skills under 5b - Weapon Skills. Some skills have a next part: press again for it. " +
                                                                   "Stance skills are held, then followed by a light or heavy attack. Skills cost adrenaline, and play weaker when you don't have enough. " +
+                                                                  "With a staff or a seal in hand and SpellSwitching on SkillButton, the weapon skill happens when you let go of the button, not when you press it. " +
                                                                   "If Valheim's radial wheel is on the same gamepad button, it moves to RadialWheelButton. If sheathing is on it, that button won't sheathe while Eldenheim is active." },
             new[] { "LockOn", "<Keyboard>/capsLock", "<Gamepad>/rightStickPress", "Lock on to an enemy. With no enemy to lock on to, it recentres the camera if NoLockOnRecentre is off." },
             new[] { "TwoHandModifier", "Valheim:Use", "Valheim:JoyUse", "Hold this and press light attack to two-hand the right weapon, or guard to two-hand the left one. Hold it while equipping an item to put the item in the left hand. " +
                                                                        "On a gamepad, hold it for a moment before equipping. A quick tap equips to the right hand." },
+            new[] { "SpellSwitch", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "With a staff or a seal in hand: tap for the next spell, or hold to go back to the first, like up on the D-pad in Elden Ring. On a gamepad, see SpellSwitching." },
+            new[] { "FirstSpell", "", "", "With a staff or a seal in hand: back to the first spell at once. Holding SpellSwitch does the same. On a gamepad, see SpellSwitching." },
             new[] { "NextSpell", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right", "With a staff or a seal in hand: the next spell. Hold it to go on. On a gamepad, see SpellSwitching." },
             new[] { "PreviousSpell", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left", "With a staff or a seal in hand: the previous spell. Hold it to go on. On a gamepad, see SpellSwitching." },
-            new[] { "FirstSpell", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "With a staff or a seal in hand: back to the first spell. On a gamepad, see SpellSwitching." },
         };
 
         /// <summary>
@@ -311,7 +315,7 @@ namespace Eldenheim
 
         public static ConfigEntry<bool> PerWeaponMovesets, PerWeaponSkills;
         /// <summary>The wheel pages' starred entries, in the order starred ('|' between them).</summary>
-        public static ConfigEntry<string> FavoriteSkills, FavoriteMovesets;
+        public static ConfigEntry<string> FavoriteSkills, FavoriteMovesets, FavoriteSpells;
         public static ConfigEntry<float> AdrenalineCostScale;
 
         /// <summary>An item's own moveset and skill (PerWeaponMovesets, PerWeaponSkills): kept in its custom data, saved with it.</summary>
@@ -498,10 +502,12 @@ namespace Eldenheim
                 "Which way attacks and skills go without lock-on. Off (Elden Ring): the way you face or move. On (Valheim): the way the camera looks when you attack. " +
                 "During the attack you can only turn as far as that attack allows. With UnlockedAimAssist on, its target comes first."));
             SpellSwitch = Bind(c, CONTROLS, "SpellSwitching", SpellSwitching.UseAndDpad, Controls(
-                "How you change spells with a staff or a seal in hand. UseAndDpad: hold TwoHandModifier (Use) and press the D-pad's right or left, or up for the first spell. " +
-                "SkillButton: hold the skill button and press light attack for the next spell, guard for the previous one, heavy attack for the first. A weapon beside the staff or seal then uses its skill as you let go of the button. " +
-                "Dpad: the D-pad's right and left alone, which then no longer go through the hotbar. The keyboard's NextSpell, PreviousSpell and FirstSpell keys always work. " +
-                "Which spells you carry is chosen on the radial wheel's Spells page."));
+                "How you change spells with a staff or a seal in hand. " +
+                "UseAndDpad: hold TwoHandModifier (Use) and press the D-pad. Right is the next spell and left the previous one. Up is SpellSwitch: tap it for the next spell, hold it for the first. " +
+                "SkillButton: hold the skill button and press light attack for the next spell, guard for the previous one, or heavy attack for the first. A weapon in your other hand uses its skill when you let go of the skill button. " +
+                "Dpad: right and left on the D-pad change spells on their own and no longer move through the hotbar. Up still needs TwoHandModifier. " +
+                "A spell button you move off the D-pad works on its own with every setting, and so do the keyboard's spell keys. " +
+                "Choose the spells you carry on the radial wheel's Spells page."));
             // Was InstantJump (its jump part): a saved choice carries over.
             if (_orphans != null && _orphans.TryGetValue(new ConfigDefinition(CONTROLS, "InstantJump"), out string instant))
             {
@@ -534,22 +540,37 @@ namespace Eldenheim
             LeftJoystickInventory = Bind(c, CONTROLS, "LeftJoystickInventory", true, Controls(
                 "Gamepad, with the inventory open. On: the left stick walks and the D-pad moves the selection. " +
                 "Off (Valheim): both move the selection and you stand still."));
-            RadialWheelButton = Bind(c, CONTROLS, "RadialWheelButton", "<Gamepad>/dpad/down", Controls(
-                "The button you hold for Valheim's radial wheel when the Skill button has taken the wheel's own button. That happens in Valheim's " +
-                "alternative gamepad layouts, which have the wheel on the left trigger. On D-pad down, a tap still sits. Leave empty to keep the wheel where it is."));
             DodgeInInventory = Bind(c, CONTROLS, "DodgeInInventory", true, Controls(
                 "Gamepad, with the inventory open. On: B dodges and sprints, and Y closes the inventory. B still closes windows opened from the inventory, " +
                 "such as the split and skills windows. Off (Valheim): B closes the inventory."));
 
+            // Listed in the table's order, with the wheel's button after Skill.
+            int input = 1000;
             foreach (string[] a in Actions)
             {
+                input -= 2;
                 Keyboard[a[0]] = Bind(c, KEYBOARD, a[0], a[1], new ConfigDescription(
                     a[3] + " To rebind, click Set and press a key or mouse button. 'Valheim:Name' uses whatever that button is bound to in Valheim. " +
-                    "You can also type an input path such as <Keyboard>/capsLock.", null, InputDrawer.For(gamepad: false)), "Input - Keyboard & Mouse");
+                    "You can also type an input path such as <Keyboard>/capsLock.", null, InputDrawer.For(gamepad: false, input)), "Input - Keyboard & Mouse");
                 Gamepad[a[0]] = Bind(c, GAMEPAD, a[0], a[2], new ConfigDescription(
                     a[3] + " To rebind, click Set and press a gamepad button. 'Valheim:Name' uses whatever that button is bound to in Valheim (JoyUse is its Use button). " +
-                    "You can also type an input path such as <Gamepad>/buttonEast. Leave empty for no button.", null, InputDrawer.For(gamepad: true)),
+                    "You can also type an input path such as <Gamepad>/buttonEast. Leave empty for no button.", null, InputDrawer.For(gamepad: true, input)),
                     "Input - Gamepad");
+                if (a[0] == "Skill")
+                {
+                    RadialWheelButton = Bind(c, GAMEPAD, "RadialWheelButton", "<Gamepad>/dpad/down", new ConfigDescription(
+                        "The button you hold for Valheim's radial wheel when the Skill button has taken the wheel's own button. That happens in Valheim's " +
+                        "alternative gamepad layouts, which have the wheel on the left trigger. On D-pad down, a tap still sits. Leave empty to keep the wheel where it is.",
+                        null, InputDrawer.For(gamepad: true, input - 1)), CONTROLS);
+                }
+            }
+            // FirstSpell's old buttons, SpellSwitch's now.
+            foreach (var buttons in new[] { Keyboard, Gamepad })
+            {
+                if (buttons["FirstSpell"].Value == buttons["SpellSwitch"].Value)
+                {
+                    buttons["FirstSpell"].Value = "";
+                }
             }
             // The modifier's old gamepad default (Y, which also opens the inventory): Valheim's Use button now.
             if (Gamepad["TwoHandModifier"].Value == "<Gamepad>/buttonNorth")
@@ -641,6 +662,9 @@ namespace Eldenheim
             FavoriteMovesets = Bind(c, MOVESETS, "FavoriteMovesets", "", new ConfigDescription(
                 "The movesets you starred on the Eldenheim wheel page with middle click, in the order you starred them.", null,
                 new ConfigurationManagerAttributes { Browsable = false }));
+            FavoriteSpells = Bind(c, CONTROLS, "FavoriteSpells", "", new ConfigDescription(
+                "The spells you starred on the Spells wheel page with middle click, in the order you starred them.", null,
+                new ConfigurationManagerAttributes { Browsable = false }));
             ThrowSpears = Bind(c, MOVESETS, "ThrowSpears", false,
                 "What Smithscript Spear's heavy attacks throw. Off (Elden Ring): a copy, so your spear stays in your hand. " +
                 "On (Valheim): the spear itself. It leaves your inventory and you pick it up where it lands.", weapons);
@@ -651,6 +675,8 @@ namespace Eldenheim
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim attack. At 1, a first light attack does the weapon's normal damage."), balance);
             BaseEitr = Bind(c, COMBAT, "BaseEitr", 100f, Combat("Eitr everyone has without eating for it, for casting spells."));
+            MemorySlots = Bind(c, COMBAT, "MemorySlots", 12, Combat("How many memory slots you have for the spells you carry. Most spells take one slot, some take two or three. " +
+                "12 is the most Elden Ring gives. 0: you carry no spells. -1: no limit."));
             SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
                 "poison clouds and bleeding. Normal attacks don't change, not even those a skill has buffed or the jump attacks out of Raptor of the Mists."), balance);
             AdrenalineCostScale = Bind(c, COMBAT, "AdrenalineCostScale", 1f,

@@ -23,9 +23,12 @@ namespace Eldenheim
         private Row[] _rows;
         // Physical, magic, fire, lightning, holy: what the character deals, takes, and takes while blocking.
         private float[] _deals, _takes, _guards;
+        /// <summary>What Valheim calls resistant: its own levels, of its own kinds of damage.</summary>
+        private List<HitData.DamageModPair> _resists;
         private float[] _next;
         private float _clock, _level = 1f, _due, _dueAt, _stamina;
         private bool _once, _rolled;
+        private HashSet<Character> _pricked;
         private int _blows;
         private ItemDrop.ItemData _weapon;
         private int _spell;
@@ -37,6 +40,8 @@ namespace Eldenheim
         private int Kind => _rows[0].U16(0x13E);
 
         private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002, Dark = 1653001;
+
+        internal const int Unseen = 1467000;
 
         // ---- made from the row ----
 
@@ -72,7 +77,7 @@ namespace Eldenheim
             s.name = "EldenheimSpell" + id;
             s.m_name = "";
             s.Id = id;
-            s.m_ttl = Mathf.Max(row.F32(8), id == Bait ? 4f : 1f);  // (one of a moment stays a second, for the others to see what it looks like)
+            s.m_ttl = Mathf.Max(row.F32(8), id == Bait ? 4f : 1f) / (Sickens(row) ? Sooner : 1f);  // (one of a moment stays a second, for the others to see what it looks like)
             var rows = new List<Row> { row };
             for (Row r = row; rows.Count < 4 && Spells.Lasting.TryGetValue(r.I32(0x128), out Row next) && !rows.Contains(next) && r.F32(0xC) > 0f && r.F32(0xC) <= 1f; r = next)
             {
@@ -83,14 +88,45 @@ namespace Eldenheim
             float[] takes = s.Rates(false, 0x274, 0x278, 0x27C, 0x280, 0x284), cuts = s.Rates(false, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
             s._takes = takes.Select((t, i) => t * cuts[i]).ToArray();
             s._takes[4] = Mathf.Max(1f, s._takes[4]);  // (no buff against holy damage: nothing in Valheim deals it)
+            s.Resist();
             s._guards = id == Immutable ? new[] { 0.2f, 0.2f, 0.2f, 0.2f, 0.2f } : s.Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
             s._stamina = rows.Sum(r => r.I32(0xB8)) / 45f;  // (against the 45 a second everyone has)
             bool shows = Spells.Looks.TryGetValue(row.I32(0x170), out Row look) && (look.I32(0) > 0 || look.I32(8) > 0);
-            s.Matters = shows || s._deals.Concat(s._takes).Concat(s._guards).Any(r => r != 1f) || rows.Any(r => Changes(r) || Judge(r) > 0) || row.U8(0x158) == 1
-                || new[] { Bait, Causality, Thorns, Unheard, UnheardToo, Dark }.Contains(id) || Magic.BuildUps.Any(at => row.I32(at) < 0);
+            s.Matters = shows || s._resists.Count > 0 || s._deals.Concat(s._takes).Concat(s._guards).Any(r => r != 1f) || rows.Any(r => Changes(r) || Judge(r) > 0) || row.U8(0x158) == 1
+                || new[] { Bait, Causality, Thorns, Unseen, Unheard, UnheardToo, Dark }.Contains(id) || Magic.BuildUps.Any(at => row.I32(at) < 0);
             Made[id] = s;
             return s;
         }
+
+        /// <summary>Poison and rot: in the game 90 seconds of little harm, against health far beyond Valheim's. Here a fifth as long, each second twice as bad.</summary>
+        private static bool Sickens(Row r) => r.I32(0xCC) > 0 || r.I32(0xD0) > 0;
+
+        private const float Sooner = 5f, Worse = 2f;
+
+        /// <summary>
+        /// A body's guard against one kind of damage in Valheim's terms, as armour has it: the game's 35% less is slightly resistant, its 60%
+        /// less resistant. Magic isn't one of Valheim's kinds: those two by hand, and against its frost.
+        /// </summary>
+        private void Resist()
+        {
+            _resists = new List<HitData.DamageModPair>();
+            for (int i = 0; i < 4; i++)
+            {
+                if (_takes[i] > 0.85f)
+                {
+                    continue;
+                }
+                bool more = _takes[i] < 0.5f;
+                _takes[i] = i != 1 ? 1f : more ? 0.5f : 0.75f;
+                foreach (HitData.DamageType kind in i == 0 ? new[] { HitData.DamageType.Blunt, HitData.DamageType.Slash, HitData.DamageType.Pierce }
+                    : new[] { i == 1 ? HitData.DamageType.Frost : i == 2 ? HitData.DamageType.Fire : HitData.DamageType.Lightning })
+                {
+                    _resists.Add(new HitData.DamageModPair { m_type = kind, m_modifier = more ? HitData.DamageModifier.Resistant : HitData.DamageModifier.SlightlyResistant });
+                }
+            }
+        }
+
+        public override void ModifyDamageMods(ref HitData.DamageModifiers modifiers) => modifiers.Apply(_resists);
 
         /// <summary>Those of the rows for a raised shield (guard), or the others, together.</summary>
         private float[] Rates(bool guard, params int[] at) =>
@@ -138,10 +174,12 @@ namespace Eldenheim
             {
                 Mine.EndSkillBuffs(_weapon);
             }
-            if (Spells.Get(itemLevel) is Spell spell && m_character.IsPlayer() && m_ttl >= 5f)
+            // (One picture a spell, however many effects it is of.)
+            bool told = m_character.GetSEMan().GetStatusEffects().Any(se => se is SpellStatus other && other != this && other._spell == _spell && other.m_icon != null);
+            if (Spells.Get(itemLevel) is Spell spell && m_character.IsPlayer() && m_ttl >= 5f && !told)
             {
                 m_name = spell.Name;
-                m_tooltip = spell.Line;
+                m_tooltip = spell.Line + SE_Stats.GetDamageModifiersTooltipString(_resists) + (_takes[1] == 0.75f ? "\nSlightly resistant VS Magic" : _takes[1] == 0.5f ? "\nResistant VS Magic" : "");
                 m_icon = Controller.Picture(spell.Id);
             }
         }
@@ -190,10 +228,10 @@ namespace Eldenheim
             if (Id == Thorns && m_character is VPlayer)
             {
                 bool rolls = Mine.Rolling;
-                if (rolls && !_rolled && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
+                if (rolls && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
                 {
-                    float body = _rows[0].F32(0x58);
-                    Magic.Soon.Enqueue(() => Mine?.Prick(cast, body));
+                    _pricked = _rolled ? _pricked : new HashSet<Character>();
+                    Magic.Soon.Enqueue(() => Mine?.Prick(cast, _pricked));
                 }
                 _rolled = rolls;
             }
@@ -208,6 +246,9 @@ namespace Eldenheim
         private static readonly AccessTools.FieldRef<MonsterAI, Character> Target = AccessTools.FieldRefAccess<MonsterAI, Character>("m_targetCreature");
         private static readonly AccessTools.FieldRef<MonsterAI, float> Looks = AccessTools.FieldRefAccess<MonsterAI, float>("m_updateTargetTimer");
 
+        /// <summary>The thorn sorceries' price in blood: Briars of Sin's, of Punishment's, Mantle of Thorns's and Impenetrable Thorns's.</summary>
+        private static readonly int[] Briars = { 1490000, 1491000, 21490002, 21491000 };
+
         private void Tick(Row r)
         {
             float share = r.F32(0x9C) / 100f, points = r.I32(0xA0), max = m_character.GetMaxHealth();
@@ -218,12 +259,12 @@ namespace Eldenheim
             }
             else if (Foe)
             {
-                _due += share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level;
+                _due += (share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level) * (Sickens(r) ? Worse : 1f);
             }
             else if (share > 0f || points > 0f)
             {
                 // The caster's own price in blood never kills.
-                m_character.UseHealth(Mathf.Min((share + points / 1450f) * max, m_character.GetHealth() - 1f));
+                m_character.UseHealth(Mathf.Min((share + points / (Briars.Contains(Id) ? 1000f : 1450f)) * max, m_character.GetHealth() - 1f));
             }
             if (r.F32(0xA4) + r.I32(0xA8) > 0f && m_character is VPlayer p)
             {
@@ -290,7 +331,12 @@ namespace Eldenheim
 
         public override void OnDamaged(HitData hit, Character attacker)
         {
+            float frost = hit.m_damage.m_frost;
             Scale(hit, _takes);
+            if (_resists.Count > 0)
+            {
+                hit.m_damage.m_frost = frost;  // (Valheim's own resistance sees to it)
+            }
             if (m_character.IsBlocking())
             {
                 Scale(hit, _guards);
@@ -314,6 +360,10 @@ namespace Eldenheim
             if (_rows[0].I16(0x156) == 8 || Id == Dark)
             {
                 stealth *= 0.3f;
+            }
+            if (Id == Unseen)
+            {
+                stealth *= 0.35f;  // (on top of sneaking; upright: Magic.Stealthy)
             }
         }
 

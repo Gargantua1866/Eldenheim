@@ -7,7 +7,7 @@ namespace Eldenheim.Sim
     {
         // A cast's parts (SpellFiles.Parts in Eldenheim.Maker).
         public const byte Launch = 0, Fire = 10, Tap = 11, Held = 12, AfterRight = 13, AfterLeft = 14, HeldEnd = 21, AfterSprint = 40, AfterRoll = 45, AfterBackstep = 50,
-            FireInAir = 60, QuickUp = 70, QuickOn = 71, QuickFall = 73, QuickLand = 74, RollAway = 90, Low = 100;
+            FireInAir = 60, QuickUp = 70, QuickOn = 71, QuickFall = 73, QuickLand = 74, QuickLanded = 75, RollAway = 90, Low = 100;
 
         /// <summary>Whether the right and the left weapon is a staff or a seal: its buttons cast.</summary>
         public bool CastsRight, CastsLeft;
@@ -166,7 +166,7 @@ namespace Eldenheim.Sim
         private Vec3 _castCarry;
 
         /// <summary>A spell cast in the air: a dragon's breath, or a quick one; others wait for the ground.</summary>
-        private bool TryAirCast(Vec3 velocity)
+        private bool TryAirCast(Vec3 velocity, float gravity)
         {
             if (!(Buffer is Req req) || !Casts(req) || AirAttackState.HasValue)
             {
@@ -188,7 +188,23 @@ namespace Eldenheim.Sim
             _castWith = req;
             ActFalling = true;
             _actFallVel = velocity.Y;
+            _actGravity = gravity;
             _castCarry = flat;
+            return true;
+        }
+
+        /// <summary>A quick cast comes down: before its shot, the landing that goes on with it from the same frame; after it, one that shoots no more.</summary>
+        private bool LandCast(Act a)
+        {
+            bool shot = a.Id.C == QuickFall || Array.Exists(Spells.Cast(a.Id).Events, e => e.Type == 64 && e.From <= a.F);
+            if (!GoOn(shot ? QuickLanded : QuickLand))
+            {
+                return false;
+            }
+            if (!shot)
+            {
+                Act.F = a.F;
+            }
             return true;
         }
 

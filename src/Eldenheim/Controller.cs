@@ -280,7 +280,7 @@ namespace Eldenheim
             }
             if (on && Sim != null && Sim.State == StateKind.Act && (SimPlayer.IsSkill(Sim.Act.Id) || SimPlayer.IsCast(Sim.Act.Id)))
             {
-                int aim = SimPlayer.IsCast(Sim.Act.Id) && !Settings.AttackTowardCamera.Value ? 0 : Mathf.RoundToInt(Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)) * Mathf.Rad2Deg);
+                int aim = Mathf.RoundToInt(Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)) * Mathf.Rad2Deg);
                 if (aim != _sentAim)
                 {
                     _sentAim = aim;
@@ -4933,6 +4933,8 @@ namespace Eldenheim
         private static readonly int GhostLayers = LayerMask.GetMask("character", "character_net", "character_ghost", "character_noenv");
         /// <summary>Until then the body is drawn at the sim's height while the physical body catches up (it lags a tick or more).</summary>
         private float _catchUpUntil;
+        /// <summary>How high the cast has raised the drawn body, besides what its pose does (the sim stays on the ground).</summary>
+        private float _castLift;
         private bool _raptorUp;
 
         /// <summary>In Raptor of the Mists' crouch, from going down to up again.</summary>
@@ -5259,8 +5261,9 @@ namespace Eldenheim
                 _pose.Slide(slot, _retarget.SlideOffset(_chooser.Shown, true, LeftBladeAxis, slides ? OnShaft(_chooser.SlideLeft, _shaftLeft) : 0f));
                 _pose.Set(slot, BowRotation(p) ?? CrossbowRotation(p, true) ?? CatalystRotation(p, true) ?? _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
             }
+            _castLift = Mathf.MoveTowards(_castLift, SimPlayer.IsCast(p.Act.Id) && p.State == StateKind.Act && !p.Airborne() ? p.Act.Id.Def().Lifted(_chooser.Frame) : 0f, 10f * dt);
             float catchUp = Time.time < _catchUpUntil ? Mathf.Max(0f, Space.ToUnity(Sim.Pos).y - transform.position.y) : 0f;
-            Vector3 world = transform.TransformPoint(hips) + Vector3.up * (SkillLift(Sim) + catchUp);
+            Vector3 world = transform.TransformPoint(hips) + Vector3.up * (SkillLift(Sim) + _castLift + catchUp);
             _pose.SetHipsLocal(_retarget.Hips.parent.InverseTransformPoint(world));
         }
 

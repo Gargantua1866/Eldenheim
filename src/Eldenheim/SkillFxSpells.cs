@@ -152,6 +152,23 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>A wide, flat crescent of glintstone's blue, this fast and for so long.</summary>
+        public static void SpellArc(Vector3 at, Vector3 way, float speed, float lasts)
+        {
+            Slash arc = MoonlightCut;
+            (arc.Size, arc.Deep, arc.EdgeWidth, arc.Roll) = (3f, 0.9f, 0.08f, 0f);
+            Shot.Cut(at, way, (_, __) => false, speed, speed * lasts, arc, true, new Color(0.6f, 1.2f, 2f));
+        }
+
+        /// <summary>One claw mark of Beast Claw's, or of Gurranq's: Regal Beastclaw's, tearing up the ground this far.</summary>
+        public static void SpellClaw(Vector3 at, Vector3 way, float roll, float size, float far)
+        {
+            Slash mark = ClawCut;
+            mark.Size *= size * Random.Range(0.85f, 1.15f);
+            mark.Roll = 90f + roll;
+            Shot.Cut(Combat.GroundAt(at + Vector3.up) + Vector3.up * 0.8f, way, (_, __) => false, 22f, far, mark, true, null).TearsGround();
+        }
+
         /// <summary>A cloud that stays: Blobs' fog through it, the poison ones' or the frost ones', as Poisonous Mist's and Chilling Mist's.</summary>
         public static void SpellMist(bool poison, Vector3 at, float seconds) =>
             Repeat.Make(where => Fog(poison ? "vfx_blob_attack" : "vfx_blob_frost_attack", where), Combat.GroundAt(at + Vector3.up), 1.5f, (int)((seconds - 3f) / 1.5f));

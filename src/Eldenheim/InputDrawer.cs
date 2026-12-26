@@ -95,8 +95,9 @@ namespace Eldenheim
             }
         }
 
-        public static ConfigurationManagerAttributes For(bool gamepad) => new ConfigurationManagerAttributes
+        public static ConfigurationManagerAttributes For(bool gamepad, int order) => new ConfigurationManagerAttributes
         {
+            Order = order,
             CustomDrawer = entry => Draw(entry, gamepad),
         };
 

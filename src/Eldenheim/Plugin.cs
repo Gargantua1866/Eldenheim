@@ -49,6 +49,7 @@ namespace Eldenheim
             Patches.Apply(harmony);
             Hands.Apply(harmony);
             SkillWheel.Apply(harmony);
+            ButtonHints.Apply(harmony);
             Magic.Apply(harmony);
             Catalysts.Apply(harmony);
             WeaponTooltip.Apply(harmony);

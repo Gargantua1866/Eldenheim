@@ -33,11 +33,13 @@ namespace Eldenheim
         // Gamepad with the inventory open: only these actions (DodgeInInventory).
         private bool _padInventory;
         private static readonly string[] Actions =
-            { "Dodge", "Sprint", "Jump", "LightAttack", "HeavyAttack", "Guard", "Skill", "Crouch", "Walk", "LockOn", "TwoHandModifier", "NextSpell", "PreviousSpell", "FirstSpell" };
+            { "Dodge", "Sprint", "Jump", "LightAttack", "HeavyAttack", "Guard", "Skill", "Crouch", "Walk", "LockOn", "TwoHandModifier", "SpellSwitch", "FirstSpell", "NextSpell", "PreviousSpell" };
         private bool _sprintHeld;
         /// <summary>A staff or a seal is in hand (whose spells SpellSwitching.SkillButton goes through).</summary>
         public bool Catalyst;
         private bool _switched;
+        // Since when SpellSwitch is held (below 0: not, or it has gone to the first).
+        private float _switchSince = -1f;
 
         private static readonly Bindings Probe = new Bindings();
 
@@ -97,7 +99,9 @@ namespace Eldenheim
             {
                 return true;
             }
-            bool pad = Read(Settings.Gamepad[action].Value) && (!spell || PadSwitches(action != "FirstSpell"));
+            string button = Settings.Gamepad[action].Value;
+            // (The spells' buttons on the D-pad share it with the hotbar.)
+            bool pad = Read(button) && (!spell && action != "SpellSwitch" || !button.Contains("/dpad/") || PadSwitches(action == "NextSpell" || action == "PreviousSpell"));
             if (!pad)
             {
                 _blocked.Remove(action);
@@ -164,7 +168,17 @@ namespace Eldenheim
         {
             bool on = Edge("NextSpell", out bool onNow, out _), back = Edge("PreviousSpell", out bool backNow, out _);
             Edge("FirstSpell", out first, out _);
-            first &= input;
+            // Tapped: the next; held: the first, once.
+            bool held = Edge("SpellSwitch", out bool down, out bool up);
+            _switchSince = down ? Time.time : _switchSince;
+            bool far = held && _switchSince >= 0f && Time.time - _switchSince > 0.4f, tap = up && _switchSince >= 0f;
+            _switchSince = far || !held ? -1f : _switchSince;
+            first = input && (first || far);
+            if (tap && input)
+            {
+                pressed = true;
+                return 1;
+            }
             pressed = input && (onNow || backNow);
             return !input || on == back ? 0 : on ? 1 : -1;
         }

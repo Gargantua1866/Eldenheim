@@ -17,6 +17,8 @@ namespace Eldenheim.Maker
         /// <summary>A recording's level (dB) and pitch (cents), each with the range of its random offset.</summary>
         public double[] Mix;
         public List<SoundTree> Children;
+        /// <summary>A recording that goes on until it is told to stop.</summary>
+        public bool Loops;
 
         public IEnumerable<uint> Every() => Kind == Recording ? new[] { Media } : Children.SelectMany(c => c.Every());
 
@@ -40,6 +42,7 @@ namespace Eldenheim.Maker
         {
             public int Kind;
             public uint Id, Parent, Media;
+            public bool Loops;
             public Blob Body;
             public readonly List<uint> Children = new List<uint>();
             // As SoundTree.Mix, relative to the parent.
@@ -134,6 +137,7 @@ namespace Eldenheim.Maker
                 {
                     n.Mix[property == 0 ? 0 : 3] = b.F32(at + 1 + count + 4 * i);
                 }
+                n.Loops |= property == 58 && b.U32(at + 1 + count + 4 * i) == 0;  // (how often: 0 without end)
             }
             at += 1 + 5 * count;
             count = b.U8(at);
@@ -178,7 +182,7 @@ namespace Eldenheim.Maker
             switch (n.Kind)
             {
                 case Sound:
-                    return n.Media == 0 ? null : new SoundTree { Media = n.Media, Mix = MixOf(id) };
+                    return n.Media == 0 ? null : new SoundTree { Media = n.Media, Mix = MixOf(id), Loops = n.Loops };
                 case Container:
                 case Layer:
                 case Mixer:
@@ -252,9 +256,9 @@ namespace Eldenheim.Maker
             Write(directory, archives, src, actions, wanted.Concat(Tables.SoundClips), Tables.EffectSounds.Select(s => ('s', s)).Concat(Tables.CharacterSounds.Select(s => ('c', s))),
                 Tables.FixedMedia, Tables.AllSounds.Contains);
 
-        /// <summary>The sounds of these clips and of these ids; recordings only for the ids', the clips' that `whole` picks, and the media named.</summary>
+        /// <summary>(What loops is marked in the spells' file only: the skills' sounds are each cut to length.) The sounds of these clips and of these ids; recordings only for the ids', the clips' that `whole` picks, and the media named.</summary>
         public static void Write(string directory, Archives archives, Source src, Actions actions, IEnumerable<(string File, int Id)> wanted,
-            IEnumerable<(char Letter, int Sound)> alone, IEnumerable<uint> fixedMedia, Func<string, bool> whole)
+            IEnumerable<(char Letter, int Sound)> alone, IEnumerable<uint> fixedMedia, Func<string, bool> whole, bool loops = false)
         {
             Blob? main = archives.Sound("/enus/cs_main.bnk"), small = archives.Sound("/cs_smain.bnk");
             if (main == null || small == null)
@@ -359,7 +363,7 @@ namespace Eldenheim.Maker
             {
                 void Tree(SoundTree t)
                 {
-                    w.Write(t.Kind);
+                    w.Write(loops && t.Loops ? (byte)3 : t.Kind);
                     if (t.Kind == SoundTree.Recording)
                     {
                         w.Write(t.Media);

@@ -64,8 +64,8 @@ namespace Eldenheim
         {
             if (attack != null && foe)
             {
-                Hit(by, cast, new float[] { attack.U16(0x50), attack.U16(0x52), attack.U16(0x54), attack.U16(0x56), attack.U16(0x188) }, attack.U8(0x75), attack.F32(0x84), attack.U8(0x72),
-                    go, who, on, at, way);
+                // (Fia's Mist has only its death blight, which is for players alone: here a little spirit damage each time it says so.)
+                Hit(by, cast, Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10), cast.Spell.Id == FiasMist ? 6f : 0f);
             }
             if (who == null)
             {
@@ -84,22 +84,36 @@ namespace Eldenheim
             }
         }
 
+        private const int FiasMist = 5020;
+
+        /// <summary>An attack's damage: physical, magic, fire, lightning, holy.</summary>
+        internal static float[] Does(Row attack) => new float[] { attack.U16(0x50), attack.U16(0x52), attack.U16(0x54), attack.U16(0x56), attack.U16(0x188) };
+
         /// <summary>How hard each of the game's levels of a blow pushes, from none to those that throw (4, 6, 7, 9, 10): against Valheim, a guess.</summary>
         private static readonly float[] Pushes = { 0f, 10f, 20f, 40f, 80f, 60f, 100f, 60f, 5f, 30f, 120f };
 
-        private static void Hit(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, GameObject go, Character who, Collider on, Vector3 at, Vector3 way)
+        private static void Hit(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, GameObject go, Character who, Collider on, Vector3 at, Vector3 way, float moves = 0f, float spirit = 0f)
         {
-            if (does.Sum() <= 0f)
+            float all = does.Sum() + spirit;
+            if (all <= 0f && (who == null || moves == 0f || level == 0))
             {
                 return;
             }
             way.Normalize();
+            // The game's own metres where it moves them far, and below 0 towards the caster (a creature as heavy as a greydwarf goes that
+            // far: Valheim's push of v ends after v² / 400 m), not past them.
+            float push = Pushes[Mathf.Clamp(level, 0, Pushes.Length - 1)];
+            if (who != null && (moves < 0f || moves >= 1f || all <= 0f))
+            {
+                float far = moves < 0f ? Mathf.Clamp(Vector3.Distance(who.transform.position, by.transform.position) - 1.5f, 0f, -moves) : moves;
+                push = Mathf.Max(moves < 0f ? 0f : push, 80f * Mathf.Sqrt(far)) * Mathf.Sign(moves);
+            }
             float factor = cast.Power / Pebble * cast.Skills.Sum(s => s.Share * by.GetRandomSkillFactor(s.Skill)) * Settings.DamageScale.Value;
             var hit = new HitData
             {
                 m_toolTier = cast.Tier, m_itemLevel = cast.Level, m_skill = does[1] > 0f || does[4] <= 0f && cast.Spell.Sorcery ? Intelligence : Faith,
                 m_skillLevel = cast.Skills.Sum(s => s.Share * by.GetSkillLevel(s.Skill)), m_point = at, m_dir = way, m_hitCollider = on,
-                m_pushForce = Pushes[Mathf.Clamp(level, 0, Pushes.Length - 1)] * Settings.WeaponKnockbackScale.Value,
+                m_pushForce = push * Settings.WeaponKnockbackScale.Value,
                 m_staggerMultiplier = Mathf.Clamp(poise / 6f, 0.25f, 4f) * Settings.PoiseScale.Value, m_backstabBonus = 1f,
                 m_dodgeable = true, m_blockable = true, m_ranged = true, m_hitType = HitData.HitType.PlayerHit,
             };
@@ -124,12 +138,16 @@ namespace Eldenheim
             }
             // Holy: a third more against what Valheim's spirit damage hurts (the undead).
             hit.m_damage.m_damage = (does[1] + does[4]) * factor;
-            hit.m_damage.m_spirit = does[4] * factor * 0.35f;
+            hit.m_damage.m_spirit = (does[4] * 0.35f + spirit) * factor;
             hit.m_damage.m_fire = does[2] * factor;
             hit.m_damage.m_lightning = does[3] * factor;
             by.GetSEMan().ModifyAttack(hit.m_skill, ref hit);
             CombatLog.Dealt($"{cast.Spell.Name} → {go.name.Replace("(Clone)", "")}", hit.GetTotalDamage());
             who.Damage(hit);
+            if (all <= 0f && !Combat.Boss(who))
+            {
+                who.Stagger(hit.m_dir);  // (Rejection: no damage, but it throws them back)
+            }
             if (level == 9)
             {
                 Controller.Effect(who, 0, 1.5f);
@@ -141,7 +159,7 @@ namespace Eldenheim
         internal static void Around(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, float radius, Func<Character, int, bool> suits)
         {
             Vector3 middle = by.GetCenterPoint();
-            foreach (Character c in Character.GetAllCharacters().Where(c => c != by && suits(c, 1) && Vector3.Distance(c.GetCenterPoint(), middle) < radius + c.GetRadius() && !c.IsDodgeInvincible()).ToList())
+            foreach (Character c in Character.GetAllCharacters().Where(c => c != by && Vector3.Distance(c.GetCenterPoint(), middle) < radius + c.GetRadius() && !c.IsDodgeInvincible() && suits(c, 1)).ToList())
             {
                 Hit(by, cast, does, kind, poise, level, c.gameObject, c, c.GetCollider(), c.GetCenterPoint(), c.GetCenterPoint() - middle);
             }
@@ -149,21 +167,43 @@ namespace Eldenheim
 
         private static readonly AccessTools.FieldRef<Projectile, Character> ShotOwner = AccessTools.FieldRefAccess<Projectile, Character>("m_owner");
 
-        /// <summary>Enemies' shots there go out (shortcut: those of creatures this game runs, as only it knows whose they are; for others' creatures the shot would have to carry it).</summary>
-        internal static bool StopShots(VPlayer by, Vector3 at, float radius)
+        private static readonly AccessTools.FieldRef<Projectile, Vector3> ShotGoes = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
+
+        /// <summary>
+        /// Enemies' shots there go out, or turned they bounce off, magic ones alone (Thops's Barrier). Each game does so with the shots it
+        /// runs, as only it knows whose they are, for the barriers of all players (shortcut: Carian Retaliation's blades come only of a
+        /// shot its caster's own game runs; for others' it would have to be told).
+        /// </summary>
+        internal static bool StopShots(VPlayer by, Vector3 at, float radius, bool turned)
         {
             bool any = false;
             foreach (Projectile p in UnityEngine.Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None))
             {
                 Character owner = ShotOwner(p);
-                if (owner != null && owner != by && BaseAI.IsEnemy(by, owner) && Vector3.Distance(p.transform.position, at) <= radius + 0.5f)
+                Vector3 apart = p.transform.position - at;
+                if (owner == null || owner == by || apart.magnitude > radius + 0.5f || turned && !IsMagic(p)
+                    || !(owner is VPlayer other ? other.IsPVPEnabled() && by.IsPVPEnabled() : BaseAI.IsEnemy(by, owner)))
+                {
+                    continue;
+                }
+                if (!turned)
                 {
                     ZNetScene.instance.Destroy(p.gameObject);
+                    any = true;
+                }
+                else if (Vector3.Dot(ShotGoes(p), apart) < 0f)
+                {
+                    ShotGoes(p) = Vector3.Reflect(ShotGoes(p), apart.normalized);
                     any = true;
                 }
             }
             return any;
         }
+
+        /// <summary>A staff's or a shaman's shot, not an arrow (a fire arrow's still is one), a bolt or a stone.</summary>
+        private static bool IsMagic(Projectile p) =>
+            p.m_skill != Skills.SkillType.Bows && p.m_skill != Skills.SkillType.Crossbows && !p.name.Contains("arrow") && !p.name.Contains("bolt")
+            && p.m_damage.m_fire + p.m_damage.m_frost + p.m_damage.m_lightning + p.m_damage.m_poison + p.m_damage.m_spirit + p.m_damage.m_damage > p.m_damage.GetTotalPhysicalDamage();
 
         // ---- effects ----
 

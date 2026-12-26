@@ -72,7 +72,9 @@ namespace Eldenheim
                     for (int at = 0, n; at < bytes.Length && (n = s.Read(bytes, at, bytes.Length - at)) > 0; at += n)
                     {
                     }
-                    shader = _shader = AssetBundle.LoadFromMemory(bytes)?.LoadAsset<Shader>("Assets/EldenheimFx.shader");
+                    AssetBundle bundle = AssetBundle.LoadFromMemory(bytes);
+                    shader = _shader = bundle?.LoadAsset<Shader>("Assets/EldenheimFx.shader");
+                    _unseenShader = bundle?.LoadAsset<Shader>("Assets/EldenheimUnseen.shader");
                 }
                 if (shader == null || !shader.isSupported)
                 {
@@ -87,7 +89,7 @@ namespace Eldenheim
             return _fxDraw = new FxDraw(Path.Combine(_fxDir, "spells", "effects"), _shader, under.transform);
         }
 
-        private static Shader _shader;
+        private static Shader _shader, _unseenShader;
 
         private static void DrawEffects(Camera camera)
         {
@@ -131,7 +133,8 @@ namespace Eldenheim
             if (Casting)
             {
                 bool on = act == _castAct && frame >= _castFrame && _castFrame >= 0f;
-                ErSounds.PlayAll(_vp, act.Def().Source, frame, on ? _castFrame : -1f, 1f, 8f);
+                bool lands = act.C == SimPlayer.QuickLand && _castAct.C >= SimPlayer.QuickUp && _castAct.C < SimPlayer.QuickFall && frame >= _castFrame;
+                ErSounds.PlayAll(_vp, act.Def().Source, frame, on || lands ? _castFrame : -1f, 1f, 8f, () => !Casting || Sim.Act.Id != act);
                 if (!on)
                 {
                     _castStart++;
@@ -168,6 +171,7 @@ namespace Eldenheim
             _swings.Clear();
             _castFrame = -1f;
             Conceal(false);
+            Fade(false);
             HideSpellHud();
         }
 
@@ -247,6 +251,7 @@ namespace Eldenheim
                 }
             }
             Conceal(Active && lasting.Contains(UnseenBlade));
+            Fade(Active && lasting.Contains(SpellStatus.Unseen));
             _gone.Clear();
             foreach (KeyValuePair<(Character, int), Worn> w in _worn)
             {
@@ -318,8 +323,20 @@ namespace Eldenheim
             }
         }
 
-        private List<(Vector3, Quaternion)> At(int point) =>
-            ((IStage)this).Point(point, out Vec3 at, out Quat turn) ? new List<(Vector3, Quaternion)> { (V(at), new Quaternion(turn.X, turn.Y, turn.Z, turn.W)) } : null;
+        /// <summary>A point's place, or each of those of that number (200's are all over the body, for what covers it).</summary>
+        private List<(Vector3, Quaternion)> At(int point)
+        {
+            (Vector3, Quaternion) Ours(Vec3 at, Quat turn) => (V(at), new Quaternion(turn.X, turn.Y, turn.Z, turn.W));
+            if (point < 10000 && Spells.Body.TryGetValue(point, out List<FxPoint> all) && all.Count > 1 && _retarget != null && _chooser?.Shown != null)
+            {
+                return all.Select(p =>
+                {
+                    BodyPoint(point, p, out Vec3 on, out Quat way);
+                    return Ours(on, way);
+                }).ToList();
+            }
+            return ((IStage)this).Point(point, out Vec3 one, out Quat turned) ? new List<(Vector3, Quaternion)> { Ours(one, turned) } : null;
+        }
 
         /// <summary>The game's coats are clusters about 0.3 m long, one after another from the hilt to the tip.</summary>
         private List<(Vector3, Quaternion)> AlongBlade()
@@ -349,6 +366,52 @@ namespace Eldenheim
             }
             _concealed = on;
         }
+
+        // ---- Unseen Form ----
+
+        private readonly Dictionary<Renderer, Material[]> _faded = new Dictionary<Renderer, Material[]>();
+        private float _fadesAt;
+        /// <summary>What Valheim changes on a body as it is dressed.</summary>
+        private static readonly string[] Clothes = { "_ChestTex", "_ChestBumpMap", "_ChestMetal", "_LegsTex", "_LegsBumpMap", "_LegsMetal" };
+
+        /// <summary>The body and all it wears see-through, looked over again now and then for what is newly put on; or back as it was.</summary>
+        private void Fade(bool on)
+        {
+            if (on && (_unseenShader == null || Time.time < _fadesAt))
+            {
+                return;
+            }
+            _fadesAt = Time.time + 0.25f;
+            if (on)
+            {
+                foreach (Renderer r in GetComponentsInChildren<Renderer>())
+                {
+                    if ((r is SkinnedMeshRenderer || r is MeshRenderer) && !_faded.ContainsKey(r))
+                    {
+                        _faded[r] = r.sharedMaterials;
+                        r.sharedMaterials = r.sharedMaterials.Select(m => m == null ? null : new Material(m) { shader = _unseenShader, renderQueue = 3000 }).ToArray();
+                    }
+                }
+                return;
+            }
+            foreach (KeyValuePair<Renderer, Material[]> f in _faded.Where(f => f.Key != null))
+            {
+                Material[] seen = f.Key.sharedMaterials;
+                for (int i = 0; i < Mathf.Min(seen.Length, f.Value.Length); i++)
+                {
+                    foreach (string name in Clothes.Where(n => seen[i] != null && f.Value[i] != null && f.Value[i].HasProperty(n)))
+                    {
+                        f.Value[i].SetTexture(name, seen[i].GetTexture(name));
+                    }
+                }
+                f.Key.sharedMaterials = f.Value;
+                Array.ForEach(seen, Destroy);
+            }
+            _faded.Clear();
+        }
+
+        /// <summary>Under Unseen Form (another player's too: their enemies may be this game's to run).</summary>
+        internal bool Unseen => Active && _lasting.Contains(SpellStatus.Unseen);
 
         // ---- the world, as spells ask of it ----
 
@@ -386,7 +449,14 @@ namespace Eldenheim
             {
                 return false;
             }
-            FxPoint p = points[0];
+            BodyPoint(id, points[0], out at, out turn);
+            return true;
+        }
+
+        private const int Torso = 905;
+
+        private void BodyPoint(int id, FxPoint p, out Vec3 at, out Quat turn)
+        {
             Vec3 bone = V(transform.position);
             Quat turned = ((IStage)this).Facing;
             if (p.Bone != null)
@@ -400,7 +470,7 @@ namespace Eldenheim
                 }
                 else if (Sim != null && Caster.Track(Spells.Cast(Sim.Act.Id), p.Bone, Sim.Act.F, out Vec3 from, out Quat way))
                 {
-                    bone += turned * from;
+                    bone += turned * from + Vec3.UnitY * _castLift;
                     turned *= way;
                 }
                 else
@@ -409,8 +479,12 @@ namespace Eldenheim
                     bone += new Vec3(0f, 1.6f, 0f);
                 }
             }
+            if (id == Torso && _retarget.ByName.TryGetValue("Neck", out Transform neck) && _retarget.Hips != null)
+            {
+                // (Where a body's effects are centred. On Valheim's shorter back the game's bone for it is no higher than the navel.)
+                bone = V(Vector3.Lerp(_retarget.Hips.position, neck.position, 0.55f));
+            }
             Caster.Place(p, bone, turned, out at, out turn);
-            return true;
         }
 
         private Quaternion Turned(string bone)
@@ -425,22 +499,28 @@ namespace Eldenheim
 
         private static readonly int BodyMask = LayerMask.GetMask("character", "character_net", "character_ghost", "hitbox", "character_noenv", "Default_small", "vehicle");
 
-        /// <summary>The one locked on, else with AttackTowardCamera what the camera looks at (another player's: how far up they look), without it straight ahead.</summary>
-        Vec3? IStage.Aim(Vec3 from)
+        float IStage.Pitch => !Remote ? Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)) * Mathf.Rad2Deg : _nview.IsValid() ? _nview.GetZDO().GetInt(AimKey) : 0f;
+
+        /// <summary>With AttackTowardCamera what the camera looks at; without it, as far away and as high as that, straight ahead (another player's: as far up as they look).</summary>
+        Vec3 IStage.Aim(Vec3 from)
         {
-            if (AimedAt != null)
+            if (Remote || GameCamera.instance == null)
             {
-                return V(AimedAt.GetCenterPoint());
+                return V(_vp.GetEyePoint() + transform.rotation * Quaternion.Euler(-((IStage)this).Pitch, 0f, 0f) * Vector3.forward * 40f);
             }
-            if (Remote)
+            Vector3 seen = Seen();
+            if (Settings.AttackTowardCamera.Value)
             {
-                float pitch = _nview.IsValid() ? _nview.GetZDO().GetInt(AimKey) : 0f;
-                return V(_vp.GetEyePoint() + transform.rotation * Quaternion.Euler(-pitch, 0f, 0f) * Vector3.forward * 40f);
+                return V(seen);
             }
-            if (GameCamera.instance == null || !Settings.AttackTowardCamera.Value)
-            {
-                return null;
-            }
+            Vector3 start = V(from), away = seen - start;
+            away.y = 0f;
+            return V(new Vector3(start.x, seen.y, start.z) + transform.forward * Mathf.Max(away.magnitude, 3f));
+        }
+
+        /// <summary>What is under the crosshair.</summary>
+        private Vector3 Seen()
+        {
             Transform cam = GameCamera.instance.transform;
             // From beside the player on, not what is between them and the camera.
             float past = Mathf.Max(0f, Vector3.Dot(_vp.GetEyePoint() - cam.position, cam.forward)) + 0.7f;
@@ -449,20 +529,20 @@ namespace Eldenheim
             {
                 if (hit.collider.GetComponentInParent<Character>() != _vp)
                 {
-                    return V(hit.point);
+                    return hit.point;
                 }
             }
-            return V(start + cam.forward * 60f);
+            return start + cam.forward * 60f;
         }
 
-        Vec3? IStage.Nearest(Vec3 to, float range)
+        Vec3? IStage.Nearest(Vec3 to, float range, Vec3 from, Vec3 way)
         {
             Character best = null;
             float least = range;
             foreach (Character c in Character.GetAllCharacters())
             {
                 float far = Vector3.Distance(c.GetCenterPoint(), V(to));
-                if (far <= least && Suits(c, 1))
+                if (far <= least && (way == Vec3.Zero || Vector3.Angle(V(way), c.GetCenterPoint() - V(from)) <= 30f) && Suits(c, 1))
                 {
                     (best, least) = (c, far);
                 }
@@ -512,18 +592,49 @@ namespace Eldenheim
 
         bool IStage.Strike(Flying shot, Vec3 from, Vec3 to)
         {
-            if (shot.Attack == Retaliation || shot.Attack == Darkness || shot.Attack == Barrier)
+            if (shot.Attack == Darkness && !shot.ThroughBodies)
             {
-                return !Remote && Magic.StopShots(_vp, V(to), shot.Radius) && shot.Attack == Retaliation && Retaliate(shot.By as Magic.Cast);
+                Magic.StopShots(_vp, V(to), shot.Radius, false);  // (a moon, which bursts on whom it meets)
+            }
+            else if (shot.Attack == Retaliation || shot.Attack == Darkness || shot.Attack == Barrier)
+            {
+                // (Carian Retaliation's catch is a little wider than its row's, 1 m: few of Valheim's enemies shoot.)
+                return Magic.StopShots(_vp, V(to), shot.Radius + (shot.Attack == Retaliation ? 1f : 0f), shot.Attack == Barrier) && !Remote && shot.Attack == Retaliation && Retaliate(shot.By as Magic.Cast);
+            }
+            if (shot.Goes.LengthSquared() > 1f && Spells.Attacks.TryGetValue(shot.Attack, out Row does) && Magic.Does(does).Skip(1).Sum() > 0f)
+            {
+                foreach (Controller c in All)
+                {
+                    Flying wall = c != this && c._caster != null && Suits(c._vp, 1) ? c._caster.Shots.Find(s => s.Attack == Barrier && s.At.Distance(to) <= s.Radius + shot.Radius) : null;
+                    if (wall != null && shot.Goes.Dot(to - wall.At) < 0f)
+                    {
+                        shot.Bounce((to - wall.At).NormalizeOrZero());
+                        return false;
+                    }
+                }
             }
             bool met = false;
+            Vector3 along = V(to - from);
+            if (!shot.ThroughBodies && along.magnitude > 1.5f)
+            {
+                // (The fastest go 30 m and more in a step: no further than the first they meet.)
+                foreach (RaycastHit first in Physics.SphereCastAll(V(from), Mathf.Max(shot.Radius, 0.05f), along, along.magnitude, BodyMask, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+                {
+                    Character c = first.collider.GetComponentInParent<Character>();
+                    if (c != null && c != _vp && Suits(c, shot.For) && !shot.Met.ContainsKey(c.gameObject))
+                    {
+                        shot.MetAt = to = from + (to - from).NormalizeOrZero() * (first.distance + 0.1f);
+                        break;
+                    }
+                }
+            }
             int n = Physics.OverlapCapsuleNonAlloc(V(from), V(to), Mathf.Max(shot.Radius, 0.05f), Near, StrikeMask, QueryTriggerInteraction.Ignore);
             Spells.Attacks.TryGetValue(shot.Attack, out Row attack);
             for (int i = 0; i < n; i++)
             {
                 GameObject go = Projectile.FindHitObject(Near[i]);
                 Character who = go != null ? go.GetComponent<Character>() : null;
-                bool again = go != null && shot.Met.TryGetValue(go, out float when) && !(shot.Again > 0f && shot.Age - when >= shot.Again);
+                bool again = go != null && shot.Met.TryGetValue(go, out float when) && !(shot.Again > 0f && shot.Now - when >= shot.Again);
                 if (go == null || again || who != null && (!Suits(who, shot.For) || who != _vp && who.IsDodgeInvincible() && (shot.For & 1) != 0))
                 {
                     continue;
@@ -532,7 +643,7 @@ namespace Eldenheim
                 {
                     continue;
                 }
-                shot.Met[go] = shot.Age;
+                shot.Met[go] = shot.Now;
                 met |= who != null;
                 if (!Remote && shot.By is Magic.Cast cast)
                 {
@@ -612,7 +723,7 @@ namespace Eldenheim
             }
         }
 
-        void IStage.Sound(int id, Vec3 at) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at));
+        void IStage.Sound(int id, Vec3 at, Func<bool> over) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), 1f, over);
 
         /// <summary>(RumbleCamParam's strengths aren't read: how much each jolts is a guess.)</summary>
         void IStage.Shake(int id) => GameCamera.instance?.AddShake(transform.position, 25f, id <= 60 ? 0.4f : id == 65 ? 0.7f : id == 66 ? 1f : 1.4f, false);
@@ -634,7 +745,7 @@ namespace Eldenheim
             // Round the body. (Fire's Deadly Sin's flames have no damage in the row this comes to: 15 fire each quarter second, and how far both reach, are guesses.)
             if (judge == 3020 && Spells.Attacks.TryGetValue(b.I32(0xC), out Row a))
             {
-                Magic.Around(_vp, cast, new float[] { a.U16(0x50), a.U16(0x52), a.U16(0x54), a.U16(0x56), a.U16(0x188) }, 1, a.F32(0x84), a.U8(0x72), 3f, Suits);
+                Magic.Around(_vp, cast, Magic.Does(a), 1, a.F32(0x84), a.U8(0x72), 3f, Suits);
             }
             else if (judge == 3000)
             {
@@ -642,8 +753,8 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Rolling in a body of thorns.</summary>
-        internal void Prick(Magic.Cast cast, float body) => Magic.Around(_vp, cast, new[] { body, 0f, 0f, 0f, 0f }, 2, 3f, 1, 1.2f, Suits);
+        /// <summary>Rolling in a body of thorns: all who are touched on the way, each once a roll. (How hard is a guess: the game's row for it isn't known.)</summary>
+        internal void Prick(Magic.Cast cast, HashSet<Character> pricked) => Magic.Around(_vp, cast, new[] { 90f, 0f, 0f, 0f, 0f }, 2, 5f, 2, 1.2f, (c, whom) => Suits(c, whom) && pricked.Add(c));
 
         internal bool Rolling => Active && Sim != null && Sim.State == StateKind.Act && Sim.Act.Id.IsRollLike;
 
@@ -679,6 +790,29 @@ namespace Eldenheim
         }
 
         private readonly Queue<float> _bursts = new Queue<float>();
+
+        void IStage.Born(Flying shot)
+        {
+            Vector3 way = Vector3.ProjectOnPlane(V(shot.Turn * Vec3.UnitZ), Vector3.up).normalized;
+            switch (shot.Id)
+            {
+                // Glintstone Arc's own line of light is lost against Valheim's day: the crescent of the skills' in it.
+                case 10407000:
+                    SkillFx.SpellArc(V(shot.At), way, 15f, 0.2f * 3f + 0.65f);
+                    break;
+                // The magma that Magma Shot, Gelmir's Fury and Roiling Magma leave.
+                case 10480004: case 10480054: case 10481010: case 10482007: case 10482057:
+                    SkillFx.Magma(Combat.GroundAt(V(shot.At) + Vector3.up), shot.Of.F32(0x48) * 1.1f, shot.Life, true);
+                    break;
+                // The first of the bounds that Beast Claw's five and Gurranq's ten go on by.
+                case 10682000: case 10682050:
+                    SkillFx.SpellClaw(V(shot.At), way, (shot.Index - (shot.Count - 1) / 2f) * 6f, shot.Id == 10682050 ? 1.2f : 1f, shot.Id == 10682050 ? 10f : 6.5f);
+                    break;
+                case 10683000: case 10683050:
+                    SkillFx.SpellClaw(V(shot.At), way, 0f, 0.8f, 4.5f);
+                    break;
+            }
+        }
 
         void IStage.Burst(Flying shot, float radius)
         {
@@ -718,7 +852,7 @@ namespace Eldenheim
         {
             Spell s = Spells.Get(spell);
             Catalysts.Kind with = Catalysts.Of(left ? Left : Right);
-            if (s == null || with == null || with.Staff != s.Sorcery || _vp.GetEitr() < (more ? s.FpMore : s.Fp))
+            if (s == null || with == null || !with.Casts(s) || _vp.GetEitr() < (more ? s.FpMore : s.Fp))
             {
                 return false;
             }
@@ -729,12 +863,10 @@ namespace Eldenheim
         // ---- the spell picked ----
 
         private const string SpellMark = "eldenheim.spell", SpellsMark = "eldenheim.spells";
-        /// <summary>As many as Elden Ring's with every Memory Stone and the Moon of Nokstella; some spells take two or three.</summary>
-        internal const int MemorySlots = 12;
         /// <summary>What a character starts with, an Astrologer's and a Prophet's: Glintstone Pebble, Glintstone Arc, Catch Flame, Heal.</summary>
         private const string FirstSpells = "4000,4070,6000,6421";
         private Spell[] _equipped, _equippedOf;
-        private int _picked;
+        private int _equippedIn, _picked;
         private float _switchHeld, _switchNext;
 
         /// <summary>The spells the character carries, in the order gone through (kept with the character).</summary>
@@ -742,23 +874,29 @@ namespace Eldenheim
         {
             get
             {
-                if (_equipped == null || _equippedOf != Spells.Ordered)
+                int room = Settings.MemorySlots.Value, used = 0;
+                if (_equipped == null || _equippedOf != Spells.Ordered || _equippedIn != room)
                 {
                     _equippedOf = Spells.Ordered;
+                    _equippedIn = room;
                     string ids = _vp.m_customData.TryGetValue(SpellsMark, out string kept) ? kept : FirstSpells;
-                    _equipped = ids.Split(',').Select(id => Array.Find(Spells.Ordered, s => s.Id.ToString() == id)).Where(s => s != null).ToArray();
+                    _equipped = ids.Split(',').Select(id => Array.Find(Spells.Ordered, s => s.Id.ToString() == id)).Where(s => s != null)
+                        // (Those there is no longer room for wait in the character's list.)
+                        .Where(s => (used += s.Slots) <= room || room < 0).ToArray();
                 }
                 return _equipped;
             }
         }
 
-        internal int SlotsUsed => Equipped.Sum(s => s.Slots);
+        private int SlotsUsed => Equipped.Sum(s => s.Slots);
+
+        internal string SlotsSay => Settings.MemorySlots.Value < 0 ? $"{SlotsUsed} used" : $"{SlotsUsed} of {Settings.MemorySlots.Value} used";
 
         /// <summary>Takes a spell up, last in the order, or puts it away again. False: no room for it.</summary>
         internal bool Equip(Spell spell)
         {
             bool had = Equipped.Contains(spell);
-            if (!had && SlotsUsed + spell.Slots > MemorySlots)
+            if (!had && Settings.MemorySlots.Value >= 0 && SlotsUsed + spell.Slots > Settings.MemorySlots.Value)
             {
                 return false;
             }
@@ -839,7 +977,7 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>The spell picked: its picture (grey if it can't be cast now) before those either side of it, its name and cost, over the food's corner of the screen.</summary>
+        /// <summary>The spell picked: its picture (grey if it can't be cast now) between the ones either side of it, its name and cost, halfway up the screen's left edge.</summary>
         private void SpellHud()
         {
             Hud hud = Hud.instance;
@@ -881,10 +1019,13 @@ namespace Eldenheim
             int at = Array.IndexOf(order, spell);
             // (With two, the other one is shown once, as the next.)
             Spell[] shown = { order.Length > 2 && at >= 0 ? order[(at + order.Length - 1) % order.Length] : null, order.Length > 1 && at >= 0 ? order[(at + 1) % order.Length] : null, spell };
-            const float Tall = 5.1f, Beside = 3.7f, Out = 1.1f;
+            const float Tall = 5.1f, Beside = 3.7f, Out = 3.4f;
             float size = _spellLabel.fontSize * _spellLabel.transform.lossyScale.y;
             hud.m_healthPanel.GetWorldCorners(HudCorners);
-            Vector3 corner = HudCorners[1] + new Vector3(0f, Tall * 0.5f + 0.6f) * size;
+            // As far in as the health and food, halfway up the screen.
+            Vector3 corner = HudCorners[1];
+            ((RectTransform)_spellLabel.canvas.rootCanvas.transform).GetWorldCorners(HudCorners);
+            corner.y = (HudCorners[0].y + HudCorners[1].y) * 0.5f;
             float[] left = { 0f, Out + Tall - Beside + Out, Out };
             for (int i = 0; i < 3; i++)
             {
