@@ -36,7 +36,7 @@ namespace Eldenheim.Maker
     /// <summary>A Wwise sound bank (2019.2), as much of it as playing an event needs (sandbox/tools/wwise.py).</summary>
     internal sealed class Bank
     {
-        private const int Sound = 2, Action = 3, Container = 5, Switch = 6, Mixer = 7, Layer = 9, ActionPlay = 0x0403;
+        private const int Sound = 2, Action = 3, Container = 5, Switch = 6, Mixer = 7, Layer = 9, ActionPlay = 0x0403, ActionPost = 0x2103;
 
         private sealed class Node
         {
@@ -155,22 +155,35 @@ namespace Eldenheim.Maker
         /// <summary>Wwise's hash of a name: 32-bit FNV-1, lower case.</summary>
         public static uint Hash(string name) => name.ToLowerInvariant().Aggregate(2166136261u, (h, c) => h * 16777619 ^ c);
 
-        /// <summary>What the event plays, with each switch group set to its option here, else its default.</summary>
-        public SoundTree Event(string name, Dictionary<uint, uint> switches)
+        /// <summary>What the event plays and after how many seconds, with each switch group set to its option here, else its default.</summary>
+        public (double At, SoundTree Tree)[] Event(string name, Dictionary<uint, uint> switches) =>
+            Targets(Hash(name), 0.0, 0).GroupBy(t => t.At).OrderBy(g => g.Key).Select(g => (At: g.Key, Tree: SoundTree.Of(SoundTree.All, g.Select(t => Tree(t.Id, switches, 0))))).Where(t => t.Tree != null).ToArray();
+
+        /// <summary>The event's own sounds and those of the events it posts (Tibia's Summons's skeletons: four, one after another), each action with its delay.</summary>
+        private IEnumerable<(double At, uint Id)> Targets(uint id, double at, int depth)
         {
-            if (!_nodes.TryGetValue(Hash(name), out Node e))
+            const int delay = 0x0F;
+            if (depth > 4 || !_nodes.TryGetValue(id, out Node e) || e.Kind != Action + 1)
             {
-                return null;
+                yield break;
             }
-            var targets = new List<uint>();
             for (int i = 0; i < e.Body.U8(0); i++)
             {
-                if (_nodes.TryGetValue(e.Body.U32(1 + 4 * i), out Node a) && a.Kind == Action && a.Body.U16(0) == ActionPlay)
+                if (!_nodes.TryGetValue(e.Body.U32(1 + 4 * i), out Node a) || a.Kind != Action || a.Body.U16(0) != ActionPlay && a.Body.U16(0) != ActionPost)
                 {
-                    targets.Add(a.Body.U32(2));
+                    continue;
+                }
+                int count = a.Body.U8(7), late = Enumerable.Range(0, count).Where(p => a.Body.U8(8 + p) == delay).Select(p => a.Body.I32(8 + count + 4 * p)).FirstOrDefault();  // (ms)
+                if (a.Body.U16(0) == ActionPlay)
+                {
+                    yield return (at + late / 1000.0, a.Body.U32(2));
+                    continue;
+                }
+                foreach ((double, uint) t in Targets(a.Body.U32(2), at + late / 1000.0, depth + 1))
+                {
+                    yield return t;
                 }
             }
-            return SoundTree.Of(SoundTree.All, targets.Select(t => Tree(t, switches, 0)));
         }
 
         private SoundTree Tree(uint id, Dictionary<uint, uint> switches, int depth)
@@ -265,7 +278,8 @@ namespace Eldenheim.Maker
             {
                 return;  // without the banks, Eldenheim plays Valheim's sounds only
             }
-            Bank[] banks = { new Bank(main.Value), new Bank(small.Value) };
+            // (Among the spells' own: Giantsflame Take Thee and Flame of the Fell God sound as the Fire Giant's, the Oracular Bubble as an Oracle's.)
+            Bank[] banks = new[] { main, small }.Concat(loops ? new[] { archives.Sound("/cs_c4760.bnk"), archives.Sound("/cs_c3750.bnk") } : new Blob?[0]).Where(b => b != null).Select(b => new Bank(b.Value)).ToArray();
             // The feet are armoured: the soft steps, not the banks' hard default.
             var switches = new Dictionary<uint, uint> { [Bank.Hash("PlayerShoes")] = Bank.Hash("Cloth") };
 
@@ -281,20 +295,20 @@ namespace Eldenheim.Maker
             }
 
             var trees = new List<SoundTree>();
-            var known = new Dictionary<string, int>();
-            int Resolve(char letter, int sound)
+            var known = new Dictionary<string, (double At, int Tree)[]>();
+            // When, in frames, and which of the trees; empty: silent.
+            (double At, int Tree)[] Resolve(char letter, int sound)
             {
                 string name = $"Play_{letter}{sound:000000000}";
-                if (!known.TryGetValue(name, out int index))
+                if (!known.TryGetValue(name, out (double, int)[] plays))
                 {
-                    SoundTree tree = banks.Select(b => b.Event(name, switches)).FirstOrDefault(t => t != null);
-                    known[name] = index = tree == null ? -1 : trees.Count;
-                    if (tree != null)
+                    known[name] = plays = (banks.Select(b => b.Event(name, switches)).FirstOrDefault(t => t.Length > 0) ?? new (double, SoundTree)[0]).Select(t =>
                     {
-                        trees.Add(tree);
-                    }
+                        trees.Add(t.Tree);
+                        return (t.At * 30.0, trees.Count - 1);
+                    }).ToArray();
                 }
-                return index;
+                return plays;
             }
 
             var clips = new List<(string Name, (double At, int Tree)[] Events)>();
@@ -319,11 +333,7 @@ namespace Eldenheim.Maker
                         case Effect: candidates = new[] { sound }; break;
                         default: continue;
                     }
-                    int index = candidates.Select(c => Resolve(kind == Effect ? 's' : 'c', c)).Where(i => i >= 0).DefaultIfEmpty(-1).First();
-                    if (index >= 0)
-                    {
-                        events.Add((e.Start * 30.0, index));
-                    }
+                    events.AddRange((candidates.Select(c => Resolve(kind == Effect ? 's' : 'c', c)).FirstOrDefault(p => p.Length > 0) ?? new (double, int)[0]).Select(p => (e.Start * 30.0 + p.At, p.Tree)));
                 }
                 if (events.Count > 0)
                 {
@@ -333,10 +343,9 @@ namespace Eldenheim.Maker
             // The skills' effect sounds, which ErSounds plays by id.
             foreach ((char letter, int sound) in alone)
             {
-                int index = Resolve(letter, sound);
-                if (index >= 0)
+                if (Resolve(letter, sound) is var plays && plays.Length > 0)
                 {
-                    clips.Add((letter.ToString() + sound, new[] { (0.0, index) }));
+                    clips.Add((letter.ToString() + sound, plays));
                 }
             }
 
