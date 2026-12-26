@@ -1149,7 +1149,7 @@ namespace Eldenheim.Sim
 
         /// <summary>The skills walked through as a held stance is (Spinning Weapon: from its spin to its end).</summary>
         public static bool Walks(ActionId id) =>
-            InStance(id) && !StanceDraws(id.Skill) || WalksAiming(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name == "Spinning Weapon";
+            InStance(id) && !StanceDraws(id.Skill) || WalksAiming(id) || id.Skill >= 0 && id.Skill < ErData.Skills.Length && ErData.Skills[id.Skill].Name.EndsWith("Spinning Weapon");
 
         private bool DoAct(Act a, Input inp, ILevel level, Vec3? target)
         {
@@ -1526,15 +1526,10 @@ namespace Eldenheim.Sim
             float ground = level.Height(Pos.X, Pos.Z);
             if (Buffer != null && a.F >= def.CancelLight && up > 0f)
             {
-                // Going up, on as high as the jump would have gone (at the clip's own speed, much faster than a fall's, it flew far over that).
-                float lift = (up - def.UpAt(a.F - Consts.DF)) * JumpScale / Consts.DT;
-                if (lift > 0f)
-                {
-                    lift = F.Sqrt(2f * Consts.GRAVITY * F.Max(_jumpBase + JumpPeak(def) * JumpScale - Pos.Y, 0f));
-                }
                 Vec3 on = step / Consts.DT;
-                if (TryAirCast(new Vec3(on.X, lift, on.Z), 1f))
+                if (TryAirCast(new Vec3(on.X, 0f, on.Z), 1f))
                 {
+                    (_castJump, _castJumpAt) = (def, a.F);
                     return;
                 }
             }
@@ -1567,12 +1562,9 @@ namespace Eldenheim.Sim
                 Act = a;
                 return;
             }
-            int n = def.Motion.Length;
-            // Speed goes with the root of the height: the climb after the clip grows by JumpScale too.
-            float rise = (def.Motion[n - 1][1] - def.Motion[n - 2][1]) * Consts.ANIM_FPS * F.Sqrt(JumpScale);
             Vec3 flat = step / Consts.DT;
             State = StateKind.Air;
-            Air = new Air { Vel = new Vec3(flat.X, rise, flat.Z), Jumped = true, F = 0f };
+            Air = new Air { Vel = new Vec3(flat.X, EndSpeed(def), flat.Z), Jumped = true, F = 0f };
         }
 
         private void DoAir(Air a, Input inp, ILevel level, bool locked)
@@ -1651,9 +1643,17 @@ namespace Eldenheim.Sim
                 Crouching = false;
                 _peak = Pos.Y;
             }
-            _actFallVel = Hovers(a) ? 0f : F.Max(_actFallVel - Consts.GRAVITY * _actGravity * Consts.DT, -Consts.TERMINAL_VELOCITY);
-            Pos.Y += _actFallVel * Consts.DT;
-            if (Pos.Y <= ground)
+            if (_castJump != null && IsCast(a.Id) && !Hovers(a))
+            {
+                RiseOn();
+            }
+            else
+            {
+                _castJump = null;
+                _actFallVel = Hovers(a) ? 0f : F.Max(_actFallVel - Consts.GRAVITY * _actGravity * Consts.DT, -Consts.TERMINAL_VELOCITY);
+                Pos.Y += _actFallVel * Consts.DT;
+            }
+            if (Pos.Y <= ground && (_castJump == null || _actFallVel <= 0f))
             {
                 Pos.Y = ground;
                 ActFalling = false;
@@ -1665,7 +1665,10 @@ namespace Eldenheim.Sim
         {
             ActFalling = false;
             State = StateKind.Air;
-            Air = new Air { Vel = new Vec3(carry.X, _actFallVel, carry.Z), Jumped = false, F = 0f, Gravity = _actGravity };
+            // (A jump's clip rises much faster than what falls: cut off there, no higher than it would have gone.)
+            float up = _castJump == null ? _actFallVel : F.Min(_actFallVel, F.Sqrt(2f * Consts.GRAVITY * F.Max(_jumpBase + JumpPeak(_castJump) * JumpScale - Pos.Y, 0f)));
+            _castJump = null;
+            Air = new Air { Vel = new Vec3(carry.X, up, carry.Z), Jumped = false, F = 0f, Gravity = _actGravity };
         }
 
         /// <summary>ResumeAirAttacks: a jump attack's landing gone over an edge mid-swing is its air attack again, at the same frame.</summary>

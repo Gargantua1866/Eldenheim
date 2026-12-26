@@ -190,8 +190,31 @@ namespace Eldenheim.Sim
             _actFallVel = velocity.Y;
             _actGravity = gravity;
             _castCarry = flat;
+            _castJump = null;
             return true;
         }
+
+        /// <summary>The jump a cast began in, and how far into it: the cast rises and falls as that would have, not slower.</summary>
+        private ActionDef _castJump;
+        private float _castJumpAt;
+
+        /// <summary>A tick of that jump's way; its clip over, on at the speed it ends with (as DoJump's).</summary>
+        private void RiseOn()
+        {
+            _castJumpAt += Consts.DF;
+            float y = _jumpBase + _castJump.UpAt(_castJumpAt) * JumpScale;
+            _actFallVel = (y - Pos.Y) / Consts.DT;
+            Pos.Y = y;
+            _peak = F.Max(_peak, y);
+            if (_castJumpAt >= _castJump.Total)
+            {
+                _actFallVel = EndSpeed(_castJump);
+                _castJump = null;
+            }
+        }
+
+        /// <summary>How fast a jump's clip ends. (Speed goes with the root of the height: the climb after the clip grows by JumpScale too.)</summary>
+        private float EndSpeed(ActionDef jump) => (jump.Motion[jump.Motion.Length - 1][1] - jump.Motion[jump.Motion.Length - 2][1]) * Consts.ANIM_FPS * F.Sqrt(JumpScale);
 
         /// <summary>A quick cast comes down: before its shot, the landing that goes on with it from the same frame; after it, one that shoots no more.</summary>
         private bool LandCast(Act a)

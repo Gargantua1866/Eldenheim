@@ -88,7 +88,25 @@ Check(Parts(4080, 400, 1).SequenceEqual(new[] { 0, 10 }), "Cannon of Haima, held
 Check(Parts(6810, 0, 5).Take(4).SequenceEqual(new[] { 0, 10, 20, 30 }), "Stone of Gurranq doesn't go on: " + string.Join(" ", Parts(6810, 0, 5)));
 Check(Parts(4200, 400, 1).Take(3).SequenceEqual(new[] { 0, 10, 12 }), "Comet Azur isn't held on");
 Check(Spells.Get(4080).Fp == 38 && Spells.Get(6001).Fp == 16 && Spells.Get(4460).Fp == 25 && Spells.Get(6810).Fp == 15, "the four spells' prices");
-Check(Spells.Catalysts.Length == 17 && Spells.Catalysts[14].Name == "Lusat's Glintstone Staff" && Spells.Catalysts[15].Name == "Giant's Seal" && Spells.Catalysts[16].Name == "Staff of the Great Beyond" && Spells.Catalysts[0].Name == "Astrologer's Staff" && Spells.Catalysts[7].Name == "Finger Seal", "the catalysts");
+Check(Spells.Catalysts.Length == 27 && Spells.Catalysts[4].Name == "Astrologer's Staff" && Spells.Catalysts[16].Name == "Finger Seal" && Spells.Catalysts.Count(c => c.Staff) == 16, "the catalysts");
+// A sorcery is cast that much quicker with Azur's staff, an incantation isn't, nor are the turns of one held on.
+foreach ((int id, bool quicker) in new[] { (4000, true), (6000, false) })
+{
+    var own = new Player(new Vec3(0f, 0f, 0f)) { Casting = id, SorceryPace = 1.2f };
+    float Rate(byte part) => Player.RangedRate(own, new Act { Id = Spells.CastId(Spells.Get(id).Motion, 0, part) });
+    Check(Rate(Player.Fire) == (quicker ? 1.2f : 1f) && Rate(Player.Held) == 1f, $"{Spells.Get(id).Name}'s pace is {Rate(Player.Fire)}, held on {Rate(Player.Held)}");
+    var other = new Player(new Vec3(0f, 0f, 0f));
+    Check(PoseState.Read(PoseState.Write(own), other) && other.SorceryPace == 1.2f && other.Casting == id, "a pose doesn't tell the others how fast");
+}
+// What a sword's point leaves goes round with it: half of a quarter turn, seen from the hand, is as far out as its ends.
+{
+    Vec3 hand = new Vec3(3f, 1f, -2f), blade = new Vec3(0f, 0f, 1.4f);
+    Quat turn = Quat.Axis(new Vec3(0f, 0.6f, 0.8f), 90f), before = Quat.Euler(20f, 30f, 40f);
+    (Vec3 half, Quat turned) = EffectPlayer.Swung(hand + before * blade, before, hand + turn * before * blade, turn, 90f, 0.5f);
+    Check((half - (hand + turned * blade)).Length() < 0.001f && (half - hand - before * blade).Length() > 0.3f, $"half a swing is at {half}");
+}
+// The Crucible's tail strikes along all of itself.
+Check(Spells.Cast(Spells.CastId(Spells.Get(7500).Motion, 0, Player.Fire)).Bones.Count(b => b.StartsWith("Xtra_Multipurpose_Bone02_")) == 5, "the tail's bones aren't all there");
 
 // Cast off a jump: the great dragons' breaths, and no others, hold their caster where they are until it is over.
 var hang = new HashSet<string>();
@@ -200,6 +218,7 @@ internal sealed class Field : IStage
     public float Pitch => 0f;
     public Vec3? Locked => Target;
     public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default) => Target.Distance(to) <= range ? Target : (Vec3?)null;
+    public Vec3? Ahead(Vec3 from, Vec3 way, float range) => Nearest(from, range);
     public float Ground(Vec3 at) => 0f;
 
     public bool Point(int id, out Vec3 at, out Quat turn)

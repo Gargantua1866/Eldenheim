@@ -11,7 +11,7 @@ namespace Eldenheim
     {
         private static KeyHints _on;
         // The gamepad's and the keyboard's.
-        private static GameObject[] _spell, _skill;
+        private static GameObject[] _spell, _skill, _first;
         private static float _next;
 
         public static void Apply(Harmony h) =>
@@ -29,12 +29,14 @@ namespace Eldenheim
                 _on = __instance;
                 _skill = Make("EldenheimSkillHint");
                 _spell = Make("EldenheimSpellHint");
+                _first = Make("EldenheimFirstSpellHint");
             }
             Controller c = Controller.Local;
             bool active = c != null && c.Active && c.Sim != null;
             Set(_skill, active && c.Sim.Skill >= 0 && (c.Right != null || c.Left != null), "Weapon skill", Button("Skill", true), Button("Skill", false));
             string key = Button("SpellSwitch", false);
             Set(_spell, active && c.HoldsCatalyst && c.Equipped.Length > 1, "Switch spell", PadSpell(), key.Length > 0 ? key : Button("NextSpell", false));
+            Set(_first, active && c.HoldsCatalyst && c.Equipped.Length > 0, "First spell", Button("HeavyAttack", true), Button("HeavyAttack", false));
         }
 
         /// <summary>A hint of each kind, a copy of the bow's (one text; one text and one key), after the secondary attack's.</summary>

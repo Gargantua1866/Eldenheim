@@ -27,7 +27,8 @@ namespace Eldenheim
         private List<HitData.DamageModPair> _resists;
         private float[] _next;
         private float _clock, _level = 1f, _due, _dueAt, _stamina;
-        private bool _once, _rolled;
+        private bool _once, _sick;
+        private float _rolledAt = -1f;
         private HashSet<Character> _pricked;
         private int _blows;
         private ItemDrop.ItemData _weapon;
@@ -147,8 +148,13 @@ namespace Eldenheim
         public override void Setup(Character character)
         {
             _next = _rows.Select(r => r.F32(0xC)).ToArray();
+            bool frost = _rows[0].I32(0x1A8) > 0;
+            if (frost && ObjectDB.instance.GetStatusEffect(SEMan.s_statusEffectFrost) is StatusEffect cold && cold != null)
+            {
+                m_startEffects = cold.m_startEffects;  // Valheim's look and sound of it, for all to see
+            }
             base.Setup(character);
-            if (!character.IsPlayer())
+            if (!character.IsPlayer() && !frost && !Magic.BuildUps.Take(3).Any(at => _rows[0].I32(at) > 0))
             {
                 Controller.WearOn(character, this);
             }
@@ -162,6 +168,13 @@ namespace Eldenheim
             _blows = 0;
             _spell = itemLevel;
             m_ttl = Of(Id).m_ttl;  // (come again as it was about to end)
+            _sick = Foe && Sickens(_rows[0]);
+            if (_sick)
+            {
+                Poison(m_hitVariant >= 0 ? m_hitVariant / Whole : 1f);
+                m_ttl = 0.01f;
+                return;
+            }
             foreach (StatusEffect se in m_character.GetSEMan().GetStatusEffects())
             {
                 if (Kind >= 100 && se is SpellStatus old && old != this && old.Kind == Kind && old._spell != _spell)
@@ -184,11 +197,45 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>How much of a poison or a rot this brings, in these, goes along as the variant.</summary>
+        internal const float Whole = 1000f;
+
+        private static readonly AccessTools.FieldRef<SE_Poison, float> Left = AccessTools.FieldRefAccess<SE_Poison, float>("m_damageLeft");
+        private static readonly AccessTools.FieldRef<SE_Poison, float> Each = AccessTools.FieldRefAccess<SE_Poison, float>("m_damagePerHit");
+
+        /// <summary>
+        /// An enemy's poison or rot is Valheim's own poison: the same status effect, the same tick each second, its resistances. This much of the
+        /// whole time of it is added to what they have; it does each second what the worst of them does, no longer than one whole one lasts.
+        /// </summary>
+        private void Poison(float share)
+        {
+            Row r = _rows[0];
+            float each = (r.F32(0x9C) / 100f * m_character.GetMaxHealth() * (Combat.Boss(m_character) ? 0.1f : 1f) + r.I32(0xA0) / 152f * _level) * Worse / Mathf.Max(r.F32(0xC), 0.1f);
+            var hit = new HitData();
+            hit.m_damage.m_poison = each;
+            hit.ApplyResistance(m_character.GetDamageModifiers(), out _);
+            each = hit.m_damage.m_poison;
+            SEMan seman = m_character.GetSEMan();
+            if (each <= 0f || !((seman.GetStatusEffect(SEMan.s_statusEffectPoison) ?? seman.AddStatusEffect(SEMan.s_statusEffectPoison)) is SE_Poison poison))
+            {
+                return;
+            }
+            float left = Mathf.Max(0f, Left(poison)), most = Mathf.Max(left, each * m_ttl);
+            Each(poison) = each = left > 0f ? Mathf.Max(each, Each(poison)) : each;
+            Left(poison) = left = Mathf.Min(left + each * m_ttl * share, most);
+            poison.m_ttl = Mathf.Max(1f, left / each);
+            poison.ResetTime();
+        }
+
         private Controller Mine => m_character is VPlayer p ? Controller.For(p) : null;
 
         public override void UpdateStatusEffect(float dt)
         {
             base.UpdateStatusEffect(dt);
+            if (_sick)
+            {
+                return;
+            }
             _clock += dt;
             if (_once)
             {
@@ -227,13 +274,14 @@ namespace Eldenheim
             }
             if (Id == Thorns && m_character is VPlayer)
             {
-                bool rolls = Mine.Rolling;
-                if (rolls && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
+                float roll = Mine.RollFrame;
+                if (roll >= 0f && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
                 {
-                    _pricked = _rolled ? _pricked : new HashSet<Character>();
-                    Magic.Soon.Enqueue(() => Mine?.Prick(cast, _pricked));
+                    // (One roll straight out of another starts at its first frame again.)
+                    HashSet<Character> pricked = _pricked = _rolledAt < 0f || roll < _rolledAt ? new HashSet<Character>() : _pricked;
+                    Magic.Soon.Enqueue(() => Mine?.Prick(cast, pricked));
                 }
-                _rolled = rolls;
+                _rolledAt = roll;
             }
             if (Id == Bait && m_character.GetBaseAI() is MonsterAI ai)
             {

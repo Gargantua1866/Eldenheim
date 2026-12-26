@@ -711,7 +711,7 @@ namespace Eldenheim
             ErCapsules.Add((Space.ToUnity(hit.SweepA[SimPlayer.SWEEP_STEPS - 1]), Space.ToUnity(hit.SweepB[SimPlayer.SWEEP_STEPS - 1])));
 
             // Spinning Weapon: the disc the weapon spins in, not the hand's blade.
-            bool disc = SkillName(p) == "Spinning Weapon" && !p.AirAttackState.HasValue;
+            bool disc = SkillFx.Spins(SkillName(p)) && !p.AirAttackState.HasValue;
             if (disc)
             {
                 SpinDisc(vp.transform, Item(vp, main), out Vector3 centre, out float half);
@@ -2912,7 +2912,7 @@ namespace Eldenheim
                 // (Round 33's skills play Elden Ring's own whooshes: SkillFx.ErSkillSounds.)
                 bool stomp = own_skill == "Storm Stomp" || own_skill == "Ground Slam" || own_skill == "Lightning Ram"
                              // (Their weapon is a ghost's, or out of the hand: SkillFx draws their trails.)
-                             || own_skill == "Carian Sovereignty" || own_skill == "Spinning Weapon"
+                             || own_skill == "Carian Sovereignty" || SkillFx.Spins(own_skill)
                              // (Its first part is the roar.)
                              || own_skill == "Troll's Roar" && SimPlayer.ChainPart(act) == 1;
                 // Without its FP none of Elden Ring's sounds play (a ghost's or a spun weapon's swing too): the weapon's own do.

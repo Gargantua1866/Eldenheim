@@ -64,8 +64,8 @@ namespace Eldenheim
         {
             if (attack != null && foe)
             {
-                // (Fia's Mist has only its death blight, which is for players alone: here a little spirit damage each time it says so.)
-                Hit(by, cast, Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10), cast.Spell.Id == FiasMist ? 6f : 0f);
+                bool mist = Mists.TryGetValue(cast.Spell.Id, out var harm);
+                Hit(by, cast, mist ? new[] { 0f, harm.Magic, 0f, 0f, 0f } : Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10), harm.Frost);
             }
             if (who == null)
             {
@@ -84,7 +84,11 @@ namespace Eldenheim
             }
         }
 
-        private const int FiasMist = 5020;
+        /// <summary>
+        /// Clouds that have no damage in the game, only a build-up: death blight, which is for players alone (Fia's Mist), and a frostbite no
+        /// creature stays in it long enough for (Freezing Mist). Here each second in one does this much too: a guess, by Poison Mist's.
+        /// </summary>
+        private static readonly Dictionary<int, (float Magic, float Frost)> Mists = new Dictionary<int, (float, float)> { { 5020, (60f, 0f) }, { 4420, (0f, 30f) } };
 
         /// <summary>An attack's damage: physical, magic, fire, lightning, holy.</summary>
         internal static float[] Does(Row attack) => new float[] { attack.U16(0x50), attack.U16(0x52), attack.U16(0x54), attack.U16(0x56), attack.U16(0x188) };
@@ -92,9 +96,9 @@ namespace Eldenheim
         /// <summary>How hard each of the game's levels of a blow pushes, from none to those that throw (4, 6, 7, 9, 10): against Valheim, a guess.</summary>
         private static readonly float[] Pushes = { 0f, 10f, 20f, 40f, 80f, 60f, 100f, 60f, 5f, 30f, 120f };
 
-        private static void Hit(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, GameObject go, Character who, Collider on, Vector3 at, Vector3 way, float moves = 0f, float spirit = 0f)
+        private static void Hit(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, GameObject go, Character who, Collider on, Vector3 at, Vector3 way, float moves = 0f, float frost = 0f)
         {
-            float all = does.Sum() + spirit;
+            float all = does.Sum() + frost;
             if (all <= 0f && (who == null || moves == 0f || level == 0))
             {
                 return;
@@ -138,7 +142,8 @@ namespace Eldenheim
             }
             // Holy: a third more against what Valheim's spirit damage hurts (the undead).
             hit.m_damage.m_damage = (does[1] + does[4]) * factor;
-            hit.m_damage.m_spirit = (does[4] * 0.35f + spirit) * factor;
+            hit.m_damage.m_spirit = does[4] * 0.35f * factor;
+            hit.m_damage.m_frost = frost * factor;
             hit.m_damage.m_fire = does[2] * factor;
             hit.m_damage.m_lightning = does[3] * factor;
             by.GetSEMan().ModifyAttack(hit.m_skill, ref hit);
@@ -180,20 +185,23 @@ namespace Eldenheim
             foreach (Projectile p in UnityEngine.Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None))
             {
                 Character owner = ShotOwner(p);
-                Vector3 apart = p.transform.position - at;
-                if (owner == null || owner == by || apart.magnitude > radius + 0.5f || turned && !IsMagic(p)
+                Vector3 apart = p.transform.position - at, goes = ShotGoes(p);
+                // One that goes out does so by where it will be in the next eighth of a second: an arrow is past two metres in a frame or two.
+                float soon = turned || goes == Vector3.zero ? 0f : Mathf.Clamp(-Vector3.Dot(apart, goes) / goes.sqrMagnitude, 0f, 0.125f);
+                if (owner == null || owner == by || (apart + goes * soon).magnitude > radius + 0.5f || turned && !IsMagic(p)
                     || !(owner is VPlayer other ? other.IsPVPEnabled() && by.IsPVPEnabled() : BaseAI.IsEnemy(by, owner)))
                 {
                     continue;
                 }
                 if (!turned)
                 {
+                    Plugin.Trace($"spells: {by.GetPlayerName()} caught {p.name} of {owner.name}");
                     ZNetScene.instance.Destroy(p.gameObject);
                     any = true;
                 }
-                else if (Vector3.Dot(ShotGoes(p), apart) < 0f)
+                else if (Vector3.Dot(goes, apart) < 0f)
                 {
-                    ShotGoes(p) = Vector3.Reflect(ShotGoes(p), apart.normalized);
+                    ShotGoes(p) = Vector3.Reflect(goes, apart.normalized);
                     any = true;
                 }
             }
@@ -272,7 +280,7 @@ namespace Eldenheim
 
         private sealed class Meter
         {
-            public float Full, At;
+            public float Full, At, Showed;
             public int Times;
         }
 
@@ -284,6 +292,13 @@ namespace Eldenheim
         /// </summary>
         private static void Fill(VPlayer by, Character on, int id, int kind, float much, bool foe, Cast cast)
         {
+            float full = Combat.Boss(on) ? 350f : 200f;
+            if (foe && kind < Bleeding)
+            {
+                // Valheim's poison, at once: as long of it as this is of a full bar (SpellStatus.Poison).
+                on.GetSEMan().AddStatusEffect(SpellStatus.Hash(id), true, cast.Spell.Id, Strength(cast, foe), (short)Mathf.Clamp(much / full * SpellStatus.Whole, 1f, short.MaxValue));
+                return;
+            }
             if (Meters.Count > 100)
             {
                 Meters.Keys.Where(k => k.Item1 == null).ToList().ForEach(k => Meters.Remove(k));
@@ -298,7 +313,13 @@ namespace Eldenheim
             }
             m.Full = Mathf.Max(0f, m.Full - 5f * (Time.time - m.At)) + much;
             m.At = Time.time;
-            if (m.Full < (Combat.Boss(on) ? 350f : 200f) * (1f + 0.35f * m.Times))
+            if (kind == Bleeding && Time.time > m.Showed + 1f)
+            {
+                // (As the Bleeding Berserkir's each blow does.)
+                m.Showed = Time.time;
+                Controller.Show(Controller.Look.Blood, on, on.GetCenterPoint());
+            }
+            if (m.Full < full * (1f + 0.35f * m.Times))
             {
                 return;
             }

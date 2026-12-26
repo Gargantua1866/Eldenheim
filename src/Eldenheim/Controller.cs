@@ -228,13 +228,16 @@ namespace Eldenheim
         {
             switch (look)
             {
-                case Look.Blood: SkillFx.Visual(Combat.BloodMist, at); break;
+                case Look.Blood:
+                    SkillFx.Visual(Combat.BloodMist, at);
+                    SkillFx.Sound(at, 3f, "sfx_weapons_blood_impact");
+                    break;
                 case Look.BlackBurn when target != null: SkillFx.BlackBurn(target, 3f); break;
                 case Look.RedMark when target != null: SkillFx.MarkRed(target, Combat.DragonboltFor); break;
                 case Look.PoisonBurst: SkillFx.Visual("vfx_blob_attack", at); break;
                 case Look.Bloom: SkillFx.Bloom(at, 3.4f); break;
                 case Look.IgonLands: ErSounds.PlayEffect(_vp, SkillFx.IgonHit, 0f, 2.5f, at, SkillFx.IgonGain); break;
-                case Look.Glintblades: Phalanx.Make(transform, 3, 1f, () => strike); break;
+                case Look.Glintblades: Phalanx.Make(transform, 3, 1f, () => strike, 25f); break;  // (at whoever shot, not only one who comes near)
                 case Look.Moonlight:
                     Shot.Cut(at, way, strike, 26f, 8f, SkillFx.MoonlightCut, false, SkillFx.FrostTrail);
                     SoftFlash.Make(at + transform.forward * 0.7f, new Vector2(3f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);
@@ -4058,7 +4061,8 @@ namespace Eldenheim
         /// <summary>A held item's own skill (bare hands': the bare skill when both are empty); -1 for none.</summary>
         private int OwnSkill(ItemDrop.ItemData item)
         {
-            if (ErData.Skills.Length == 0 || Catalysts.Of(item) != null)
+            bool staff = Catalysts.Of(item)?.Staff == true;
+            if (ErData.Skills.Length == 0 || !staff && Catalysts.Of(item) != null)
             {
                 return -1;
             }
@@ -4070,7 +4074,7 @@ namespace Eldenheim
                     || Sim != null && (Sim.Grip == Grip.TwoHandRight && Right == null || Sim.Grip == Grip.TwoHandLeft && Left == null);
                 return bare ? BareSkill(false) : -1;
             }
-            string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
+            string key = staff ? Settings.Staffs : MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
             // The item's own (PerWeaponSkills), else its type's.
             string choice = (Settings.PerWeaponSkills.Value ? Settings.ItemChoice(item, Settings.ItemSkill) : null)
                             ?? (key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill);
@@ -4083,6 +4087,10 @@ namespace Eldenheim
             if (choice != Settings.ClassDefaultSkill && Settings.SkillsFor(key).Contains(choice) && SkillSuits(weapon, choice))
             {
                 return ErData.SkillIndex(choice);
+            }
+            if (staff)
+            {
+                return ErData.SkillIndex(Settings.StaffSkill);
             }
             // A Valheim weapon a skill suits plays it unless another is chosen for it (or its type).
             if (item.m_dropPrefab != null && UniqueSkills.TryGetValue(item.m_dropPrefab.name, out string unique))
@@ -4220,7 +4228,7 @@ namespace Eldenheim
         public string SkillKey()
         {
             ItemDrop.ItemData item = SkillItem;
-            return item == null ? null : MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
+            return item == null ? null : Catalysts.Of(item)?.Staff == true ? Settings.Staffs : MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
         }
 
         /// <summary>Bare hands' skill: their F1 choice, or their class's (Kick when the choice has no animation).</summary>
@@ -4242,6 +4250,10 @@ namespace Eldenheim
             if (item == null)
             {
                 return BareSkill(true);
+            }
+            if (Catalysts.Of(item) is Catalysts.Kind kind)
+            {
+                return kind.Staff ? ErData.SkillIndex(Settings.StaffSkill) : -1;
             }
             if (item.m_dropPrefab != null && UniqueSkills.TryGetValue(item.m_dropPrefab.name, out string unique))
             {

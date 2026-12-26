@@ -46,6 +46,7 @@ namespace Eldenheim
                 case "Prelate's Charge": return Combat.ElementColour(Combat.Element.Fire);
                 case "Ruinous Ghostflame": return Combat.ElementColour(Combat.Element.BlackFire);
                 case "Carian Sovereignty":
+                case Settings.StaffSkill:
                 case "Transient Moonlight":
                 case "Moon-and-Fire Stance":
                 case "Moonlight Greatsword": return MoonBlue;
@@ -491,7 +492,7 @@ namespace Eldenheim
             Needle();
             KromGhost(_kromOf, _kromF);
             // (After Krom's ghost: its blade is this one's too.)
-            SpinWeapon(_float, _floatItem);
+            SpinWeapon(_float, _floatItem, Combat.SkillName(_sim));
             if (_sim != null)
             {
                 NockArrow(_sim);
@@ -1853,14 +1854,14 @@ namespace Eldenheim
         private Transform _owner;
         private readonly List<(Transform Look, Vector3 Place, System.Func<Collider, Vector3, bool> Strike)> _blades =
             new List<(Transform, Vector3, System.Func<Collider, Vector3, bool>)>();
-        private float _end, _armed, _scale;
+        private float _end, _armed, _scale, _reach;
         /// <summary>They last this long, each looking this far from itself, pointing this far down. ESTIMATED.</summary>
         private const float Life = 60f, Reach = 7f, Slope = 5f;
         private static readonly int Walls = LayerMask.GetMask("terrain", "static_solid", "piece", "Default", "Default_small");
         private static readonly Collider[] Met = new Collider[8];
 
         /// <summary>Cast again, the new blades take the old ones' place: never more than one arch.</summary>
-        public static void Make(Transform owner, int count, float scale, System.Func<System.Func<Collider, Vector3, bool>> strike)
+        public static void Make(Transform owner, int count, float scale, System.Func<System.Func<Collider, Vector3, bool>> strike, float reach = Reach)
         {
             foreach (Phalanx old in FindObjectsByType<Phalanx>(FindObjectsSortMode.None).Where(o => o._owner == owner))
             {
@@ -1870,6 +1871,7 @@ namespace Eldenheim
             Phalanx p = go.AddComponent<Phalanx>();
             p._owner = owner;
             p._scale = scale;
+            p._reach = reach;
             p._end = Time.time + Life;
             p._armed = Time.time + 0.5f;
             for (int i = 0; i < count; i++)
@@ -1919,7 +1921,7 @@ namespace Eldenheim
                 if (target != null)
                 {
                     _blades.RemoveAt(i);
-                    Shot.Launch(b.Look.gameObject, at, (target.GetCenterPoint() - at).normalized, 28f, Reach + 5f, 0.4f * _scale, false, b.Strike, SkillFx.Glintstone);
+                    Shot.Launch(b.Look.gameObject, at, (target.GetCenterPoint() - at).normalized, 28f, _reach + 5f, 0.4f * _scale, false, b.Strike, SkillFx.Glintstone);
                 }
             }
         }
@@ -1943,7 +1945,7 @@ namespace Eldenheim
         {
             Character me = _owner.GetComponent<Character>();
             Character best = null;
-            float bestD = Reach * Reach;
+            float bestD = _reach * _reach;
             foreach (Character c in Character.GetAllCharacters())
             {
                 if (c == null || c == me || c.IsDead() || me != null && !BaseAI.IsEnemy(me, c))

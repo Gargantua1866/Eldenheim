@@ -131,6 +131,8 @@ namespace Eldenheim.Sim
 
         public static Spell Get(int id) => All.TryGetValue(id, out Spell s) ? s : null;
         public static CastInfo Cast(ActionId id) => Casts.TryGetValue(id.Key, out CastInfo c) ? c : null;
+        /// <summary>All the casts of a motion: of either hand or both, on the ground and in the air.</summary>
+        public static IEnumerable<CastInfo> CastsOf(byte motion) => Casts.Where(c => (c.Key >> 16 & 255) == motion).Select(c => c.Value);
         public static ActionId CastId(byte motion, int hand, int part) => new ActionId(ActionTag.Cast, motion, (byte)hand, (byte)part);
 
         public static void Clear()
