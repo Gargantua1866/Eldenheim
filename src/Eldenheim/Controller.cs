@@ -2822,7 +2822,9 @@ namespace Eldenheim
         {
             WritePose();
             _fx?.LateUpdate();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             CastFrame();
+            _spent += this == Local ? watch.Elapsed.TotalMilliseconds : 0.0;
             if (Active && Commands.Tracing)
             {
                 ChestPitch = MeasureChest();

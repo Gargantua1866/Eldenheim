@@ -176,6 +176,7 @@ namespace Eldenheim
                 }
                 if (this == Local)
                 {
+                    WarmUp();
                     PrepareSpells();  // (before a staff is in the hand: else the first casts of each spell waited for its pictures)
                 }
                 if (!holds && !Casting && !Spinning && !Lasts())
@@ -213,18 +214,110 @@ namespace Eldenheim
             {
                 Now();
             }
-            if (this == Local && !Casting)
+            if (this == Local)
             {
-                PrepareSpells();
+                WarmUp();
+                if (!Casting)
+                {
+                    PrepareSpells();
+                }
             }
-            var watch = System.Diagnostics.Stopwatch.StartNew();
             _caster.Update(Time.deltaTime, casts, act, frame, Sim?.Casting ?? 0);
-            _spent += watch.Elapsed.TotalMilliseconds;
             Wear(holds);
             while (this == Local && Magic.Soon.Count > 0)
             {
                 Magic.Soon.Dequeue()();
             }
+        }
+
+        // ---- the first time ----
+
+        private const int WarmFrames = 4;
+        private static int _warm;
+        private static readonly List<GameObject> Warming = new List<GameObject>();
+        private static readonly List<EffectPlayer> WarmLooks = new List<EffectPlayer>();
+
+        /// <summary>
+        /// Once a session, behind the loading screen: some spells' effects and each kind of burst in front of the player for a few frames, and
+        /// the casting's code compiled. Whatever comes for the first time (a shader, a light on the ground, a prefab of Valheim's made grey)
+        /// holds the game up: a session's first cast stood still for 0.4 s.
+        /// </summary>
+        private void WarmUp()
+        {
+            // (Switched on in play, there is no curtain to do it behind: at the next one.)
+            CanvasGroup curtain = Hud.instance?.m_loadingScreen;
+            if (_warm > WarmFrames || curtain == null || _warm == 0 && (!curtain.gameObject.activeSelf || curtain.alpha < 0.5f || _vp.IsDead()))
+            {
+                return;
+            }
+            curtain.alpha = 1f;
+            if (++_warm > WarmFrames)
+            {
+                Warming.ForEach(Destroy);
+                Warming.Clear();
+                Loose.RemoveAll(WarmLooks.Contains);
+                WarmLooks.Clear();
+                Plugin.Report($"spells: warmed up, the last frame of it {Time.unscaledDeltaTime * 1000f:0} ms");
+                return;
+            }
+            if (_warm > 1)
+            {
+                return;
+            }
+            RecallPick();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Vector3 at = _vp.GetCenterPoint() + _vp.transform.forward * 2f;
+            // A fire, rocks (solid), a blade (moving), a ring of light: with the picked one, all the ways there are to draw.
+            foreach (int id in new[] { _picked, 6100, 4100, 7530, 6700 }.Distinct())
+            {
+                foreach (Fxr f in (Spells.Get(id) is Spell s ? Caster.Effects(s) : new HashSet<int>()).Select(LoadEffect).Where(f => f != null))
+                {
+                    foreach (int _ in _fxDraw.Prepare(f, LoadEffect))
+                    {
+                    }
+                    var look = new EffectPlayer(f, LoadEffect, 1) { At = V(at), Turn = Quat.Identity };
+                    for (int i = 0; i < 5; i++)
+                    {
+                        look.Update(0.1f);
+                    }
+                    WarmLooks.Add(look);
+                }
+            }
+            Loose.AddRange(WarmLooks);
+            double effects = watch.Elapsed.TotalMilliseconds;
+            UnityEngine.SceneManagement.Scene scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var before = new HashSet<GameObject>(scene.GetRootGameObjects());
+            foreach (SkillFx.SpellKind kind in Enum.GetValues(typeof(SkillFx.SpellKind)))
+            {
+                try
+                {
+                    SkillFx.SpellBursts(kind, at, 3f);
+                    SkillFx.SpellStrikes(kind, at);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Report($"spells: {kind} not warmed up: {e.Message}");
+                }
+            }
+            Warming.AddRange(scene.GetRootGameObjects().Where(o => !before.Contains(o)));
+            double bursts = watch.Elapsed.TotalMilliseconds;
+            Type[] casting = typeof(Caster).Assembly.GetTypes().Concat(new[] { typeof(Controller), typeof(Magic), typeof(SpellStatus), typeof(FxDraw) }.SelectMany(t => t.GetNestedTypes(AccessTools.all).Prepend(t))).ToArray();
+            int compiled = 0;
+            foreach (System.Reflection.MethodBase m in casting.Where(t => !t.ContainsGenericParameters)
+                .SelectMany(t => t.GetMethods(AccessTools.allDeclared).Concat<System.Reflection.MethodBase>(t.GetConstructors(AccessTools.allDeclared)))
+                .Where(m => !m.IsAbstract && !(m.IsStatic && m.IsConstructor) && !m.ContainsGenericParameters && m.GetMethodImplementationFlags() == System.Reflection.MethodImplAttributes.IL))
+            {
+                try
+                {
+                    m.MethodHandle.GetFunctionPointer();  // (compiles it; Mono's PrepareMethod does nothing)
+                    compiled++;
+                }
+                catch (Exception e)
+                {
+                    Plugin.Report($"spells: {m.Name} not compiled ahead: {e.Message}");
+                }
+            }
+            Plugin.Report($"spells: warming up took {watch.Elapsed.TotalMilliseconds:0} ms ({effects:0} effects, {bursts - effects:0} Valheim's, the rest {compiled} methods)");
         }
 
         private static readonly HashSet<int> Prepared = new HashSet<int>();
@@ -244,7 +337,7 @@ namespace Eldenheim
             if (_caster.Playing.Count > 0 && Time.unscaledDeltaTime > 0.045f && _slowTold < 40)
             {
                 _slowTold++;
-                Plugin.Report($"spells: a slow frame of {Time.unscaledDeltaTime * 1000f:0} ms, {_spent:0} of them the effects' ({Spells.Get(Sim?.Casting ?? 0)?.Name}, {_fxDraw?.Count} things, {Prepared.Count} spells prepared, {ErSounds.Ready} sounds ready{(collected != _collected ? ", memory cleaned up" : "")})");
+                Plugin.Report($"spells: a slow frame of {Time.unscaledDeltaTime * 1000f:0} ms, {_spent:0} of them the casting's ({Spells.Get(Sim?.Casting ?? 0)?.Name}, {_fxDraw?.Count} things, {Prepared.Count} spells prepared, {ErSounds.Ready} sounds ready{(collected != _collected ? ", memory cleaned up" : "")})");
             }
             _collected = collected;
             _spent = 0.0;
@@ -1187,6 +1280,15 @@ namespace Eldenheim
             _vp.m_customData[SpellsMark] = string.Join(",", _equipped.Select(s => s.Id));
         }
 
+        /// <summary>The spell the character had picked when it was last played.</summary>
+        private void RecallPick()
+        {
+            if (_picked == 0 && _vp.m_customData.TryGetValue(SpellMark, out string was))
+            {
+                int.TryParse(was, out _picked);
+            }
+        }
+
         /// <summary>Before the tick's input: which hands cast, and what.</summary>
         private void ReadySpells(bool input)
         {
@@ -1200,10 +1302,7 @@ namespace Eldenheim
                 Sim.Spell = Sim.FirstSpell = 0;
                 return;
             }
-            if (_picked == 0 && _vp.m_customData.TryGetValue(SpellMark, out string was))
-            {
-                int.TryParse(was, out _picked);
-            }
+            RecallPick();
             int at = Mathf.Max(0, Array.FindIndex(order, s => s.Id == _picked));
             int to = at, way = _bindings.SpellWay(input, out bool first, out bool pressed);
             if (first)
