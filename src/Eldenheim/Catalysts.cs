@@ -33,38 +33,30 @@ namespace Eldenheim
             /// <summary>How large it is drawn, against Elden Ring's.</summary>
             public float Size = 1f;
 
-            /// <summary>What it does for a spell while it is in either hand, whichever casts: for the spells of its school (as the game numbers them, a Magic row's 0x62 and 0x63) this much % more damage; for every sorcery this much % quicker, and dearer.</summary>
+            /// <summary>What it does for a spell while it is in either hand, whichever casts: for the spells of its school (as the game numbers them, a Magic row's 0x62 and 0x63) this much % more damage; for every spell this much % quicker, for every sorcery this much % dearer.</summary>
             public int School, More, Quicker, Dearer;
-            public const int Sorceries = -1;
-            private string _of = "sorceries";
+            private string _of;
 
-            public Kind With(int school = 0, string of = "sorceries", int more = 0, int quicker = 0, int dearer = 0)
+            public Kind With(int school = 0, string of = null, int more = 0, int quicker = 0, int dearer = 0)
             {
                 (School, _of, More, Quicker, Dearer) = (school, of, more, quicker, dearer);
                 return this;
             }
 
-            public bool Boosts(Spell s) => School == Sorceries ? s.Sorcery : School > 0 && (s.U8(0x62) == School || s.U8(0x63) == School);
+            public bool Boosts(Spell s) => School > 0 && (s.U8(0x62) == School || s.U8(0x63) == School);
 
-            /// <summary>Its own words, and what it does for spells.</summary>
-            public string Says
-            {
-                get
-                {
-                    string[] does = new[] { (More, "do {0} more damage"), (Quicker, "are cast {0} faster"), (Dearer, "cost {0} more Eitr") }
-                        .Where(d => d.Item1 > 0).Select(d => string.Format(d.Item2, $"<color=orange>{d.Item1}%</color>")).ToArray();
-                    return does.Length == 0 ? About : $"{About}\n\nWhile you hold it in either hand, {_of} {string.Join(" and ", does)}.";
-                }
-            }
+            /// <summary>Its own words, and a line for each thing it does for spells.</summary>
+            public string Says => About + string.Concat(new[] { (More, $"Enhances {_of}"), (Quicker, "Speeds up casting"), (Dearer, "Raises the Eitr cost of sorceries") }
+                .Where(d => d.Item1 > 0).Select(d => $"\n{d.Item2} by <color=orange>{d.Item1}%</color>"));
         }
 
-        private const int GreatBeyond = 33510000;
+        private const int GreatBeyond = 33510000, Lusat = 33240000;
 
         private static Kind New(int tier, int id, string prefab, string name, string station, string about, params (string, int, int)[] of) => new Kind
         {
             Tier = tier, Id = id, Prefab = "Eldenheim" + prefab, Name = name, Station = station, About = about, Of = of,
-            // (The Great Beyond's is 13% under its tier's: a third less, as was asked first, would put it under the Plains' 92.)
-            Power = id == GreatBeyond ? 97f : new[] { 16f, 32f, 52f, 72f, 92f, 112f, 132f, 152f }[tier - 1], PowerMore = id == GreatBeyond ? 5.5f : tier == 1 ? 4f : 6f,
+            // (The Great Beyond's is 13% under its tier's: a third less, as was asked first, would put it under the Plains' 92. Lusat's is 15% over.)
+            Power = id == GreatBeyond ? 97f : id == Lusat ? 175f : new[] { 16f, 32f, 52f, 72f, 92f, 112f, 132f, 152f }[tier - 1], PowerMore = id == GreatBeyond ? 5.5f : id == Lusat ? 6.9f : tier == 1 ? 4f : 6f,
         };
 
         private const string Bench = "piece_workbench", Forge = "forge", Galdr = "piece_magetable";
@@ -73,59 +65,57 @@ namespace Eldenheim
         {
             New(1, 33130000, "StaffAstrologer", "Astrologer's Staff", Bench, "Casts sorceries. A plain staff, the first of those who read the stars.",
                 ("Wood", 10, 5), ("Flint", 4, 2), ("Resin", 8, 4), ("LeatherScraps", 2, 1)),
-            New(1, 33190000, "StaffAlbinauric", "Albinauric Staff", Bench, "Casts sorceries. A short one, made by those who were made themselves.",
-                ("Wood", 10, 5), ("Stone", 6, 3), ("NeckTail", 3, 1), ("LeatherScraps", 2, 1)),
             New(2, 33120000, "StaffDigger", "Digger's Staff", Forge, "Casts sorceries. A miner's staff, its stone dug from the deep.",
-                ("RoundLog", 10, 5), ("Bronze", 4, 2), ("SurtlingCore", 2, 1), ("GreydwarfEye", 10, 5)).With(4, "stonedigger sorceries", 20),
+                ("RoundLog", 10, 5), ("Bronze", 4, 2), ("Thistle", 5, 2), ("BoneFragments", 8, 4)).With(4, "Stonedigger Sorceries", 20),
             New(2, 33260000, "StaffGuilty", "Staff of the Guilty", Forge, "Casts sorceries. A bough of thorns, with blood still on it.",
-                ("RoundLog", 10, 5), ("Bronze", 4, 2), ("Thistle", 5, 2), ("BoneFragments", 8, 4)).With(9, "thorn sorceries", 20),
+                ("RoundLog", 10, 5), ("Bronze", 4, 2), ("SurtlingCore", 2, 1), ("GreydwarfEye", 10, 5)).With(9, "Thorn Sorceries", 20),
             New(3, 33180000, "StaffPrinceOfDeath", "Prince of Death's Staff", Forge, "Casts sorceries. Roots grown round an eye that does not close.",
-                ("ElderBark", 10, 5), ("Iron", 10, 5), ("WitheredBone", 4, 2), ("Guck", 4, 2)).With(10, "death sorceries", 10),
+                ("ElderBark", 10, 5), ("Iron", 10, 5), ("WitheredBone", 4, 2), ("Guck", 4, 2)).With(10, "Death Sorceries", 10),
             New(3, 33280000, "StaffLoss", "Staff of Loss", Forge, "Casts sorceries. Its owner wished to be neither seen nor heard.",
-                ("ElderBark", 10, 5), ("Iron", 8, 4), ("Chain", 2, 1), ("Ooze", 6, 3)).With(12, "night sorceries", 30),
+                ("ElderBark", 10, 5), ("Iron", 8, 4), ("Chain", 2, 1), ("Ooze", 6, 3)).With(12, "Night Sorceries", 30),
             New(4, 33040000, "StaffCrystal", "Crystal Staff", Forge, "Casts sorceries. Grown from one clear crystal.",
-                ("FineWood", 10, 5), ("Silver", 15, 8), ("Crystal", 4, 2), ("FreezeGland", 5, 2)).With(5, "crystalian sorceries", 10),
+                ("FineWood", 10, 5), ("Silver", 15, 8), ("Crystal", 4, 2), ("FreezeGland", 5, 2)).With(5, "Crystalian Sorceries", 10),
             New(4, 33210000, "StaffCarian", "Carian Glintstone Staff", Forge, "Casts sorceries. Carried by a royal house's knights beside the sword.",
-                ("FineWood", 10, 5), ("Silver", 12, 6), ("Crystal", 2, 1), ("Obsidian", 8, 4)).With(2, "Carian sword sorceries", 15),
+                ("FineWood", 10, 5), ("Silver", 12, 6), ("Crystal", 2, 1), ("Obsidian", 8, 4)).With(2, "Carian Sword Sorceries", 15),
             New(5, 33520000, "StaffMaternal", "Maternal Staff", Forge, "Casts sorceries. Small fingers hold up something dark.",
-                ("FineWood", 10, 5), ("BlackMetal", 12, 6), ("LinenThread", 6, 3), ("Tar", 5, 2)).With(16, "finger sorceries", 15),
+                ("FineWood", 10, 5), ("BlackMetal", 12, 6), ("LinenThread", 6, 3), ("Tar", 5, 2)).With(16, "Finger Sorceries", 15),
             New(5, 33170000, "StaffGlintblade", "Carian Glintblade Staff", Forge, "Casts sorceries. Given to knights whose blades hang in the air.",
-                ("FineWood", 10, 5), ("BlackMetal", 15, 8), ("LinenThread", 8, 4), ("Needle", 5, 2)).With(3, "glintblade sorceries", 15),
+                ("FineWood", 10, 5), ("BlackMetal", 15, 8), ("LinenThread", 8, 4), ("Needle", 5, 2)).With(3, "Glintblade Sorceries", 15),
             New(6, 33090000, "StaffRegal", "Carian Regal Scepter", Galdr, "Casts sorceries. A royal house's scepter.",
-                ("YggdrasilWood", 15, 5), ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackCore", 1, 0)).With(1, "full moon sorceries", 10),
+                ("YggdrasilWood", 15, 5), ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackCore", 1, 0)).With(1, "Full Moon Sorceries", 10),
             New(6, GreatBeyond, "StaffGreatBeyond", "Staff of the Great Beyond", Galdr, "Casts both sorceries and incantations, each a little weaker than a staff or a seal of the Mistlands would. Something far away listens.",
                 ("YggdrasilWood", 15, 5), ("Eitr", 16, 8), ("GiantBloodSack", 4, 2), ("BlackCore", 2, 0)),
             New(7, 33250000, "StaffMeteorite", "Meteorite Staff", Galdr, "Casts sorceries. Set with a stone that fell from the sky.",
-                ("Blackwood", 15, 5), ("FlametalNew", 10, 5), ("Eitr", 12, 6), ("GemstoneBlue", 1, 0)).With(11, "gravity sorceries", 30),
+                ("Blackwood", 15, 5), ("FlametalNew", 10, 5), ("Eitr", 12, 6), ("GemstoneBlue", 1, 0)).With(11, "Gravity Sorceries", 30),
             New(7, 33050000, "StaffGelmir", "Gelmir Glintstone Staff", Galdr, "Casts sorceries. The staff of a serpent's sorcerers.",
-                ("Blackwood", 15, 5), ("FlametalNew", 8, 4), ("Eitr", 12, 6), ("SulfurStone", 8, 4)).With(8, "magma sorceries", 15),
-            New(8, 33240000, "StaffLusat", "Lusat's Glintstone Staff", Galdr, "Casts sorceries. A great master's, heavy with raw glintstone.",
-                ("Frostwood", 15, 5), ("Gold", 10, 5), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)).With(school: Kind.Sorceries, more: 10, dearer: 50),
+                ("Blackwood", 15, 5), ("FlametalNew", 8, 4), ("Eitr", 12, 6), ("SulfurStone", 8, 4)).With(8, "Magma Sorceries", 15),
+            New(8, Lusat, "StaffLusat", "Lusat's Glintstone Staff", Galdr, "Casts sorceries. A great master's, heavy with raw glintstone.",
+                ("Frostwood", 15, 5), ("Gold", 10, 5), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)).With(dearer: 50),
             New(8, 33230000, "StaffAzur", "Azur's Glintstone Staff", Galdr, "Casts sorceries. A great master's, who looked too long at the stars.",
                 ("Frostwood", 15, 5), ("Gold", 8, 4), ("NornThread", 5, 2), ("OrbThunderBlood", 1, 0)).With(quicker: 20, dearer: 20),
 
             New(1, 34000000, "SealFinger", "Finger Seal", Bench, "Casts incantations. A plain seal, given to those with little but faith.",
                 ("Resin", 8, 4), ("LeatherScraps", 4, 2), ("Flint", 2, 1), ("Dandelion", 5, 2)),
             New(2, 34040000, "SealClawmark", "Clawmark Seal", Forge, "Casts incantations. Marked by a beast's claw.",
-                ("BoneFragments", 8, 4), ("Bronze", 4, 2), ("Thistle", 5, 2), ("SurtlingCore", 2, 1)).With(23, "bestial incantations", 10),
+                ("BoneFragments", 8, 4), ("Bronze", 4, 2), ("Thistle", 5, 2), ("SurtlingCore", 2, 1)).With(23, "Bestial Incantations", 10),
             New(2, 34500000, "SealDryleaf", "Dryleaf Seal", Forge, "Casts incantations. A leaf for those who follow the kind one.",
-                ("Bronze", 4, 2), ("AncientSeed", 2, 1), ("TrollHide", 2, 1), ("Dandelion", 5, 2)).With(34, "incantations that conjure rings of light", 15),
+                ("Bronze", 4, 2), ("AncientSeed", 2, 1), ("TrollHide", 2, 1), ("Dandelion", 5, 2)).With(34, "Ring of Light Incantations", 15),
             New(3, 34520000, "SealSpiraltree", "Spiraltree Seal", Forge, "Casts incantations. Cut in the shape of a winding tree.",
-                ("ElderBark", 8, 4), ("Iron", 8, 4), ("WitheredBone", 4, 2), ("Bloodbag", 4, 2)).With(36, "spiral incantations", 20),
+                ("ElderBark", 8, 4), ("Iron", 8, 4), ("WitheredBone", 4, 2), ("Bloodbag", 4, 2)).With(36, "Spiral Incantations", 20),
             New(4, 34030000, "SealGravelStone", "Gravel Stone Seal", Forge, "Casts incantations. A stone the ancient dragons shed.",
-                ("Silver", 12, 6), ("WolfFang", 4, 2), ("Obsidian", 10, 5), ("FreezeGland", 4, 2)).With(22, "dragon cult incantations", 15),
+                ("Silver", 12, 6), ("WolfFang", 4, 2), ("Obsidian", 10, 5), ("FreezeGland", 4, 2)).With(22, "Dragon Cult Incantations", 15),
             New(4, 34080000, "SealDragonCommunion", "Dragon Communion Seal", Forge, "Casts incantations. For those who ate a dragon's heart.",
-                ("Silver", 10, 5), ("TrophyHatchling", 1, 0), ("WolfHairBundle", 4, 2), ("FreezeGland", 5, 2)).With(25, "dragon communion incantations", 15),
+                ("Silver", 10, 5), ("TrophyHatchling", 1, 0), ("WolfHairBundle", 4, 2), ("FreezeGland", 5, 2)).With(25, "Dragon Communion Incantations", 15),
             New(5, 34010000, "SealGodslayer", "Godslayer's Seal", Forge, "Casts incantations. It holds down a black flame.",
-                ("BlackMetal", 12, 6), ("LoxPelt", 2, 1), ("Tar", 5, 2), ("Needle", 4, 2)).With(20, "godslayer incantations", 10),
+                ("BlackMetal", 12, 6), ("LoxPelt", 2, 1), ("Tar", 5, 2), ("Needle", 4, 2)).With(20, "Godslayer Incantations", 10),
             New(6, 34090000, "SealFrenziedFlame", "Frenzied Flame Seal", Galdr, "Casts incantations. It looks back.",
-                ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackMarble", 10, 5), ("BlackCore", 1, 0)).With(26, "frenzied flame incantations", 20),
+                ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackMarble", 10, 5), ("BlackCore", 1, 0)).With(26, "Frenzied Flame Incantations", 20),
             New(7, 34510000, "SealFireKnight", "Fire Knight's Seal", Galdr, "Casts incantations. A knight's, sworn to a flame.",
-                ("FlametalNew", 8, 4), ("CharredBone", 10, 5), ("SulfurStone", 5, 2), ("GemstoneRed", 1, 0)).With(33, "incantations of Messmer's flame", 15),
+                ("FlametalNew", 8, 4), ("CharredBone", 10, 5), ("SulfurStone", 5, 2), ("GemstoneRed", 1, 0)).With(33, "Messmer's Flame Incantations", 15),
             New(8, 34020000, "SealGiant", "Giant's Seal", Galdr, "Casts incantations. It belonged to the giants of a snowbound peak, who served a flame.",
-                ("Gold", 8, 4), ("MooseHide", 4, 2), ("NornThread", 5, 2), ("OrbThunderBlood", 1, 0)).With(21, "giants' flame incantations", 20),
+                ("Gold", 8, 4), ("MooseHide", 4, 2), ("NornThread", 5, 2), ("OrbThunderBlood", 1, 0)).With(21, "Giants' Flame Incantations", 20),
             New(8, 34060000, "SealGoldenOrder", "Golden Order Seal", Galdr, "Casts incantations. A law, drawn in light.",
-                ("Gold", 12, 6), ("MooseSinew", 4, 2), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)).With(24, "Golden Order incantations", 10),
+                ("Gold", 12, 6), ("MooseSinew", 4, 2), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)).With(24, "Golden Order Incantations", 10),
         };
 
         private static readonly Dictionary<string, Kind> ByName = All.ToDictionary(k => k.Name);
@@ -286,8 +276,22 @@ namespace Eldenheim
             {
                 Dress(k);
             }
-            Sprite Icon(int id) => SkillWheel.Load(Path.Combine(_dir, "icons", id + ".png"));
             Magic.Icons(Icon(33130000), Icon(34000000), Icon(34510000));
+        }
+
+        /// <summary>An item's picture; of a staff (a thin line from corner to corner) the part with its head, larger.</summary>
+        private static Sprite Icon(int id)
+        {
+            Sprite all = SkillWheel.Load(Path.Combine(_dir, "icons", id + ".png"));
+            if (all == null || id >= 34000000)
+            {
+                return all;
+            }
+            const float shown = 0.56f;
+            Texture2D t = all.texture;
+            Sprite head = Sprite.Create(t, new Rect(t.width * (1f - shown), t.height * (1f - shown), t.width * shown, t.height * shown), new Vector2(0.5f, 0.5f));
+            head.name = all.name;
+            return head;
         }
 
         private static void Dress(Kind k)
@@ -304,7 +308,7 @@ namespace Eldenheim
                 if (!Looks.TryGetValue(k.Id, out var look))
                 {
                     (Mesh mesh, Material[] of) = FxDraw.Held(Path.Combine(_dir, "catalysts", c.Model), shown.sharedMaterial);
-                    Looks[k.Id] = look = (mesh, of, SkillWheel.Load(Path.Combine(_dir, "icons", k.Id + ".png")));
+                    Looks[k.Id] = look = (mesh, of, Icon(k.Id));
                 }
                 // (Three of the seals are no more than the effect that is always on them.)
                 at.GetComponent<MeshFilter>().sharedMesh = look.Mesh;

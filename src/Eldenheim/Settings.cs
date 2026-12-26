@@ -650,9 +650,6 @@ namespace Eldenheim
             Skills["BareHands"] = Bind(c, SKILLS, "BareHands", ClassDefaultSkill, new ConfigDescription(
                 "The skill you use with nothing in your hands. Class default is Kick for Fist, Palm Blast for Dryleaf Arts and Dryleaf Whirlwind " +
                 "for Dane's Footwork.", new AcceptableValueList<string>(BareSkills), new ConfigurationManagerAttributes { Order = skillOrder-- }));
-            Skills[Staffs] = Bind(c, SKILLS, Staffs, ClassDefaultSkill, new ConfigDescription(
-                "The skill the staffs for sorceries use. Class default is Carian Spinning Weapon. Seals have no skill.",
-                new AcceptableValueList<string>(new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames.Select(Commaless)).ToArray()), new ConfigurationManagerAttributes { Order = skillOrder-- }));
             PerWeaponMovesets = Bind(c, MOVESETS, "PerWeaponMovesets", false,
                 new ConfigDescription("On: you can give each weapon its own moveset. Hold the weapon and pick one on the radial wheel's Eldenheim page. " +
                                       "The choice stays with that item, so two swords of the same type can have different movesets. Weapons without their own use the one set for their type below. " +

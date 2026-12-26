@@ -31,11 +31,16 @@ namespace Eldenheim
 
         private static void After(ItemDrop.ItemData item, bool appending, ref string __result)
         {
+            Catalysts.Kind kind = Catalysts.Of(item);
+            if (kind != null)
+            {
+                __result = __result.Replace("$inventory_damage", "Spell Scaling");
+            }
             if (appending || item == null || Controller.Local == null || !Controller.Local.Active || !Controller.Playable(item))
             {
                 return;
             }
-            if (Catalysts.Of(item) is Catalysts.Kind kind)
+            if (kind != null)
             {
                 __result += $"\nCasts: <color=orange>{(kind.Both ? "Sorceries and Incantations" : kind.Staff ? "Sorceries" : "Incantations")}</color>";
                 return;

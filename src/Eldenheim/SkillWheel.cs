@@ -725,15 +725,19 @@ namespace Eldenheim
                 bool bare = item == null;
                 string key = bare ? "BareHands" : ctl.SkillKey();
                 int classSkill = ctl.ClassSkill();
-                bool perWeapon = Settings.PerWeaponSkills.Value && !bare && key != null;
+                bool staff = key == Settings.Staffs, perWeapon = Settings.PerWeaponSkills.Value && !bare && key != null && !staff;
                 string own = perWeapon ? Settings.ItemChoice(item, Settings.ItemSkill) : null;
                 string typeChoice = key != null ? Settings.SkillChoice(key) : "Kick";
-                string choice = key == null ? "Kick" : own ?? typeChoice;
+                string choice = key == null ? "Kick" : staff ? Settings.StaffSkill : own ?? typeChoice;
                 var choices = new List<string>();
                 if (bare)
                 {
                     // Bare hands: Kick and the hand-to-hand arts' skills.
                     choices.AddRange(Settings.BareSkills);
+                }
+                else if (staff)
+                {
+                    choices.Add(Settings.StaffSkill);  // (the only one they have)
                 }
                 else if (key != null)
                 {
@@ -775,7 +779,7 @@ namespace Eldenheim
                         Controller now = Controller.Local;
                         ItemDrop.ItemData nowItem = now?.SkillItem;
                         string nowKey = now == null ? null : nowItem == null ? "BareHands" : now.SkillKey();
-                        if (nowKey == null)
+                        if (nowKey == null || nowKey == Settings.Staffs)
                         {
                             return true;
                         }
@@ -907,7 +911,7 @@ namespace Eldenheim
                         el.m_data.m_equipped = at >= 0;
                         Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : s.Name;
                         SetDescription(el, $"Eitr Cost: <color=orange>{ctl.Cost(s)}{(s.FpMore > 0 ? $" ( {ctl.Cost(s, true)} )" : "")}</color>\n" +
-                            $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsSay})\n\n{s.Text}");
+                            $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsSay})\n" + (s.U8(0x62) == Magic.Stonedigger ? "Can mine Valheim's rocks and ore.\n" : "") + $"\n{s.Text}");
                     }
                 }
                 List<string> names = ctl.Equipped.Concat(Eldenheim.Sim.Spells.Ordered.Where(s => Suits(s) && !ctl.Equipped.Contains(s))).Select(s => s.Name).ToList();
