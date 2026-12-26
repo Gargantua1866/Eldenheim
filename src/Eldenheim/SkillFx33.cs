@@ -1854,24 +1854,29 @@ namespace Eldenheim
         private Transform _owner;
         private readonly List<(Transform Look, Vector3 Place, System.Func<Collider, Vector3, bool> Strike)> _blades =
             new List<(Transform, Vector3, System.Func<Collider, Vector3, bool>)>();
-        private float _end, _armed, _scale, _reach;
-        /// <summary>They last this long, each looking this far from itself, pointing this far down. ESTIMATED.</summary>
-        private const float Life = 60f, Reach = 7f, Slope = 5f;
+        private float _end, _armed, _scale;
+        /// <summary>They last this long, each looking this far from itself. ESTIMATED.</summary>
+        private const float Life = 60f, Reach = 7f;
         private static readonly int Walls = LayerMask.GetMask("terrain", "static_solid", "piece", "Default", "Default_small");
         private static readonly Collider[] Met = new Collider[8];
 
-        /// <summary>Cast again, the new blades take the old ones' place: never more than one arch.</summary>
-        public static void Make(Transform owner, int count, float scale, System.Func<System.Func<Collider, Vector3, bool>> strike, float reach = Reach)
+        public static void End(Transform owner)
         {
             foreach (Phalanx old in FindObjectsByType<Phalanx>(FindObjectsSortMode.None).Where(o => o._owner == owner))
             {
                 Destroy(old.gameObject);
             }
+        }
+
+        /// <summary>Cast again, the new blades take the old ones' place, a spell's too: never more than one arch.</summary>
+        public static void Make(Transform owner, int count, float scale, System.Func<System.Func<Collider, Vector3, bool>> strike)
+        {
+            End(owner);
+            owner.GetComponent<Controller>()?.PutAwayBlades();
             var go = new GameObject("EldenheimPhalanx");
             Phalanx p = go.AddComponent<Phalanx>();
             p._owner = owner;
             p._scale = scale;
-            p._reach = reach;
             p._end = Time.time + Life;
             p._armed = Time.time + 0.5f;
             for (int i = 0; i < count; i++)
@@ -1901,7 +1906,7 @@ namespace Eldenheim
             {
                 var b = _blades[i];
                 b.Look.localPosition = b.Place + Vector3.up * (Mathf.Sin(Time.time * 2f + i) * 0.04f);
-                b.Look.localRotation = Quaternion.Euler(Slope, 0f, 0f);
+                b.Look.localRotation = Quaternion.identity;  // (their effect points them down by itself)
                 Vector3 at = b.Look.position;
                 if (Blocked(at))
                 {
@@ -1915,7 +1920,7 @@ namespace Eldenheim
                 {
                     _blades.RemoveAt(i);
                     Destroy(b.Look.gameObject);
-                    Shot.Glintblade(at, (target.GetCenterPoint() - at).normalized, _scale > 1.5f, _reach + 5f, b.Strike);
+                    Shot.Glintblade(at, (target.GetCenterPoint() - at).normalized, _scale > 1.5f, Reach + 5f, b.Strike);
                 }
             }
         }
@@ -1937,12 +1942,12 @@ namespace Eldenheim
         /// <summary>The nearest enemy of the owner's within reach of the blade, ahead of the owner (its front half).</summary>
         private Character Nearest(Vector3 from)
         {
-            Character me = _owner.GetComponent<Character>();
+            Controller me = _owner.GetComponent<Controller>();
             Character best = null;
-            float bestD = _reach * _reach;
+            float bestD = Reach * Reach;
             foreach (Character c in Character.GetAllCharacters())
             {
-                if (c == null || c == me || c.IsDead() || me != null && !BaseAI.IsEnemy(me, c))
+                if (me == null || !me.Hunts(c))
                 {
                     continue;
                 }

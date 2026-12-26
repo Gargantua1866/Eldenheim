@@ -1,4 +1,4 @@
-// A player under Unseen Form: their own pictures, see-through but for the outline. (Valheim's own player and gear shaders are never see-through.)
+// A player under Unseen Form: their own pictures, see-through but for the outline; or on the way to it, or to nothing (Miriam's Vanishing). (Valheim's own player and gear shaders are never see-through.)
 Shader "Eldenheim/Unseen"
 {
     Properties
@@ -8,6 +8,7 @@ Shader "Eldenheim/Unseen"
         _SkinColor ("Skin or hair", Color) = (1, 1, 1, 1)
         _ChestTex ("Shirt", 2D) = "black" {}
         _LegsTex ("Trousers", 2D) = "black" {}
+        _Seen ("1 as they are, 0 see-through, -1 gone", Range(-1, 1)) = 0
         // (Not drawn: kept for Valheim, which changes them as clothes are.)
         _ChestBumpMap ("", 2D) = "bump" {}
         _ChestMetal ("", 2D) = "black" {}
@@ -23,6 +24,7 @@ Shader "Eldenheim/Unseen"
 
     sampler2D _MainTex, _ChestTex, _LegsTex;
     float4 _MainTex_ST, _Color, _SkinColor;
+    float _Seen;
 
     struct Point
     {
@@ -56,6 +58,7 @@ Shader "Eldenheim/Unseen"
             float4 Near(Point p) : SV_Target
             {
                 clip(tex2D(_MainTex, p.uv).a - 0.3);
+                clip(_Seen + 0.99);
                 return 0;
             }
             ENDCG
@@ -78,7 +81,8 @@ Shader "Eldenheim/Unseen"
                 n = dot(n, eye) < 0 ? -n : n;
                 float3 light = max(0, ShadeSH9(float4(n, 1))) + _LightColor0.rgb * saturate(dot(n, _WorldSpaceLightPos0.xyz));
                 float edge = pow(1 - saturate(dot(n, eye)), 2.5);
-                return float4(c.rgb * light + edge * 0.15 * (light + 0.05), lerp(0.16, 0.6, edge));
+                float through = saturate(1 - _Seen), alpha = lerp(0.16, 0.6, edge);
+                return float4(c.rgb * light + through * edge * 0.15 * (light + 0.05), _Seen > 0 ? lerp(alpha, 1, _Seen) : alpha * (1 + _Seen));
             }
             ENDCG
         }

@@ -66,8 +66,8 @@ namespace Eldenheim
         {
             if (attack != null && foe)
             {
-                // (Freezing Mist has no damage in the game, only a build-up no creature stays in it long enough for: a little each fifth of a second, a guess.)
-                Hit(by, cast, cast.Spell.Id == FreezingMist ? new[] { 0f, 5f, 0f, 0f, 0f } : cast.Spell.Id == CrucibleBloom ? Does(attack).Select(d => d * 1.1f).ToArray() : Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10));
+                // (Freezing Mist has no damage in the game, only a build-up no creature stays in it long enough for: some each second, a guess.)
+                Hit(by, cast, cast.Spell.Id == FreezingMist ? new[] { 0f, 25f, 0f, 0f, 0f } : cast.Spell.Id == CrucibleBloom ? Does(attack).Select(d => d * 1.1f).ToArray() : Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10));
             }
             if (who == null)
             {
@@ -86,7 +86,7 @@ namespace Eldenheim
             }
         }
 
-        private const int FreezingMist = 4420, CrucibleBloom = 2006660;
+        private const int FreezingMist = 4420, CrucibleBloom = 2006660, CrucibleHorns = 7510;
 
         /// <summary>An attack's damage: physical, magic, fire, lightning, holy.</summary>
         internal static float[] Does(Row attack) => new float[] { attack.U16(0x50), attack.U16(0x52), attack.U16(0x54), attack.U16(0x56), attack.U16(0x188) };
@@ -110,6 +110,8 @@ namespace Eldenheim
                 float far = moves < 0f ? Mathf.Clamp(Vector3.Distance(who.transform.position, by.transform.position) - 1.5f, 0f, -moves) : moves;
                 push = Mathf.Max(moves < 0f ? 0f : push, 80f * Mathf.Sqrt(far)) * Mathf.Sign(moves);
             }
+            bool horns = cast.Spell.Id == CrucibleHorns;
+            push = horns ? 0f : push;  // (straight up: below)
             float factor = cast.Power / Pebble * cast.Skills.Sum(s => s.Share * by.GetRandomSkillFactor(s.Skill)) * Settings.DamageScale.Value;
             var hit = new HitData
             {
@@ -128,7 +130,11 @@ namespace Eldenheim
                 {
                     if (cast.Spell.U8(0x62) == Stonedigger && Rock(go))
                     {
-                        hit.m_damage.m_pickaxe = does.Sum() * factor;  // (what it can mine goes by the staff's tier, as a pickaxe's)
+                        hit.m_damage.m_pickaxe = does.Sum() * factor;  // (what it can mine goes by the staff's tier, as a pickaxe's...)
+                        if (hit.m_toolTier == 0 && Ore(go))
+                        {
+                            hit.m_toolTier = -1;  // (...but the first staffs only plain stone, where Valheim's first pickaxe gets copper, tin and iron)
+                        }
                     }
                     else
                     {
@@ -157,9 +163,9 @@ namespace Eldenheim
             {
                 who.Stagger(hit.m_dir);  // (Rejection: no damage, but it throws them back)
             }
-            if (level == 9)
+            if (level == 9 || horns)
             {
-                Controller.Effect(who, 0, 1.5f);
+                Controller.Effect(who, Combat.ThrowUp, !horns ? 1.5f : level == 9 ? 3f : 1f);  // (held to the end, the horns throw as high as Giant Hunt)
             }
             Earn(by, cast);
         }
@@ -169,6 +175,16 @@ namespace Eldenheim
         private static bool Rock(GameObject go) =>
             go.GetComponent<MineRock5>() != null || go.GetComponent<MineRock>() != null
             || go.GetComponent<Destructible>() is Destructible d && d != null && d.m_damages.m_pickaxe != HitData.DamageModifier.Immune;
+
+        /// <summary>Metal comes of it, at once or of what it breaks into.</summary>
+        private static bool Ore(GameObject go)
+        {
+            GameObject into = go.GetComponent<Destructible>()?.m_spawnWhenDestroyed;
+            return new[] { go.GetComponent<MineRock5>()?.m_dropItems, go.GetComponent<MineRock>()?.m_dropItems, go.GetComponent<DropOnDestroyed>()?.m_dropWhenDestroyed }
+                .Where(t => t != null).SelectMany(t => t.m_drops).Any(d => d.m_item != null && Array.Exists(Metals, m => d.m_item.name.StartsWith(m))) || into != null && into != go && Ore(into);
+        }
+
+        private static readonly string[] Metals = { "Copper", "Tin", "Iron", "Silver", "Bronze", "BlackMetal", "Flametal" };
 
         /// <summary>Everyone about the caster, once: an aura's turn, a retaliation, a body of thorns.</summary>
         internal static void Around(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, float radius, Func<Character, int, bool> suits)
@@ -251,6 +267,10 @@ namespace Eldenheim
             float lasts = e.F32(8);
             if (BuildsUp(id, out int kind, out int full) is float builds && builds > 0f)
             {
+                if (foe && kind == Frostbite && SpellStatus.Through(on, new HitData.DamageTypes { m_frost = 1f }) <= 0f)
+                {
+                    return;
+                }
                 Fill(by, on, full, kind, builds, foe, cast);
                 return;
             }
@@ -279,14 +299,17 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>Carried with the effect: above 1.5 an enemy's, the spell's power; else a friend's, how much of a heal or a coat the caster's skill gives.</summary>
+        /// <summary>Carried with the effect: above 1.5 an enemy's, the spell's power; else a friend's, how much of a heal the caster's skill gives.</summary>
         internal static float Strength(Cast cast, bool foe) => foe ? Mathf.Max(2f, cast.Power * Mathf.Lerp(0.4f, 1f, cast.Factor) * Settings.DamageScale.Value) : Mathf.Lerp(0.6f, 1f, cast.Factor);
+
+        /// <summary>What a coat of 1 adds to a plain blow: as a spell's own damage, by the catalyst it was cast with and the caster's skill.</summary>
+        internal static float Coats(Cast cast) => cast.Power / Pebble * Mathf.Lerp(0.4f, 1f, cast.Factor);
 
         // Poison, rot, bleeding, frostbite, madness. (Death blight kills only players in the game: not here.)
         internal static readonly int[] BuildUps = { 0xCC, 0xD0, 0xD4, 0x1A8, 0x33C };
         internal static readonly string[] BuildUpNames = { "poison", "rot", "bleeding", "frostbite", "madness" };
         internal const int Bleeding = 2;
-        private const int Mad = 4;
+        private const int Frostbite = 3, Mad = 4;
         /// <summary>How much fills someone's bar the first time, and a boss's.</summary>
         internal const float Bar = 200f, BossBar = 350f;
 

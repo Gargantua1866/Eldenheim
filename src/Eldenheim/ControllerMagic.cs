@@ -77,6 +77,7 @@ namespace Eldenheim
                     AssetBundle bundle = AssetBundle.LoadFromMemory(bytes);
                     shader = _shader = bundle?.LoadAsset<Shader>("Assets/EldenheimFx.shader");
                     _unseenShader = bundle?.LoadAsset<Shader>("Assets/EldenheimUnseen.shader");
+                    _sheenShader = bundle?.LoadAsset<Shader>("Assets/EldenheimSheen.shader");
                 }
                 if (shader == null || !shader.isSupported)
                 {
@@ -91,7 +92,7 @@ namespace Eldenheim
             return _fxDraw = new FxDraw(Path.Combine(_fxDir, "spells", "effects"), _shader, under.transform);
         }
 
-        private static Shader _shader, _unseenShader;
+        private static Shader _shader, _unseenShader, _sheenShader;
 
         /// <summary>Effects that are no cast's: SpellLook's.</summary>
         private static readonly List<EffectPlayer> Loose = new List<EffectPlayer>();
@@ -277,9 +278,10 @@ namespace Eldenheim
             }
         }
 
-        private void EndCasting()
+        /// <summary>Glintblades stay where it is Valheim that takes over: at a swim, or with a hammer in hand.</summary>
+        private void EndCasting(bool forGood = false)
         {
-            _caster?.Clear();
+            _caster?.Clear(!forGood);
             // (What lasts goes on when Eldenheim is back, without its beginning again.)
             foreach (Worn w in _worn.Values)
             {
@@ -288,8 +290,8 @@ namespace Eldenheim
             _swings.Clear();
             _castFrame = -1f;
             Conceal(false);
-            Fade(false);
-            Vanish(false);
+            Fade(1f);
+            Shine(0);
             HideSpellHud();
         }
 
@@ -378,8 +380,9 @@ namespace Eldenheim
                 }
             }
             Conceal(Active && lasting.Contains(UnseenBlade));
-            Fade(lasting.Contains(SpellStatus.Unseen));
-            Vanish(Casting && Sim.Casting == MiriamsVanishing && Sim.Invincible());
+            bool vanishes = Casting && Sim.Casting == MiriamsVanishing;
+            Fade(vanishes && Sim.Invincible() ? -1f : lasting.Contains(SpellStatus.Unseen) ? 0f : 1f, vanishes || _seen < 0f ? 0.12f : 0.5f);
+            Shine(_seen < 0.5f ? 0 : lasting.FirstOrDefault(Sheens.ContainsKey));
             _gone.Clear();
             foreach (KeyValuePair<(Character, int), Worn> w in _worn)
             {
@@ -520,53 +523,90 @@ namespace Eldenheim
             _concealed = on;
         }
 
-        // ---- Miriam's Vanishing ----
+        // ---- an enchanted shield ----
 
-        private const int MiriamsVanishing = 2004300;
-        private Renderer[] _vanished;
-
-        /// <summary>The body and all it wears gone from sight.</summary>
-        private void Vanish(bool on)
+        private const string SheenName = "EldenheimSheen";
+        /// <summary>
+        /// What Elden Ring makes of the look of a shield under Scholar's Shield and Immutable Shield (it has no effect of its own on it): its colour times
+        /// the first, the second's light on all of it and the third's at its edges (PhantomParam 47 and 44, the light three times theirs against Valheim's day).
+        /// </summary>
+        private static readonly Dictionary<int, (Vector4 Tint, Vector4 Front, Vector4 Edge)> Sheens = new Dictionary<int, (Vector4, Vector4, Vector4)>
         {
-            if (on == (_vanished != null))
+            { 1447000, (new Vector4(0.45f, 0.5f, 1.3f), new Vector4(0.002f, 0.007f, 0.022f), new Vector4(0.02f, 0.07f, 0.25f, 2f)) },
+            { 1674000, (new Vector4(1.3f, 0.98f, 0.6f), new Vector4(0.018f, 0.013f, 0.003f), new Vector4(0.15f, 0.11f, 0.02f, 1f)) },
+        };
+        private readonly List<GameObject> _sheen = new List<GameObject>();
+        private GameObject _shines;
+        private int _shinesOf;
+
+        /// <summary>The left hand's shield, in hand or on the back, under this spell; 0: none.</summary>
+        private void Shine(int spell)
+        {
+            GameObject on = spell == 0 || _vis == null || _sheenShader == null ? null : LeftInstance(_vis) != null ? LeftInstance(_vis) : LeftBack(_vis);
+            if (on == _shines && (spell == _shinesOf || on == null))
             {
                 return;
             }
-            Renderer[] seen = _vanished ?? GetComponentsInChildren<Renderer>().Where(r => r is SkinnedMeshRenderer || r is MeshRenderer).ToArray();
-            foreach (Renderer r in seen.Where(r => r != null))
+            (_shines, _shinesOf) = (on, spell);
+            _sheen.ForEach(Destroy);
+            _sheen.Clear();
+            if (on == null)
             {
-                r.forceRenderingOff = on;
+                return;
             }
-            _vanished = on ? seen : null;
+            var look = new Material(_sheenShader);
+            look.SetVector("_Tint", Sheens[spell].Tint);
+            look.SetVector("_Front", Sheens[spell].Front);
+            look.SetVector("_Edge", Sheens[spell].Edge);
+            foreach (MeshFilter part in on.GetComponentsInChildren<MeshFilter>().Where(p => p.sharedMesh != null && p.GetComponent<MeshRenderer>() != null))
+            {
+                var over = new GameObject(SheenName) { layer = part.gameObject.layer };
+                over.transform.SetParent(part.transform, false);
+                over.AddComponent<MeshFilter>().sharedMesh = part.sharedMesh;
+                over.AddComponent<MeshRenderer>().sharedMaterials = Enumerable.Repeat(look, part.sharedMesh.subMeshCount).ToArray();
+                _sheen.Add(over);
+            }
         }
 
-        // ---- Unseen Form ----
+        // ---- Miriam's Vanishing, Unseen Form ----
 
+        private const int MiriamsVanishing = 2004300;
         private readonly Dictionary<Renderer, Material[]> _faded = new Dictionary<Renderer, Material[]>();
-        private float _fadesAt;
+        private float _fadesAt, _seen = 1f;
         /// <summary>What Valheim changes on a body as it is dressed.</summary>
         private static readonly string[] Clothes = { "_ChestTex", "_ChestBumpMap", "_ChestMetal", "_LegsTex", "_LegsBumpMap", "_LegsMetal" };
 
-        /// <summary>The body and all it wears see-through, looked over again now and then for what is newly put on; or back as it was.</summary>
-        private void Fade(bool on)
+        /// <summary>
+        /// The body and all it wears fade towards 1, as they are, 0, see-through but for the outline (Unseen Form), or -1, gone (Miriam's Vanishing), a step of
+        /// one in so many seconds (0: at once). Looked over again now and then for what is newly put on.
+        /// </summary>
+        private void Fade(float to, float seconds = 0f)
         {
-            if (on && (_unseenShader == null || Time.time < _fadesAt))
+            if (_seen == to && to == 1f || _unseenShader == null)
             {
                 return;
             }
-            _fadesAt = Time.time + 0.25f;
-            if (on)
+            bool moves = _seen != to;
+            _seen = seconds <= 0f ? to : Mathf.MoveTowards(_seen, to, Time.deltaTime / seconds);
+            if (_seen < 1f)
             {
-                foreach (Renderer r in GetComponentsInChildren<Renderer>())
+                foreach (Renderer r in Time.time < _fadesAt ? new Renderer[0] : GetComponentsInChildren<Renderer>())
                 {
-                    if ((r is SkinnedMeshRenderer || r is MeshRenderer) && !_faded.ContainsKey(r))
+                    _fadesAt = Time.time + 0.25f;
+                    if ((r is SkinnedMeshRenderer || r is MeshRenderer) && r.name != SheenName && !_faded.ContainsKey(r))
                     {
                         _faded[r] = r.sharedMaterials;
                         r.sharedMaterials = r.sharedMaterials.Select(m => m == null ? null : new Material(m) { shader = _unseenShader, renderQueue = 3000 }).ToArray();
+                        moves = true;
                     }
+                }
+                foreach (Material m in moves ? _faded.Keys.Where(r => r != null).SelectMany(r => r.sharedMaterials).Where(m => m != null) : new Material[0])
+                {
+                    m.SetFloat("_Seen", _seen);
                 }
                 return;
             }
+            _fadesAt = 0f;
             foreach (KeyValuePair<Renderer, Material[]> f in _faded.Where(f => f.Key != null))
             {
                 Material[] seen = f.Key.sharedMaterials;
@@ -720,7 +760,7 @@ namespace Eldenheim
             foreach (Character c in Character.GetAllCharacters())
             {
                 float far = Vector3.Distance(c.GetCenterPoint(), V(to));
-                if (far <= least && (way == Vec3.Zero || Vector3.Angle(V(way), c.GetCenterPoint() - V(from)) <= off) && Suits(c, 1))
+                if (far <= least && (way == Vec3.Zero || Vector3.Angle(V(way), c.GetCenterPoint() - V(from)) <= off) && Hunts(c))
                 {
                     (best, least) = (c, far);
                 }
@@ -735,7 +775,7 @@ namespace Eldenheim
             foreach (Character c in Character.GetAllCharacters())
             {
                 float off = Vector3.Angle(V(way), c.GetCenterPoint() - V(from));
-                if (off < least && Vector3.Distance(c.GetCenterPoint(), V(from)) <= range && Suits(c, 1))
+                if (off < least && Vector3.Distance(c.GetCenterPoint(), V(from)) <= range && Hunts(c))
                 {
                     (best, least) = (c, off);
                 }
@@ -764,8 +804,6 @@ namespace Eldenheim
             "character", "character_net", "character_ghost", "hitbox", "character_noenv", "vehicle");
         /// <summary>Whom each swing of a hand struck.</summary>
         private readonly Dictionary<object, HashSet<GameObject>> _swings = new Dictionary<object, HashSet<GameObject>>();
-        /// <summary>Crucible Horns' thrust held to the end, of the right shoulder's horn; the left's is the next. (As Giant Hunt, it throws up what it strikes.)</summary>
-        private const int FullHorns = 75105;
         /// <summary>Attacks that only stop what is shot: Carian Retaliation's, Eternal Darkness's and Thops's Barrier's.</summary>
         private const int Retaliation = 79981, Darkness = 79982, Barrier = 79984;
         /// <summary>What Cherishing Fingers puts round its caster while the fingers are there: no shot of any kind gets in.</summary>
@@ -786,6 +824,12 @@ namespace Eldenheim
             bool enemy = BaseAI.IsEnemy(_vp, c) || c.GetBaseAI() != null && c.GetBaseAI().IsAggravatable() || c.GetFaction() == Character.Faction.TrainingDummy;
             return pvp || enemy && !c.IsPlayer() ? (whom & 1) != 0 : (whom & 2) != 0 && (c.IsPlayer() || c.IsTamed());
         }
+
+        /// <summary>Whether what finds its own way goes for it: no one who would be made an enemy by that.</summary>
+        internal bool Hunts(Character c) => Suits(c, 1) && !(c.GetBaseAI() is BaseAI ai && ai.IsAggravatable() && !ai.IsAggravated());
+
+        /// <summary>The spells' glintblades over the player go: a skill's take their place.</summary>
+        internal void PutAwayBlades() => _caster?.PutAway();
 
         bool IStage.Strike(Flying shot, Vec3 from, Vec3 to)
         {
@@ -886,10 +930,6 @@ namespace Eldenheim
                     }
                     struck.Add(go);
                     Magic.Land(_vp, Now(), attack, go, who, who == null || Suits(who, 1), Near[i], Closest(Near[i], V(a)), Near[i].bounds.center - transform.position, null);
-                    if (who != null && Suits(who, 1) && (id == FullHorns || id == FullHorns + 1))
-                    {
-                        Effect(who, Combat.ThrowUp, 3f);
-                    }
                 }
             }
         }
@@ -1013,6 +1053,10 @@ namespace Eldenheim
 
         void IStage.Born(Flying shot)
         {
+            if (Caster.Overhead(shot) && shot.Index == 0)
+            {
+                Phalanx.End(transform);  // (a skill's: one arch at a time)
+            }
             Vector3 way = Vector3.ProjectOnPlane(V(shot.Turn * Vec3.UnitZ), Vector3.up).normalized;
             switch (shot.Id)
             {

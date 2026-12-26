@@ -474,11 +474,11 @@ namespace Eldenheim
             return again;
         }
 
-        /// <summary>Where the weapon spins (its middle), upright across the player's front, and half its length.</summary>
+        /// <summary>Where the weapon spins (its middle), upright across the player's front (a staff a little further off), and half its length.</summary>
         public static void SpinDisc(Transform body, ItemDrop.ItemData item, out Vector3 centre, out float half)
         {
             half = Mathf.Max(0.5f, item != null ? ThrownReach(item) / ThrownReachShare * 0.5f : 0.5f);
-            centre = body.position + Vector3.up * 1.25f + body.forward * 0.95f;
+            centre = body.position + Vector3.up * 1.25f + body.forward * (Catalysts.Of(item) != null ? 1.3f : 0.95f);
         }
 
         /// <summary>

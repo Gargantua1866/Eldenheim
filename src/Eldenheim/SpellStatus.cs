@@ -46,9 +46,11 @@ namespace Eldenheim
         /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite: Valheim's frost.</summary>
         internal const int Blight = 1502000, Chill = 1442000;
         private const float MistLasts = 10f, BlightEach = 30f;
-        /// <summary>The weapon a coat's numbers are for (Spells.Adds), and how many hits Law of Causality waits for.</summary>
-        private const float PerBlow = 250f;
+        /// <summary>How many hits Law of Causality waits for.</summary>
         private const int Blows = 5;
+        /// <summary>Frozen Armament: a moment of Valheim's frost with each blow, as Frostner's, not Elden Ring's build-up.</summary>
+        private const int FrozenArmament = 1449000;
+        private const float FrozenFor = 2f;
 
         // ---- made from the row ----
 
@@ -103,7 +105,7 @@ namespace Eldenheim
             _takes = takes.Select((t, i) => t * cuts[i]).ToArray();
             _takes[4] = Mathf.Max(1f, _takes[4]);  // (no buff against holy damage: nothing in Valheim deals it)
             Resist();
-            _guards = id == Immutable ? new[] { 0.2f, 0.2f, 0.2f, 0.2f, 0.2f } : Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
+            _guards = Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
             _stamina = rows.Sum(r => r.I32(0xB8)) / 45f;  // (against the 45 a second everyone has)
             bool shows = Spells.Looks.TryGetValue(row.I32(0x170), out Row look) && (look.I32(0) > 0 || look.I32(8) > 0);
             Matters = shows || _resists.Count > 0 || _deals.Concat(_takes).Concat(_guards).Any(r => r != 1f) || rows.Any(r => Changes(r) || Judge(r) > 0) || row.U8(0x158) == 1
@@ -156,6 +158,10 @@ namespace Eldenheim
 
         private bool Foe => _level > 1.5f;
 
+        /// <summary>On the right hand's weapon; on the left hand's shield.</summary>
+        private bool Coat => _rows[0].U8(0x158) == 1;
+        private bool Shields => _rows[0].U8(0x158) == 2;
+
         public override void Setup(Character character)
         {
             _next = _rows.Select(r => r.F32(0xC)).ToArray();
@@ -200,8 +206,8 @@ namespace Eldenheim
                     old.m_ttl = 0.01f;
                 }
             }
-            _weapon = _rows[0].U8(0x158) == 1 ? Mine?.Right : null;
-            if (_weapon != null)
+            _weapon = Coat ? Mine?.Right : Shields ? Mine?.Left : null;
+            if (_weapon != null && Coat)
             {
                 Mine.EndSkillBuffs(_weapon);
             }
@@ -248,12 +254,25 @@ namespace Eldenheim
         private static readonly AccessTools.FieldRef<SE_Burning, float> SpiritLeft = AccessTools.FieldRefAccess<SE_Burning, float>("m_spiritDamageLeft");
         private static readonly AccessTools.FieldRef<SE_Burning, float> SpiritEach = AccessTools.FieldRefAccess<SE_Burning, float>("m_spiritDamagePerHit");
 
+        /// <summary>How much of this someone's own resistances let through; 0: immune.</summary>
+        internal static float Through(Character who, HitData.DamageTypes damage)
+        {
+            var hit = new HitData { m_damage = damage };
+            hit.ApplyResistance(who.GetDamageModifiers(), out _);
+            return hit.m_damage.GetTotalDamage();
+        }
+
         /// <summary>
-        /// Valheim's own spirit or frost status, ten seconds of it from now. The spirit damage is put there directly, each second as much: by a
-        /// hit's damage all that live would be immune to it.
+        /// Valheim's own spirit or frost status, ten seconds of it from now, on those Valheim's spirit or frost damage hurts (few that live take the
+        /// first). The spirit damage is put there directly, each second as much.
         /// </summary>
         private void Mist()
         {
+            float through = Through(m_character, Id == Blight ? new HitData.DamageTypes { m_spirit = 1f } : new HitData.DamageTypes { m_frost = 1f });
+            if (through <= 0f)
+            {
+                return;
+            }
             SEMan seman = m_character.GetSEMan();
             int kind = Id == Blight ? SEMan.s_statusEffectSpirit : SEMan.s_statusEffectFrost;
             StatusEffect se = seman.GetStatusEffect(kind) ?? seman.AddStatusEffect(kind);
@@ -265,7 +284,7 @@ namespace Eldenheim
             se.ResetTime();
             if (se is SE_Burning spirit && spirit != null)
             {
-                float each = Mathf.Max(SpiritEach(spirit), BlightEach * spirit.m_damageInterval / 152f * _level * (Combat.Boss(m_character) ? 0.5f : 1f));
+                float each = Mathf.Max(SpiritEach(spirit), BlightEach * spirit.m_damageInterval / 152f * _level * through * (Combat.Boss(m_character) ? 0.5f : 1f));
                 (SpiritEach(spirit), SpiritLeft(spirit)) = (each, each * MistLasts / spirit.m_damageInterval);
             }
         }
@@ -311,9 +330,9 @@ namespace Eldenheim
                 _due = 0f;
                 m_character.ApplyDamage(hit, true, false);
             }
-            if (_weapon != null && Mine is Controller c && (c.Right != _weapon && !c.Sheathed(_weapon) || c.SkillBuffed(_weapon)))
+            if (_weapon != null && Mine is Controller c && ((Shields ? c.Left : c.Right) != _weapon && !c.Sheathed(_weapon) || Coat && c.SkillBuffed(_weapon)))
             {
-                m_ttl = 0.01f;  // put away for another, or a skill's buff on it since: the coat is gone
+                m_ttl = 0.01f;  // put away for another (not only on the back), or a skill's buff on it since: the coat is gone
             }
             if (Id == Thorns && m_character is VPlayer)
             {
@@ -349,7 +368,10 @@ namespace Eldenheim
             }
             else if (Foe)
             {
-                _due += (share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level) * (Sickens(r) ? Worse : 1f);
+                float harm = (share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level) * (Sickens(r) ? Worse : 1f);
+                // Frostbite is frost, a heal on the undead spirit, and a share of the health that no bar brings is the black flame's burn: as resisted as Valheim's.
+                _due += r.I32(0x1A8) > 0 ? Through(m_character, new HitData.DamageTypes { m_frost = harm }) : Id == 474 || Id == 475 ? Through(m_character, new HitData.DamageTypes { m_spirit = harm })
+                    : share > 0f && !Magic.BuildUps.Any(at => r.I32(at) > 0) ? Through(m_character, new HitData.DamageTypes { m_fire = harm }) : harm;
             }
             else if (share > 0f || points > 0f)
             {
@@ -409,17 +431,24 @@ namespace Eldenheim
         public override void ModifyAttack(Skills.SkillType skill, ref HitData hitData)
         {
             Scale(hitData, _deals);
-            if (_weapon == null || skill != _weapon.m_shared.m_skillType || !(m_character is VPlayer by))
+            if (!Coat || _weapon == null || skill != _weapon.m_shared.m_skillType || !(m_character is VPlayer by) || !Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
             {
                 return;
             }
-            float share = hitData.m_damage.GetTotalPhysicalDamage() / PerBlow * _level;
+            // As strong as the catalyst it was cast with, and as this blow is against the weapon's plain one.
+            float plain = _weapon.GetDamage().GetTotalPhysicalDamage() * Mathf.Lerp(0.4f, 1f, by.GetSkillFactor(skill));
+            float share = Magic.Coats(cast) * (plain > 0f ? Mathf.Clamp(hitData.m_damage.GetTotalPhysicalDamage() / plain, 0f, 4f) : 1f);
             float[] adds = Spells.Adds(_rows[0]);
             Character who = hitData.m_hitCollider != null ? Projectile.FindHitObject(hitData.m_hitCollider)?.GetComponent<Character>() : null;
-            hitData.m_damage.m_damage += share * (adds[1] * (Magic.Resists(who) ? 0.5f : 1f) + adds[4]);
+            hitData.m_damage.m_damage += share * adds[1] * (Magic.Resists(who) ? 0.5f : 1f);
             hitData.m_damage.m_fire += share * adds[2];
             hitData.m_damage.m_lightning += share * adds[3];
-            if (who != null && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
+            hitData.m_damage.m_spirit += share * adds[4];
+            if (who != null && Id == FrozenArmament)
+            {
+                Controller.Effect(who, SEMan.s_statusEffectFrost, FrozenFor);
+            }
+            else if (who != null)
             {
                 Magic.Affect(by, who, _rows[0].I32(0x12C), cast);
             }
@@ -433,9 +462,10 @@ namespace Eldenheim
             {
                 hit.m_damage.m_frost = frost;  // (Valheim's own resistance sees to it)
             }
-            if (m_character.IsBlocking())
+            if (m_character.IsBlocking() && (!Shields || Mine?.Blocker == _weapon))
             {
                 Scale(hit, _guards);
+                hit.m_damage.m_poison *= Id == Immutable ? 0f : 1f;  // (and ailments)
             }
             if (Id == Causality && attacker != null && hit.GetTotalDamage() > 0f && ++_blows == Blows && m_character is VPlayer p)
             {
@@ -466,9 +496,9 @@ namespace Eldenheim
 
         /// <summary>
         /// A spell's healing, buffs and debuffs in numbers, a line each, as strong as this caster's are (Magic.Strength) and, where the skill makes them
-        /// stronger, as strong as they get. "" for one that only strikes.
+        /// stronger, as strong as they get. A coat's by what 1 of it adds (Magic.Coats). "" for one that only strikes.
         /// </summary>
-        public static string Numbers(Spell spell, float level)
+        public static string Numbers(Spell spell, float level, float adds)
         {
             // What it says, and whom of (as Spells.Brings has it): the same for the caster and for allies is one line.
             var lines = new Dictionary<string, int>();
@@ -491,8 +521,8 @@ namespace Eldenheim
                 {
                     continue;
                 }
-                bool coat = s._rows[0].U8(0x158) == 1;
-                string what = And(coat ? s.Coats(level) : s.Does(level, foe));
+                bool coat = s.Coat;
+                string what = And(coat ? s.Coats(adds) : s.Does(level, foe));
                 if (what.Length > 0)
                 {
                     Add($"<color=orange>{(foe ? "Debuff" : "Buff")}:</color> {(brief ? "within its reach" : $"for {s.m_ttl:0} seconds")}, {(coat ? "the armament" : "{0}")} {what}.", on);
@@ -548,21 +578,27 @@ namespace Eldenheim
                 _stamina > 0f ? $"recover stamina {Percent(_stamina)} faster" : "",
                 heals > 0f ? $"recover {Percent(heals * level)} of maximum health a second{Later(heals * level, heals)}" : "",
                 Id == Unseen ? $"are seen from {Percent(1f - Magic.UnseenUpright)} less far ({Percent(1f - Seen)} while sneaking)" : Seen < 1f && !foe ? $"are seen from {Percent(1f - Seen)} less far while sneaking" : "",
+                Id == Immutable ? "take no poison through the shield" : "",
                 Quiet ? "make no noise" : "",
                 Id == Causality ? $"strike back at those around you after {Blows} hits taken" : "",
             }.Where(s => s.Length > 0);
         }
 
         /// <summary>What a coat does for its armament: what it adds (ModifyAttack), and what each of its hits brings.</summary>
-        private IEnumerable<string> Coats(float level)
+        private IEnumerable<string> Coats(float each)
         {
             float[] adds = Spells.Adds(_rows[0]);
             for (int i = 1; i < adds.Length; i++)
             {
                 if (adds[i] > 0f)
                 {
-                    yield return $"deals {Percent(adds[i] / PerBlow * level)} of its physical damage as additional {Kinds[i]} damage{Later(adds[i] / PerBlow * level, adds[i] / PerBlow)}";
+                    yield return $"deals about {adds[i] * each:0.#} additional {(i == 4 ? "spirit" : Kinds[i])} damage with a plain hit, by the Spell Scaling of the catalyst that casts it";
                 }
+            }
+            if (Id == FrozenArmament)
+            {
+                yield return $"slows with frost for {FrozenFor:0.#} seconds with each hit";
+                yield break;
             }
             if (!Spells.Lasting.TryGetValue(_rows[0].I32(0x12C), out Row hit))
             {

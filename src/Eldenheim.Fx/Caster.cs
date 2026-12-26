@@ -104,7 +104,7 @@ namespace Eldenheim.Fx
         /// the two dozen spikes of Aspects of the Crucible: Thorns, Vortex of Putrescence's and Light of Miquella's bolts did many times other
         /// spells' damage for their price (by the damage table of Eldenheim.Spells.Check).
         /// </summary>
-        internal static readonly Dictionary<int, float> AsOne = new Dictionary<int, float> { { 210665000, 1f }, { 210620000, 1f }, { 210670001, 0.4f } };
+        internal static readonly Dictionary<int, float> AsOne = new Dictionary<int, float> { { 210665000, 1f }, { 210620000, 1f }, { 210670001, 0.4f }, { 44200, 1f }, { 44205, 1f } };
         public bool ThroughBodies => Of.Bit(0x98, 0);
     }
 
@@ -262,12 +262,15 @@ namespace Eldenheim.Fx
             }
         }
 
-        /// <summary>All gone at once.</summary>
-        public void Clear()
+        /// <summary>All gone at once, or all but the glintblades that wait or are on their way.</summary>
+        public void Clear(bool butBlades = false)
         {
-            Playing.ForEach(p => p.Stop());  // (what sounds on and on listens for that)
-            Playing.Clear();
-            Shots.Clear();
+            Shots.RemoveAll(s => !(butBlades && (Overhead(s) || Blades.Contains(s.Id))));
+            Playing.FindAll(p => !Shots.Exists(s => s.Look == p)).ForEach(p =>
+            {
+                p.Stop();  // (what sounds on and on listens for that)
+                Playing.Remove(p);
+            });
             _running.Clear();
             _casting = false;
         }
@@ -603,9 +606,6 @@ namespace Eldenheim.Fx
 
         private static bool Has(int id) => id > 0 && Spells.Bullets.ContainsKey(id);
 
-        /// <summary>Discus of Light on its way out: the game's 30 m in a second was three times as far as it comes back.</summary>
-        private const int Discus = 10670000;
-
         /// <summary>A volley of a bullet's, from a place that way; from the one before it (parent) or the caster.</summary>
         public void Fire(int id, Vec3 at, Quat way, Flying parent = null, Dictionary<object, float> shared = null, Vec3 aimed = default, bool last = false)
         {
@@ -627,6 +627,14 @@ namespace Eldenheim.Fx
             if (b.I32(0x60) > 0)
             {
                 _stage.Affect(b.I32(0x60));
+            }
+            if (Overhead(b))
+            {
+                PutAway();
+            }
+            if (Returns(b))
+            {
+                way = Quat.Look(Home - at, Vec3.UnitY);
             }
             shared = parent?.Shared ?? shared ?? new Dictionary<object, float>();
             for (int i = 0; i < count; i++)
@@ -667,7 +675,7 @@ namespace Eldenheim.Fx
                 float life = b.F32(0x10) + Roll(2f * b.F32(0xD0)), wide = b.F32(0x54);
                 var s = new Flying
                 {
-                    Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : id == Discus ? 0.4f : Math.Max(life, 0.01f),
+                    Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Returns(b) && !Has(b.I32(0x68)) ? 10f : Math.Max(life, 0.01f),
                     Radius = b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
                     From = parent?.From ?? at, Way = parent?.Way ?? (aimed == Vec3.Zero ? way * Vec3.UnitZ : aimed), Aside = new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                 };
@@ -739,8 +747,31 @@ namespace Eldenheim.Fx
         /// <summary>The glintblades that waited over the caster, on their way: as the skill Glintblade Phalanx's, fast and straight at whom they are for.</summary>
         private static readonly HashSet<int> Blades = new HashSet<int> { 10430001, 10430101, 10430201, 10439003, 10439053, 210431006, 210431056 };
 
+        /// <summary>
+        /// Discus of Light's and Triple Rings' way back: straight at the caster, and it ends there. (The game's lives of 0.1 and 0.5 seconds
+        /// are no time for that; kept to them, and turning to the caster only by and by, it went on outwards.)
+        /// </summary>
+        private static bool Returns(Row b) => b.Bits(0x9A, 0, 3) == 5;
+
+        private Vec3 Home => _stage.Feet + Vec3.UnitY;
+
         /// <summary>One that waits about its caster (Glintblade Phalanx's blades) for an enemy to come near.</summary>
         private static bool Waits(Flying s) => s.Of.I32(0x64) > 0;
+
+        /// <summary>A glintblade of a phalanx, over its caster. (The other that waits, which only shoots others, is none.)</summary>
+        public static bool Overhead(Flying s) => Overhead(s.Of);
+
+        private static bool Overhead(Row b) => b.I32(0x64) > 0 && !Has(b.I32(0xAC));
+
+        /// <summary>The glintblades that wait go: others take their place.</summary>
+        public void PutAway()
+        {
+            foreach (Flying s in Shots.Where(s => !s.Over && Overhead(s)))
+            {
+                s.Over = true;
+                s.Look?.Stop();
+            }
+        }
 
         private void Fly(Flying s, float dt)
         {
@@ -837,13 +868,20 @@ namespace Eldenheim.Fx
                 Vec3 way = s.Goes == Vec3.Zero ? s.Turn * Vec3.UnitZ : s.Goes.NormalizeOrZero();
                 s.Goes = way * Math.Max(0f, s.Goes.Length() + gains * dt);
             }
-            Vec3? to = follow == 5 && !near ? _stage.Feet + Vec3.UnitY : s.Of.I16(0x82) > 0 && s.Far >= b.F32(0x40) && !s.Astray ? Homes(s) : null;
+            if (follow == 5)
+            {
+                Vec3 home = Home - s.At;
+                s.Goes = home.NormalizeOrZero() * s.Goes.Length();
+                s.Turn = Level(Quat.Look(home, Vec3.UnitY), s.Way);
+                s.Life = home.Length() < 1f ? 0f : s.Life;
+            }
+            Vec3? to = follow != 5 && s.Of.I16(0x82) > 0 && s.Far >= b.F32(0x40) && !s.Astray ? Homes(s) : null;
             if (to is Vec3 aim)
             {
                 aim += s.Aside + Vec3.UnitY * b.F32(0xA0);
-                if (aim.Distance(s.At) > Math.Max(b.F32(0x24), 0.05f) || follow == 5)
+                if (aim.Distance(s.At) > Math.Max(b.F32(0x24), 0.05f))
                 {
-                    Quat turned = Toward(s.Turn, aim - s.At, (follow == 5 ? 720f : b.I16(0x82)) * dt);
+                    Quat turned = Toward(s.Turn, aim - s.At, b.I16(0x82) * dt);
                     if (b.I16(0xD4) == 0)  // (it only ever turns level)
                     {
                         Vec3 level = turned * Vec3.UnitZ, had = s.Turn * Vec3.UnitZ;
@@ -898,13 +936,13 @@ namespace Eldenheim.Fx
         /// <summary>A little further on the line it was cast along.</summary>
         private static Vec3 Along(Flying s) => s.From + s.Way * (Math.Max(0f, (s.At - s.From).Dot(s.Way)) + 8f);
 
-        /// <summary>In an arc over the caster's shoulders (its shape a guess), each turned to what it would go for; true: now it goes, one after another (as the bullet that comes of it).</summary>
+        /// <summary>In an arch over the caster (its shape by eye from the game: the outer ones as high as the shoulders, an arm away), each turned to what it would go for; true: now it goes, one after another (as the bullet that comes of it).</summary>
         private bool Wait(Flying s)
         {
             Row b = s.Of;
             Quat facing = _stage.Facing;
-            float across = s.Count > 1 ? (s.Index / (s.Count - 1f) - 0.5f) * 2f : 0f, turn = across * 75f * (float)Math.PI / 180f, wide = 0.9f + b.F32(0xFC);
-            Vec3 place = _stage.Feet + facing * new Vec3((float)Math.Sin(turn) * wide, 1.35f + b.F32(0xC8) + (float)Math.Cos(turn) * wide, -0.35f);
+            float across = s.Count > 1 ? (s.Index / (s.Count - 1f) - 0.5f) * 2f : 0f, turn = across * 80f * (float)Math.PI / 180f, wide = 1.05f + b.F32(0xFC);
+            Vec3 place = _stage.Feet + facing * new Vec3((float)Math.Sin(turn) * wide, 1.22f + b.F32(0xC8) + (float)Math.Cos(turn) * wide, 0.1f);
             s.At = s.Age < 0.05f ? place : s.At + (place - s.At) * 0.35f;
             // As the skill Glintblade Phalanx's: each looks out for itself, for who comes this near it before the caster. (The one that only shoots others sees none.)
             const float sees = 7f;

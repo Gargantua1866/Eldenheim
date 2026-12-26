@@ -211,7 +211,7 @@ public static class FxView
             UnityEngine.Rendering.GraphicsDeviceType.Direct3D11, UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
         });
         Directory.CreateDirectory(Arg("-out"));
-        BuildPipeline.BuildAssetBundles(Arg("-out"), new[] { new AssetBundleBuild { assetBundleName = "eldenheimfx", assetNames = new[] { "Assets/EldenheimFx.shader", "Assets/EldenheimUnseen.shader" } } },
+        BuildPipeline.BuildAssetBundles(Arg("-out"), new[] { new AssetBundleBuild { assetBundleName = "eldenheimfx", assetNames = new[] { "Assets/EldenheimFx.shader", "Assets/EldenheimUnseen.shader", "Assets/EldenheimSheen.shader" } } },
             BuildAssetBundleOptions.StrictMode, BuildTarget.StandaloneWindows64);
     }
 

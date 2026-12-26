@@ -109,7 +109,7 @@ namespace Eldenheim
             _spinAge += Time.deltaTime;
             // (The vortex gathers speed over its first second.)
             // (And turns counterclockwise, from above.)
-            _spinAngle += Time.deltaTime * (kind == Floating.Drill ? DrillDegrees : kind == Floating.Disc ? SpinDegrees : -Mathf.Lerp(500f, 1700f, _spinAge));
+            _spinAngle += Time.deltaTime * (kind == Floating.Drill ? DrillDegrees : kind == Floating.Disc ? -SpinDegrees : -Mathf.Lerp(500f, 1700f, _spinAge));
             Vector3 centre, point;
             if (kind == Floating.Drill)
             {

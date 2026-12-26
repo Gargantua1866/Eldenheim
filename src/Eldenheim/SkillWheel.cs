@@ -1013,7 +1013,8 @@ namespace Eldenheim
                     foreach ((Eldenheim.Sim.Spell s, ItemElement el) in entries)
                     {
                         int at = System.Array.IndexOf(ctl.Equipped, s);
-                        string numbers = by == null ? "" : SpellStatus.Numbers(s, Magic.Strength(Magic.Begin(by, s, null), false));
+                        Magic.Cast cast = by == null ? null : Magic.Begin(by, s, new[] { ctl.Left, ctl.Right }.FirstOrDefault(i => Catalysts.Of(i)?.Casts(s) == true));
+                        string numbers = by == null ? "" : SpellStatus.Numbers(s, Magic.Strength(cast, false), Magic.Coats(cast));
                         el.m_data.m_equipped = at >= 0;
                         Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : s.Name;
                         SetDescription(el, $"Eitr Cost: <color=orange>{ctl.Cost(s)}{(s.FpMore > 0 ? $" ( {ctl.Cost(s, true)} )" : "")}</color>\n" +

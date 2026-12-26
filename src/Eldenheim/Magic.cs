@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
+using UnityEngine;
 
 namespace Eldenheim
 {
@@ -42,6 +44,10 @@ namespace Eldenheim
             After(typeof(Character), "AddStaggerDamage", null, nameof(Staggers));
             After(typeof(HotkeyBar), "Update", null, nameof(HotbarWaits));
             After(typeof(Player), "GetStealthFactor", nameof(Stealthy));
+            After(typeof(Player), "SetupPlacementGhost", nameof(NotThere));
+            After(typeof(Skills), "CheatRaiseSkill", null, nameof(CheatRaise));
+            After(typeof(Skills), "CheatResetSkill", null, nameof(CheatReset));
+            After(typeof(Terminal.ConsoleCommand), "GetTabOptions", nameof(Names));
         }
 
         /// <summary>A template for one of Elden Ring's effects, where Valheim has none of that name.</summary>
@@ -62,6 +68,54 @@ namespace Eldenheim
             if (!__instance.IsCrouching() && Controller.For(__instance)?.Unseen == true)
             {
                 __result *= UnseenUpright;
+            }
+        }
+
+        /// <summary>A build preview's creature (TWIG's) isn't one yet: nothing seeks or strikes it.</summary>
+        private static void NotThere(GameObject ___m_placementGhost)
+        {
+            foreach (Character c in ___m_placementGhost != null ? ___m_placementGhost.GetComponentsInChildren<Character>(true) : new Character[0])
+            {
+                Character.GetAllCharacters().Remove(c);
+            }
+        }
+
+        private static readonly Func<Skills, Skills.SkillType, Skills.Skill> GetSkill = AccessTools.MethodDelegate<Func<Skills, Skills.SkillType, Skills.Skill>>(AccessTools.Method(typeof(Skills), "GetSkill"));
+
+        /// <summary>"raiseskill intelligence 20" and "all": Valheim's own go by the names of its list, which these aren't in. False: that was all it was for.</summary>
+        private static bool CheatRaise(Skills __instance, string name, float value) => Cheat(name, type =>
+        {
+            Skills.Skill skill = GetSkill(__instance, type);
+            skill.m_level = Mathf.Clamp(skill.m_level + value, 0f, 100f);
+            return $"= {skill.m_level}";
+        });
+
+        private static bool CheatReset(Skills __instance, string name) => Cheat(name, type =>
+        {
+            __instance.ResetSkill(type);
+            return "reset";
+        });
+
+        private static bool Cheat(string name, Func<Skills.SkillType, string> does)
+        {
+            bool all = name.ToLower() == "all";
+            foreach (KeyValuePair<Skills.SkillType, string> skill in Named.Where(s => all || s.Value.ToLower() == name.ToLower()))
+            {
+                string done = $"Skill {skill.Value} {does(skill.Key)}";
+                if (!all)
+                {
+                    Console.instance.Print(done);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static void Names(Terminal.ConsoleCommand __instance, List<string> __result)
+        {
+            if ((__instance.Command == "raiseskill" || __instance.Command == "resetskill") && __result != null && !__result.Contains(Named[Intelligence]))
+            {
+                __result.AddRange(Named.Values);
             }
         }
 
@@ -93,13 +147,15 @@ namespace Eldenheim
         /// <summary>(Valheim drops a skill it doesn't know as a character loads.)</summary>
         private static void Valid(Skills.SkillType type, ref bool __result) => __result |= Array.Exists(Defs, d => d.m_skill == type);
 
+        private static readonly Dictionary<Skills.SkillType, string> Named = new Dictionary<Skills.SkillType, string> { { Intelligence, "Intelligence" }, { Faith, "Faith" }, { Arcane, "Arcane" } };
+
         private static readonly System.Reflection.MethodInfo AddWord = AccessTools.Method(typeof(Localization), "AddWord");
 
         private static void Words(Localization __instance)
         {
-            foreach (var word in new Dictionary<string, string> { { "skill_2701", "Intelligence" }, { "skill_2702", "Faith" }, { "skill_2703", "Arcane" } })
+            foreach (KeyValuePair<Skills.SkillType, string> skill in Named)
             {
-                AddWord?.Invoke(__instance, new object[] { word.Key, word.Value });
+                AddWord?.Invoke(__instance, new object[] { "skill_" + (int)skill.Key, skill.Value });
             }
         }
 
