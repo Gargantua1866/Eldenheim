@@ -33,7 +33,7 @@ namespace Eldenheim
             Patch(h, AccessTools.Method(typeof(ElementInfo), "Set",
                 new[] { typeof(RadialMenuElement), Plugin.TypeNamed("Valheim.UI.RadialMenuAnimationManager") }), postfix: nameof(CentreIcon));
             Patch(h, AccessTools.PropertySetter(typeof(ElementInfo), "Alpha"), postfix: nameof(CentreAlpha));
-            Patch(h, AccessTools.Method(typeof(RadialBase), "Update"), postfix: nameof(MiddleClick));
+            Patch(h, AccessTools.Method(typeof(RadialBase), "Update"), postfix: nameof(Updated));
             Patch(h, AccessTools.Method(typeof(RadialBase), "UpdateSelectionIndex"), prefix: nameof(GoRound));
         }
 
@@ -201,14 +201,118 @@ namespace Eldenheim
             return favorites.Concat(choices.Where(c => !favorites.Contains(c))).ToList();
         }
 
-        /// <summary>Middle click on one of our pages: the hovered entry starred (to the end of the starred), or unstarred.</summary>
-        private static void MiddleClick(RadialBase __instance)
+        /// <summary>Each frame of the open wheel. Middle click on one of our pages: the hovered entry starred (to the end of the starred), or unstarred.</summary>
+        private static void Updated(RadialBase __instance)
         {
-            if (__instance.Active && UnityEngine.InputSystem.Mouse.current?.middleButton.wasPressedThisFrame == true)
+            if (!__instance.Active)
+            {
+                return;
+            }
+            if (UnityEngine.InputSystem.Mouse.current?.middleButton.wasPressedThisFrame == true)
             {
                 ToggleStar(__instance);
             }
+            Drag(__instance);
+            Hint(__instance);
         }
+
+        // --- The spells' order: a carried one dragged onto another takes its place.
+
+        /// <summary>The carried spell the mouse button went down on, until it is let go. (Valheim's wheel picks as the button comes up: the drop.)</summary>
+        private static Eldenheim.Sim.Spell _grabbed;
+        private static UnityEngine.UI.Image _dragged;
+
+        private static void Drag(RadialBase radial)
+        {
+            Eldenheim.Sim.Spell on = radial.CurrentConfig is SpellGroupConfig && radial.Selected != null && Starrable.TryGetValue(radial.Selected, out var entry)
+                ? System.Array.Find(Eldenheim.Sim.Spells.Ordered, s => s.Name == entry.name) : null;
+            if (ZInput.GetMouseButtonDown(0))
+            {
+                _grabbed = Controller.Local?.Equipped.Contains(on) == true ? on : null;
+            }
+            else if (!ZInput.GetMouseButton(0))
+            {
+                _grabbed = null;
+            }
+            // Its picture goes along with the mouse, once off its own place.
+            bool shown = _grabbed != null && on != _grabbed;
+            if (shown && _dragged == null)
+            {
+                _dragged = new GameObject("EldenheimDraggedSpell", typeof(RectTransform)).AddComponent<UnityEngine.UI.Image>();
+                _dragged.rectTransform.SetParent(radial.transform, false);
+                _dragged.rectTransform.sizeDelta = Vector2.one * 80f;
+                _dragged.raycastTarget = false;
+            }
+            if (_dragged != null)
+            {
+                _dragged.gameObject.SetActive(shown);
+            }
+            if (shown)
+            {
+                _dragged.sprite = Controller.Picture(_grabbed.Id);
+                _dragged.transform.position = ZInput.pointerPosition;
+            }
+        }
+
+        // --- What can be done on our pages besides picking, in a box at the right.
+
+        private static TMPro.TMP_Text _hint;
+
+        private static readonly AccessTools.FieldRef<RadialBase, ElementInfo> InfoOf = AccessTools.FieldRefAccess<RadialBase, ElementInfo>("m_elementInfo");
+        private static readonly AccessTools.FieldRef<ElementInfo, RadialInventoryInfo> LeftOf = AccessTools.FieldRefAccess<ElementInfo, RadialInventoryInfo>("m_inventoryInfo");
+        private static readonly AccessTools.FieldRef<RadialInventoryInfo, TMPro.TextMeshProUGUI> TooltipOf = AccessTools.FieldRefAccess<RadialInventoryInfo, TMPro.TextMeshProUGUI>("m_itemTooltipText");
+
+        private static void Hint(RadialBase radial)
+        {
+            IRadialConfig page = radial.CurrentConfig;
+            TMPro.TMP_Text tooltip = TooltipOf(LeftOf(InfoOf(radial)));
+            const float Wide = 360f, Edge = 47f, Inside = 20f;
+            if (_hint == null)
+            {
+                var box = new GameObject("EldenheimHint", typeof(RectTransform), typeof(CanvasGroup)).AddComponent<UnityEngine.UI.Image>();
+                box.color = new Color(0f, 0f, 0f, 0.8f);
+                box.raycastTarget = false;
+                // As far from the right edge as Valheim's own info is from the left one.
+                box.rectTransform.SetParent(radial.transform, false);
+                box.rectTransform.anchorMin = box.rectTransform.anchorMax = box.rectTransform.pivot = new Vector2(1f, 0.5f);
+                box.rectTransform.anchoredPosition = new Vector2(-Edge, 0f);
+                _hint = Object.Instantiate(tooltip, box.transform, false);
+                _hint.name = "Text";
+                _hint.alpha = 1f;
+                _hint.raycastTarget = false;
+                _hint.rectTransform.anchorMin = Vector2.zero;
+                _hint.rectTransform.anchorMax = Vector2.one;
+                _hint.rectTransform.pivot = Vector2.one * 0.5f;
+                _hint.rectTransform.offsetMin = Vector2.one * Inside;
+                _hint.rectTransform.offsetMax = -Vector2.one * Inside;
+            }
+            var around = (RectTransform)_hint.transform.parent;
+            bool spells = page is SpellGroupConfig;
+            // (No page any more: the wheel is closing, and fades out.)
+            if (page != null)
+            {
+                around.gameObject.SetActive(spells || page is SkillGroupConfig || page is MovesetGroupConfig);
+            }
+            around.GetComponent<CanvasGroup>().alpha = tooltip.alpha;
+            if (page == null || !around.gameObject.activeSelf)
+            {
+                return;
+            }
+            string text = Hints("Middle click", "Favorite");
+            if (spells)
+            {
+                string Key(string name) => Localization.instance.GetBoundKeyString(name, true);
+                text += "\n" + Hints(ZInput.IsGamepadActive() ? $"<mspace=0.6em>{Key("JoyUse")}</mspace> + <mspace=0.6em>{Key("JoyRadialInteract")}</mspace>" : $"{Key("Use")} + Left click", "Set as spell #1")
+                    + "\n" + Hints("Drag an equipped spell", "Reorder");
+            }
+            if (_hint.text != text)
+            {
+                _hint.text = text;
+                around.sizeDelta = new Vector2(Wide, _hint.GetPreferredValues(text, Wide - 2f * Inside, Mathf.Infinity).y + 2f * Inside);
+            }
+        }
+
+        private static string Hints(string press, string does) => $"<color=orange>{press}</color>: {does}";
 
         /// <summary>The hovered entry starred or unstarred (also the test harness's wheelstar).</summary>
         public static void ToggleStar(RadialBase __instance)
@@ -876,9 +980,9 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// The spells to carry: those starred, those carried, in their order, then all the staff or the seal in hand casts (every one
-        /// without either), in Elden Ring's.
-        /// Picking one takes it up or puts it away; the page stays open.
+        /// The spells to carry: those starred (the carried ones first, in their order), those carried, in their order, then all the staff or the
+        /// seal in hand casts (every one without either), in Elden Ring's.
+        /// Picking one takes it up or puts it away, with the Use key held it becomes the first; one dragged onto another takes its place. The page stays open.
         /// </summary>
         internal class SpellGroupConfig : ItemGroupConfig, IRadialConfig
         {
@@ -905,22 +1009,38 @@ namespace Eldenheim
                 // Which are carried, and how many slots are left, on the page as it stands.
                 void Say()
                 {
+                    Player by = Player.m_localPlayer;
                     foreach ((Eldenheim.Sim.Spell s, ItemElement el) in entries)
                     {
                         int at = System.Array.IndexOf(ctl.Equipped, s);
+                        string numbers = by == null ? "" : SpellStatus.Numbers(s, Magic.Strength(Magic.Begin(by, s, null), false));
                         el.m_data.m_equipped = at >= 0;
                         Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : s.Name;
                         SetDescription(el, $"Eitr Cost: <color=orange>{ctl.Cost(s)}{(s.FpMore > 0 ? $" ( {ctl.Cost(s, true)} )" : "")}</color>\n" +
-                            $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsSay})\n" + (s.U8(0x62) == Magic.Stonedigger ? "Can mine Valheim's rocks and ore.\n" : "") + $"\n{s.Text}");
+                            $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsSay})\n" + (s.U8(0x62) == Magic.Stonedigger ? "Can mine Valheim's rocks and ore.\n" : "")
+                            // (The numbers first: the box cuts a long text short.)
+                            + (numbers.Length > 0 ? $"\n{numbers}\n" : "") + $"\n{s.Text}");
                     }
                 }
                 List<string> names = ctl.Equipped.Concat(Eldenheim.Sim.Spells.Ordered.Where(s => Suits(s) && !ctl.Equipped.Contains(s))).Select(s => s.Name).ToList();
-                foreach (string name in Starred(radial, Settings.FavoriteSpells, names))
+                int At(string name) => System.Array.FindIndex(ctl.Equipped, s => s.Name == name) is int at && at >= 0 ? at : int.MaxValue;
+                foreach (string name in Starred(radial, Settings.FavoriteSpells, names).OrderBy(n => _front.Contains(n) ? 0 : 1).ThenBy(At))
                 {
                     Eldenheim.Sim.Spell spell = System.Array.Find(Eldenheim.Sim.Spells.Ordered, s => s.Name == name);
                     ItemElement el = Entry(held, spell.Name, spell.Name, "", Controller.Picture(spell.Id), false, () =>
                     {
-                        bool room = ctl.Equip(spell);
+                        if (_grabbed != null && _grabbed != spell)
+                        {
+                            // (Let go on one that isn't carried: nothing.)
+                            int to = System.Array.IndexOf(ctl.Equipped, spell);
+                            if (to >= 0)
+                            {
+                                ctl.Place(_grabbed, to);
+                                Say();
+                            }
+                            return true;
+                        }
+                        bool room = ZInput.GetButton("Use") || ZInput.GetButton("JoyUse") ? ctl.Place(spell, 0) : ctl.Equip(spell);
                         Player.m_localPlayer?.Message(room ? MessageHud.MessageType.TopLeft : MessageHud.MessageType.Center,
                             $"{(room ? "Memory slots" : "Not enough memory slots")}: {ctl.SlotsSay}");
                         Say();

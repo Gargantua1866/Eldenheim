@@ -1116,9 +1116,27 @@ namespace Eldenheim
             {
                 return false;
             }
-            _equipped = had ? _equipped.Where(s => s != spell).ToArray() : _equipped.Concat(new[] { spell }).ToArray();
-            _vp.m_customData[SpellsMark] = string.Join(",", _equipped.Select(s => s.Id));
+            Carry(had ? _equipped.Where(s => s != spell) : _equipped.Concat(new[] { spell }));
             return true;
+        }
+
+        /// <summary>Puts a spell at this place in the order (0: the first), taken up if it isn't carried. False: no room for it.</summary>
+        internal bool Place(Spell spell, int at)
+        {
+            if (!Equipped.Contains(spell) && !Equip(spell))
+            {
+                return false;
+            }
+            List<Spell> order = _equipped.Where(s => s != spell).ToList();
+            order.Insert(at, spell);
+            Carry(order);
+            return true;
+        }
+
+        private void Carry(IEnumerable<Spell> order)
+        {
+            _equipped = order.ToArray();
+            _vp.m_customData[SpellsMark] = string.Join(",", _equipped.Select(s => s.Id));
         }
 
         /// <summary>Before the tick's input: which hands cast, and what.</summary>
