@@ -74,7 +74,7 @@ namespace Eldenheim
 
         /// <summary>The heavy button's arrows are the next kind: not with a bow whose heavy is a shot of its own (Warfare's), but for a skill's.</summary>
         public static bool NextAmmo(SimPlayer p, ItemDrop.ItemData weapon) =>
-            p != null && p.AltAmmo && (p.State == StateKind.Act && p.Act.Id.Skill >= 0 || !Echo.Steadies(weapon) && !Echo.Rains(weapon));
+            p != null && p.AltAmmo && (p.State == StateKind.Act && p.Act.Id.Skill >= 0 || !Echo.Charges(weapon));
 
         /// <summary>The arrows (bolts) the weapon shoots now: the chosen ones, else the inventory's first. next: the kind after those, in the inventory's order.</summary>
         public static ItemDrop.ItemData AmmoFor(VPlayer vp, ItemDrop.ItemData weapon, bool next)
@@ -144,6 +144,13 @@ namespace Eldenheim
             Vector3 chest = vp.transform.position + Vector3.up * (vp.IsCrouching() ? 0.8f : 1.3f);
             Vector3 from = weapon != null ? weapon.position : chest + vp.transform.forward * 0.5f;
             return Physics.Linecast(chest, from, GroundMask, QueryTriggerInteraction.Ignore) ? chest : from;
+        }
+
+        /// <summary>The way a shot leaves from there to its aim; with something right beside it there, the way the player looks.</summary>
+        public static Vector3 ShotWay(VPlayer vp, Vector3 from, Vector3 aim)
+        {
+            Vector3 dir = (aim - from).normalized;
+            return AimAt.HasValue || Vector3.Dot(dir, vp.transform.forward) >= 0.1f ? dir : vp.GetLookDir();
         }
 
         // The Pulley Crossbow's other two bolts of a shot in the air, landed by then or not (Elden Ring's frames: five apart).
@@ -217,7 +224,7 @@ namespace Eldenheim
             }
             ItemDrop.ItemData ammo = AmmoFor(vp, weapon, NextAmmo(p, weapon));
             ShotSkill s = SkillShot(skill);
-            // (Warfare's greatbows' heavy: an arrow up, and a rain of them where it aimed.)
+            // (Warfare's bows' heavy: an arrow it makes a fan of, or a greatbow's, up, and a rain of them where it aimed.)
             Attack rain = SkillName(p) == null && p.State == StateKind.Act && SimPlayer.IsShot(p.Act.Id.Kind) ? c.TakeRain() : null;
             Attack attack = rain ?? Borne(vp, weapon, weapon.m_shared.m_attack);
             if (index == 0 && ammo != null)
@@ -275,12 +282,7 @@ namespace Eldenheim
             {
                 ClearBuffs(weapon);
             }
-            Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = (aim - from).normalized;
-            if (Vector3.Dot(dir, vp.transform.forward) < 0.1f)
-            {
-                // Something right beside it: the way it looks.
-                dir = AimAt.HasValue ? dir : vp.GetLookDir();
-            }
+            Vector3 from = ShotOrigin(vp, c.ShotFrom(left)), aim = ShotAim(vp), dir = ShotWay(vp, from, aim);
             if (attack.m_launchAngle != 0f && !AimAt.HasValue && crossbow)
             {
                 dir = Quaternion.AngleAxis(attack.m_launchAngle, Vector3.Cross(Vector3.up, dir)) * dir;
@@ -332,6 +334,15 @@ namespace Eldenheim
             {
                 Vector3 ahead = Vector3.ProjectOnPlane(dir, Vector3.up).normalized;
                 shot.Speed = shot.Gravity = 1f;
+                if (Echo.Fans(weapon))
+                {
+                    // (Warfare adds the others as this one leaves, plain ones: so is this.)
+                    shot.Style = flare ? ArrowFlare : 0;
+                    shot.Great = false;
+                    Fire(vp, shot, from, dir);
+                    log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} fan x{damage * rain.m_damageMultiplier:0.00}");
+                    return;
+                }
                 Fire(vp, shot, from, Quaternion.AngleAxis(rain.m_launchAngle, Vector3.Cross(Vector3.up, ahead)) * ahead);
                 log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} rain");
                 return;

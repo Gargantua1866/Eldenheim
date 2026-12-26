@@ -395,7 +395,7 @@ namespace Eldenheim
 
         private void AimInput(ref Input inp)
         {
-            LooksDown = inp.Guard.Held && Echo.Charging && IsBow(_vp.GetCurrentWeapon());
+            LooksDown = inp.Guard.Held && Echo.Charging && Sim.Lobs;
             AimingIn = inp.Guard.Held && !LooksDown && Sim.AimsWithGuard() && Sim.State != StateKind.Dead && !Sim.Sprinting;
             _lightHeld = inp.Light.Held;
             _heavyHeld = inp.Heavy.Held;
@@ -404,10 +404,11 @@ namespace Eldenheim
                 // (The button calls a thrown weapon back: no kick.)
                 inp.Heavy = default;
             }
-            if (_aimT > 0f && !_aimLoosed)
+            if (_aimT > 0f)
             {
                 // Warfare's code sees the string let go first (FeedAim, a step later): the arrow flew before it had made it a perfect one.
-                (_aimHeavy ? ref inp.Heavy : ref inp.Light).Held = true;
+                // (It lets go by itself too, out of stamina.)
+                (_aimHeavy ? ref inp.Heavy : ref inp.Light).Held = !_aimLoosed;
             }
         }
 
@@ -429,16 +430,19 @@ namespace Eldenheim
         /// <summary>Warfare's code is running for the bow in hand (as Valheim sees it, not in an attack).</summary>
         public bool AimFeeds { get; private set; }
 
+        /// <summary>Warfare's Multi-Shot is being drawn.</summary>
+        internal bool Fanning => Active && Sim != null && Sim.Fans;
+
         /// <summary>The guard button held while Warfare's greatbow charges its rain: its view from above.</summary>
         public bool LooksDown { get; private set; }
 
-        /// <summary>What Warfare slows the walk to while its long draw, charge or sight is on (a share).</summary>
+        /// <summary>What Warfare slows the walk to while its charge or sight is on (a share).</summary>
         private float _aimSlow = 1f;
 
         /// <summary>The guard button takes aim with Warfare's crossbow in hand, and its bolt is in.</summary>
         public bool Sighting => AimingIn && Echo.Sights(_vp.GetCurrentWeapon()) && (_vp.GetCurrentWeapon() == Right ? Sim.LoadedRight : Sim.LoadedLeft);
 
-        /// <summary>The rain a greatbow's heavy was let go for, once.</summary>
+        /// <summary>The fan or rain a bow's heavy was let go for, once.</summary>
         internal Attack TakeRain()
         {
             Attack rain = _rain;
@@ -460,17 +464,19 @@ namespace Eldenheim
             {
                 Sim.DrawPace = Echo.DrawPace(_vp);
                 Sim.Lobs &= draws || SimPlayer.IsShot(kind);
+                Sim.Fans &= draws || SimPlayer.IsShot(kind);
             }
             if (_aimT <= 0f)
             {
                 _aimLoosed = false;
                 _aimHeavy = draws && Sim.AltAmmo;
-                if (!draws || !(_aimHeavy ? Echo.Steadies(bow) || Echo.Rains(bow) : Echo.SweetSpot(bow)))
+                if (!draws || !(_aimHeavy ? Echo.Charges(bow) : Echo.SweetSpot(bow)))
                 {
                     return;
                 }
                 _rain = null;
-                Sim.Lobs = _aimHeavy && Echo.Rains(bow);
+                Sim.Fans = _aimHeavy && Echo.Fans(bow);
+                Sim.Lobs = _aimHeavy && !Sim.Fans;
             }
             else if (!draws && !(SimPlayer.IsShot(kind) && (!_aimLoosed || Echo.Charging)))
             {
@@ -483,18 +489,13 @@ namespace Eldenheim
                 }
                 return;
             }
-            bool held = draws && !_aimLoosed && (_aimT <= 0f || (_aimHeavy ? _heavyHeld : _lightHeld));
-            if (held && _aimHeavy && SimPlayer.IsDraw(kind) && Echo.Steadies(bow))
-            {
-                // The pose is drawn when Warfare's draw is: what is let go before then is a plain shot.
-                ActionDef draw = Sim.Act.Id.Def();
-                Sim.DrawPace = Mathf.Min((draw.Total - Sim.Act.F) / Consts.ANIM_FPS / draw.SpeedAt(Sim.Act.F) / Mathf.Max(Echo.SteadyTime(_vp, bow) - _aimT, 0.03f), 1f);
-            }
+            // (A fan's reach and damage grow with the charge: that goes on till the draw, which is never cut short, is done.)
+            bool held = draws && !_aimLoosed && (_aimT <= 0f || (_aimHeavy ? _rain == null && (_heavyHeld || Sim.Fans && SimPlayer.IsDraw(kind)) : _lightHeld));
             AimFeeds = true;
             AttackHold(_vp) = held && !_aimHeavy;
             SecondaryHold(_vp) = held && _aimHeavy;
             // (Nothing drawn on the first step, nor once it has been let go: each is seen once.)
-            DrawTime(_vp) = _aimLoosed || _aimHeavy && Echo.Rains(bow) ? 0f : _aimT;
+            DrawTime(_vp) = _aimLoosed || _aimHeavy ? 0f : _aimT;
             _aimLoosed |= !held;
             _aimT += dt;
             Echo.Released = () => _rain = Combat.Borne(_vp, bow, bow.m_shared.m_secondaryAttack);
@@ -520,10 +521,14 @@ namespace Eldenheim
             else
             {
                 _aimSlow = WarfarePace();
-                _aimDrawn = DrawTime(_vp) > 0f ? _vp.GetAttackDrawPercentage() : _aimDrawn;
+                _aimDrawn = Fanning && Echo.Charging ? Echo.Charge : DrawTime(_vp) > 0f ? _vp.GetAttackDrawPercentage() : _aimDrawn;
                 AimFeeds = AttackHold(_vp) = SecondaryHold(_vp) = false;
                 DrawTime(_vp) = 0f;
                 Echo.Released = null;
+                if (Sim.Fans)
+                {
+                    _steps?.PlainWalk();
+                }
                 if (_stabs)
                 {
                     Sim.ChargeShare = Echo.Charge;

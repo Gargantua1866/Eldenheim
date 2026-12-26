@@ -88,6 +88,9 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>Back to the plain walk from Warfare's own for a drawn Multi-Shot, which turns the hips another way.</summary>
+        public void PlainWalk() => _zanim?.SetBool("bow_aim", false);
+
         private Animator _animator;
 
         /// <summary>Whether Valheim's animator walks (on every client: its speeds are synced).</summary>

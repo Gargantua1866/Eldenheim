@@ -60,7 +60,7 @@ namespace Eldenheim.Sim
                 w.Write(p.AimPitch);
                 w.Write(p.ReloadRight);
                 w.Write(p.ReloadLeft);
-                w.Write((byte)((p.LoadedRight ? 1 : 0) | (p.LoadedLeft ? 2 : 0) | (p.Lobs ? 4 : 0)));
+                w.Write((byte)((p.LoadedRight ? 1 : 0) | (p.LoadedLeft ? 2 : 0) | (p.Lobs ? 4 : 0) | (p.Fans ? 8 : 0)));
                 w.Write(p.DrawPace);
                 w.Write(p.AttackPace);
                 w.Write(p.Casting);
@@ -121,6 +121,7 @@ namespace Eldenheim.Sim
                         p.LoadedRight = (loaded & 1) != 0;
                         p.LoadedLeft = (loaded & 2) != 0;
                         p.Lobs = (loaded & 4) != 0;
+                        p.Fans = (loaded & 8) != 0;
                         p.DrawPace = r.BaseStream.Position + 4 <= r.BaseStream.Length ? r.ReadSingle() : 1f;
                         p.AttackPace = r.BaseStream.Position + 4 <= r.BaseStream.Length ? r.ReadSingle() : 1f;
                         p.Casting = r.BaseStream.Position + 4 <= r.BaseStream.Length ? r.ReadInt32() : 0;

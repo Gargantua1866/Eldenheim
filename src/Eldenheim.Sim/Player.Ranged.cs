@@ -22,6 +22,8 @@ namespace Eldenheim.Sim
         private float Step(ActionDef def, float frame) => Consts.DF * def.SpeedAt(frame) * RangedRate(this, Act);
         /// <summary>Set by the host: this shot goes up in the air (Warfare's greatbows' rain), with Rain of Arrows' clip.</summary>
         public bool Lobs;
+        /// <summary>Set by the host: this shot is a fan of arrows (Warfare's bows' Multi-Shot), with Fan Shot's clip.</summary>
+        public bool Fans;
         /// <summary>Set by the host while a charge of its own fills (0..1): the held heavy's charge goes with it. Null: Elden Ring's.</summary>
         public float? ChargeShare;
         private const float Full = 0.999f;

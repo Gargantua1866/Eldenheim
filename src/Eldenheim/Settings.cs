@@ -712,7 +712,7 @@ namespace Eldenheim
                 "With a bow out, characters hold the next arrow in their free hand while they aren't shooting. Off, the arrow appears as the bow is drawn."), VISUALS, visuals, own);
             WarfareBowHeavies = Bind(c, RANGED, "WarfareBowHeavies", true, Ranged(
                 "Needs Therzie's Warfare. What the heavy attack button does with Warfare's bows. On: Warfare's own heavy attack, " +
-                "which is a long, steadied draw with bows and a rain of arrows with greatbows. Off: it shoots your next kind of arrow, as with any other bow."), own);
+                "which is a fan of arrows with bows from the Bronze tier up, and a rain of arrows with greatbows. Off: it shoots your next kind of arrow, as with any other bow."), own);
             WarfareThrowing = Bind(c, RANGED, "WarfareThrowing", true, Ranged(
                 "Needs Therzie's Warfare. On: Warfare's javelins and throwing axes use Eldenheim's movesets. " +
                 "Off: Eldenheim turns off while you hold one, and you fight with Warfare's own attacks."), own);
