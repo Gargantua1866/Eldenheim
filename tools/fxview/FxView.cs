@@ -55,6 +55,7 @@ public static class FxView
         public float Pitch => 0f;
         public Vec3? Locked => V(Target);
         public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default) => V(Target).Distance(to) <= range ? V(Target) : (Vec3?)null;
+        public Vec3? Ahead(Vec3 from, Vec3 way, float range) => Nearest(from, range);
         public float Ground(Vec3 at) => 0f;
 
         public void Sample()
@@ -107,7 +108,7 @@ public static class FxView
             FxPoint p;
             if (id >= 10000)
             {
-                Catalyst c = Spells.Catalysts[Spells.Get(Caster.Casting).Sorcery ? 0 : 7];
+                Catalyst c = Held(Spells.Get(Caster.Casting).Sorcery);
                 Bone(id >= 20000 ? "L_Weapon" : "R_Weapon", out Vec3 hand, out Quat held);
                 if (!c.Points.TryGetValue(id % 10000, out p))
                 {
@@ -183,6 +184,9 @@ public static class FxView
 
     private static string Data => Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(Arg("-fx"))));
 
+    /// <summary>The Astrologer's Staff or the Finger Seal.</summary>
+    private static Catalyst Held(bool staff) => Array.Find(Spells.Catalysts, c => c.Id == (staff ? 33130000 : 34000000));
+
     private static void LoadSpells()
     {
         ErData.Load(Path.Combine(Data, "eldenheim_data.bin"));
@@ -237,6 +241,45 @@ public static class FxView
         steps.ForEach(RenderTexture.ReleaseTemporary);
     }
 
+    private static void Measure(Func<int, Fxr> load, string name, Field field, Caster caster, FxDraw draw, UnityEngine.Camera camera, BlockLevel level)
+    {
+        const int second = 60;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var costs = new List<(double Play, double Draw, double Show, int Things, int Draws)>();
+        var one = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
+        double Took()
+        {
+            double ms = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            return ms;
+        }
+        int pieces = Caster.Effects(Spells.Get(field.Caster.Spell)).Select(load).Where(f => f != null).Sum(f => draw.Prepare(f, load).Count());
+        double prepared = watch.Elapsed.TotalMilliseconds;
+        for (int i = 0; i < 9 * second; i++)
+        {
+            SimPlayer p = field.Caster;
+            var b = new Button { Pressed = i == 0, Held = i < 1.5f * second };
+            p.Stamina = 100f;
+            p.Step(p.CastsLeft ? new Eldenheim.Sim.Input { Guard = b } : new Eldenheim.Sim.Input { Light = b }, level, null, false);
+            field.Sample();
+            watch.Restart();
+            caster.Update(1f / second, p.State == StateKind.Act && SimPlayer.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+            draw.Playing.Clear();
+            draw.Playing.AddRange(caster.Playing);
+            double play = Took();
+            draw.Show(camera);
+            double show = Took();
+            camera.Render();
+            RenderTexture.active = camera.targetTexture;
+            one.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);  // (waits for the graphics card)
+            costs.Add((play, show, Took(), draw.Count, draw.Draws));
+        }
+        double Busiest(Func<(double Play, double Draw, double Show, int Things, int Draws), double> of) =>
+            Enumerable.Range(0, costs.Count / 15 - 3).Max(n => costs.Skip(n * 15).Take(second).Average(of));
+        Debug.Log(string.Format(CultureInfo.InvariantCulture, "FXVIEW TIME {0} | {1} | all {2:F1} | play {3:F1} | mesh {4:F1} | gpu {5:F1} | worst {6:F1} | things {7} | draws {8} | prepared in {9:F0} ({10})", name, Spells.Get(field.Caster.Casting)?.Name,
+            Busiest(c => c.Play + c.Draw + c.Show), Busiest(c => c.Play), Busiest(c => c.Draw), Busiest(c => c.Show), costs.Skip(5).Max(c => c.Play + c.Draw + c.Show), costs.Max(c => c.Things), costs.Max(c => c.Draws), prepared, pieces));
+    }
+
     private static string Arg(string name)
     {
         string[] all = Environment.GetCommandLineArgs();
@@ -244,8 +287,21 @@ public static class FxView
         return i < 0 ? null : all[i + 1];
     }
 
+    /// <summary>What each whole spell costs a frame, at the game's own size and pace: the worst and the mean of its busiest second.</summary>
+    public static void Time() => Run();
+
     public static void Run()
     {
+        bool timing = Arg("-executeMethod").EndsWith(".Time");
+        // (Unity says what is wrong with a mesh only as a warning, and thousands of them went by unread once.)
+        var wrong = new HashSet<string>();
+        Application.logMessageReceived += (told, trace, type) =>
+        {
+            if (type != LogType.Log && wrong.Add(told.Substring(0, Math.Min(told.Length, 24))))
+            {
+                Debug.Log("FXVIEW WRONG: " + told);
+            }
+        };
         string folder = Arg("-fx"), into = Arg("-out");
         ShaderUtil.allowAsyncCompilation = false;  // (else the first pictures are of stand-ins)
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
@@ -277,18 +333,14 @@ public static class FxView
             g.GetComponent<Renderer>().sharedMaterial = m;
             return g;
         }
-        // The first staff or seal, in Unity's plain material as near as it gets to Valheim's.
-        void Hold(GameObject hand, bool staff)
+        // The first staff or seal, in Unity's plain material as Valheim's staffs are.
+        void Hold(GameObject hand, bool staff) => Wield(hand, Held(staff));
+        void Wield(GameObject hand, Catalyst c)
         {
-            string model = Path.Combine(Data, "spells", "catalysts", Spells.Catalysts[staff ? 0 : 7].Model);
-            hand.GetComponent<MeshFilter>().sharedMesh = FxDraw.Held(model + ".flver");
-            var m = new Material(Shader.Find("Standard")) { color = new Color(1.4f, 1.4f, 1.4f), mainTexture = FxDraw.Dds(File.ReadAllBytes(model + "_a.dds"), "a", true) };
-            m.SetFloat("_Glossiness", 0.1f);
-            var crystal = new Material(m);
-            crystal.EnableKeyword("_EMISSION");
-            crystal.SetTexture("_EmissionMap", m.mainTexture);
-            crystal.SetColor("_EmissionColor", new Color(0.2f, 0.45f, 0.8f));
-            hand.GetComponent<Renderer>().sharedMaterials = new[] { m, crystal };
+            var like = new Material(Shader.Find("Standard"));
+            like.EnableKeyword("_EMISSION");
+            like.EnableKeyword("_NORMALMAP");
+            (hand.GetComponent<MeshFilter>().sharedMesh, hand.GetComponent<Renderer>().sharedMaterials) = FxDraw.Held(Path.Combine(Data, "spells", "catalysts", c.Model), like);
         }
         Thing(PrimitiveType.Cube, new Vector3(0f, -0.5f, 10f), new Vector3(60f, 1f, 60f), 0.3f);
         GameObject self = Thing(PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 0.9f, 0.5f), 0.45f);  // the caster
@@ -308,12 +360,31 @@ public static class FxView
         camera.fieldOfView = 43f;
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 200f;
-        var hdr = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGBHalf);
+        var hdr = new RenderTexture(timing ? 1920 : Width, timing ? 1080 : Height, 24, RenderTextureFormat.ARGBHalf);
         var ldr = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         camera.targetTexture = hdr;
         var post = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/FxViewPost.shader"));
         var draw = new FxDraw(folder, AssetDatabase.LoadAssetAtPath<Shader>("Assets/EldenheimFx.shader"), null);
         var picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+        if (Arg("-catalysts") != null)
+        {
+            // Each staff upright, a seal three times as large, in rows as Spells.Catalysts has them.
+            LoadSpells();
+            for (int i = 0; i < Spells.Catalysts.Length; i++)
+            {
+                GameObject one = Thing(PrimitiveType.Cube, new Vector3(i % 14 * 0.42f - 2.75f, i < 14 ? 3.3f : 1.5f, 4f), Vector3.one * (Spells.Catalysts[i].Staff ? 1f : 4f), 1f);
+                one.transform.rotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
+                Wield(one, Spells.Catalysts[i]);
+            }
+            sun.transform.rotation = Quaternion.Euler(35f, 25f, 0f);
+            camera.transform.SetPositionAndRotation(new Vector3(0f, 2.4f, -1.2f), Quaternion.identity);
+            camera.Render();
+            Finish(hdr, ldr, post);
+            RenderTexture.active = ldr;
+            picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+            File.WriteAllBytes(Path.Combine(into, "catalysts.png"), picture.EncodeToPNG());
+            return;
+        }
         Clips clips = null;
         var body = new Dictionary<string, GameObject>();
         var level = BlockLevel.Arena();
@@ -360,6 +431,11 @@ public static class FxView
             draw.Playing.Clear();
             string frames = Path.Combine(into, name);
             Directory.CreateDirectory(few > 0 ? into : frames);
+            if (timing)
+            {
+                Measure(Load, name, field, caster, draw, camera, level);
+                continue;
+            }
             int count = Mathf.RoundToInt(N(head, 1) / Step), most = 0, paidAt = -1, had = all;
             for (int i = 0; i < count; i++)
             {

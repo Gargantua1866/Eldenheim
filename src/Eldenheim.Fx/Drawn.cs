@@ -33,7 +33,8 @@ namespace Eldenheim.Fx
         internal int Orientation, Size = -1, Offset = -1, Angle = -1, Spin = -1, Color = -1, Fade = -1, Frame = -1, Columns = 1, Frames = 1, Depth = -1, Vary = -1;
         internal bool Uniform, ScaleFirst = true, Smooth, ScrollTimes;
         internal int[] Scroll = new int[0];
-        internal float TrailLife, TrailFade;
+        /// <summary>A trail's: how long a point of it lasts, how long it takes to fade once its particle is gone, the least time between two points.</summary>
+        internal float TrailLife, TrailFade, TrailStep;
         /// <summary>The first that needs the same of a renderer: what has the same one can be one draw.</summary>
         public Drawing Same;
         /// <summary>Sorter's own.</summary>
@@ -162,6 +163,8 @@ namespace Eldenheim.Fx
                     d.Orientation = a.A[0];
                     d.Soft = true;
                     (d.TrailLife, d.TrailFade) = (Fxr.Action.Float(a.A, 3), Fxr.Action.Float(a.A, 7));
+                    // (The game's own too, where it says one: it was a point each frame, 85 to a trail of Light of Miquella's, of which there are 200.)
+                    d.TrailStep = Math.Max(Fxr.Action.Float(a.A, 2), d.TrailLife / 32f);
                     (d.Color, d.Fade, d.Frame, d.Columns, d.Frames) = (6, 9, 10, Math.Max(1, a.A[8]), a.A[9]);
                     d.Scroll = new[] { 13 };
                     break;
@@ -197,6 +200,20 @@ namespace Eldenheim.Fx
     {
         public Vec3 At;
         public Quat Turn;
+        /// <summary>The tangents of half its angle of view, up and across; 0: it sees all round.</summary>
+        public float High, Wide;
+
+        /// <summary>Whether something this large, so far from the camera, is out of its sight or smaller than half a pixel.</summary>
+        public bool Misses(Vec3 to, float radius)
+        {
+            if (High <= 0f)
+            {
+                return false;
+            }
+            Vec3 v = Turn.Inverse() * to;
+            float z = Math.Max(v.Z, 0f), more = radius * 1.5f;
+            return v.Z < -radius || Math.Abs(v.Y) > z * High + more || Math.Abs(v.X) > z * Wide + more || radius < z * High * 0.0004f;
+        }
     }
 
     /// <summary>One thing to draw this frame.</summary>
@@ -228,28 +245,113 @@ namespace Eldenheim.Fx
 
     public sealed partial class EffectPlayer
     {
-        /// <summary>Adds everything to be seen now.</summary>
-        public void Draw(Camera camera, List<Drawn> into)
+        /// <summary>Some of what there is to draw: each can be drawn on a thread of its own, as nothing moves meanwhile.</summary>
+        public sealed class Batch
         {
-            if (_left > 0f)
+            private const int Most = 128;
+
+            /// <summary>So many of a node's particles, or of the grains of its Cloud.</summary>
+            private struct Run
             {
-                Draw(_root, camera, into);
+                public EffectPlayer Player;
+                public Live Node;
+                public Drawing Look;
+                public Vec4 All;
+                public Particle Cloud;
+                public int From, To;
+            }
+
+            private readonly List<Run> _runs = new List<Run>();
+            private int _things;
+            public readonly List<Drawn> Drawn = new List<Drawn>();
+
+            /// <summary>Lists so many things in batches, on from the first `count` in the list (which grows, and is used again).</summary>
+            private static void Add(List<Batch> all, ref int count, EffectPlayer player, Live node, Drawing look, Vec4 every, Particle cloud, int things)
+            {
+                for (int from = 0, to; from < things; from = to)
+                {
+                    if (count == 0 || all[count - 1]._things >= Most)
+                    {
+                        if (count == all.Count)
+                        {
+                            all.Add(new Batch());
+                        }
+                        all[count]._runs.Clear();
+                        all[count++]._things = 0;
+                    }
+                    Batch b = all[count - 1];
+                    to = Math.Min(things, from + Most - b._things);
+                    b._things += to - from;
+                    b._runs.Add(new Run { Player = player, Node = node, Look = look, All = every, Cloud = cloud, From = from, To = to });
+                }
+            }
+
+            internal static void Add(List<Batch> all, ref int count, EffectPlayer player, Live node, Drawing look, Vec4 every)
+            {
+                if (look.Kind != Kind.Swarm)
+                {
+                    Add(all, ref count, player, node, look, every, null, node.Particles.Count);
+                    return;
+                }
+                foreach (Particle p in node.Particles)
+                {
+                    Add(all, ref count, player, node, look, every, p, p.Grains?.Count ?? 0);
+                }
+            }
+
+            public void Draw(Camera camera)
+            {
+                Drawn.Clear();
+                foreach (Run r in _runs)
+                {
+                    if (r.Cloud != null)
+                    {
+                        r.Player.DrawSwarm(r.Node, r.Cloud, r.Look, r.All, r.From, r.To, camera, Drawn);
+                        continue;
+                    }
+                    for (int i = r.From; i < r.To; i++)
+                    {
+                        r.Player.Draw(r.Node, r.Node.Particles[i], r.Look, r.All, camera, Drawn);
+                    }
+                }
             }
         }
 
-        private void Draw(Live n, Camera camera, List<Drawn> into)
+        /// <summary>Adds everything to be seen now.</summary>
+        public void Draw(Camera camera, List<Drawn> into)
+        {
+            var all = new List<Batch>();
+            int count = 0;
+            Gather(all, ref count);
+            foreach (Batch b in all)
+            {
+                b.Draw(camera);
+                into.AddRange(b.Drawn);
+            }
+        }
+
+        /// <summary>Lists what there is to draw now, on from the first `count` in the list.</summary>
+        public void Gather(List<Batch> into, ref int count)
+        {
+            if (_left > 0f)
+            {
+                Gather(_root, into, ref count);
+            }
+        }
+
+        private void Gather(Live n, List<Batch> into, ref int count)
         {
             Fxr.Action a = n[Appearance];
             Drawing look = n.Of.Type == Fxr.Node.Basic ? Drawing.Of(a) : null;
             if (look != null && look.Kind != Kind.None && n.Particles.Count > 0)
             {
                 Vec4 all = n[Modifier] == null ? Vec4.All(1f) : n[Modifier].P[4].At4(n.Age, n.Id, _external);
-                foreach (Particle p in n.Particles)
-                {
-                    Draw(n, p, look, all, camera, into);
-                }
+                Batch.Add(into, ref count, this, n, look, all);
             }
-            n.Nodes.ForEach(c => Draw(c, camera, into));
+            foreach (Live c in n.Nodes)
+            {
+                Gather(c, into, ref count);
+            }
         }
 
         private void Draw(Live n, Particle p, Drawing look, Vec4 all, Camera camera, List<Drawn> into)
@@ -280,13 +382,6 @@ namespace Eldenheim.Fx
             {
                 return;
             }
-            if (look.Kind == Kind.Swarm)
-            {
-                d.Color = all;
-                d.Color.W *= seen;
-                DrawSwarm(n, p, look, d, camera, into);
-                return;
-            }
             if (look.Kind == Kind.Flare)
             {
                 d.Nearer = 1000f;  // shortcut: seen through everything; fade it by whether its source is in sight before one is used in Valheim
@@ -304,11 +399,28 @@ namespace Eldenheim.Fx
                 }
                 return;
             }
+            // (Nothing more is worked out for what is not in sight: of Scarlet Aeonia's petals a third.)
+            float width = 0f, height = 0f, depth = 0f;
+            if (look.Size >= 0)
+            {
+                width = P(look.Size) * p.Scale.X;
+                height = look.Uniform ? width : P(look.Size + 1) * p.Scale.Y;
+                depth = look.Uniform || look.Kind != Kind.Model && look.Kind != Kind.Distortion ? width : P(look.Size + 2) * p.Scale.Z;
+                float off = look.Offset < 0 ? 0f : Math.Abs(P(look.Offset) * width) + Math.Abs(P(look.Offset + 1) * height) + Math.Abs(P(look.Offset + 2) * depth);
+                if (look.Kind != Kind.Model && camera.Misses(to, 0.71f * Math.Max(Math.Abs(width), Math.Abs(height)) + off))
+                {
+                    return;
+                }
+            }
             // What is given at emission is kept; brightness goes above 1 only in the third colour.
             Vec4 color = look.Kind == Kind.Line ? P4(3) * P4(4) * P4(9)
                 : P4(look.Color).Clamp01() * p.EmitColor * (look.Kind == Kind.Distortion || look.Kind == Kind.Blur ? Vec4.All(1f) : P4(look.Color + 2));
             d.Color = color * all;
             d.Color.W *= seen;
+            if (d.Color.W * d.Alpha < 0.002f && look.Blend != 1 && look.Blend != 3 && look.Kind != Kind.Trail)
+            {
+                return;
+            }
             Vec3 going = Going(n, p);
             if (look.Kind == Kind.Line)
             {
@@ -317,12 +429,15 @@ namespace Eldenheim.Fx
                 d.X = Quat.Cross(going, to).NormalizeOrZero() * (p.EmitWidth * P(7) * p.Scale.X);
                 d.Y = going * (p.EmitLength * P(8) * p.Scale.Y);
                 d.At -= d.Y * 0.5f;
-                into.Add(d);
+                if (!camera.Misses(d.At - camera.At, 0.5f * (d.X.Length() + d.Y.Length())))
+                {
+                    into.Add(d);
+                }
                 return;
             }
             if (look.Kind == Kind.Trail)
             {
-                (d.Trail, d.Age, d.Width) = (p.Trail, p.Age, P(2) * p.EmitWidth * p.Scale.X);
+                (d.Trail, d.Age, d.Width) = (Smooth(p), p.Age, P(2) * p.EmitWidth * p.Scale.X);
                 (d.FadeIn, d.FadeOut) = (P(4) / 100f, P(5) / 100f);
                 int rows = Math.Max(1, look.Frames / look.Columns), row = (int)(P(look.Frame) + P(look.Frame + 1)) % Math.Max(1, look.Frames) / look.Columns;
                 // shortcut: a trail's frames are taken as rows; none of the spells' has several to a row
@@ -331,8 +446,6 @@ namespace Eldenheim.Fx
                 into.Add(d);
                 return;
             }
-            float width = P(look.Size) * p.Scale.X, height = look.Uniform ? width : P(look.Size + 1) * p.Scale.Y;
-            float depth = look.Uniform || look.Kind != Kind.Model && look.Kind != Kind.Distortion ? width : P(look.Size + 2) * p.Scale.Z;
             Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, camera);
             Quat turn = Quat.Euler(P(look.Angle) + p.Angles.X, look.Angle < 0 ? 0f : P(look.Angle + 1) + p.Angles.Y, look.Angle < 0 ? 0f : P(look.Angle + 2) + p.Angles.Z);
             Vec3 Axis(Vec3 v, float size)
@@ -392,6 +505,44 @@ namespace Eldenheim.Fx
                 d.Strength = P(9);
             }
             into.Add(d);
+        }
+
+        /// <summary>
+        /// A particle's trail, bent where it turns: a sword's swing is over in a few frames, and straight from each to the next it had corners.
+        /// (Catmull and Rom's curve through the points; the list is the particle's own, used again each frame.)
+        /// </summary>
+        private static List<TrailPoint> Smooth(Particle p)
+        {
+            List<TrailPoint> all = p.Trail, into = p.Smoothed = p.Smoothed ?? new List<TrailPoint>();
+            into.Clear();
+            for (int i = 0; i < all.Count; i++)
+            {
+                into.Add(all[i]);
+                if (i + 1 == all.Count)
+                {
+                    break;
+                }
+                TrailPoint b = all[i], c = all[i + 1];
+                Vec3 a = i > 0 ? all[i - 1].At : 2f * b.At - c.At, d = i + 2 < all.Count ? all[i + 2].At : 2f * c.At - b.At, on = c.At - b.At;
+                int parts = Math.Min(8, 1 + (int)(Math.Max(Apart(b.At - a, on), Apart(on, d - c.At)) / 0.12f));
+                for (int k = 1; k < parts; k++)
+                {
+                    float t = k / (float)parts, u = t * t, v = u * t;
+                    into.Add(new TrailPoint
+                    {
+                        At = 0.5f * (2f * b.At + (c.At - a) * t + (2f * a - 5f * b.At + 4f * c.At - d) * u + (3f * b.At - a - 3f * c.At + d) * v),
+                        Side = b.Side + (c.Side - b.Side) * t, Born = b.Born + (c.Born - b.Born) * t, U = b.U + (c.U - b.U) * t,
+                    });
+                }
+            }
+            return into;
+        }
+
+        /// <summary>The angle between two ways, in radians (0 where one is none).</summary>
+        private static float Apart(Vec3 a, Vec3 b)
+        {
+            float l = a.Length() * b.Length();
+            return l < 1e-8f ? 0f : (float)Math.Acos(Math.Max(-1f, Math.Min(1f, a.Dot(b) / l)));
         }
 
         /// <summary>Which way a particle goes in the world.</summary>
@@ -502,10 +653,17 @@ namespace Eldenheim.Fx
             Vec3 side = look.Orientation == 1 ? n.Turn * Vec3.UnitZ : look.Orientation == 2 || look.Orientation == 4 ? Vec3.UnitY
                 : look.Orientation == 3 ? new Vec3(1f, 0f, 0f) : look.Orientation == 5 ? new Vec3(1f, 1f, 1f).Normalize() : Vec3.Zero;
             p.Trail.RemoveAll(t => p.Age - t.Born > look.TrailLife);
-            p.Trail.Add(new TrailPoint
+            var now = new TrailPoint
             {
                 At = Attached(n) ? n.At + n.Turn * p.At : p.At, Side = side, Born = p.Age, U = u,
-            });
+            };
+            // The newest goes along with the particle until it is far enough from the one before.
+            if (p.Trail.Count > 1 && p.Age - p.Trail[p.Trail.Count - 2].Born < look.TrailStep)
+            {
+                p.Trail[p.Trail.Count - 1] = now;
+                return;
+            }
+            p.Trail.Add(now);
         }
     }
 }

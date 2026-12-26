@@ -24,6 +24,8 @@ namespace Eldenheim.Fx
             public int Parent;
             public Vec3 At;
             public Quat Turn;
+            /// <summary>How large what is on it is (the same each way).</summary>
+            public float Size;
         }
 
         public Bone[] Bones;
@@ -55,7 +57,7 @@ namespace Eldenheim.Fx
                 var turn = new Vec3(F(p + 16), F(p + 20), F(p + 24)) * (180f / (float)Math.PI);
                 Bone b = Bones[i] = new Bone
                 {
-                    Name = Text(I(p + 12)), Parent = BitConverter.ToInt16(_d, p + 28), At = new Vec3(F(p), F(p + 4), F(p + 8)),
+                    Name = Text(I(p + 12)), Parent = BitConverter.ToInt16(_d, p + 28), At = new Vec3(F(p), F(p + 4), F(p + 8)), Size = F(p + 32),
                     Turn = Quat.Axis(Vec3.UnitY, turn.Y) * Quat.Axis(Vec3.UnitZ, turn.Z) * Quat.Axis(new Vec3(1f, 0f, 0f), turn.X),
                 };
                 if (b.Parent >= 0 && b.Parent < i)

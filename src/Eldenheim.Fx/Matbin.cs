@@ -15,6 +15,8 @@ namespace Eldenheim.Fx
         public Vec4 Glows = Vec4.All(1f);
         /// <summary>The glow round it (Drawing.Halo).</summary>
         public Vec4 Halo = new Vec4(0f, 0f, 0f, -1f);
+        /// <summary>A crystal's colour (its picture is grey), or null: how deep it is and how it is lit, together, and as deep again as light that went through it.</summary>
+        public Vec3? Crystal;
         /// <summary>Where the colour picture's alpha is under this there is nothing.</summary>
         public float Cut;
 
@@ -36,6 +38,7 @@ namespace Eldenheim.Fx
                 throw new InvalidDataException("not a material of Elden Ring's");
             }
             int numbers = I(0x1C), pictures = I(0x20), p = 0x38;
+            Vec3 tint = Vec3.Zero;
             for (int i = 0; i < numbers; i++, p += 0x28)
             {
                 string name = Text(I(p));
@@ -48,6 +51,10 @@ namespace Eldenheim.Fx
                 {
                     Halo = new Vec4(F(at), F(at + 4), F(at + 8), F(at + 12));
                 }
+                else if (name.EndsWith("Crystal_snp_0_color_10") || name.EndsWith("Sun_snp_0_color_0") || name.StartsWith("C_Crystal") && (name.EndsWith("_color_5") || name.EndsWith("_color_6")))
+                {
+                    tint += new Vec3(F(at), F(at + 4), F(at + 8)) * Math.Min(F(at + 16), 1f);
+                }
                 else if (name.EndsWith("0_color_1"))
                 {
                     Glows = new Vec4(F(at), F(at + 4), F(at + 8), Glows.W);
@@ -56,6 +63,11 @@ namespace Eldenheim.Fx
                 {
                     Glows.W = F(at);
                 }
+            }
+            if (Math.Max(tint.X, Math.Max(tint.Y, tint.Z)) is float most && most > 0f)
+            {
+                tint /= most;
+                Crystal = new Vec3(tint.X * tint.X, tint.Y * tint.Y, tint.Z * tint.Z);
             }
             for (int i = 0; i < pictures; i++, p += 0x30)
             {

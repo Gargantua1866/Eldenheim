@@ -187,7 +187,15 @@ namespace Eldenheim.Fx
             public int[][] Lists;
             internal Drawing Drawing;
 
-            public static float Float(int[] fields, int i, float missing = 0f) => i < fields.Length ? BitConverter.ToSingle(BitConverter.GetBytes(fields[i]), 0) : missing;
+            public static float Float(int[] fields, int i, float missing = 0f) => i < fields.Length ? new Bits { Int = fields[i] }.Float : missing;
+
+            /// <summary>(BitConverter would make an array each time, and this is asked thousands of times a frame.)</summary>
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)]
+            private struct Bits
+            {
+                [System.Runtime.InteropServices.FieldOffset(0)] public int Int;
+                [System.Runtime.InteropServices.FieldOffset(0)] public float Float;
+            }
         }
 
         public sealed class Modifier
@@ -216,7 +224,11 @@ namespace Eldenheim.Fx
 
             private float One(int c, float time, uint who, Func<int, float> external)
             {
-                float v = Base(c, time);
+                float v = Kind == 2 ? Values[c] : Kind < 2 ? Kind : Base(c, time);
+                if (Modifiers.Length == 0)
+                {
+                    return v;
+                }
                 foreach (Modifier m in Modifiers)
                 {
                     switch (m.Kind)

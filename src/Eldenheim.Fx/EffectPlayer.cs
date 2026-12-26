@@ -31,6 +31,9 @@ namespace Eldenheim.Fx
         private int _state;
         private uint _random;
         private bool _begun;
+        /// <summary>An effect with more particles than this emits ever fewer of the smallest kinds (Light of Miquella had five thousand).</summary>
+        private const int Crowd = 2000;
+        private int _alive, _counted;
         /// <summary>What is left of it once ended, 1 to 0: some effects play on and fade, some are gone at once.</summary>
         private float _left = 1f;
 
@@ -42,6 +45,42 @@ namespace Eldenheim.Fx
             _random = seed * 0x9E3779B1u | 1u;
             _external = id => id == 0 ? _ending : 0f;
             _root = new Live { Of = effect.Root, Id = NextId() };
+            _move = MoveDue;
+        }
+
+        /// <summary>All an effect can show, with the effects it plays.</summary>
+        public static IEnumerable<Drawing> Shows(Fxr effect, Func<int, Fxr> load)
+        {
+            var seen = new HashSet<Fxr>();
+            var left = new Stack<Fxr.Node>();
+            void Take(Fxr f)
+            {
+                if (f != null && seen.Add(f))
+                {
+                    left.Push(f.Root);
+                }
+            }
+            Take(effect);
+            while (left.Count > 0)
+            {
+                Fxr.Node n = left.Pop();
+                foreach (Fxr.Action[] config in n.Type == Fxr.Node.Basic ? n.Configs : new Fxr.Action[0][])
+                {
+                    Drawing look = config.Length > Appearance ? Drawing.Of(config[Appearance]) : null;
+                    foreach (Drawing d in look?.Layers ?? new[] { look })
+                    {
+                        if (d != null && d.Kind != Kind.None && d.Kind != Kind.Light)
+                        {
+                            yield return d;
+                        }
+                    }
+                }
+                if (n.Type == Fxr.Node.Proxy)
+                {
+                    Take(load(Array.Find(n.Actions, x => x.Type == 132)?.A[0] ?? 0));
+                }
+                Array.ForEach(n.Nodes, left.Push);
+            }
         }
 
         /// <summary>Ends the effect: it emits no more, and what it has emitted lives its time out.</summary>
@@ -65,15 +104,40 @@ namespace Eldenheim.Fx
                 }
             }
             dt *= top == null || top.P.Length == 0 ? 1f : top.P[0].At(_time, _root.Id, _external);
-            int steps = (int)Math.Ceiling(dt / Tick - 0.001f);
-            for (int i = 0; i < steps; i++)
+            (Vec3 to, Quat turned) = (At, Turn);
+            Quat by = turned * _wasTurn.Inverse();
+            float bent = 2f * (float)Math.Acos(Math.Min(1f, Math.Abs(by.W))) * 180f / (float)Math.PI;
+            bool swings = _moved && bent > Bend;
+            int steps = Math.Max((int)Math.Ceiling(dt / Tick - 0.001f), swings && dt > 0f ? (int)(bent / Bend) + 1 : 0);
+            for (int i = 1; i <= steps; i++)
             {
+                if (swings)
+                {
+                    (At, Turn) = Swung(_wasAt, _wasTurn, to, by, bent, i / (float)steps);
+                }
                 Advance(dt / steps);
             }
+            (At, Turn, _wasAt, _wasTurn, _moved) = (to, turned, to, turned, true);
+        }
+
+        /// <summary>Turned further than this (degrees) from one picture to the next, a sword's point and what it leaves behind go round with it, not straight on: a swing of four pictures had three corners.</summary>
+        private const float Bend = 12f;
+        private Vec3 _wasAt;
+        private Quat _wasTurn = Quat.Identity;
+        private bool _moved;
+
+        /// <summary>Where a stiff thing is part of the way from one place to another that it turned `by` between: round the point that stays where it is, and along its axis.</summary>
+        public static (Vec3 At, Quat Turn) Swung(Vec3 from, Quat was, Vec3 to, Quat by, float degrees, float part)
+        {
+            Vec3 axis = new Vec3(by.X, by.Y, by.Z).NormalizeOrZero() * (by.W < 0f ? -1f : 1f), way = to - from, along = axis * way.Dot(axis), across = way - along;
+            Vec3 still = from + across * 0.5f + Quat.Axis(axis, 90f) * across * (0.5f / (float)Math.Tan(degrees * Math.PI / 360f));
+            Quat turn = Quat.Axis(axis, degrees * part);
+            return (still + turn * (from - still) + along * part, turn * was);
         }
 
         private void Advance(float dt)
         {
+            (_alive, _counted) = (_counted, 0);
             _time += dt;
             foreach (Fxr.Condition c in _state < 0 || _state >= _effect.States.Length ? new Fxr.Condition[0] : _effect.States[_state].Conditions)
             {
@@ -95,11 +159,44 @@ namespace Eldenheim.Fx
                     _left -= how.Type == 702 ? 1f : dt / Math.Max(how.P[0].At(0f, _root.Id), 0.001f);
                 }
             }
+            _due.Clear();
             Step(_root, dt, At, Turn);
+            Threads.Each(_due.Count, _move);
+            foreach (Due d in _due)
+            {
+                if (d.From == 0)
+                {
+                    d.Node.Particles.RemoveAll(Gone);
+                }
+            }
+        }
+
+        /// <summary>Some of a node's particles, to be moved on any thread once all nodes are where they are to be.</summary>
+        private struct Due
+        {
+            public Live Node;
+            public int From, To;
+            public float Dt;
+            public Vec3 WasAt;
+            public Quat WasTurn;
+        }
+
+        private readonly List<Due> _due = new List<Due>();
+        private readonly Action<int> _move;
+        private static readonly Predicate<Particle> Gone = p => p.Gone;
+
+        private void MoveDue(int k)
+        {
+            Due d = _due[k];
+            for (int i = d.From; i < d.To; i++)
+            {
+                Particle p = d.Node.Particles[i];
+                p.Gone = !Step(d.Node, p, d.Dt, d.WasAt, d.WasTurn);
+            }
         }
 
         /// <summary>One node of the effect, running.</summary>
-        private sealed class Live
+        internal sealed class Live
         {
             public Fxr.Node Of;
             public uint Id;
@@ -135,7 +232,7 @@ namespace Eldenheim.Fx
         private const int Attributes = 0, Transform = 1, Movement = 2, Sound = 3, Emitter = 4, Shape = 5, Spread = 6,
             Modifier = 7, OfParticles = 8, Appearance = 9, ParticleMovement = 10;
 
-        private sealed class Particle
+        internal sealed class Particle
         {
             public uint Id;
             public float Age, Life, Fading = -1f;
@@ -149,9 +246,11 @@ namespace Eldenheim.Fx
             public float EmitWidth, EmitLength;
             public Quat NodeTurn;
             public float[] Scroll;
-            public List<TrailPoint> Trail;
+            public List<TrailPoint> Trail, Smoothed;
             public List<Grain> Grains;
             public int Emissions;
+            public uint Random;
+            public bool Gone;
         }
 
         /// <summary>Emitters are done and particles gone, here and below.</summary>
@@ -208,11 +307,16 @@ namespace Eldenheim.Fx
             {
                 End(n);
             }
-            for (int i = n.Particles.Count - 1; i >= 0; i--)
+            _counted += n.Particles.Count;
+            const int many = 128;
+            for (int from = 0, all = n.Particles.Count, to; from < all; from = to)
             {
-                if (!Step(n, n.Particles[i], dt, wasAt, wasTurn))
+                to = Math.Min(all, from + many);
+                _due.Add(new Due { Node = n, From = from, To = to, Dt = dt, WasAt = wasAt, WasTurn = wasTurn });
+                if (n[Appearance]?.Type == 10000)
                 {
-                    n.Particles.RemoveAt(i);
+                    MoveDue(_due.Count - 1);  // (a cloud emits as it moves, with the effect's own random numbers)
+                    _due[_due.Count - 1] = new Due { Node = n };
                 }
             }
             if (!n.Ended && n[Emitter] != null && (n.Of.Type == Fxr.Node.Emitter || n[Appearance] != null))
@@ -368,9 +472,11 @@ namespace Eldenheim.Fx
         }
 
         /// <summary>A turn by this much from Z, to a random side.</summary>
-        private Quat Aside(float degrees)
+        private Quat Aside(float degrees) => Aside(degrees, ref _random);
+
+        private static Quat Aside(float degrees, ref uint random)
         {
-            float a = 2f * (float)Math.PI * Random();
+            float a = 2f * (float)Math.PI * Random(ref random);
             return Quat.Axis(new Vec3((float)Math.Cos(a), (float)Math.Sin(a), 0f), degrees);
         }
 
@@ -413,9 +519,13 @@ namespace Eldenheim.Fx
                     return;
                 }
                 bool any = false;
+                float kept = _alive > Crowd && n.Of.Type == Fxr.Node.Basic && n.Particles.Count > 100 ? Crowd / (float)_alive * (Crowd / (float)_alive) : 1f;
                 for (int i = far ? 1 : (int)Math.Round(P(1)); i > 0 && (most < 0 || alive < most); i--, alive++)
                 {
-                    One(n, at, Math.Max(late, 0f));
+                    if (kept == 1f || Random() < kept)
+                    {
+                        One(n, at, Math.Max(late, 0f));
+                    }
                     any = true;
                 }
                 n.Emissions += any ? 1 : 0;
@@ -443,7 +553,7 @@ namespace Eldenheim.Fx
             Fxr.Action mod = n[Modifier], of = n[OfParticles];
             var p = new Particle
             {
-                Id = id, At = at, Way = turn * Vec3.UnitZ, Turn = turn, NodeTurn = n.Turn, Scale = new Vec3(1f, 1f, 1f), EmitColor = Vec4.All(1f),
+                Id = id, Random = id | 1u, At = at, Way = turn * Vec3.UnitZ, Turn = turn, NodeTurn = n.Turn, Scale = new Vec3(1f, 1f, 1f), EmitColor = Vec4.All(1f),
                 Life = of == null ? -1f : of.P[0].At(0f, id, _external), Scroll = new float[6],
             };
             if (!Attached(n))
@@ -622,7 +732,7 @@ namespace Eldenheim.Fx
                     if (angle != 0f && each > 0f && p.NextTurn <= 0f)
                     {
                         p.NextTurn += each;
-                        p.Way = Quat.Look(p.Way, Vec3.UnitY) * (Aside(angle * Random()) * Vec3.UnitZ);
+                        p.Way = Quat.Look(p.Way, Vec3.UnitY) * (Aside(angle * Random(ref p.Random), ref p.Random) * Vec3.UnitZ);
                     }
                 }
                 p.Speed = a.Type == 60 || a.Type == 64 || a.Type == 65 ? P(1) * P(2) : p.Speed + P(1) * P(2) * dt;
@@ -649,12 +759,14 @@ namespace Eldenheim.Fx
         private uint NextId() => (uint)(Random() * 16777216f) ^ _random;
 
         /// <summary>0 to 1, 1 excluded.</summary>
-        private float Random()
+        private float Random() => Random(ref _random);
+
+        private static float Random(ref uint random)
         {
-            _random ^= _random << 13;
-            _random ^= _random >> 17;
-            _random ^= _random << 5;
-            return (_random >> 8) / 16777216f;
+            random ^= random << 13;
+            random ^= random >> 17;
+            random ^= random << 5;
+            return (random >> 8) / 16777216f;
         }
     }
 }

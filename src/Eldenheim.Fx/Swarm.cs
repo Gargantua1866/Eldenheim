@@ -11,7 +11,7 @@ namespace Eldenheim.Fx
     /// </summary>
     public sealed partial class EffectPlayer
     {
-        private sealed class Grain
+        internal sealed class Grain
         {
             public Vec3 At, Speed, Gain;
             public Quat Heading = Quat.Identity;
@@ -78,14 +78,27 @@ namespace Eldenheim.Fx
             return emits || p.Grains.Count > 0;
         }
 
-        private void DrawSwarm(Live n, Particle p, Drawing look, Drawn all, Camera camera, List<Drawn> into)
+        private void DrawSwarm(Live n, Particle p, Drawing look, Vec4 color, int from, int to, Camera camera, List<Drawn> into)
         {
             Fxr.Action a = look.Action;
-            all.Light *= Fxr.Action.Float(a.A, 95, 1f);
-            all.Alpha *= Fxr.Action.Float(a.A, 96, 1f);
-            Vec4 color = all.Color;
-            foreach (Grain g in p.Grains)
+            float Q(int i) => i < a.Q.Length ? a.Q[i].At(n.Age, n.Id, _external) : 1f;
+            color.W *= Seen(a.B, ((Attached(n) ? n.At + n.Turn * p.At : p.At) - camera.At).Length());
+            var all = new Drawn
             {
+                Look = look, Light = Q(0) * Fxr.Action.Float(a.A, 95, 1f), Alpha = Q(1) * _left * Fxr.Action.Float(a.A, 96, 1f), Cut = a.Q.Length > 6 ? Q(6) / 255f : 0f, Dark = Dark,
+                Color1 = Vec4.All(1f), Color2 = Vec4.All(1f), Color3 = Vec4.All(1f),
+            };
+            if (color.W <= 0f)
+            {
+                return;
+            }
+            for (int i = from; i < to; i++)
+            {
+                Grain g = p.Grains[i];
+                if (camera.Misses(g.At - camera.At, 0.71f * Math.Max(Math.Abs(g.Width), Math.Abs(g.Height))))
+                {
+                    continue;
+                }
                 Quat turn = camera.Turn * Quat.Euler(0f, 0f, g.Angle);
                 all.At = g.At;
                 all.Order = (g.At - camera.At).Dot(camera.Turn * Vec3.UnitZ);

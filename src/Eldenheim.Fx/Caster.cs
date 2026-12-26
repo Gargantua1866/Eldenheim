@@ -21,6 +21,8 @@ namespace Eldenheim.Fx
         Vec3? Locked { get; }
         /// <summary>The nearest enemy's middle within this far, or null; with a way: of those no more than 30 degrees off it as seen from there.</summary>
         Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default);
+        /// <summary>The middle of the enemy least off this way from there, within this far and 45 degrees, or null.</summary>
+        Vec3? Ahead(Vec3 from, Vec3 way, float range);
         /// <summary>The first thing solid between the two, and which way its face is.</summary>
         bool Wall(Vec3 from, Vec3 to, out Vec3 at, out Vec3 normal);
         /// <summary>How high the ground is there.</summary>
@@ -122,7 +124,7 @@ namespace Eldenheim.Fx
         /// <summary>The host's own: goes with each shot.</summary>
         public object By;
 
-        private const int RoilingMagma = 10482001;
+        private const int RoilingMagma = 10482001, SwiftShard = 10401000;
 
         private readonly IStage _stage;
         private readonly Func<int, Fxr> _load;
@@ -184,6 +186,44 @@ namespace Eldenheim.Fx
             return true;
         }
 
+        /// <summary>The numbers of all effects a spell can start: its casts' own, its bullets' with all that comes of them, and those of what lasts.</summary>
+        public static HashSet<int> Effects(Spell spell)
+        {
+            var all = new HashSet<int> { spell.CastEffect, spell.FireEffect, spell.HitEffect };
+            var seen = new HashSet<int>();
+            void Shot(int id)
+            {
+                if (seen.Add(id) && Spells.Bullets.TryGetValue(id, out Row b))
+                {
+                    all.UnionWith(new[] { b.I32(4), b.I32(8) });
+                    Lasting(b.I32(0x60));
+                    Shot(b.I32(0x68));
+                    Shot(b.I32(0xAC));
+                }
+            }
+            void Lasting(int id)
+            {
+                if (Spells.Lasting.TryGetValue(id, out Row e) && Spells.Looks.TryGetValue(e.I32(0x170), out Row look))
+                {
+                    all.UnionWith(new[] { look.I32(0), look.I32(8) });
+                }
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                (int kind, int row, int _) = spell.Part(i);
+                (kind == Spell.Lasting ? Lasting : kind == Spell.Shot ? Shot : (Action<int>)(_ => { }))(row);
+            }
+            foreach (CastEvent e in Spells.CastsOf(spell.Motion).SelectMany(c => c.Events))
+            {
+                if (e.Type == 96 || e.Type == 112 || e.Type == 118 || e.Type == 119 || e.Type == 121 || (e.Type == 114 || e.Type == 115) && e.Params[13] != 0)
+                {
+                    all.Add(e.I32(0));
+                }
+            }
+            all.RemoveWhere(id => id <= 0);
+            return all;
+        }
+
         /// <summary>Nothing plays or flies.</summary>
         public bool Idle => Playing.Count == 0 && Shots.Count == 0 && !_casting;
 
@@ -225,6 +265,7 @@ namespace Eldenheim.Fx
         /// <summary>All gone at once.</summary>
         public void Clear()
         {
+            Playing.ForEach(p => p.Stop());  // (what sounds on and on listens for that)
             Playing.Clear();
             Shots.Clear();
             _running.Clear();
@@ -435,6 +476,11 @@ namespace Eldenheim.Fx
                     // (2: it goes the way the point points, as a dragon's mouth does.)
                     bool pointed = r.Event.Params[5] == 2;
                     Vec3 aim = _stage.Locked ?? (Lobbed(b) ? at + Tilted() * Vec3.UnitZ * 100f : _stage.Aim(at));
+                    if (id == SwiftShard && _stage.Locked == null)
+                    {
+                        // (Too fast to turn to anyone on its way: it sets out at them.)
+                        aim = _stage.Ahead(at, aim - at, 20f) ?? aim;
+                    }
                     Quat way = pointed ? Pointed(b, at, turn, aim) : Aimed(b, at, _stage.Facing, aim);
                     Fire(id, at, way, null, _met, pointed ? way * Vec3.UnitZ : (aim - at).NormalizeOrZero());
                     every = r.Event.Params[4] != 0 ? b.F32(0x18) : 0f;

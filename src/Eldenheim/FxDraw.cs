@@ -18,6 +18,7 @@ namespace Eldenheim
         public readonly List<EffectPlayer> Playing = new List<EffectPlayer>();
         /// <summary>How many things the last picture had.</summary>
         public int Count => _drawn.Count;
+        public int Draws => _steps.Count;
         /// <summary>The effects' own brightness against the scene's.</summary>
         public float Gain = 0.5f, LightGain = 2.4f, HaloGain = 1.5f;
         /// <summary>How much glow what is bright gets: more where the game's own bloom is off.</summary>
@@ -72,8 +73,15 @@ namespace Eldenheim
         /// <summary>As long as the mesh's own buffers; the first so many are this frame's.</summary>
         private Corner[] _corners = new Corner[4096];
         private int[] _indices = new int[6144];
-        private int _cornerCount, _indexCount, _indexRoom = 6144;
-        private readonly List<Vector2Int> _parts = new List<Vector2Int>();
+        private int _indexRoom = 6144;
+        private readonly List<EffectPlayer.Batch> _batches = new List<EffectPlayer.Batch>();
+        /// <summary>Each thing of the mesh: which it is of what is drawn, where its corners and indices start.</summary>
+        private readonly List<(int Drawn, int Corner, int Index)> _places = new List<(int, int, int)>();
+        private Vector3 _eye;
+        /// <summary>The mesh's parts, one for each draw. Never fewer than before: a mesh told it has fewer throws its indices away.</summary>
+        private SubMeshDescriptor[] _parts = new SubMeshDescriptor[0];
+        /// <summary>What is to be drawn, in order: a part of the mesh in this look, or (Part -1) the model of this one of what is drawn.</summary>
+        private readonly List<(int Part, int Drawn)> _steps = new List<(int Part, int Drawn)>();
         private readonly List<Light> _lights = new List<Light>();
         private readonly List<Drawn> _shine = new List<Drawn>();
         /// <summary>Its own lights for the solid models: the first few, where and how far, what colour.</summary>
@@ -113,10 +121,20 @@ namespace Eldenheim
                 camera.depthTextureMode |= DepthTextureMode.Depth;
             }
             Quaternion turn = camera.transform.rotation;
-            Vector3 at = camera.transform.position;
-            var eye = new Eldenheim.Fx.Camera { At = new Vec3(at.x, at.y, at.z), Turn = new Quat(turn.x, turn.y, turn.z, turn.w) };
+            Vector3 at = _eye = camera.transform.position;
+            float high = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            var eye = new Eldenheim.Fx.Camera { At = new Vec3(at.x, at.y, at.z), Turn = new Quat(turn.x, turn.y, turn.z, turn.w), High = high, Wide = high * camera.aspect };
+            int batches = 0;
+            foreach (EffectPlayer p in Playing)
+            {
+                p.Gather(_batches, ref batches);
+            }
+            Threads.Each(batches, i => _batches[i].Draw(eye));
             _drawn.Clear();
-            Playing.ForEach(p => p.Draw(eye, _drawn));
+            for (int i = 0; i < batches; i++)
+            {
+                _drawn.AddRange(_batches[i].Drawn);
+            }
             Lights();
             _first = _sorter.Order(_drawn, _order);
             Write();
@@ -125,8 +143,6 @@ namespace Eldenheim
         private void Write()
         {
             _commands.Clear();
-            _cornerCount = _indexCount = 0;
-            _parts.Clear();
             Light sun = RenderSettings.sun;
             _commands.SetGlobalVector("_FxSun", sun == null || !sun.isActiveAndEnabled ? Color3(UnityEngine.Color.black) : Color3(sun.color.linear * sun.intensity));
             _commands.SetGlobalVector("_FxSunWay", sun == null ? Vector3.up : -sun.transform.forward);
@@ -138,11 +154,7 @@ namespace Eldenheim
             _commands.SetGlobalVectorArray("_FxLightAt", _lightAt);
             _commands.SetGlobalVectorArray("_FxLightColor", _lightColor);
 
-            if (_mesh.subMeshCount < _order.Count)
-            {
-                _mesh.subMeshCount = _order.Count + 100;  // (DrawMesh takes only parts there already are)
-            }
-            Drawing last = null;  // (the one it can be one draw with)
+            Fill();
             bool copying = false;
             if (_order.Count > 0)
             {
@@ -151,33 +163,15 @@ namespace Eldenheim
                 _commands.ClearRenderTarget(false, true, UnityEngine.Color.clear);
                 _commands.SetRenderTarget(Both, BuiltinRenderTextureType.CameraTarget);
             }
-            for (int n = 0; n < _order.Count; n++)
+            foreach ((int part, int n) in _steps)
             {
-                Drawn d = _drawn[_order[n]];
-                d.Light *= d.Look.Kind == Kind.Distortion || d.Look.Kind == Kind.Blur ? 1f : Gain;  // (those show what is behind them)
-                Drawing look = d.Look;
-                // What only darkens lies under what glows to set it off in the game's dim world: by Valheim's day it is a black streak.
-                if (d.Dark <= 0f && (look.Blend == 5 || (look.Blend == 2 || look.Blend == 6) && d.Light < 0.02f))
-                {
-                    continue;
-                }
-                bool seesScreen = look.Kind == Kind.Distortion || look.Kind == Kind.Blur;
-                if (look.Kind == Kind.Model)
+                Drawn d = _drawn[n];
+                if (part < 0)
                 {
                     Model(d);
-                    last = null;
                     continue;
                 }
-                int first = _indexCount;
-                Add(d);
-                if (look.Same == last && (!seesScreen || _first))
-                {
-                    Vector2Int part = _parts[_parts.Count - 1];
-                    _parts[_parts.Count - 1] = new Vector2Int(part.x, _indexCount - part.x);
-                    continue;
-                }
-                last = look.Same;
-                if (seesScreen && !(copying && _first))
+                if (Sorter.Sees(d.Look) && !(copying && _first))
                 {
                     if (!copying)  // (asked for twice, the first to be drawn sees an empty one)
                     {
@@ -187,13 +181,78 @@ namespace Eldenheim
                     _commands.Blit(BuiltinRenderTextureType.CameraTarget, ScreenCopy);
                     _commands.SetRenderTarget(Both, BuiltinRenderTextureType.CameraTarget);
                 }
-                _commands.DrawMesh(_mesh, Matrix4x4.identity, For(look.Same), _parts.Count, Flat);
-                _parts.Add(new Vector2Int(first, _indexCount - first));
+                _commands.DrawMesh(_mesh, Matrix4x4.identity, For(d.Look.Same), part, Flat);
             }
             if (_order.Count > 0)
             {
                 Halos();
             }
+        }
+
+        /// <summary>This frame's mesh, whole before any draw of it is asked for: DrawMesh takes only parts there already are.</summary>
+        private void Fill()
+        {
+            _steps.Clear();
+            _places.Clear();
+            int parts = 0, corners = 0, indices = 0;
+            Drawing last = null;  // (the one it can be one draw with)
+            foreach (int n in _order)
+            {
+                Drawn d = _drawn[n];
+                Drawing look = d.Look;
+                bool seesScreen = Sorter.Sees(look);
+                // What only darkens lies under what glows to set it off in the game's dim world: by Valheim's day it is a black streak.
+                if (d.Dark <= 0f && (look.Blend == 5 || (look.Blend == 2 || look.Blend == 6) && d.Light * Gain < 0.02f))
+                {
+                    continue;
+                }
+                if (look.Kind == Kind.Model)
+                {
+                    _steps.Add((-1, n));
+                    last = null;
+                    continue;
+                }
+                (int corner, int index) = Takes(d);
+                if (index == 0)
+                {
+                    continue;
+                }
+                _places.Add((n, corners, indices));
+                corners += corner;
+                indices += index;
+                if (look.Same == last && (!seesScreen || _first))
+                {
+                    _parts[parts - 1].indexCount += index;
+                    continue;
+                }
+                last = look.Same;
+                if (parts == _parts.Length)
+                {
+                    Array.Resize(ref _parts, parts * 2 + 64);
+                }
+                _parts[parts] = new SubMeshDescriptor(indices - index, index);
+                _steps.Add((parts++, n));
+            }
+            Array.Clear(_parts, parts, _parts.Length - parts);
+            if (_corners.Length < corners)
+            {
+                _corners = new Corner[Math.Max(corners, _corners.Length * 2)];
+            }
+            if (_indices.Length < indices)
+            {
+                _indices = new int[Math.Max(indices, _indices.Length * 2)];
+            }
+            const int some = 128;
+            Threads.Each((_places.Count + some - 1) / some, k =>
+            {
+                for (int i = k * some; i < Math.Min(_places.Count, (k + 1) * some); i++)
+                {
+                    (int n, int corner, int index) = _places[i];
+                    Drawn d = _drawn[n];
+                    d.Light *= Sorter.Sees(d.Look) ? 1f : Gain;  // (those show what is behind them)
+                    Add(d, new Pen { Corners = _corners, Indices = _indices, Corner = corner, Index = index });
+                }
+            });
             if (_mesh.vertexCount < _corners.Length)
             {
                 _mesh.SetVertexBufferParams(_corners.Length, Layout);
@@ -202,12 +261,9 @@ namespace Eldenheim
             {
                 _mesh.SetIndexBufferParams(_indexRoom = _indices.Length, IndexFormat.UInt32);
             }
-            _mesh.SetVertexBufferData(_corners, 0, 0, _cornerCount, 0, Quiet);
-            _mesh.SetIndexBufferData(_indices, 0, 0, _indexCount, Quiet);
-            for (int i = 0; i < _parts.Count; i++)
-            {
-                _mesh.SetSubMesh(i, new SubMeshDescriptor(_parts[i].x, _parts[i].y), Quiet);
-            }
+            _mesh.SetVertexBufferData(_corners, 0, 0, corners, 0, Quiet);
+            _mesh.SetIndexBufferData(_indices, 0, 0, indices, Quiet);
+            _mesh.SetSubMeshes(_parts, 0, _parts.Length, Quiet);
         }
 
         /// <summary>Spreads the halos: ever smaller copies, added up again on the way back, then onto the camera's picture.</summary>
@@ -230,39 +286,55 @@ namespace Eldenheim
 
         private static Vector4 Color3(Color c) => new Vector4(c.r, c.g, c.b, 0f);
 
-        private void Add(in Drawn d)
+        private const int Around = 16, Rings = 6;
+
+        /// <summary>How many corners and indices it has.</summary>
+        private static (int Corners, int Indices) Takes(in Drawn d)
+        {
+            if (d.Look.Kind == Kind.Trail)
+            {
+                return d.Trail.Count < 2 ? (0, 0) : (2 * d.Trail.Count, 6 * (d.Trail.Count - 1));
+            }
+            int rings = d.Look.Round == 2 ? 2 * Rings : Rings;
+            return d.Look.Kind == Kind.Distortion && d.Look.Round > 0 ? ((rings + 1) * (Around + 1), 6 * rings * Around) : (4, 6);
+        }
+
+        /// <summary>Where the next corner and index go.</summary>
+        private struct Pen
+        {
+            public Corner[] Corners;
+            public int[] Indices;
+            public int Corner, Index;
+
+            public void Quad(int a, int b, int c, int d)
+            {
+                Indices[Index] = a;
+                Indices[Index + 1] = Indices[Index + 4] = c;
+                Indices[Index + 2] = Indices[Index + 3] = b;
+                Indices[Index + 5] = d;
+                Index += 6;
+            }
+        }
+
+        private void Add(in Drawn d, Pen pen)
         {
             switch (d.Look.Kind)
             {
                 case Kind.Trail:
-                    Trail(d);
+                    Trail(d, pen);
                     return;
                 case Kind.Distortion when d.Look.Round > 0:
-                    Ball(d);
+                    Ball(d, pen);
                     return;
             }
-            int first = _cornerCount;
+            int first = pen.Corner;
             Corner c = Common(d, Math.Max(d.X.Length(), d.Y.Length()));
             for (int i = 0; i < 4; i++)
             {
                 float x = i % 2 - 0.5f, y = i / 2 - 0.5f;
-                Point(ref c, d, d.Uv1, V(d.At) + V(d.X) * x + V(d.Y) * y, x + 0.5f, 0.5f - y, V(d.Look.Kind == Kind.Line && i < 2 ? d.Color2 : d.Color));
+                Point(ref pen, ref c, d, d.Uv1, V(d.At) + V(d.X) * x + V(d.Y) * y, x + 0.5f, 0.5f - y, V(d.Look.Kind == Kind.Line && i < 2 ? d.Color2 : d.Color));
             }
-            Quad(first, first + 1, first + 2, first + 3);
-        }
-
-        private void Quad(int a, int b, int c, int d)
-        {
-            if (_indexCount + 6 > _indices.Length)
-            {
-                Array.Resize(ref _indices, _indices.Length * 2);
-            }
-            int n = _indexCount;
-            _indices[n] = a;
-            _indices[n + 1] = _indices[n + 4] = c;
-            _indices[n + 2] = _indices[n + 3] = b;
-            _indices[n + 5] = d;
-            _indexCount += 6;
+            pen.Quad(first, first + 1, first + 2, first + 3);
         }
 
         /// <summary>What all corners of a thing have alike.</summary>
@@ -280,27 +352,18 @@ namespace Eldenheim
             };
         }
 
-        private void Point(ref Corner c, in Drawn d, in Vec4 uv, Vector3 at, float u, float v, Vector4 color)
+        private static void Point(ref Pen pen, ref Corner c, in Drawn d, in Vec4 uv, Vector3 at, float u, float v, Vector4 color)
         {
             c.At = at;
             c.Color = color;
             c.Uv12 = new Vector4(uv.X + uv.Z * u, uv.Y + uv.W * v, d.Uv2.X + d.Uv2.Z * u, d.Uv2.Y + d.Uv2.W * v);
             c.Uv3 = new Vector4(d.Uv3.X + d.Uv3.Z * u, d.Uv3.Y + d.Uv3.W * v, d.Next.X, d.Next.Y);
-            if (_cornerCount == _corners.Length)
-            {
-                Array.Resize(ref _corners, _corners.Length * 2);
-            }
-            _corners[_cornerCount++] = c;
+            pen.Corners[pen.Corner++] = c;
         }
 
-        private void Trail(in Drawn d)
+        private void Trail(in Drawn d, Pen pen)
         {
-            int count = d.Trail.Count, first = _cornerCount;
-            if (count < 2)
-            {
-                return;
-            }
-            Vector3 eye = _camera.transform.position;
+            int count = d.Trail.Count, first = pen.Corner;
             Corner c = Common(d, d.Width / 2f);
             for (int i = 0; i < count; i++)
             {
@@ -308,41 +371,41 @@ namespace Eldenheim
                 Vector3 at = V(p.At), side = V(p.Side);
                 if (side == Vector3.zero)
                 {
-                    side = Vector3.Cross(V(d.Trail[Math.Min(i + 1, count - 1)].At) - V(d.Trail[Math.Max(i - 1, 0)].At), at - eye).normalized;
+                    side = Vector3.Cross(V(d.Trail[Math.Min(i + 1, count - 1)].At) - V(d.Trail[Math.Max(i - 1, 0)].At), at - _eye).normalized;
                 }
                 // From its oldest end (0) to where it is now (1).
-                float f = i / (count - 1f), seen = Math.Min(d.FadeIn > 0f ? Math.Min(1f, f / d.FadeIn) : 1f, d.FadeOut > 0f ? Math.Min(1f, (1f - f) / d.FadeOut) : 1f);
+                float f = (p.Born - d.Trail[0].Born) / Math.Max(d.Trail[count - 1].Born - d.Trail[0].Born, 1e-5f), seen = Math.Min(d.FadeIn > 0f ? Math.Min(1f, f / d.FadeIn) : 1f, d.FadeOut > 0f ? Math.Min(1f, (1f - f) / d.FadeOut) : 1f);
                 float u = d.Uv1.X + (d.Uv1.Z > 0f ? (1f - f) * d.Uv1.Z : p.U);
                 Vector4 color = V(d.Color);
                 color.w = Mathf.Clamp01(color.w) * seen;
                 var uv = new Vec4(u, d.Uv1.Y, 0f, d.Uv1.W);
-                Point(ref c, d, uv, at - side * (d.Width / 2f), 0f, 0f, color);
-                Point(ref c, d, uv, at + side * (d.Width / 2f), 0f, 1f, color);
+                Point(ref pen, ref c, d, uv, at - side * (d.Width / 2f), 0f, 0f, color);
+                Point(ref pen, ref c, d, uv, at + side * (d.Width / 2f), 0f, 1f, color);
                 if (i > 0)
                 {
                     int now = first + 2 * i;
-                    Quad(now - 2, now - 1, now, now + 1);
+                    pen.Quad(now - 2, now - 1, now, now + 1);
                 }
             }
         }
 
         /// <summary>A distortion in the shape of a ball, or of the half of one that faces its -Z.</summary>
-        private void Ball(in Drawn d)
+        private static void Ball(in Drawn d, Pen pen)
         {
-            const int around = 16, rings = 6;
+            const int around = Around, rings = Rings;
             Corner c = Common(d, d.X.Length());
-            int first = _cornerCount, all = d.Look.Round == 2 ? rings * 2 : rings;
+            int first = pen.Corner, all = d.Look.Round == 2 ? rings * 2 : rings;
             for (int r = 0; r <= all; r++)
             {
                 for (int a = 0; a <= around; a++)
                 {
                     float up = r * Mathf.PI / 2f / rings, turn = a * 2f * Mathf.PI / around;
                     float x = Mathf.Sin(up) * Mathf.Cos(turn) / 2f, y = Mathf.Sin(up) * Mathf.Sin(turn) / 2f;
-                    Point(ref c, d, d.Uv1, V(d.At) + V(d.X) * x + V(d.Y) * y - V(d.Z) * (Mathf.Cos(up) / 2f), x + 0.5f, 0.5f - y, V(d.Color));
+                    Point(ref pen, ref c, d, d.Uv1, V(d.At) + V(d.X) * x + V(d.Y) * y - V(d.Z) * (Mathf.Cos(up) / 2f), x + 0.5f, 0.5f - y, V(d.Color));
                     if (r > 0 && a > 0)
                     {
                         int now = first + r * (around + 1) + a;
-                        Quad(now - around - 2, now - around - 1, now - 1, now);
+                        pen.Quad(now - around - 2, now - around - 1, now - 1, now);
                     }
                 }
             }
@@ -350,10 +413,7 @@ namespace Eldenheim
 
         private void Model(in Drawn d)
         {
-            if (!_models.TryGetValue(d.Look.Model, out Shaped model))
-            {
-                _models[d.Look.Model] = model = LoadModel(d.Look.Model);
-            }
+            Shaped model = ModelOf(d.Look);
             if (model == null)
             {
                 return;
@@ -361,7 +421,7 @@ namespace Eldenheim
             _block.SetVector(Color, V(d.Color));
             _block.SetVector(Uv, V(d.Uv1));
             _block.SetVector(Next, new Vector4(d.Next.X, d.Next.Y, d.Next.Z, d.Dark));
-            _block.SetVector(Much, new Vector4(d.Light, d.Alpha, d.Fade, d.Cut));
+            _block.SetVector(Much, new Vector4(d.Light * Gain, d.Alpha, d.Fade, d.Cut));
             var place = new Matrix4x4(V(d.X), V(d.Y), V(d.Z), new Vector4(d.At.X, d.At.Y, d.At.Z, 1f));
             _block.SetFloat(IsBent, Bent(d, model) ? 1f : 0f);
             for (int i = 0; i < model.Parts.Length; i++)
@@ -399,6 +459,8 @@ namespace Eldenheim
         }
 
         /// <summary>One part's material: the model's own pictures, else those of the game's material.</summary>
+        private const int Tail = 88810;
+
         private Material Surface(Drawing look, int part, Flver.Part of)
         {
             if (_surfaces.TryGetValue((look, part), out Material m))
@@ -420,9 +482,16 @@ namespace Eldenheim
             // (Light held inside is a gem's, of its own colour; a white one is a picture that glows by itself. Scarlet Aeonia's petals glow all over: burnt out as strong as the rest.)
             m.SetFloat("_FxInside", glows.X * glows.Y * glows.Z < 0.99f ? 1f : 0f);
             glows.W *= of.Material.Contains("petal") ? 0.12f : 1f;
+            Vec4 halo = made?.Halo ?? new Vec4(0f, 0f, 0f, -1f);
+            if (look.Model == Tail)
+            {
+                // The Crucible's tail is of light there, though nothing in its files says so: its scales glow, and it from within.
+                m.SetTexture("_Tex2", Picture(picture));
+                m.SetFloat("_FxInside", 1f);
+                (glows, halo) = (new Vec4(1f, 0.58f, 0.16f, 0.9f), new Vec4(1f, 0.7f, 0.3f, 0.5f));
+            }
             m.SetVector("_FxGlow", V(glows));
             m.SetFloat("_FxCut", made?.Cut ?? 0f);
-            Vec4 halo = made?.Halo ?? new Vec4(0f, 0f, 0f, -1f);
             m.SetVector("_FxHalo", new Vector4(halo.X * look.Halo.X, halo.Y * look.Halo.Y, halo.Z * look.Halo.Z, halo.W * look.Halo.W));
             return m;
         }
@@ -503,53 +572,94 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// A catalyst's model made as Valheim's items are: its grip at the origin, its head along Z. The second part is its crystal.
-        /// Null: it has none.
+        /// A catalyst's model made as Valheim's items are: its grip at the origin, its head along Z. Its second part is its crystal.
+        /// And what both are of, after `like` (Unity's Standard, with bumps and a glow). No mesh: it is no more than its effect.
         /// </summary>
-        internal static Mesh Held(string file)
+        internal static (Mesh Mesh, Material[] Of) Held(string model, Material like)
         {
-            var f = new Flver(File.ReadAllBytes(file));
+            var f = new Flver(File.ReadAllBytes(model + ".flver"));
             if (f.At.Length == 0)
             {
-                return null;
+                return (null, new[] { like });
             }
-            // (The game's weapons point along their -Y.)
+            // (Some are made elsewhere, larger or turned, and put in place by their bone. The game's weapons point along their -Y.)
+            Flver.Bone root = f.Bones[0];
             Vector3 Ours(Vec3 v) => new Vector3(-v.X, -v.Z, -v.Y);
-            Vector3[] at = Array.ConvertAll(f.At, Ours);
-            var box = new Bounds(at[0], Vector3.zero);
-            Array.ForEach(at, box.Encapsulate);
-            // (The Crystal Staff's stands 0.7 m beside its own middle.)
-            Vector3 aside = new Vector3(box.center.x, box.center.y, 0f);
-            if (aside.magnitude > 0.3f)
-            {
-                at = Array.ConvertAll(at, p => p - aside);
-            }
-            var uv = new Vector2[at.Length];
+            Vector3 Way(Vec3 v) => Ours(root.Turn * v);
+            var uv = new Vector2[f.At.Length];
             for (int i = 0; i < uv.Length; i++)
             {
                 uv[i] = new Vector2(f.U[i], f.V[i]);
             }
             var mesh = new Mesh
             {
-                name = Path.GetFileNameWithoutExtension(file), vertices = at, normals = Array.ConvertAll(f.Normal, Ours), uv = uv,
-                tangents = Array.ConvertAll(f.Tangent, t => { Vector3 v = Ours(t); return new Vector4(v.x, v.y, v.z, 1f); }), subMeshCount = 2,
+                name = Path.GetFileName(model), vertices = Array.ConvertAll(f.At, p => Ours(root.At + root.Turn * (p * root.Size))), normals = Array.ConvertAll(f.Normal, Way), uv = uv,
+                tangents = Array.ConvertAll(f.Tangent, t => { Vector3 v = Way(t); return new Vector4(v.x, v.y, v.z, 1f); }), subMeshCount = 2,
             };
+            var corners = new[] { new List<int>(), new List<int>() };
+            Vec3 tint = new Vec3(1f, 1f, 1f);
+            foreach (Flver.Part p in f.Parts)
+            {
+                string of = Path.Combine(Path.GetDirectoryName(model), "..", "effects", p.Material + ".matbin");
+                Vec3? crystal = File.Exists(of) ? new Matbin(File.ReadAllBytes(of)).Crystal : null;
+                tint = crystal ?? tint;
+                corners[crystal != null ? 1 : 0].AddRange(p.Triangles);
+            }
             for (int part = 0; part < 2; part++)
             {
-                var corners = new List<int>();
-                foreach (Flver.Part p in f.Parts)
-                {
-                    if (p.Material.EndsWith("_crystal") == (part == 1))
-                    {
-                        corners.AddRange(p.Triangles);
-                    }
-                }
-                corners.Reverse();  // (Unity's face the other way round)
-                mesh.SetTriangles(corners, part);
+                corners[part].Reverse();  // (Unity's face the other way round)
+                mesh.SetTriangles(corners[part], part);
             }
             mesh.RecalculateBounds();
-            return mesh;
+
+            Texture2D Picture(string kind, bool color) => File.Exists(model + kind + ".dds") ? Dds(File.ReadAllBytes(model + kind + ".dds"), mesh.name + kind, color) : null;
+            Texture2D looks = Picture("_a", true), bumps = Picture("_n", false), glows = Picture("_em", true);
+            Material Of(Color color, Texture2D glow, Color shines)
+            {
+                var m = new Material(like) { color = color, mainTexture = looks, mainTextureScale = Vector2.one, mainTextureOffset = Vector2.zero };
+                m.SetTexture("_BumpMap", bumps);
+                m.SetTexture("_EmissionMap", glow);
+                m.SetColor("_EmissionColor", shines);
+                m.SetFloat("_Metallic", 0f);
+                m.SetFloat("_Glossiness", 0.25f);
+                return m;
+            }
+            var hue = new Color(tint.X, tint.Y, tint.Z);
+            // (The game's wood is dark, made for its own light; its metal's picture is what it reflects.)
+            float light = f.Parts[0].Material.EndsWith("_metal") ? 0.9f : 1.4f;
+            return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? 1f : 0f)), Of(hue * 1.4f, looks, hue) });
         }
+
+        /// <summary>
+        /// Loads what an effect shows, a piece at a time (whoever asks says when to go on): else a spell's first cast stood
+        /// still for a tenth of a second while its pictures were read.
+        /// </summary>
+        public IEnumerable<int> Prepare(Fxr effect, Func<int, Fxr> load)
+        {
+            foreach (Drawing look in EffectPlayer.Shows(effect, load))
+            {
+                if (look.Kind != Kind.Model)
+                {
+                    foreach (int picture in new[] { look.Texture, look.Texture2, look.Texture3 })
+                    {
+                        Picture(picture);
+                        yield return 0;
+                    }
+                    For(look.Same);
+                }
+                else if (ModelOf(look) is Shaped model)
+                {
+                    for (int i = 0; i < model.Parts.Length; i++)
+                    {
+                        yield return 0;
+                        Surface(look, i, model.Parts[i]);
+                    }
+                }
+                yield return 0;
+            }
+        }
+
+        private Shaped ModelOf(Drawing look) => _models.TryGetValue(look.Model, out Shaped model) ? model : _models[look.Model] = LoadModel(look.Model);
 
         private Shaped LoadModel(int number)
         {

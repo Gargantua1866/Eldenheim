@@ -8,6 +8,8 @@
 
     --fired: five pictures a row, from just after each spell goes off; --bloom: with Valheim's Bloom setting on
     --night: as at night in Valheim (else a clear day)
+    python tools/fxview/view.py time DATA_DIR [ID...]       what whole spells cost a frame at 1920 x 1080, the dearest first
+    python tools/fxview/view.py catalysts DATA_DIR OUT_DIR  all the staffs and seals, in one picture
     python tools/fxview/view.py bundle                      the effects' shader for the mod: build/eldenheimfx.bundle, which
                                                             its next build takes into Eldenheim.dll
 
@@ -30,13 +32,14 @@ MANIFEST = '{"dependencies": {%s}}' % ", ".join(f'"com.unity.modules.{m}": "1.0.
 
 def unity(method, *args):
     log = PROJECT / f"{method}.log"
-    code = subprocess.run([UNITY, "-batchmode", "-quit", "-projectPath", str(PROJECT), "-executeMethod", f"FxView.{method}",
+    code = subprocess.run([UNITY, "-batchmode", "-quit", "-releaseCodeOptimization", "-projectPath", str(PROJECT), "-executeMethod", f"FxView.{method}",
                            "-logFile", str(log), *map(str, args)]).returncode
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
     told = [l for l in lines if l.startswith("FXVIEW") or "error" in l.lower() and ("Assets" in l or "Shader" in l) or "Exception" in l or l.startswith("Eldenheim:")]
-    print("\n".join(dict.fromkeys(told)))
+    print("\n".join(l for l in dict.fromkeys(told) if "TIME" not in l))
     if code:
         sys.exit(f"Unity ended with {code}: see {log}")
+    return told
 
 
 def main():
@@ -44,6 +47,11 @@ def main():
     fired = "--fired" in sys.argv
     sheets, night = fired or "--sheets" in sys.argv, sum(((f"-{o}", 1) for o in ("night", "fired", "bloom") if f"--{o}" in sys.argv), ())
     across, down, wide = (5, 6, 384) if fired else (8, 8, 240)
+    timing, catalysts = args[0] == "time", args[0] == "catalysts"
+    if timing:
+        args = [args[1], PROJECT / "few", "cast", *args[2:]]
+    elif catalysts:
+        args = args[1:]
     if args != ["bundle"]:
         fx, out, rest = Path(args[0]).resolve(), Path(args[1]).resolve(), args[2:]
     subprocess.run(["dotnet", "build", str(REPO / "src/Eldenheim.Fx"), "-c", "Release", "-v", "q", "-nologo"], check=True, stdout=subprocess.DEVNULL)
@@ -61,6 +69,10 @@ def main():
         unity("Bundle", "-out", PROJECT / "bundle")
         shutil.copy2(PROJECT / "bundle/eldenheimfx", REPO / "build/eldenheimfx.bundle")
         return
+    if catalysts:
+        out.mkdir(parents=True, exist_ok=True)
+        unity("Run", "-fx", fx / "spells" / "effects", "-out", out, "-catalysts", 1, *night)
+        return
     if rest and rest[0] == "cast":
         shots, fx = PROJECT / "casts.txt", fx / "spells" / "effects"
         unity("List", "-fx", fx, "-out", shots, "-only", ",".join(rest[1:]) or "all")
@@ -69,6 +81,10 @@ def main():
         shots.write_text("".join(f"shot {i} 2 3.2 1.9 -3.2 0 1.1 1\n0 {i} 0 1.2 1 1\n" for i in rest))
     else:
         shots = Path(rest[0]).resolve() if rest else HERE / "spells.txt"
+    if timing:
+        times = [l for l in unity("Time", "-fx", fx, "-shots", shots, "-out", out, "-few", 0) if l.startswith("FXVIEW TIME")]
+        print("\n".join(sorted(times, key=lambda l: -float(l.split("| all ")[1].split()[0]))))
+        return
     names = [l.split()[1] for l in shots.read_text().splitlines() if l.startswith("shot ")]
     for name in names if not sheets else ():
         shutil.rmtree(out / name, ignore_errors=True)
