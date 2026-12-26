@@ -51,6 +51,7 @@ namespace Eldenheim
             SkillWheel.Apply(harmony);
             ButtonHints.Apply(harmony);
             Magic.Apply(harmony);
+            BossEitr.Apply(harmony);
             Catalysts.Apply(harmony);
             WeaponTooltip.Apply(harmony);
             BalanceSync.Apply(harmony, Config);

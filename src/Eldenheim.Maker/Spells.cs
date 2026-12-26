@@ -39,8 +39,9 @@ namespace Eldenheim.Maker
             34000000, 34010000, 34020000, 34030000, 34040000, 34060000, 34080000, 34090000, 34500000, 34510000, 34520000,
         };
 
-        /// <summary>The effects of the Carian Regal Scepter's skill (Eldenheim.SkillFx draws them).</summary>
-        private static readonly int[] SkillEffects = { 450410, 450411, 450412 };
+        /// <summary>The effects of the Carian Regal Scepter's skill (Eldenheim.SkillFx draws them), and of a Rune Arc used (Eldenheim.BossEitr); its sound.</summary>
+        private static readonly int[] SkillEffects = { 450410, 450411, 450412, 304570, 304571, 304573 };
+        private const int RuneArc = 304570;
 
         /// <summary>What a cast's animation says that the mod acts on, besides what ActionDef holds.</summary>
         private static readonly int[] Kept = { 64, 66, 67, 96, 110, 112, 114, 115, 118, 119, 120, 121, 122, 123, 138, 139, 145, 193, 320, 795 };
@@ -109,6 +110,7 @@ namespace Eldenheim.Maker
             }
             effects.UnionWith(Catalysts.Select(c => src.Weapons[c].I32(WeaponEffect)));
             effects.UnionWith(SkillEffects);
+            sounds.Add(RuneArc);
             tables.Follow(effects, sounds);
             effects.RemoveWhere(id => id <= 0);
 

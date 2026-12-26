@@ -7,7 +7,7 @@
                                                             an ID), from the data the maker made (its spells folder's parent)
 
     --fired: five pictures a row, from just after each spell goes off; --bloom: with Valheim's Bloom setting on
-    --night: as at night in Valheim (else a clear day)
+    --night: as at night in Valheim (else a clear day); --blue: gold turned blue (EffectPlayer.Blue)
     python tools/fxview/view.py time DATA_DIR [ID...]       what whole spells cost a frame at 1920 x 1080, the dearest first
     python tools/fxview/view.py catalysts DATA_DIR OUT_DIR  all the staffs and seals, in one picture
     python tools/fxview/view.py bundle                      the effects' shader for the mod: build/eldenheimfx.bundle, which
@@ -43,9 +43,9 @@ def unity(method, *args):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a not in ("--sheets", "--night", "--fired", "--bloom")]
+    args = [a for a in sys.argv[1:] if a not in ("--sheets", "--night", "--fired", "--bloom", "--blue")]
     fired = "--fired" in sys.argv
-    sheets, night = fired or "--sheets" in sys.argv, sum(((f"-{o}", 1) for o in ("night", "fired", "bloom") if f"--{o}" in sys.argv), ())
+    sheets, night = fired or "--sheets" in sys.argv, sum(((f"-{o}", 1) for o in ("night", "fired", "bloom", "blue") if f"--{o}" in sys.argv), ())
     across, down, wide = (5, 6, 384) if fired else (8, 8, 240)
     timing, catalysts = args[0] == "time", args[0] == "catalysts"
     if timing:

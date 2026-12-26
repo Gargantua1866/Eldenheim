@@ -20,6 +20,8 @@ namespace Eldenheim.Fx
         public Quat Turn = Quat.Identity;
         /// <summary>How much of what is dark in it is to be seen (Drawn.Dark).</summary>
         public float Dark;
+        /// <summary>Its gold is blue.</summary>
+        public bool Blue;
         /// <summary>Sounds started, until the caller clears them: the sound's id and where.</summary>
         public readonly List<KeyValuePair<int, Vec3>> Sounds = new List<KeyValuePair<int, Vec3>>();
 

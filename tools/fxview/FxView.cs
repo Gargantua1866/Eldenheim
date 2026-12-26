@@ -468,7 +468,7 @@ public static class FxView
                     if (c.Player == null)
                     {
                         Fxr f = Load(c.Effect) ?? throw new Exception("no effect " + c.Effect);
-                        draw.Playing.Add(c.Player = new EffectPlayer(f, Load, (uint)(c.Effect + 7)));
+                        draw.Playing.Add(c.Player = new EffectPlayer(f, Load, (uint)(c.Effect + 7)) { Blue = Arg("-blue") != null });
                     }
                     if (t >= c.Until - 0.001f)
                     {

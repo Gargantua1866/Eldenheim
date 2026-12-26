@@ -159,6 +159,9 @@ Fxr Load(int id)
     string file = Path.Combine(args[0], "spells", "effects", $"f{id:D9}.fxr");
     return File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
 }
+// The Rune Arc of a boss beaten (Eldenheim.BossEitr), with its sounds.
+string soundNames = System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(args[0], "spells", "player_sounds.bin")));
+Check(new[] { 304570, 304571, 304573 }.All(id => Load(id) != null) && new[] { "s304570", "s806975", "s806976" }.All(soundNames.Contains), "the Rune Arc's effects or sounds are missing");
 int most = 0, azur = 0;
 var never = new List<string>();
 foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contains(s.Id)))

@@ -101,8 +101,12 @@ namespace Eldenheim
         {
             private EffectPlayer _look;
 
+            /// <summary>Reads what these show, a piece at each step.</summary>
+            public static IEnumerable<int> Prepare(params int[] effects) => Spells.Ordered.Length > 0 && Drawer() != null
+                ? effects.Select(LoadEffect).Where(f => f != null).SelectMany(f => _fxDraw.Prepare(f, LoadEffect)) : Enumerable.Empty<int>();
+
             /// <summary>Null: there is none of that number. lasts: gone by itself after so long.</summary>
-            public static GameObject Make(int effect, Vector3 at, Quaternion turn, float lasts = 0f)
+            public static GameObject Make(int effect, Vector3 at, Quaternion turn, float lasts = 0f, bool blue = false)
             {
                 Fxr f = Spells.Ordered.Length > 0 && Drawer() != null ? LoadEffect(effect) : null;
                 if (f == null)
@@ -111,7 +115,7 @@ namespace Eldenheim
                 }
                 var go = new GameObject("EldenheimSpellLook");
                 go.transform.SetPositionAndRotation(at, turn);
-                var p = new EffectPlayer(f, LoadEffect, (uint)UnityEngine.Random.Range(1, int.MaxValue)) { At = V(at), Turn = Q(turn) };
+                var p = new EffectPlayer(f, LoadEffect, (uint)UnityEngine.Random.Range(1, int.MaxValue)) { At = V(at), Turn = Q(turn), Blue = blue };
                 go.AddComponent<SpellLook>()._look = p;
                 Loose.Add(p);
                 if (lasts > 0f)

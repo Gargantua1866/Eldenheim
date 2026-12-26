@@ -103,7 +103,7 @@ namespace Eldenheim
             }
         }
 
-        private static void BaseEitr(ref float eitr) => eitr += Settings.On ? Settings.BaseEitr.Value : 0f;
+        private static void BaseEitr(ref float eitr) => eitr += Settings.On ? Settings.StartingEitr.Value + BossEitr.Gained : 0f;
 
         /// <summary>The skills' pictures: the first staff's and the first seal's (the last seal's for Arcane).</summary>
         public static void Icons(UnityEngine.Sprite staff, UnityEngine.Sprite seal, UnityEngine.Sprite arcane)

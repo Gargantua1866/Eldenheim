@@ -304,14 +304,21 @@ namespace Eldenheim.Fx
                 Drawn.Clear();
                 foreach (Run r in _runs)
                 {
+                    int first = Drawn.Count;
                     if (r.Cloud != null)
                     {
                         r.Player.DrawSwarm(r.Node, r.Cloud, r.Look, r.All, r.From, r.To, camera, Drawn);
-                        continue;
                     }
-                    for (int i = r.From; i < r.To; i++)
+                    for (int i = r.From; r.Cloud == null && i < r.To; i++)
                     {
                         r.Player.Draw(r.Node, r.Node.Particles[i], r.Look, r.All, camera, Drawn);
+                    }
+                    for (int i = first; r.Player.Blue && i < Drawn.Count; i++)
+                    {
+                        // shortcut: not a line's end nor a layer's own colour (the Rune Arc has none); needed for an effect that does.
+                        Drawn d = Drawn[i];
+                        d.Color = new Vec4(d.Color.Z * 1.3f, d.Color.Y * 2.4f, d.Color.X * 3.5f, d.Color.W);
+                        Drawn[i] = d;
                     }
                 }
             }

@@ -48,7 +48,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> LockOnDot;
         public static ConfigEntry<float> DamageScale;
         public static ConfigEntry<float> SkillDamageScale;
-        public static ConfigEntry<float> BaseEitr;
+        public static ConfigEntry<float> StartingEitr, EitrPerBoss;
         /// <summary>For the spells carried; below 0: no limit.</summary>
         public static ConfigEntry<int> MemorySlots;
         public static ConfigEntry<SpellSwitching> SpellSwitch;
@@ -469,7 +469,7 @@ namespace Eldenheim
             const string behaviour = "Input - Behaviour", balance = "Balance", visuals = "Visuals", sound = "Sound", weapons = "Weapons";
             // Settings that are gone (renamed with no carry-over, or replaced): out of the file.
             foreach (ConfigDefinition gone in new[] { new ConfigDefinition(balance, "KnockdownShare"), new ConfigDefinition(balance, "GuardBlowAt"), new ConfigDefinition(CONTROLS, "Auto-Target"),
-                         new ConfigDefinition(MOVESETS, "CrudeBow"), new ConfigDefinition(SKILLS, "CrudeBow") })
+                         new ConfigDefinition(MOVESETS, "CrudeBow"), new ConfigDefinition(SKILLS, "CrudeBow"), new ConfigDefinition(COMBAT, "BaseEitr") })
             {
                 _orphans?.Remove(gone);
             }
@@ -678,7 +678,8 @@ namespace Eldenheim
             ConfigDescription Combat(string text, AcceptableValueBase range = null) =>
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim attack. At 1, a first light attack does the weapon's normal damage."), balance);
-            BaseEitr = Bind(c, COMBAT, "BaseEitr", 100f, Combat("Eitr everyone has without eating for it, for casting spells."));
+            StartingEitr = Bind(c, COMBAT, "StartingEitr", 20f, Combat("Eitr everyone has without eating for it, for casting spells."));
+            EitrPerBoss = Bind(c, COMBAT, "EitrPerBoss", 10f, Combat("Eitr added to StartingEitr for each boss, the first time your character beats it. Bosses it beat earlier count too."));
             MemorySlots = Bind(c, COMBAT, "MemorySlots", 12, Combat("How many memory slots you have for the spells you carry. Most spells take one slot, some take two or three. " +
                 "12 is the most Elden Ring gives. 0: you carry no spells. -1: no limit."));
             SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
