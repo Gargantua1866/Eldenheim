@@ -567,7 +567,7 @@ namespace Eldenheim
         // --- Explosions, flames, lava --------------------------------------------------------------
 
         /// <summary>An explosion: a sphere of the fire's colour, a burst of flame and one of smoke.</summary>
-        public static void Explosion(Vector3 at, float radius, Color fire, Color smoke)
+        public static void Explosion(Vector3 at, float radius, Color fire, Color smoke, bool loud = true)
         {
             RimSphere.Make(at, radius, new Color(fire.r, fire.g, fire.b, 0.5f));
             var go = new GameObject("EldenheimExplosion");
@@ -600,11 +600,14 @@ namespace Eldenheim
             light.range = radius * 3f;
             light.intensity = 4f;
             Flare.Make(go.transform.GetChild(1).GetComponent<ParticleSystem>(), light, 0.1f, 2f);
-            Sound(at, 3f, "fx_fireball_staff_explosion");
+            if (loud)
+            {
+                Sound(at, 3f, "fx_fireball_staff_explosion");
+            }
         }
 
-        /// <summary>A short burst of flame (the Prelate's surge), its light.</summary>
-        public static void FlameBurst(Vector3 at, Vector3 forward, float emit)
+        /// <summary>A short burst of flame (the Prelate's surge), its light. black: the black flame's.</summary>
+        public static void FlameBurst(Vector3 at, Vector3 forward, float emit, bool black = false)
         {
             ParticleSystem fire = TorchFire("EldenheimFlameBurst");
             if (fire == null)
@@ -619,11 +622,16 @@ namespace Eldenheim
             shape.radius = 0.5f;
             ParticleSystem.EmissionModule e = fire.emission;
             e.rateOverTime = 900f;
+            if (black)
+            {
+                Whiten(fire.gameObject);
+                HalfBlack(fire);
+            }
             fire.transform.SetPositionAndRotation(at, Quaternion.LookRotation(forward + Vector3.up * 0.4f));
             Light light = new GameObject("Light").AddComponent<Light>();
             light.transform.SetParent(fire.transform, false);
             light.type = LightType.Point;
-            light.color = new Color(1f, 0.55f, 0.15f);
+            light.color = black ? Color.white : new Color(1f, 0.55f, 0.15f);
             light.range = 6f;
             light.intensity = 3f;
             fire.Play(true);

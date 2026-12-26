@@ -165,6 +165,10 @@ public static class FxView
         public void Shake(int id)
         {
         }
+
+        public void Burst(Flying shot, float radius)
+        {
+        }
     }
 
     private static string Data => Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(Arg("-fx"))));
@@ -333,7 +337,7 @@ public static class FxView
                 int spell = (int)N(lines[1], 1);
                 hold = lines[1].Length > 2 ? N(lines[1], 2) : hold;
                 bool left = ErData.Action(Spells.CastId(Spells.Get(spell).Motion, 0, SimPlayer.Launch)) == null;
-                field = new Field(clips) { Target = target.transform.position, Caster = new SimPlayer(Vec3.Zero) { Spell = spell, CastsRight = !left, CastsLeft = left } };
+                field = new Field(clips) { Target = target.transform.position, Caster = new SimPlayer(Vec3.Zero) { Spell = spell, CastsRight = !left, CastsLeft = left, Grip = lines[1].Length > 3 ? Grip.TwoHandRight : Grip.OneHand } };  // (a fourth word: in both hands)
                 caster = new Caster(field, Load, 1);
                 Hold(body["R_Weapon"], !left);
                 lines.RemoveAt(1);

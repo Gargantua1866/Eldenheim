@@ -383,12 +383,13 @@ Shader "Eldenheim/Fx"
                 float3 normal = Unit(x * n.x + cross(z, x) * n.y + z * n.z);
                 float4 t = tex2D(_Tex1, i.uv12.xy);
                 clip(t.a - _FxCut);
-                float3 c = i.color.rgb * i.color.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.a;
+                float3 c = i.color.rgb * lerp(t.rgb, 1, 0.2) * t.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.a;
                 Both o;
                 float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
                 float edge = 1 - saturate(abs(dot(look, normal)));
                 glow = Tame((glow + _FxGlow.rgb * _FxGlow.a * (0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
-                o.color = float4(c * t.rgb * t.rgb * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
+                // (Both colour and picture unsquared or nearly: made for a dim world, dark stone was a black hole by Valheim's day.)
+                o.color = float4(c * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
                 // What it mirrors: most at the edges.
                 float shine = smooth * (0.04 + 0.96 * pow(edge, 5));
                 o.color.rgb += shine * (lerp(_FxGround, _FxSky, away.y * 0.5 + 0.5) + _FxSun * 8 * pow(saturate(dot(away, _FxSunWay)), 40) + Lights(i.world, away) * 2);

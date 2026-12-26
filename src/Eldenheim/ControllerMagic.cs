@@ -514,7 +514,7 @@ namespace Eldenheim
         {
             if (shot.Attack == Retaliation || shot.Attack == Darkness || shot.Attack == Barrier)
             {
-                return !Remote && Magic.StopShots(_vp, V(to), shot.Radius) && shot.Attack == Retaliation && Retaliate();
+                return !Remote && Magic.StopShots(_vp, V(to), shot.Radius) && shot.Attack == Retaliation && Retaliate(shot.By as Magic.Cast);
             }
             bool met = false;
             int n = Physics.OverlapCapsuleNonAlloc(V(from), V(to), Mathf.Max(shot.Radius, 0.05f), Near, StrikeMask, QueryTriggerInteraction.Ignore);
@@ -652,15 +652,66 @@ namespace Eldenheim
 
         internal bool HoldsCatalyst => Active && Sim != null && (Sim.CastsRight || Sim.CastsLeft);
 
-        /// <summary>Carian Retaliation caught a shot: three glintblades of Magic Glintblade's go back.</summary>
-        private bool Retaliate()
+        /// <summary>Carian Retaliation caught a shot: three glintblades, the skill Glintblade Phalanx's, wait over the caster, each as strong as Magic Glintblade's.</summary>
+        private bool Retaliate(Magic.Cast cast)
         {
             Spell blade = Spells.Ordered.FirstOrDefault(s => s.Name == "Magic Glintblade");
-            for (int i = -1; blade != null && i <= 1; i++)
+            Row bullet = null, attack = null;
+            for (int id = blade?.Part(0).Row ?? 0; attack == null && Spells.Bullets.TryGetValue(id, out bullet); id = bullet.I32(0x68))
             {
-                _caster.Fire(blade.Part(0).Row, V(transform.TransformPoint(new Vector3(i * 0.8f, 1.9f, 0f))), ((IStage)this).Facing);
+                Spells.Attacks.TryGetValue(bullet.I32(0), out attack);
+            }
+            if (cast != null && attack != null)
+            {
+                Show(Look.Glintblades, null, transform.position, default, (on, at) =>
+                {
+                    GameObject go = Projectile.FindHitObject(on);
+                    Character who = go != null ? go.GetComponent<Character>() : null;
+                    if (who == null || !Suits(who, 1) || who.IsDodgeInvincible())
+                    {
+                        return false;
+                    }
+                    Magic.Land(_vp, cast, attack, go, who, true, on, Closest(on, at), who.GetCenterPoint() - at, bullet);
+                    return true;
+                });
             }
             return true;
+        }
+
+        private readonly Queue<float> _bursts = new Queue<float>();
+
+        void IStage.Burst(Flying shot, float radius)
+        {
+            float lasts = shot.Of.F32(0x10);
+            if (radius > 0f && lasts > 1.2f && shot.Spell != 7090)  // (Greyoll's Roar is one roar)
+            {
+                // Poison Mist, Freezing Mist; the other clouds are Elden Ring's alone.
+                if (shot.Spell == 7220 || shot.Spell == 4420)
+                {
+                    SkillFx.SpellMist(shot.Spell == 7220, V(shot.At), lasts);
+                }
+                return;
+            }
+            int[] does = Spells.Attacks.TryGetValue(shot.Attack, out Row a) ? new int[] { a.U16(0x50), a.U16(0x52), a.U16(0x54), a.U16(0x56), a.U16(0x188) } : null;
+            // At most five in half a second: a rain of them is Elden Ring's effects' to show.
+            while (_bursts.Count > 0 && Time.time - _bursts.Peek() > 0.5f)
+            {
+                _bursts.Dequeue();
+            }
+            if (does == null || does.Max() == 0 || (shot.For & 1) == 0 || _bursts.Count >= 5)
+            {
+                return;
+            }
+            _bursts.Enqueue(Time.time);
+            SkillFx.SpellKind burst = SkillFx.KindOf(shot.Spell, Array.IndexOf(does, does.Max()));
+            if (radius > 0f)
+            {
+                SkillFx.SpellBursts(burst, V(shot.At), radius);
+            }
+            else
+            {
+                SkillFx.SpellStrikes(burst, V(shot.At));
+            }
         }
 
         private bool CanCast(int spell, bool left, bool more)

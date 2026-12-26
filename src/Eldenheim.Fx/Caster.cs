@@ -34,6 +34,8 @@ namespace Eldenheim.Fx
         void Sound(int id, Vec3 at);
         /// <summary>A jolt of the camera.</summary>
         void Shake(int id);
+        /// <summary>A shot that stays where it is came to be, this wide: a blast, or a cloud. 0: a small shot struck, and nothing more comes of it.</summary>
+        void Burst(Flying shot, float radius);
     }
 
     /// <summary>A bullet (Bullet.param) on its way.</summary>
@@ -524,6 +526,11 @@ namespace Eldenheim.Fx
                     }
                 }
                 Shots.Add(s);
+                float reach = Math.Max(s.Radius, b.F32(0x4C) > 0f ? b.F32(0x48) : 0f);
+                if (reach >= 1f && s.Attack > 0 && s.Goes == Vec3.Zero)
+                {
+                    _stage.Burst(s, reach);
+                }
             }
         }
 
@@ -619,6 +626,10 @@ namespace Eldenheim.Fx
             if (s.Of.I32(0xE0) > 0)
             {
                 _stage.Sound(s.Of.I32(0xE0), s.At);
+            }
+            if (s.Attack > 0 && s.Radius < 1f && !Has(s.Of.I32(0x68)))
+            {
+                _stage.Burst(s, 0f);
             }
         }
 

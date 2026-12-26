@@ -254,4 +254,8 @@ internal sealed class Field : IStage
     public void Shake(int id)
     {
     }
+
+    public void Burst(Flying shot, float radius)
+    {
+    }
 }

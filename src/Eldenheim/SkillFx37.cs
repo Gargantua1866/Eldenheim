@@ -211,7 +211,7 @@ namespace Eldenheim
         // --- Devonia's Vortex -----------------------------------------------------------------------
 
         /// <summary>The vortex brought down: a column of pale gold light, blades of gold standing up in a ring like grass, a bright haze.</summary>
-        private static void GoldBurst(Vector3 at, float radius)
+        private static void GoldBurst(Vector3 at, float radius, bool loud = true)
         {
             Vector3 ground = Combat.GroundAt(at + Vector3.up) + Vector3.up * 0.1f;
             var go = new GameObject("EldenheimGoldBurst");
@@ -233,7 +233,10 @@ namespace Eldenheim
             Drag(haze, 2f);
             haze.Emit(36);
             Dust(ground, radius, 30);
-            Sound(at, 3f, "sfx_seeker_brute_groundslam_impact", "sfx_sledge_iron_hit");
+            if (loud)
+            {
+                Sound(at, 3f, "sfx_seeker_brute_groundslam_impact", "sfx_sledge_iron_hit");
+            }
         }
 
         // --- Surge of Faith -------------------------------------------------------------------------

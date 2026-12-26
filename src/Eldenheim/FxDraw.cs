@@ -150,6 +150,11 @@ namespace Eldenheim
                 Drawn d = _drawn[_order[n]];
                 d.Light *= d.Look.Kind == Kind.Distortion || d.Look.Kind == Kind.Blur ? 1f : Gain;  // (those show what is behind them)
                 Drawing look = d.Look;
+                // What only darkens lies under what glows to set it off in the game's dim world: by Valheim's day it is a black streak.
+                if (d.Dark <= 0f && (look.Blend == 5 || (look.Blend == 2 || look.Blend == 6) && d.Light < 0.02f))
+                {
+                    continue;
+                }
                 bool seesScreen = look.Kind == Kind.Distortion || look.Kind == Kind.Blur;
                 if (look.Kind == Kind.Model)
                 {
