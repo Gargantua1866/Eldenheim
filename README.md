@@ -15,6 +15,10 @@ by pressing middle-click:
 
 This is available in the config menu too.
 
+**On a gamepad, the radial wheel has moved to D-pad down (hold it)**, so that
+weapon skills can use the left trigger. This is for Valheim's alternative
+layouts, which have the wheel on the left trigger; see [Controls](#controls).
+
 <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="150" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="150" alt="Scrolling through the weapon skill wheel">
 
 Showcase video
@@ -282,14 +286,15 @@ button.
 | Walk (toggle) | Valheim's ToggleWalk | — |
 | Lock on (with nothing to lock: recenter the camera if `NoLockOnRecentre` is off) | Caps Lock | R3 |
 | Weapon skill (press again for its next part) | Z | LT |
+| Radial wheel, where Valheim's layout has it on LT | Valheim's own | hold D-pad down |
 | Reverse backstep (not locked on): backstep, then immediately press a direction (S goes forward, A right, D left) | — | — |
 | Switch lock-on target | flick the mouse left/right | right stick left/right |
 | Two-hand right / left | hold Valheim's Use + Attack / Block | hold Valheim's Use (A; X in its alternative layouts) + RB / LB |
 
 F is Valheim's Use on some setups (and so the default two-hand modifier):
 rebind one of them if you want both. In Valheim's alternative gamepad
-layouts LT is the radial wheel and, tapped, sheathing: while LT is the skill
-button the wheel moves to D-pad down (hold; a tap still sits,
+layouts LT is the radial wheel and, tapped, sheathing. So that skills can use
+LT, the wheel moves to holding D-pad down (a tap still sits; change it with
 `RadialWheelButton` in F1 → 4 - Gamepad) and LT no longer sheathes while
 Eldenheim plays. `SkillsFree` (F1 → Debug) makes skills cost nothing, for
 testing, and `NoDamageRoll` turns off Valheim's random roll on each blow (±15%
