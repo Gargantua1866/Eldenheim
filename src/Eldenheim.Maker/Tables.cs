@@ -221,6 +221,7 @@ namespace Eldenheim.Maker
             ("Rancor Shot", 5600, "bow"),
             ("Igon's Drake Hunt", 4210, "bow"),
             ("Repeating Fire", 5340, "crossbow"),
+            ("Carian Spinning Weapon", 1199, "chain"),
         };
 
         public static readonly Dictionary<int, int> SkillAliases = new Dictionary<int, int>
@@ -937,6 +938,8 @@ namespace Eldenheim.Maker
             450401,
             450412,
             450413,
+            450414,
+            450415,
             450461,
             450463,
             450520,

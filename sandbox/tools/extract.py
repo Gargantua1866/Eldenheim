@@ -352,6 +352,8 @@ SKILL_ROWS = [
     ("Rancor Shot", 5600, "bow"),
     ("Igon's Drake Hunt", 4210, "bow"),
     ("Repeating Fire", 5340, "crossbow"),
+    # The Carian Regal Scepter's own Spinning Weapon, of magic.
+    ("Carian Spinning Weapon", 1199, "chain"),
 ]
 # Other rows that are one of these skills (the Stamp's Upward Cut).
 SKILL_ALIASES = {106: 107}

@@ -85,6 +85,9 @@ namespace Eldenheim
         public static string BareClassSkill(string dataClass) =>
             dataClass == "Dryleaf Arts" ? "Palm Blast" : dataClass == "Dane's Footwork" ? "Dryleaf Whirlwind" : "Kick";
 
+        /// <summary>The staffs' Weapon Skills entry (they have no moveset to choose), and their skill unless another is chosen: the Carian Regal Scepter's.</summary>
+        public const string Staffs = "Staffs", StaffSkill = "Carian Spinning Weapon";
+
         /// <summary>The weapon skills, as tools/extract.py's SKILL_ROWS names them (the data file's order is its own).</summary>
         public static readonly string[] SkillNames =
         {
@@ -105,6 +108,7 @@ namespace Eldenheim
             "Moonlight Greatsword", "Eochaid's Dancing Blade", "Night-and-Flame Stance", "Ruinous Ghostflame", "Wolf's Assault", "Storm Kick",
             "Thunderstorm", "Rosus's Summons", "Transient Moonlight", "Dynast's Finesse", "Zamor Ice Storm",
             "Ancient Lightning Spear", "Regal Beastclaw", "Ice Lightning Sword", "Onyx Lords' Repulsion", "I Command Thee, Kneel!",
+            "Carian Spinning Weapon",
         };
 
         /// <summary>The skills that are the body's own, not a blade's: bows and crossbows have them too (extract.py's RANGED_SKILLS).</summary>
@@ -646,6 +650,9 @@ namespace Eldenheim
             Skills["BareHands"] = Bind(c, SKILLS, "BareHands", ClassDefaultSkill, new ConfigDescription(
                 "The skill you use with nothing in your hands. Class default is Kick for Fist, Palm Blast for Dryleaf Arts and Dryleaf Whirlwind " +
                 "for Dane's Footwork.", new AcceptableValueList<string>(BareSkills), new ConfigurationManagerAttributes { Order = skillOrder-- }));
+            Skills[Staffs] = Bind(c, SKILLS, Staffs, ClassDefaultSkill, new ConfigDescription(
+                "The skill the staffs for sorceries use. Class default is Carian Spinning Weapon. Seals have no skill.",
+                new AcceptableValueList<string>(new[] { ClassDefaultSkill, NoSkill }.Concat(SkillNames.Select(Commaless)).ToArray()), new ConfigurationManagerAttributes { Order = skillOrder-- }));
             PerWeaponMovesets = Bind(c, MOVESETS, "PerWeaponMovesets", false,
                 new ConfigDescription("On: you can give each weapon its own moveset. Hold the weapon and pick one on the radial wheel's Eldenheim page. " +
                                       "The choice stays with that item, so two swords of the same type can have different movesets. Weapons without their own use the one set for their type below. " +

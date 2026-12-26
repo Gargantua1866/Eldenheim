@@ -32,13 +32,15 @@ namespace Eldenheim.Maker
         /// </summary>
         private static readonly int[] Parts = { 0, 10, 11, 12, 13, 14, 20, 21, 30, 31, 40, 45, 50, 60, 61, 70, 71, 72, 73, 74, 75, 76, 77, 78, 90, 91, 92, 93 };
 
-        /// <summary>The one catalyst of each kind for each of Valheim's biomes, weakest first: staves, then seals, then the Deep North's two and the staff that is both (EquipParamWeapon rows).</summary>
+        /// <summary>The staves, then the seals (EquipParamWeapon rows): Eldenheim.Catalysts' items.</summary>
         private static readonly int[] Catalysts =
         {
-            33130000, 33120000, 33050000, 33040000, 33060000, 33090000, 33250000,
-            34000000, 34040000, 34520000, 34030000, 34070000, 34090000, 34510000,
-            33240000, 34020000, 33510000,
+            33040000, 33050000, 33090000, 33120000, 33130000, 33170000, 33180000, 33190000, 33210000, 33230000, 33240000, 33250000, 33260000, 33280000, 33510000, 33520000,
+            34000000, 34010000, 34020000, 34030000, 34040000, 34060000, 34080000, 34090000, 34500000, 34510000, 34520000,
         };
+
+        /// <summary>The effects of the Carian Regal Scepter's skill (Eldenheim.SkillFx draws them).</summary>
+        private static readonly int[] SkillEffects = { 450410, 450411, 450412 };
 
         /// <summary>What a cast's animation says that the mod acts on, besides what ActionDef holds.</summary>
         private static readonly int[] Kept = { 64, 66, 67, 96, 110, 112, 114, 115, 118, 119, 120, 121, 122, 123, 138, 139, 145, 193, 320, 795 };
@@ -106,10 +108,12 @@ namespace Eldenheim.Maker
                 }
             }
             effects.UnionWith(Catalysts.Select(c => src.Weapons[c].I32(WeaponEffect)));
+            effects.UnionWith(SkillEffects);
             tables.Follow(effects, sounds);
             effects.RemoveWhere(id => id <= 0);
 
             Points(archives, src, out var body);
+            var materials = new HashSet<string>();
             using (var w = new DataWriter(File.Create(Path.Combine(directory, "spells.bin"))))
             {
                 w.Write(Encoding.ASCII.GetBytes("EHSP"));
@@ -145,7 +149,7 @@ namespace Eldenheim.Maker
                             w.Write(i < e.Params.Length ? e.Params.U8(i) : (byte)0);
                         }
                     }
-                    Tracks(w, src, c, body);
+                    Tracks(w, src, c, body, Struck(src, magic, spells, c));
                 }
                 WritePoints(w, body);
                 w.Write(Catalysts.Length);
@@ -157,7 +161,7 @@ namespace Eldenheim.Maker
                     w.Str($"wp_a_{model:0000}");
                     w.Write(src.Weapons[row].I32(WeaponEffect));
                     w.Write(src.Weapons[row].I32(WeaponEffectPoint));
-                    WritePoints(w, Model(Path.Combine(directory, "catalysts"), archives, $"wp_a_{model:0000}"));
+                    WritePoints(w, Model(Path.Combine(directory, "catalysts"), archives, $"wp_a_{model:0000}", materials));
                 }
             }
             progress(0.1);
@@ -167,7 +171,7 @@ namespace Eldenheim.Maker
             IconFiles.Save(Path.Combine(directory, "icons"), archives, icons, p => progress(0.1 + 0.2 * p));
             var clips = casts.Select(c => (c.File, c.Id)).Distinct().ToList();
             AnimsFile.Write(Path.Combine(directory, "anims.bin"), src, clips, p => progress(0.3 + 0.4 * p));
-            EffectFiles.Write(archives, Path.Combine(directory, "effects"), effects, sounds);
+            EffectFiles.Write(archives, Path.Combine(directory, "effects"), effects, sounds, materials);
             progress(0.8);
             SoundFiles.Write(directory, archives, src, actions, clips, sounds.Where(s => s > 0).OrderBy(s => s).Select(s => ('s', s)), new uint[0], _ => true, true);
         }
@@ -351,10 +355,29 @@ namespace Eldenheim.Maker
             }
         }
 
-        /// <summary>The way of the bones only spells use (a dragon's head, the ground a claw strikes), for the points of theirs this cast has.</summary>
-        private static void Tracks(DataWriter w, Source src, Cast c, List<Point> body)
+        /// <summary>The points a cast's own blows (a dragon's tail, not a shot) are between: its spells' attacks say.</summary>
+        private static IEnumerable<int> Struck(Source src, SortedDictionary<int, Blob> magic, int[] spells, Cast c)
         {
-            var used = new HashSet<int>(c.Events.SelectMany(e => e.Type == 114 || e.Type == 115 ? new[] { (int)e.Params.I16(6) } : e.Type == 64 ? new[] { e.S32(0) } : e.Type >= 96 && e.Type <= 123 ? new[] { (int)e.Params.I16(4) } : new int[0]));
+            SortedDictionary<int, Blob> attacks = src.Param("AtkParam_Pc");
+            foreach (int part in c.Events.Where(e => e.Type == 64).Select(e => (int)e.Params.U8(8)).Where(p => p < MagicRefs.Length).Distinct())
+            {
+                foreach (Blob spell in spells.Select(id => magic[id]).Where(m => m.U8(Motion) == c.Key[1]))
+                {
+                    if (spell.U8(MagicCategories[part]) != 1 && spell.U8(MagicCategories[part]) != 2 && attacks.TryGetValue(spell.I32(MagicRefs[part]), out Blob attack))
+                    {
+                        foreach (int at in Enumerable.Range(0, 8))
+                        {
+                            yield return attack.I16(0x2C + 2 * at);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>The way of the bones only spells use (a dragon's head, the ground a claw strikes), for the points of theirs this cast has.</summary>
+        private static void Tracks(DataWriter w, Source src, Cast c, List<Point> body, IEnumerable<int> struck)
+        {
+            var used = new HashSet<int>(c.Events.SelectMany(e => e.Type == 114 || e.Type == 115 ? new[] { (int)e.Params.I16(6) } : e.Type == 64 ? new[] { e.S32(0) } : e.Type >= 96 && e.Type <= 123 ? new[] { (int)e.Params.I16(4) } : new int[0]).Concat(struck));
             int[] bones = body.Where(p => used.Contains(p.Id) && p.Bone != null && !Tables.LeanBones.Contains(p.Bone)).Select(p => src.Skeleton.Index(p.Bone)).Distinct().OrderBy(b => b).ToArray();
             w.Write((byte)bones.Length);
             if (bones.Length == 0)
@@ -386,8 +409,8 @@ namespace Eldenheim.Maker
             }
         }
 
-        /// <summary>Copies a weapon's model and pictures; its points.</summary>
-        private static List<Point> Model(string directory, Archives archives, string name)
+        /// <summary>Copies a weapon's model and pictures, and adds what it is made of; its points.</summary>
+        private static List<Point> Model(string directory, Archives archives, string name, HashSet<string> materials)
         {
             Directory.CreateDirectory(directory);
             var points = new List<Point>();
@@ -397,6 +420,7 @@ namespace Eldenheim.Maker
                 {
                     File.WriteAllBytes(Path.Combine(directory, name + ".flver"), f.Data.ToArray());
                     points = Read(f.Data);
+                    materials.UnionWith(new Flver(f.Data.ToArray()).Parts.Select(p => p.Material + ".matbin"));
                 }
                 else if (f.File.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase))
                 {

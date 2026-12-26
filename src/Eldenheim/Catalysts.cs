@@ -10,8 +10,8 @@ using UnityEngine;
 namespace Eldenheim
 {
     /// <summary>
-    /// Elden Ring's staffs (sorceries) and seals (incantations) as Valheim items: one of each for each biome, made of what is
-    /// found there, as strong as that biome's weapons. The items are there with or without Elden Ring's data (a dedicated
+    /// Elden Ring's staffs (sorceries) and seals (incantations) as Valheim items: three or four for each biome, made of what is
+    /// found there, as strong as that biome's weapons, most of them stronger still with one school of spells. The items are there with or without Elden Ring's data (a dedicated
     /// server has none); their pictures and models are the game's own, put on them once the data is loaded (Dress).
     /// </summary>
     internal static class Catalysts
@@ -30,6 +30,32 @@ namespace Eldenheim
             public bool Both => Id == GreatBeyond;
             public bool Casts(Spell s) => Both || Staff == s.Sorcery;
             public GameObject Made;
+            /// <summary>How large it is drawn, against Elden Ring's.</summary>
+            public float Size = 1f;
+
+            /// <summary>What it does for a spell while it is in either hand, whichever casts: for the spells of its school (as the game numbers them, a Magic row's 0x62 and 0x63) this much % more damage; for every sorcery this much % quicker, and dearer.</summary>
+            public int School, More, Quicker, Dearer;
+            public const int Sorceries = -1;
+            private string _of = "sorceries";
+
+            public Kind With(int school = 0, string of = "sorceries", int more = 0, int quicker = 0, int dearer = 0)
+            {
+                (School, _of, More, Quicker, Dearer) = (school, of, more, quicker, dearer);
+                return this;
+            }
+
+            public bool Boosts(Spell s) => School == Sorceries ? s.Sorcery : School > 0 && (s.U8(0x62) == School || s.U8(0x63) == School);
+
+            /// <summary>Its own words, and what it does for spells.</summary>
+            public string Says
+            {
+                get
+                {
+                    string[] does = new[] { (More, "do {0} more damage"), (Quicker, "are cast {0} faster"), (Dearer, "cost {0} more Eitr") }
+                        .Where(d => d.Item1 > 0).Select(d => string.Format(d.Item2, $"<color=orange>{d.Item1}%</color>")).ToArray();
+                    return does.Length == 0 ? About : $"{About}\n\nWhile you hold it in either hand, {_of} {string.Join(" and ", does)}.";
+                }
+            }
         }
 
         private const int GreatBeyond = 33510000;
@@ -47,39 +73,59 @@ namespace Eldenheim
         {
             New(1, 33130000, "StaffAstrologer", "Astrologer's Staff", Bench, "Casts sorceries. A plain staff, the first of those who read the stars.",
                 ("Wood", 10, 5), ("Flint", 4, 2), ("Resin", 8, 4), ("LeatherScraps", 2, 1)),
+            New(1, 33190000, "StaffAlbinauric", "Albinauric Staff", Bench, "Casts sorceries. A short one, made by those who were made themselves.",
+                ("Wood", 10, 5), ("Stone", 6, 3), ("NeckTail", 3, 1), ("LeatherScraps", 2, 1)),
             New(2, 33120000, "StaffDigger", "Digger's Staff", Forge, "Casts sorceries. A miner's staff, its stone dug from the deep.",
-                ("RoundLog", 10, 5), ("Bronze", 4, 2), ("SurtlingCore", 2, 1), ("GreydwarfEye", 10, 5)),
-            New(3, 33050000, "StaffGelmir", "Gelmir Glintstone Staff", Forge, "Casts sorceries. The staff of a serpent's sorcerers.",
-                ("ElderBark", 10, 5), ("Iron", 10, 5), ("Guck", 4, 2), ("WitheredBone", 3, 1)),
+                ("RoundLog", 10, 5), ("Bronze", 4, 2), ("SurtlingCore", 2, 1), ("GreydwarfEye", 10, 5)).With(4, "stonedigger sorceries", 20),
+            New(2, 33260000, "StaffGuilty", "Staff of the Guilty", Forge, "Casts sorceries. A bough of thorns, with blood still on it.",
+                ("RoundLog", 10, 5), ("Bronze", 4, 2), ("Thistle", 5, 2), ("BoneFragments", 8, 4)).With(9, "thorn sorceries", 20),
+            New(3, 33180000, "StaffPrinceOfDeath", "Prince of Death's Staff", Forge, "Casts sorceries. Roots grown round an eye that does not close.",
+                ("ElderBark", 10, 5), ("Iron", 10, 5), ("WitheredBone", 4, 2), ("Guck", 4, 2)).With(10, "death sorceries", 10),
+            New(3, 33280000, "StaffLoss", "Staff of Loss", Forge, "Casts sorceries. Its owner wished to be neither seen nor heard.",
+                ("ElderBark", 10, 5), ("Iron", 8, 4), ("Chain", 2, 1), ("Ooze", 6, 3)).With(12, "night sorceries", 30),
             New(4, 33040000, "StaffCrystal", "Crystal Staff", Forge, "Casts sorceries. Grown from one clear crystal.",
-                ("FineWood", 10, 5), ("Silver", 15, 8), ("Crystal", 4, 2), ("FreezeGland", 5, 2)),
-            New(5, 33060000, "StaffDemiHuman", "Demi-Human Queen's Staff", Forge, "Casts sorceries. A queen's, who learned them from a stranger.",
-                ("FineWood", 10, 5), ("BlackMetal", 15, 8), ("LinenThread", 8, 4), ("Needle", 5, 2)),
+                ("FineWood", 10, 5), ("Silver", 15, 8), ("Crystal", 4, 2), ("FreezeGland", 5, 2)).With(5, "crystalian sorceries", 10),
+            New(4, 33210000, "StaffCarian", "Carian Glintstone Staff", Forge, "Casts sorceries. Carried by a royal house's knights beside the sword.",
+                ("FineWood", 10, 5), ("Silver", 12, 6), ("Crystal", 2, 1), ("Obsidian", 8, 4)).With(2, "Carian sword sorceries", 15),
+            New(5, 33520000, "StaffMaternal", "Maternal Staff", Forge, "Casts sorceries. Small fingers hold up something dark.",
+                ("FineWood", 10, 5), ("BlackMetal", 12, 6), ("LinenThread", 6, 3), ("Tar", 5, 2)).With(16, "finger sorceries", 15),
+            New(5, 33170000, "StaffGlintblade", "Carian Glintblade Staff", Forge, "Casts sorceries. Given to knights whose blades hang in the air.",
+                ("FineWood", 10, 5), ("BlackMetal", 15, 8), ("LinenThread", 8, 4), ("Needle", 5, 2)).With(3, "glintblade sorceries", 15),
             New(6, 33090000, "StaffRegal", "Carian Regal Scepter", Galdr, "Casts sorceries. A royal house's scepter.",
-                ("YggdrasilWood", 15, 5), ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackCore", 1, 0)),
-            New(7, 33250000, "StaffMeteorite", "Meteorite Staff", Galdr, "Casts sorceries. Set with a stone that fell from the sky.",
-                ("Blackwood", 15, 5), ("FlametalNew", 10, 5), ("Eitr", 12, 6), ("GemstoneBlue", 1, 0)),
-            New(8, 33240000, "StaffLusat", "Lusat's Glintstone Staff", Galdr, "Casts sorceries. A great master's, heavy with raw glintstone.",
-                ("Frostwood", 15, 5), ("Gold", 10, 5), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)),
+                ("YggdrasilWood", 15, 5), ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackCore", 1, 0)).With(1, "full moon sorceries", 10),
             New(6, GreatBeyond, "StaffGreatBeyond", "Staff of the Great Beyond", Galdr, "Casts both sorceries and incantations, each a little weaker than a staff or a seal of the Mistlands would. Something far away listens.",
                 ("YggdrasilWood", 15, 5), ("Eitr", 16, 8), ("GiantBloodSack", 4, 2), ("BlackCore", 2, 0)),
+            New(7, 33250000, "StaffMeteorite", "Meteorite Staff", Galdr, "Casts sorceries. Set with a stone that fell from the sky.",
+                ("Blackwood", 15, 5), ("FlametalNew", 10, 5), ("Eitr", 12, 6), ("GemstoneBlue", 1, 0)).With(11, "gravity sorceries", 30),
+            New(7, 33050000, "StaffGelmir", "Gelmir Glintstone Staff", Galdr, "Casts sorceries. The staff of a serpent's sorcerers.",
+                ("Blackwood", 15, 5), ("FlametalNew", 8, 4), ("Eitr", 12, 6), ("SulfurStone", 8, 4)).With(8, "magma sorceries", 15),
+            New(8, 33240000, "StaffLusat", "Lusat's Glintstone Staff", Galdr, "Casts sorceries. A great master's, heavy with raw glintstone.",
+                ("Frostwood", 15, 5), ("Gold", 10, 5), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)).With(school: Kind.Sorceries, more: 10, dearer: 50),
+            New(8, 33230000, "StaffAzur", "Azur's Glintstone Staff", Galdr, "Casts sorceries. A great master's, who looked too long at the stars.",
+                ("Frostwood", 15, 5), ("Gold", 8, 4), ("NornThread", 5, 2), ("OrbThunderBlood", 1, 0)).With(quicker: 20, dearer: 20),
 
             New(1, 34000000, "SealFinger", "Finger Seal", Bench, "Casts incantations. A plain seal, given to those with little but faith.",
                 ("Resin", 8, 4), ("LeatherScraps", 4, 2), ("Flint", 2, 1), ("Dandelion", 5, 2)),
             New(2, 34040000, "SealClawmark", "Clawmark Seal", Forge, "Casts incantations. Marked by a beast's claw.",
-                ("BoneFragments", 8, 4), ("Bronze", 4, 2), ("Thistle", 5, 2), ("SurtlingCore", 2, 1)),
+                ("BoneFragments", 8, 4), ("Bronze", 4, 2), ("Thistle", 5, 2), ("SurtlingCore", 2, 1)).With(23, "bestial incantations", 10),
+            New(2, 34500000, "SealDryleaf", "Dryleaf Seal", Forge, "Casts incantations. A leaf for those who follow the kind one.",
+                ("Bronze", 4, 2), ("AncientSeed", 2, 1), ("TrollHide", 2, 1), ("Dandelion", 5, 2)).With(34, "incantations that conjure rings of light", 15),
             New(3, 34520000, "SealSpiraltree", "Spiraltree Seal", Forge, "Casts incantations. Cut in the shape of a winding tree.",
-                ("ElderBark", 8, 4), ("Iron", 8, 4), ("WitheredBone", 4, 2), ("Bloodbag", 4, 2)),
+                ("ElderBark", 8, 4), ("Iron", 8, 4), ("WitheredBone", 4, 2), ("Bloodbag", 4, 2)).With(36, "spiral incantations", 20),
             New(4, 34030000, "SealGravelStone", "Gravel Stone Seal", Forge, "Casts incantations. A stone the ancient dragons shed.",
-                ("Silver", 12, 6), ("WolfFang", 4, 2), ("Obsidian", 10, 5), ("FreezeGland", 4, 2)),
-            New(5, 34070000, "SealErdtree", "Erdtree Seal", Forge, "Casts incantations. The sign of a golden tree, and nothing to hold it.",
-                ("BlackMetal", 12, 6), ("LinenThread", 8, 4), ("Tar", 5, 2), ("Needle", 4, 2)),
+                ("Silver", 12, 6), ("WolfFang", 4, 2), ("Obsidian", 10, 5), ("FreezeGland", 4, 2)).With(22, "dragon cult incantations", 15),
+            New(4, 34080000, "SealDragonCommunion", "Dragon Communion Seal", Forge, "Casts incantations. For those who ate a dragon's heart.",
+                ("Silver", 10, 5), ("TrophyHatchling", 1, 0), ("WolfHairBundle", 4, 2), ("FreezeGland", 5, 2)).With(25, "dragon communion incantations", 15),
+            New(5, 34010000, "SealGodslayer", "Godslayer's Seal", Forge, "Casts incantations. It holds down a black flame.",
+                ("BlackMetal", 12, 6), ("LoxPelt", 2, 1), ("Tar", 5, 2), ("Needle", 4, 2)).With(20, "godslayer incantations", 10),
             New(6, 34090000, "SealFrenziedFlame", "Frenzied Flame Seal", Galdr, "Casts incantations. It looks back.",
-                ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackMarble", 10, 5), ("BlackCore", 1, 0)),
+                ("Eitr", 12, 6), ("Softtissue", 8, 4), ("BlackMarble", 10, 5), ("BlackCore", 1, 0)).With(26, "frenzied flame incantations", 20),
             New(7, 34510000, "SealFireKnight", "Fire Knight's Seal", Galdr, "Casts incantations. A knight's, sworn to a flame.",
-                ("FlametalNew", 8, 4), ("CharredBone", 10, 5), ("SulfurStone", 5, 2), ("GemstoneRed", 1, 0)),
+                ("FlametalNew", 8, 4), ("CharredBone", 10, 5), ("SulfurStone", 5, 2), ("GemstoneRed", 1, 0)).With(33, "incantations of Messmer's flame", 15),
             New(8, 34020000, "SealGiant", "Giant's Seal", Galdr, "Casts incantations. It belonged to the giants of a snowbound peak, who served a flame.",
-                ("Gold", 8, 4), ("MooseHide", 4, 2), ("NornThread", 5, 2), ("OrbThunderBlood", 1, 0)),
+                ("Gold", 8, 4), ("MooseHide", 4, 2), ("NornThread", 5, 2), ("OrbThunderBlood", 1, 0)).With(21, "giants' flame incantations", 20),
+            New(8, 34060000, "SealGoldenOrder", "Golden Order Seal", Galdr, "Casts incantations. A law, drawn in light.",
+                ("Gold", 12, 6), ("MooseSinew", 4, 2), ("NornThread", 5, 2), ("OrbFrostFire", 1, 0)).With(24, "Golden Order incantations", 10),
         };
 
         private static readonly Dictionary<string, Kind> ByName = All.ToDictionary(k => k.Name);
@@ -110,6 +156,9 @@ namespace Eldenheim
         }
 
         private static Transform _shelf;
+        /// <summary>What Valheim's own staffs are of: Unity's Standard, with bumps and a glow (the club's has no glow).</summary>
+        private static Material _glows;
+        private const float SealSize = 1.5f;
 
         /// <summary>Before Valheim lists its items (in the main menu, and again as a world loads).</summary>
         private static void AddItems(ObjectDB __instance)
@@ -123,6 +172,12 @@ namespace Eldenheim
             if (!items.TryGetValue("Club", out GameObject like) || items.ContainsKey(All[0].Prefab))
             {
                 return;
+            }
+            _glows = items.TryGetValue("StaffFireball", out GameObject staff) ? staff.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
+                .FirstOrDefault(m => m != null && m.shader.name == "Standard" && m.IsKeywordEnabled("_EMISSION") && m.IsKeywordEnabled("_NORMALMAP")) : null;
+            if (_glows == null)
+            {
+                Plugin.Report("catalysts: Valheim's Staff of Embers has no material to make theirs from: no glow, and their colours wrong");
             }
             foreach (Kind k in All)
             {
@@ -173,7 +228,7 @@ namespace Eldenheim
             GameObject made = UnityEngine.Object.Instantiate(like, _shelf);
             made.name = k.Prefab;
             Renderer look = made.GetComponentInChildren<MeshRenderer>(true);
-            Material material = look != null ? new Material(look.sharedMaterial) : null;
+            Material material = _glows != null ? _glows : look != null ? look.sharedMaterial : null;
             Mesh mesh = look != null ? look.GetComponent<MeshFilter>()?.sharedMesh : null;
             foreach (Transform child in made.transform.Cast<Transform>().ToList())
             {
@@ -193,7 +248,7 @@ namespace Eldenheim
 
             ItemDrop.ItemData.SharedData s = made.GetComponent<ItemDrop>().m_itemData.m_shared;
             s.m_name = k.Name;
-            s.m_description = k.About;
+            s.m_description = k.Says;
             s.m_itemType = ItemDrop.ItemData.ItemType.OneHandedWeapon;
             // On the back a staff goes where Valheim's staffs go, a seal hangs at the belt.
             s.m_attachOverride = k.Staff ? ItemDrop.ItemData.ItemType.Bow : ItemDrop.ItemData.ItemType.Tool;
@@ -220,7 +275,7 @@ namespace Eldenheim
         // ---- their looks ----
 
         private static string _dir;
-        private static readonly Dictionary<int, (Mesh Mesh, Texture2D Color, Texture2D Bumps, Sprite Icon)> Looks = new Dictionary<int, (Mesh, Texture2D, Texture2D, Sprite)>();
+        private static readonly Dictionary<int, (Mesh Mesh, Material[] Of, Sprite Icon)> Looks = new Dictionary<int, (Mesh, Material[], Sprite)>();
 
         /// <summary>The data is there: the items get the game's pictures and models.</summary>
         public static void Dress(string dir)
@@ -244,34 +299,18 @@ namespace Eldenheim
             }
             try
             {
+                Transform at = k.Made.transform.Find("attach/model");
+                MeshRenderer shown = at.GetComponent<MeshRenderer>();
                 if (!Looks.TryGetValue(k.Id, out var look))
                 {
-                    string model = Path.Combine(_dir, "catalysts", c.Model);
-                    Texture2D Picture(string kind, bool color) =>
-                        File.Exists(model + kind + ".dds") ? FxDraw.Dds(File.ReadAllBytes(model + kind + ".dds"), c.Model + kind, color) : null;
-                    Looks[k.Id] = look = (FxDraw.Held(model + ".flver"), Picture("_a", true), Picture("_n", false), SkillWheel.Load(Path.Combine(_dir, "icons", k.Id + ".png")));
+                    (Mesh mesh, Material[] of) = FxDraw.Held(Path.Combine(_dir, "catalysts", c.Model), shown.sharedMaterial);
+                    Looks[k.Id] = look = (mesh, of, SkillWheel.Load(Path.Combine(_dir, "icons", k.Id + ".png")));
                 }
-                Transform at = k.Made.transform.Find("attach/model");
-                // (Two of the seals are no more than the effect that is always on them.)
+                // (Three of the seals are no more than the effect that is always on them.)
                 at.GetComponent<MeshFilter>().sharedMesh = look.Mesh;
-                MeshRenderer shown = at.GetComponent<MeshRenderer>();
-                Material m = shown.sharedMaterial;
-                if (m != null)
-                {
-                    m.SetTexture("_MainTex", look.Color);
-                    m.SetTexture("_BumpMap", look.Bumps);
-                    // (The game's wood and metal are dark, made for its own light.)
-                    m.SetColor("_Color", new Color(1.4f, 1.4f, 1.4f));
-                    if (k.Staff && shown.sharedMaterials.Length == 1)
-                    {
-                        // Its crystal glows, faintly, as there.
-                        var crystal = new Material(m);
-                        crystal.EnableKeyword("_EMISSION");
-                        crystal.SetTexture("_EmissionMap", look.Color);
-                        crystal.SetColor("_EmissionColor", new Color(0.2f, 0.45f, 0.8f));
-                        shown.sharedMaterials = new[] { m, crystal };
-                    }
-                }
+                shown.sharedMaterials = look.Of;
+                k.Size = k.Staff || look.Mesh == null ? 1f : SealSize;
+                at.localScale = Vector3.one * k.Size;
                 if (look.Icon != null)
                 {
                     k.Made.GetComponent<ItemDrop>().m_itemData.m_shared.m_icons = new[] { look.Icon };

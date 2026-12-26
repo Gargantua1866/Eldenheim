@@ -40,8 +40,8 @@ namespace Eldenheim.Maker
             }
         }
 
-        /// <summary>Writes the effects, or with none named all of them (only the .fxr files). Returns what isn't in the packs.</summary>
-        internal static List<string> Write(Archives archives, string directory, IEnumerable<int> effects, HashSet<int> sounds = null)
+        /// <summary>Writes the effects (and other models' materials), or with none named all of them (only the .fxr files). Returns what isn't in the packs.</summary>
+        internal static List<string> Write(Archives archives, string directory, IEnumerable<int> effects, HashSet<int> sounds = null, IEnumerable<string> materials = null)
         {
             Directory.CreateDirectory(directory);
             var missing = new List<string>();
@@ -55,7 +55,7 @@ namespace Eldenheim.Maker
                 }
                 return missing;
             }
-            var todo = new Queue<string>(effects.Select(id => $"f{id:D9}.fxr"));
+            var todo = new Queue<string>(effects.Select(id => $"f{id:D9}.fxr").Concat(materials ?? new string[0]));
             var done = new HashSet<string>();
             while (todo.Count > 0)
             {

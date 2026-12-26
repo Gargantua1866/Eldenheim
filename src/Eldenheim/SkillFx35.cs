@@ -24,13 +24,21 @@ namespace Eldenheim
             bool release = kind == AttackKind.SkillRelease || kind == AttackKind.SkillReleaseWeak;
             switch (skill)
             {
-                case "Spinning Weapon": return f >= SpinFrom && f < SpinTo ? Floating.Disc : Floating.None;
+                case "Spinning Weapon":
+                case Settings.StaffSkill: return f >= SpinFrom && f < SpinTo ? Floating.Disc : Floating.None;
                 // From the first of its whooshes till it is caught for the blow.
                 case "Devonia's Vortex": return (release ? f < 24f : f >= 23f && f < 94f) ? Floating.Overhead : Floating.None;
                 case "Eochaid's Dancing Blade": return (release ? f >= 11f && f < 47f : f >= 44f && f < 91f) ? Floating.Drill : Floating.None;
                 default: return Floating.None;
             }
         }
+
+        /// <summary>The skills whose weapon spins upright ahead: any weapon's, and the Carian Regal Scepter's, of magic.</summary>
+        public static bool Spins(string skill) => skill == "Spinning Weapon" || skill == Settings.StaffSkill;
+
+        /// <summary>The tip and the middle of the weapon that spins now (what of Elden Ring's is on it: ControllerMagic); null: none does.</summary>
+        internal (Vector3 Tip, Vector3 Middle, Quaternion Turn)? Spun =>
+            _float == Floating.Disc && _spinner != null ? (_spinner.position + _spinner.forward * _spinHalf, _spinner.position, _spinner.rotation) : ((Vector3, Vector3, Quaternion)?)null;
 
         /// <summary>Out of the hand now.</summary>
         public static Floating Floats(SimPlayer p) =>
@@ -49,7 +57,7 @@ namespace Eldenheim
         private const float DrillAhead = 1.4f, VortexAbove = 0.3f;
 
         /// <summary>After the pose (the hand where it is now): the floating weapon, its trails and motes.</summary>
-        private void SpinWeapon(Floating kind, ItemDrop.ItemData item)
+        private void SpinWeapon(Floating kind, ItemDrop.ItemData item, string skill)
         {
             BloodHands(kind == Floating.Drill);
             if (kind == Floating.None || item?.m_dropPrefab == null)
@@ -90,6 +98,10 @@ namespace Eldenheim
                     if (kind == Floating.Overhead)
                     {
                         _spinTrail[i].Tint(new Color(2.2f, 1.85f, 1.1f, 1f));
+                    }
+                    else if (skill == Settings.StaffSkill)
+                    {
+                        _spinTrail[i].Tint(MoonBlue);
                     }
                 }
                 _spinMotes = kind == Floating.Disc ? null : Motes(kind, _spinHalf);

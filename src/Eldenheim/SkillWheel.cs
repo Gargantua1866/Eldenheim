@@ -816,7 +816,7 @@ namespace Eldenheim
                 ItemDrop.ItemData item = ctl?.SkillItem;
                 ItemDrop.ItemData held = item ?? Player.m_localPlayer?.m_unarmedWeapon?.m_itemData;
                 string key = item != null ? ctl?.SkillKey() : "BareHands";
-                if (ctl == null || held == null || key == null || RadialData.SO?.ItemElement == null)
+                if (ctl == null || held == null || key == null || key == Settings.Staffs || RadialData.SO?.ItemElement == null)
                 {
                     radial.ConstructRadial(list);
                     return;
@@ -906,7 +906,7 @@ namespace Eldenheim
                         int at = System.Array.IndexOf(ctl.Equipped, s);
                         el.m_data.m_equipped = at >= 0;
                         Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : s.Name;
-                        SetDescription(el, $"Eitr Cost: <color=orange>{s.Fp}{(s.FpMore > 0 ? $" ( {s.FpMore} )" : "")}</color>\n" +
+                        SetDescription(el, $"Eitr Cost: <color=orange>{ctl.Cost(s)}{(s.FpMore > 0 ? $" ( {ctl.Cost(s, true)} )" : "")}</color>\n" +
                             $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsSay})\n\n{s.Text}");
                     }
                 }

@@ -293,7 +293,7 @@ namespace Eldenheim
             _swirling = _needleOn = false;
             Swirl();
             Needle();
-            SpinWeapon(Floating.None, null);
+            SpinWeapon(Floating.None, null, null);
             _bearOn = _bearSwing = false;
             PoseBear();
             HornCoat(false, null);
