@@ -170,6 +170,10 @@ namespace Eldenheim
         private void Update()
         {
             GameData.Update();
+            if (GameData.Dir != null)
+            {
+                ErSounds.Preload();
+            }
             if (!_compiled && ZNetScene.instance != null)
             {
                 _compiled = true;

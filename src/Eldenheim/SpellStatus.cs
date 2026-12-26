@@ -43,6 +43,9 @@ namespace Eldenheim
         private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002, Dark = 1653001;
 
         internal const int Unseen = 1467000;
+        /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite: Valheim's frost.</summary>
+        internal const int Blight = 1502000, Chill = 1442000;
+        private const float MistLasts = 10f, BlightEach = 30f;
 
         // ---- made from the row ----
 
@@ -148,8 +151,8 @@ namespace Eldenheim
         public override void Setup(Character character)
         {
             _next = _rows.Select(r => r.F32(0xC)).ToArray();
-            bool frost = _rows[0].I32(0x1A8) > 0;
-            if (frost && ObjectDB.instance.GetStatusEffect(SEMan.s_statusEffectFrost) is StatusEffect cold && cold != null)
+            bool frost = _rows[0].I32(0x1A8) > 0 || Id == Blight;
+            if (frost && Id != Blight && Id != Chill && ObjectDB.instance.GetStatusEffect(SEMan.s_statusEffectFrost) is StatusEffect cold && cold != null)
             {
                 m_startEffects = cold.m_startEffects;  // Valheim's look and sound of it, for all to see
             }
@@ -168,6 +171,13 @@ namespace Eldenheim
             _blows = 0;
             _spell = itemLevel;
             m_ttl = Of(Id).m_ttl;  // (come again as it was about to end)
+            if (Id == Blight || Id == Chill)
+            {
+                _sick = true;
+                m_ttl = 0.01f;
+                Mist();
+                return;
+            }
             _sick = Foe && Sickens(_rows[0]);
             if (_sick)
             {
@@ -225,6 +235,31 @@ namespace Eldenheim
             Left(poison) = left = Mathf.Min(left + each * m_ttl * share, most);
             poison.m_ttl = Mathf.Max(1f, left / each);
             poison.ResetTime();
+        }
+
+        private static readonly AccessTools.FieldRef<SE_Burning, float> SpiritLeft = AccessTools.FieldRefAccess<SE_Burning, float>("m_spiritDamageLeft");
+        private static readonly AccessTools.FieldRef<SE_Burning, float> SpiritEach = AccessTools.FieldRefAccess<SE_Burning, float>("m_spiritDamagePerHit");
+
+        /// <summary>
+        /// Valheim's own spirit or frost status, ten seconds of it from now. The spirit damage is put there directly, each second as much: by a
+        /// hit's damage all that live would be immune to it.
+        /// </summary>
+        private void Mist()
+        {
+            SEMan seman = m_character.GetSEMan();
+            int kind = Id == Blight ? SEMan.s_statusEffectSpirit : SEMan.s_statusEffectFrost;
+            StatusEffect se = seman.GetStatusEffect(kind) ?? seman.AddStatusEffect(kind);
+            if (se == null)
+            {
+                return;
+            }
+            se.m_ttl = MistLasts;
+            se.ResetTime();
+            if (se is SE_Burning spirit && spirit != null)
+            {
+                float each = Mathf.Max(SpiritEach(spirit), BlightEach * spirit.m_damageInterval / 152f * _level * (Combat.Boss(m_character) ? 0.5f : 1f));
+                (SpiritEach(spirit), SpiritLeft(spirit)) = (each, each * MistLasts / spirit.m_damageInterval);
+            }
         }
 
         private Controller Mine => m_character is VPlayer p ? Controller.For(p) : null;
@@ -365,15 +400,15 @@ namespace Eldenheim
             {
                 return;
             }
-            Row r = _rows[0];
             float share = hitData.m_damage.GetTotalPhysicalDamage() / 250f * _level;
+            float[] adds = Spells.Adds(_rows[0]);
             Character who = hitData.m_hitCollider != null ? Projectile.FindHitObject(hitData.m_hitCollider)?.GetComponent<Character>() : null;
-            hitData.m_damage.m_damage += share * (r.F32(0x5C) * (Magic.Resists(who) ? 0.5f : 1f) + r.F32(0x1E4));
-            hitData.m_damage.m_fire += share * r.F32(0x60);
-            hitData.m_damage.m_lightning += share * r.F32(0x64);
+            hitData.m_damage.m_damage += share * (adds[1] * (Magic.Resists(who) ? 0.5f : 1f) + adds[4]);
+            hitData.m_damage.m_fire += share * adds[2];
+            hitData.m_damage.m_lightning += share * adds[3];
             if (who != null && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
             {
-                Magic.Affect(by, who, r.I32(0x12C), cast);
+                Magic.Affect(by, who, _rows[0].I32(0x12C), cast);
             }
         }
 

@@ -135,6 +135,29 @@ namespace Eldenheim.Sim
         public static IEnumerable<CastInfo> CastsOf(byte motion) => Casts.Where(c => (c.Key >> 16 & 255) == motion).Select(c => c.Value);
         public static ActionId CastId(byte motion, int hand, int part) => new ActionId(ActionTag.Cast, motion, (byte)hand, (byte)part);
 
+        /// <summary>Whether an attack does damage of any kind.</summary>
+        public static bool Hurts(int attack) => Attacks.TryGetValue(attack, out Row a) && a.U16(0x50) + a.U16(0x52) + a.U16(0x54) + a.U16(0x56) + a.U16(0x188) > 0;
+
+        /// <summary>The first of a spell's bullets that hurts, with its attack: it may be of any part, the first ones only to be seen (Magic Glintblade's); nulls: none does.</summary>
+        public static (Row Bullet, Row Attack) Blow(Spell s)
+        {
+            for (int n = 0; s != null && n < 10; n++)
+            {
+                (int kind, int id, int _) = s.Part(n);
+                for (int far = 0; kind == Spell.Shot && far < 10 && Bullets.TryGetValue(id, out Row b); id = b.I32(0x68), far++)
+                {
+                    if (Hurts(b.I32(0)))
+                    {
+                        return (b, Attacks[b.I32(0)]);
+                    }
+                }
+            }
+            return (null, null);
+        }
+
+        /// <summary>What a coat adds to its weapon's blows, for a weapon of 250: physical, magic, fire, lightning, holy.</summary>
+        public static float[] Adds(Row coat) => new float[] { coat.I32(0x58), coat.I32(0x5C), coat.I32(0x60), coat.I32(0x64), coat.I32(0x1E4) };
+
         public static void Clear()
         {
             All.Clear();

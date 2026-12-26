@@ -1556,12 +1556,12 @@ namespace Eldenheim
         }
 
         /// <summary>A Blob's burst's lingering fog ("ooz (1)") without its splash, thicker, spread 30% less.</summary>
-        private static void Fog(string prefab, Vector3 at)
+        private static GameObject Fog(string prefab, Vector3 at)
         {
             GameObject fog = Stripped(prefab);
             if (fog == null)
             {
-                return;
+                return null;
             }
             fog.name = "EldenheimFog";
             fog.transform.position = at;
@@ -1589,6 +1589,7 @@ namespace Eldenheim
             }
             fog.SetActive(true);
             Object.Destroy(fog, 6f);
+            return fog;
         }
 
         /// <summary>
@@ -2110,7 +2111,7 @@ namespace Eldenheim
                     // Ice Lightning Sword's coat is lightning's look made nearly white; Flare's, fire's made darker.
                     Combat.Element shownAs = coat;
                     coat = coat == Combat.Element.IceLightning || coat == Combat.Element.RedLightning ? Combat.Element.Lightning
-                        : coat == Combat.Element.DarkFire || coat == Combat.Element.PinkFire ? Combat.Element.Fire : coat;
+                        : coat == Combat.Element.DarkFire || coat == Combat.Element.PinkFire || coat == Combat.Element.BloodFire ? Combat.Element.Fire : coat;
                     // (On a hand, or a skinned pair with no mesh of its own to glow over: along the blade.)
                     // (Lightning's blue at half: it bathed the player.)
                     // (Frost: Frostner's mist alone, no blue glow.)
@@ -2241,17 +2242,18 @@ namespace Eldenheim
                         Whiten(_fx);
                         TintAll(_fx, PaleLightning);
                     }
-                    if (shownAs == Combat.Element.PinkFire || shownAs == Combat.Element.RedLightning)
+                    if (shownAs == Combat.Element.PinkFire || shownAs == Combat.Element.RedLightning || shownAs == Combat.Element.BloodFire)
                     {
                         Whiten(_fx);
-                        TintAll(_fx, shownAs == Combat.Element.PinkFire ? new Color(1f, 0.28f, 0.75f, 1f) : RedLightning);
+                        TintAll(_fx, shownAs == Combat.Element.PinkFire ? new Color(1f, 0.28f, 0.75f, 1f) : shownAs == Combat.Element.BloodFire ? new Color(1f, 0.16f, 0.07f, 1f) : RedLightning);
                     }
-                    if (shownAs == Combat.Element.Glint || shownAs == Combat.Element.Moon || shownAs == Combat.Element.Forge || shownAs == Combat.Element.Rime)
+                    bool sorcery = shownAs == Combat.Element.Sorcery, holy = shownAs == Combat.Element.Holy;
+                    if (sorcery || holy || shownAs == Combat.Element.Glint || shownAs == Combat.Element.Moon || shownAs == Combat.Element.Forge || shownAs == Combat.Element.Rime)
                     {
                         // (A particle's colour is held to 1: brighter only washes it out.)
                         // Motes off the whole blade, left hanging where it swept: glintstone's, the moonlight's few and bright, the forge's embers.
-                        bool rime = shownAs == Combat.Element.Rime, moon = shownAs == Combat.Element.Moon || rime, forge = shownAs == Combat.Element.Forge;
-                        ParticleSystem motes = Particles(_fx.transform, "Motes", forge ? new Color(1f, 0.45f, 0.1f, 1f) : rime ? new Color(0.85f, 0.95f, 1f, 1f) : moon ? new Color(0.55f, 0.85f, 1f, 1f) : new Color(0.35f, 0.65f, 1f, 0.95f),
+                        bool rime = shownAs == Combat.Element.Rime, moon = shownAs == Combat.Element.Moon || rime || sorcery, forge = shownAs == Combat.Element.Forge;
+                        ParticleSystem motes = Particles(_fx.transform, "Motes", forge ? new Color(1f, 0.45f, 0.1f, 1f) : holy ? new Color(1f, 0.82f, 0.4f, 1f) : sorcery ? new Color(0.25f, 0.65f, 1f, 1f) : rime ? new Color(0.85f, 0.95f, 1f, 1f) : moon ? new Color(0.55f, 0.85f, 1f, 1f) : new Color(0.35f, 0.65f, 1f, 0.95f),
                                                          moon ? 0.055f : 0.07f, moon ? 1.1f : 0.8f, moon ? 0.5f : 0.3f);
                         ParticleSystem.MainModule mm = motes.main;
                         mm.gravityModifier = forge ? -0.15f : moon ? -0.02f : 0f;
@@ -2260,12 +2262,12 @@ namespace Eldenheim
                         ms.scale = new Vector3(0.14f, 0.14f, 1f);
                         ParticleSystem.EmissionModule me = motes.emission;
                         me.rateOverTime = rime ? 160f : moon ? 38f : 130f;
-                        Glimmer(motes.transform, forge ? new Color(1f, 0.4f, 0.1f) : new Color(0.4f, 0.7f, 1f), 4.5f, moon ? 1.4f : 1.8f);
+                        Glimmer(motes.transform, forge ? new Color(1f, 0.4f, 0.1f) : holy ? new Color(1f, 0.78f, 0.35f) : new Color(0.4f, 0.7f, 1f), 4.5f, moon ? 1.4f : 1.8f);
                         // (Wolf's Assault: the frost's motes alone, the blade its own colour.)
                         if (moon && !rime && anchor == null)
                         {
                             Skills.SkillType type = b.Item != null ? b.Item.m_shared.m_skillType : Skills.SkillType.None;
-                            _crystal = CrystalBlade(item, b.A, b.B, type == Skills.SkillType.Swords || type == Skills.SkillType.Knives, Controller.IsScythe(b.Item));
+                            _crystal = CrystalBlade(item, b.A, b.B, type == Skills.SkillType.Swords || type == Skills.SkillType.Knives, Controller.IsScythe(b.Item), sorcery);
                         }
                     }
                     if (shownAs == Combat.Element.DarkFire)

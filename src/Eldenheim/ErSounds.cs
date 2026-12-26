@@ -162,9 +162,21 @@ namespace Eldenheim
             {
                 if (tree >= 0 && tree < _trees.Length)
                 {
+                    if (over != null && at <= 0f && since < 0f && s._sung.TryGetValue(tree, out Sung was) && Time.time - was.At < 3f && was.Clip == clip.Substring(0, clip.Length - 2) + "00")
+                    {
+                        // A spell's wind-up and its cast each start what sounds through both: Crucible Breath's was heard twice. It goes on for as long as the cast now.
+                        was.Over = over;
+                        continue;
+                    }
                     if (at * 30f <= toFrame && (since == null || at * 30f > since))
                     {
-                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : keep, over));
+                        System.Func<bool> ends = null;
+                        if (over != null)
+                        {
+                            Sung sung = s._sung[tree] = new Sung { Clip = clip, At = Time.time, Over = over };
+                            ends = () => sung.Over();
+                        }
+                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : keep, ends));
                         Plugin.Trace($"skill sound: {clip} at {at * 30f:0}, {_trees[tree].All().Count(m => Loaded.ContainsKey(m + ".ogg"))} of {_trees[tree].All().Count()} recordings loaded");
                     }
                     foreach (int media in _trees[tree].All())
@@ -175,39 +187,45 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>What a spell's clip last started, by the sound: until when it goes on may change.</summary>
+        private sealed class Sung
+        {
+            public string Clip;
+            public float At;
+            public System.Func<bool> Over;
+        }
+
+        private readonly Dictionary<int, Sung> _sung = new Dictionary<int, Sung>();
         private static bool _preloading;
 
         /// <summary>
         /// Loads every recording (the folder has only those Eldenheim plays), so the first of each isn't silent.
-        /// One after another, not all asked for in one frame.
+        /// A few at a time, not all asked for in one frame.
         /// </summary>
-        public static void Preload(Character who)
+        public static void Preload()
         {
-            if (!_preloading && who != null)
+            if (_preloading || Application.isBatchMode)
             {
-                _preloading = true;
-                Load(); // (the table too: read at the first sound, it was a hitch)
-                Plugin.Instance.StartCoroutine(LoadAll(who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>()));
+                return;
+            }
+            _preloading = true;
+            Load(); // (the table too: read at the first sound, it was a hitch)
+            // (Several at a time, from the main menu on: one after another, from the first staff in the hand, the spells' four hundred went on for minutes into the game.)
+            string[] all = new[] { "sounds", Path.Combine("spells", "sounds") }.Select(f => Path.Combine(GameData.Dir, f)).Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.ogg")).ToArray();
+            for (int i = 0; i < Lanes; i++)
+            {
+                int lane = i;
+                Plugin.Instance.StartCoroutine(LoadAll(all.Where((_, n) => n % Lanes == lane)));
             }
         }
 
-        private static bool _preloadingSpells;
+        private const int Lanes = 4;
+        /// <summary>How many recordings are in memory.</summary>
+        internal static int Ready => Loaded.Count;
 
-        /// <summary>The spells' recordings too, as soon as someone here casts or holds a staff or a seal.</summary>
-        public static void PreloadSpells(Character who)
+        private static IEnumerator LoadAll(IEnumerable<string> paths)
         {
-            if (!_preloadingSpells)
-            {
-                _preloadingSpells = true;
-                Load();
-                Plugin.Instance.StartCoroutine(LoadAll(who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>(), "spells/sounds"));
-            }
-        }
-
-        private static IEnumerator LoadAll(ErSounds by, string folder = "sounds")
-        {
-            string dir = Path.Combine(GameData.Dir, folder);
-            foreach (string path in Directory.Exists(dir) ? Directory.GetFiles(dir, "*.ogg") : new string[0])
+            foreach (string path in paths)
             {
                 string file = Path.GetFileName(path);
                 if (Pending.Add(file))
@@ -351,7 +369,7 @@ namespace Eldenheim
         {
             private AudioSource _source;
             private System.Func<bool> _over;
-            private float _till, _volume;
+            private float _till, _volume, _since;
 
             public void Begin(AudioSource source, System.Func<bool> over)
             {
@@ -361,7 +379,9 @@ namespace Eldenheim
 
             private void Update()
             {
-                if (_over != null && (_over() || Time.time > _till))
+                // (Over for a moment only, between a spell's wind-up and its cast, isn't over.)
+                _since = _over != null && _over() ? _since + Time.deltaTime : 0f;
+                if (_over != null && (_since > 0.1f || Time.time > _till))
                 {
                     _over = null;
                 }

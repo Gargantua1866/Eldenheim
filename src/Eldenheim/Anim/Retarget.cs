@@ -158,6 +158,14 @@ namespace Eldenheim.Anim
             Report = $"mapped {Bones.Count}/{Map.Count} bones, hips scale {_scale:0.000}, attach R={RightAttach != null} L={LeftAttach != null}{report}";
         }
 
+        /// <summary>How the body stands now, whoever moved it, as the turn of ER's bone in character space (Solve the other way round).</summary>
+        public Quaternion Stands(string bone)
+        {
+            int i = _er.IndexOf(_clips.Bone(bone));
+            return i < 0 || Bones[i] == null ? Quaternion.identity
+                : Quaternion.Inverse(_root.rotation) * Bones[i].rotation * Quaternion.Inverse(_restModel[Bones[i]]) * _align[i] * _clips.Rest.Rot[_er[i]];
+        }
+
         /// <summary>Local rotations for <see cref="Bones"/>, and the hips' character-space position.</summary>
         public void Solve(ErPose er, Quaternion[] local, out Vector3 hips)
         {

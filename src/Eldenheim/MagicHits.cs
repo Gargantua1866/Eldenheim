@@ -27,6 +27,8 @@ namespace Eldenheim
             public short Tier, Level;
             /// <summary>What its first use to anyone earns: a fireball's 1, or for each further turn of one held on an ice shard's 0.2.</summary>
             public float Earns;
+            /// <summary>Whom its freezing mist has frozen: once each.</summary>
+            public readonly HashSet<Character> Frozen = new HashSet<Character>();
         }
 
         internal static Cast Begin(VPlayer by, Spell spell, ItemDrop.ItemData with)
@@ -64,8 +66,8 @@ namespace Eldenheim
         {
             if (attack != null && foe)
             {
-                bool mist = Mists.TryGetValue(cast.Spell.Id, out var harm);
-                Hit(by, cast, mist ? new[] { 0f, harm.Magic, 0f, 0f, 0f } : Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10), harm.Frost);
+                // (Freezing Mist has no damage in the game, only a build-up no creature stays in it long enough for: a little each fifth of a second, a guess.)
+                Hit(by, cast, cast.Spell.Id == FreezingMist ? new[] { 0f, 5f, 0f, 0f, 0f } : cast.Spell.Id == CrucibleBloom ? Does(attack).Select(d => d * 1.1f).ToArray() : Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10));
             }
             if (who == null)
             {
@@ -84,11 +86,7 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>
-        /// Clouds that have no damage in the game, only a build-up: death blight, which is for players alone (Fia's Mist), and a frostbite no
-        /// creature stays in it long enough for (Freezing Mist). Here each second in one does this much too: a guess, by Poison Mist's.
-        /// </summary>
-        private static readonly Dictionary<int, (float Magic, float Frost)> Mists = new Dictionary<int, (float, float)> { { 5020, (60f, 0f) }, { 4420, (0f, 30f) } };
+        private const int FreezingMist = 4420, CrucibleBloom = 2006660;
 
         /// <summary>An attack's damage: physical, magic, fire, lightning, holy.</summary>
         internal static float[] Does(Row attack) => new float[] { attack.U16(0x50), attack.U16(0x52), attack.U16(0x54), attack.U16(0x56), attack.U16(0x188) };
@@ -96,9 +94,9 @@ namespace Eldenheim
         /// <summary>How hard each of the game's levels of a blow pushes, from none to those that throw (4, 6, 7, 9, 10): against Valheim, a guess.</summary>
         private static readonly float[] Pushes = { 0f, 10f, 20f, 40f, 80f, 60f, 100f, 60f, 5f, 30f, 120f };
 
-        private static void Hit(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, GameObject go, Character who, Collider on, Vector3 at, Vector3 way, float moves = 0f, float frost = 0f)
+        private static void Hit(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, GameObject go, Character who, Collider on, Vector3 at, Vector3 way, float moves = 0f)
         {
-            float all = does.Sum() + frost;
+            float all = does.Sum();
             if (all <= 0f && (who == null || moves == 0f || level == 0))
             {
                 return;
@@ -128,7 +126,14 @@ namespace Eldenheim
                 Piece piece = go.GetComponentInParent<Piece>();
                 if (piece == null || !piece.IsPlacedByPlayer())
                 {
-                    hit.m_damage.m_blunt = does.Sum() * factor;
+                    if (cast.Spell.U8(0x62) == Stonedigger && Rock(go))
+                    {
+                        hit.m_damage.m_pickaxe = does.Sum() * factor;  // (what it can mine goes by the staff's tier, as a pickaxe's)
+                    }
+                    else
+                    {
+                        hit.m_damage.m_blunt = does.Sum() * factor;
+                    }
                     go.GetComponent<IDestructible>().Damage(hit);
                 }
                 return;
@@ -143,7 +148,6 @@ namespace Eldenheim
             // Holy: a third more against what Valheim's spirit damage hurts (the undead).
             hit.m_damage.m_damage = (does[1] + does[4]) * factor;
             hit.m_damage.m_spirit = does[4] * 0.35f * factor;
-            hit.m_damage.m_frost = frost * factor;
             hit.m_damage.m_fire = does[2] * factor;
             hit.m_damage.m_lightning = does[3] * factor;
             by.GetSEMan().ModifyAttack(hit.m_skill, ref hit);
@@ -160,6 +164,12 @@ namespace Eldenheim
             Earn(by, cast);
         }
 
+        internal const int Stonedigger = 4;
+
+        private static bool Rock(GameObject go) =>
+            go.GetComponent<MineRock5>() != null || go.GetComponent<MineRock>() != null
+            || go.GetComponent<Destructible>() is Destructible d && d != null && d.m_damages.m_pickaxe != HitData.DamageModifier.Immune;
+
         /// <summary>Everyone about the caster, once: an aura's turn, a retaliation, a body of thorns.</summary>
         internal static void Around(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, float radius, Func<Character, int, bool> suits)
         {
@@ -175,20 +185,20 @@ namespace Eldenheim
         private static readonly AccessTools.FieldRef<Projectile, Vector3> ShotGoes = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
 
         /// <summary>
-        /// Enemies' shots there go out, or turned they bounce off, magic ones alone (Thops's Barrier). Each game does so with the shots it
+        /// Enemies' shots there go out, or turned they bounce off, magic ones alone (Thops's Barrier) or any (Cherishing Fingers). Each game does so with the shots it
         /// runs, as only it knows whose they are, for the barriers of all players (shortcut: Carian Retaliation's blades come only of a
         /// shot its caster's own game runs; for others' it would have to be told).
         /// </summary>
-        internal static bool StopShots(VPlayer by, Vector3 at, float radius, bool turned)
+        internal static bool StopShots(VPlayer by, Vector3 at, float radius, bool turned, bool any = false)
         {
-            bool any = false;
+            bool stopped = false;
             foreach (Projectile p in UnityEngine.Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None))
             {
                 Character owner = ShotOwner(p);
                 Vector3 apart = p.transform.position - at, goes = ShotGoes(p);
                 // One that goes out does so by where it will be in the next eighth of a second: an arrow is past two metres in a frame or two.
                 float soon = turned || goes == Vector3.zero ? 0f : Mathf.Clamp(-Vector3.Dot(apart, goes) / goes.sqrMagnitude, 0f, 0.125f);
-                if (owner == null || owner == by || (apart + goes * soon).magnitude > radius + 0.5f || turned && !IsMagic(p)
+                if (owner == null || owner == by || (apart + goes * soon).magnitude > radius + 0.5f || turned && !any && !IsMagic(p)
                     || !(owner is VPlayer other ? other.IsPVPEnabled() && by.IsPVPEnabled() : BaseAI.IsEnemy(by, owner)))
                 {
                     continue;
@@ -197,15 +207,15 @@ namespace Eldenheim
                 {
                     Plugin.Trace($"spells: {by.GetPlayerName()} caught {p.name} of {owner.name}");
                     ZNetScene.instance.Destroy(p.gameObject);
-                    any = true;
+                    stopped = true;
                 }
                 else if (Vector3.Dot(goes, apart) < 0f)
                 {
                     ShotGoes(p) = Vector3.Reflect(goes, apart.normalized);
-                    any = true;
+                    stopped = true;
                 }
             }
-            return any;
+            return stopped;
         }
 
         /// <summary>A staff's or a shaman's shot, not an arrow (a fire arrow's still is one), a bolt or a stone.</summary>
@@ -228,6 +238,16 @@ namespace Eldenheim
                 return;
             }
             bool foe = on != by && Controller.Local.Suits(on, 1);
+            if (id == SpellStatus.Blight || id == SpellStatus.Chill)
+            {
+                // Valheim's spirit damage for a while after the last touch, and its frost for as long at the first: no build-up.
+                if (foe && (id == SpellStatus.Blight || cast.Frozen.Add(on)))
+                {
+                    on.GetSEMan().AddStatusEffect(SpellStatus.Hash(id), true, cast.Spell.Id, Strength(cast, foe));
+                    Earn(by, cast);
+                }
+                return;
+            }
             float lasts = e.F32(8), every = e.F32(0xC);
             // (Bloodflame's builds up a little each tenth of a second for two: all of it at once.)
             if (Builds(e, out int kind) is float builds && builds > 0f)

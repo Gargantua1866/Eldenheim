@@ -17,8 +17,8 @@ namespace Eldenheim.Sim
         public float DrawPace = 1f;
         /// <summary>Eldenheim: how fast the host has weapon attacks play (other mods' attack speed), 1 as Elden Ring's.</summary>
         public float AttackPace = 1f;
-        /// <summary>How fast sorceries are cast, of their own speed (Azur's Glintstone Staff).</summary>
-        public float SorceryPace = 1f;
+        /// <summary>How fast spells are cast, of their own speed (Azur's Glintstone Staff).</summary>
+        public float CastPace = 1f;
 
         /// <summary>The frames the attack under way moves on in a tick, at this frame.</summary>
         private float Step(ActionDef def, float frame) => Consts.DF * def.SpeedAt(frame) * RangedRate(this, Act);
@@ -98,7 +98,7 @@ namespace Eldenheim.Sim
             if (IsCast(a.Id))
             {
                 // (Not one held on: its turns are its own.)
-                return a.Id.C != Held && Spells.Get(p.Casting)?.Sorcery == true ? p.SorceryPace : 1f;
+                return a.Id.C != Held ? p.CastPace : 1f;
             }
             if (!IsRangedAct(a.Id))
             {

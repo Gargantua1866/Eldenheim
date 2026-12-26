@@ -93,6 +93,39 @@ namespace Eldenheim
 
         private static Shader _shader, _unseenShader;
 
+        /// <summary>Effects that are no cast's: SpellLook's.</summary>
+        private static readonly List<EffectPlayer> Loose = new List<EffectPlayer>();
+
+        /// <summary>One of the spells' effects on something of the skills' (a glintblade): it goes along with it, and ends with it.</summary>
+        internal sealed class SpellLook : MonoBehaviour
+        {
+            private EffectPlayer _look;
+
+            /// <summary>Null: there is none of that number. lasts: gone by itself after so long.</summary>
+            public static GameObject Make(int effect, Vector3 at, Quaternion turn, float lasts = 0f)
+            {
+                Fxr f = Spells.Ordered.Length > 0 && Drawer() != null ? LoadEffect(effect) : null;
+                if (f == null)
+                {
+                    return null;
+                }
+                var go = new GameObject("EldenheimSpellLook");
+                go.transform.SetPositionAndRotation(at, turn);
+                var p = new EffectPlayer(f, LoadEffect, (uint)UnityEngine.Random.Range(1, int.MaxValue)) { At = V(at), Turn = Q(turn) };
+                go.AddComponent<SpellLook>()._look = p;
+                Loose.Add(p);
+                if (lasts > 0f)
+                {
+                    Destroy(go, lasts);
+                }
+                return go;
+            }
+
+            private void LateUpdate() => (_look.At, _look.Turn) = (V(transform.position), Q(transform.rotation));
+
+            private void OnDestroy() => _look?.Stop();
+        }
+
         private static void DrawEffects(Camera camera)
         {
             if (_fxDraw == null || GameCamera.instance == null || camera.gameObject != GameCamera.instance.gameObject)
@@ -108,10 +141,19 @@ namespace Eldenheim
                     _fxDraw.Playing.AddRange(c._caster.Playing);
                 }
             }
+            foreach (EffectPlayer p in Loose)
+            {
+                p.Update(Time.deltaTime);
+                p.Sounds.Clear();
+            }
+            Loose.RemoveAll(p => p.Over);
+            _fxDraw.Playing.AddRange(Loose);
             // (Once more when the last is over: an empty picture.)
             if (had || _fxDraw.Playing.Count > 0)
             {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
                 _fxDraw.Show(camera);
+                _spent += watch.Elapsed.TotalMilliseconds;
             }
         }
 
@@ -123,13 +165,21 @@ namespace Eldenheim
             bool holds = Active && (Catalysts.Of(Right) != null || Catalysts.Of(Left) != null);
             if (_caster == null)
             {
-                if (!holds && !Casting && !Spinning && !Lasts() || Spells.Ordered.Length == 0 || Drawer() == null)
+                if (Spells.Ordered.Length == 0 || Drawer() == null)
+                {
+                    return;
+                }
+                if (this == Local)
+                {
+                    PrepareSpells();  // (before a staff is in the hand: else the first casts of each spell waited for its pictures)
+                }
+                if (!holds && !Casting && !Spinning && !Lasts())
                 {
                     return;
                 }
                 _caster = new Caster(this, LoadEffect, UnityEngine.Random.Range(1, int.MaxValue));
-                ErSounds.PreloadSpells(_vp);
             }
+            Slow();
             ActionId act = Casting ? Sim.Act.Id : default;
             float frame = Casting ? Sim.Act.F : 0f;
             if (Casting)
@@ -162,7 +212,9 @@ namespace Eldenheim
             {
                 PrepareSpells();
             }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             _caster.Update(Time.deltaTime, casts, act, frame, Sim?.Casting ?? 0);
+            _spent += watch.Elapsed.TotalMilliseconds;
             Wear(holds);
             while (this == Local && Magic.Soon.Count > 0)
             {
@@ -173,18 +225,40 @@ namespace Eldenheim
         private static readonly HashSet<int> Prepared = new HashSet<int>();
         private static IEnumerator<int> _preparing;
 
-        /// <summary>Reads the effects and pictures of the first spell, the one picked and those near it in the order, 3 ms a frame.</summary>
+        private static double _spent;
+        private static int _slowTold, _collected;
+
+        /// <summary>Says in the log what a slow frame with a spell on the screen (the one before this) was slow by; the first few dozen of a session.</summary>
+        private void Slow()
+        {
+            int collected = GC.CollectionCount(0);
+            if (this != Local)
+            {
+                return;
+            }
+            if (_caster.Playing.Count > 0 && Time.unscaledDeltaTime > 0.045f && _slowTold < 40)
+            {
+                _slowTold++;
+                Plugin.Report($"spells: a slow frame of {Time.unscaledDeltaTime * 1000f:0} ms, {_spent:0} of them the effects' ({Spells.Get(Sim?.Casting ?? 0)?.Name}, {_fxDraw?.Count} things, {Prepared.Count} spells prepared, {ErSounds.Ready} sounds ready{(collected != _collected ? ", memory cleaned up" : "")})");
+            }
+            _collected = collected;
+            _spent = 0.0;
+        }
+
+        /// <summary>Reads the effects and pictures of the spells carried, the picked one's and those nearest to it first, 3 ms a frame.</summary>
         private void PrepareSpells()
         {
-            const int near = 3;
+            // (Each takes a few MB of memory: not all two hundred.)
+            const int most = 40;
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            while (watch.ElapsedMilliseconds < 3)
+            while (watch.Elapsed.TotalMilliseconds < 3.0)
             {
                 if (_preparing == null)
                 {
                     Spell[] order = Equipped;
-                    int at = Array.FindIndex(order, s => s.Id == _picked);
-                    Spell next = order.Where((s, i) => i == 0 || Math.Min((i - at + order.Length) % order.Length, (at - i + order.Length) % order.Length) <= near).FirstOrDefault(s => !Prepared.Contains(s.Id));
+                    int at = Math.Max(0, Array.FindIndex(order, s => s.Id == _picked));
+                    Spell next = order.Select((s, i) => (Of: s, Far: i == 0 ? 0 : Math.Min((i - at + order.Length) % order.Length, (at - i + order.Length) % order.Length)))
+                        .Where(s => !Prepared.Contains(s.Of.Id) && (s.Far <= 3 || Prepared.Count < most)).OrderBy(s => s.Far).Select(s => s.Of).FirstOrDefault();
                     if (next == null)
                     {
                         return;
@@ -211,6 +285,7 @@ namespace Eldenheim
             _castFrame = -1f;
             Conceal(false);
             Fade(false);
+            Vanish(false);
             HideSpellHud();
         }
 
@@ -271,7 +346,7 @@ namespace Eldenheim
         private void Wear(bool holds)
         {
             HashSet<int> lasting = LastingNow();
-            foreach (int id in Active ? lasting : new HashSet<int>())
+            foreach (int id in lasting)
             {
                 if (!_worn.ContainsKey((_vp, id)))
                 {
@@ -299,12 +374,13 @@ namespace Eldenheim
                 }
             }
             Conceal(Active && lasting.Contains(UnseenBlade));
-            Fade(Active && lasting.Contains(SpellStatus.Unseen));
+            Fade(lasting.Contains(SpellStatus.Unseen));
+            Vanish(Casting && Sim.Casting == MiriamsVanishing && Sim.Invincible());
             _gone.Clear();
             foreach (KeyValuePair<(Character, int), Worn> w in _worn)
             {
                 bool on = w.Key.Item1 != null && w.Value.Lasts();
-                List<(Vector3 At, Quaternion Turn)> where = on && (Active || w.Key.Item1 != _vp) ? w.Value.Where() : null;
+                List<(Vector3 At, Quaternion Turn)> where = on ? w.Value.Where() : null;
                 for (int i = w.Value.Looks.Count; where != null && i < where.Count; i++)
                 {
                     w.Value.Looks.Add(_caster.Play(w.Value.Effect, V(where[i].At), Q(where[i].Turn)));
@@ -409,6 +485,24 @@ namespace Eldenheim
 
         private const int UnseenBlade = 1466000;
 
+        /// <summary>The spells that coat the right hand's weapon, by what lasts of them, and the skills' coat each is shown as.</summary>
+        private static readonly Dictionary<int, Combat.Element> SpellCoats = new Dictionary<int, Combat.Element>
+        {
+            { 1446000, Combat.Element.Sorcery }, { 1449000, Combat.Element.Frost }, { 1626000, Combat.Element.BlackFire }, { 1632000, Combat.Element.BloodFire },
+            { 1677000, Combat.Element.Holy }, { 1696000, Combat.Element.Lightning }, { 1723000, Combat.Element.Poison },
+        };
+
+        /// <summary>What a weapon in hand is coated with, by a skill or a spell, and which.</summary>
+        private (Combat.Element Coat, ItemDrop.ItemData Item) WeaponCoat()
+        {
+            if (_combat.Coat != Combat.Element.None)
+            {
+                return (_combat.Coat, _combat.CoatItem);
+            }
+            int spell = _lasting.FirstOrDefault(SpellCoats.ContainsKey);
+            return spell != 0 && Right != null ? (SpellCoats[spell], Right) : (Combat.Element.None, null);
+        }
+
         private void Conceal(bool on)
         {
             GameObject held = _vis != null ? RightInstance(_vis) : null;
@@ -420,6 +514,26 @@ namespace Eldenheim
                 }
             }
             _concealed = on;
+        }
+
+        // ---- Miriam's Vanishing ----
+
+        private const int MiriamsVanishing = 2004300;
+        private Renderer[] _vanished;
+
+        /// <summary>The body and all it wears gone from sight.</summary>
+        private void Vanish(bool on)
+        {
+            if (on == (_vanished != null))
+            {
+                return;
+            }
+            Renderer[] seen = _vanished ?? GetComponentsInChildren<Renderer>().Where(r => r is SkinnedMeshRenderer || r is MeshRenderer).ToArray();
+            foreach (Renderer r in seen.Where(r => r != null))
+            {
+                r.forceRenderingOff = on;
+            }
+            _vanished = on ? seen : null;
         }
 
         // ---- Unseen Form ----
@@ -524,7 +638,7 @@ namespace Eldenheim
                     bone = V(mine != null ? mine.position : transform.position);
                     turned = Q(Turned(p.Bone));
                 }
-                else if (Sim != null && Caster.Track(Spells.Cast(Sim.Act.Id), p.Bone, Sim.Act.F, out Vec3 from, out Quat way))
+                else if (Active && Sim != null && Caster.Track(Spells.Cast(Sim.Act.Id), p.Bone, Sim.Act.F, out Vec3 from, out Quat way))
                 {
                     bone += turned * from + Vec3.UnitY * _castLift;
                     turned *= way;
@@ -545,6 +659,10 @@ namespace Eldenheim
 
         private Quaternion Turned(string bone)
         {
+            if (!Active)
+            {
+                return transform.rotation * _retarget.Stands(bone);  // (swimming, building: Valheim's own pose)
+            }
             int i = Clips.Bone(bone);
             return transform.rotation * (i >= 0 ? _chooser.Shown.Rot[i] : Quaternion.identity);
         }
@@ -591,14 +709,14 @@ namespace Eldenheim
             return start + cam.forward * 60f;
         }
 
-        Vec3? IStage.Nearest(Vec3 to, float range, Vec3 from, Vec3 way)
+        Vec3? IStage.Nearest(Vec3 to, float range, Vec3 from, Vec3 way, float off)
         {
             Character best = null;
             float least = range;
             foreach (Character c in Character.GetAllCharacters())
             {
                 float far = Vector3.Distance(c.GetCenterPoint(), V(to));
-                if (far <= least && (way == Vec3.Zero || Vector3.Angle(V(way), c.GetCenterPoint() - V(from)) <= 30f) && Suits(c, 1))
+                if (far <= least && (way == Vec3.Zero || Vector3.Angle(V(way), c.GetCenterPoint() - V(from)) <= off) && Suits(c, 1))
                 {
                     (best, least) = (c, far);
                 }
@@ -642,8 +760,12 @@ namespace Eldenheim
             "character", "character_net", "character_ghost", "hitbox", "character_noenv", "vehicle");
         /// <summary>Whom each swing of a hand struck.</summary>
         private readonly Dictionary<object, HashSet<GameObject>> _swings = new Dictionary<object, HashSet<GameObject>>();
+        /// <summary>Crucible Horns' thrust held to the end, of the right shoulder's horn; the left's is the next. (As Giant Hunt, it throws up what it strikes.)</summary>
+        private const int FullHorns = 75105;
         /// <summary>Attacks that only stop what is shot: Carian Retaliation's, Eternal Darkness's and Thops's Barrier's.</summary>
         private const int Retaliation = 79981, Darkness = 79982, Barrier = 79984;
+        /// <summary>What Cherishing Fingers puts round its caster while the fingers are there: no shot of any kind gets in.</summary>
+        private static readonly int[] Fingers = { 210742007, 210742008, 210742057, 210742058 };
 
         /// <summary>Whether it is one of those an attack is for: 1 enemies, 2 allies, 4 the caster.</summary>
         internal bool Suits(Character c, int whom)
@@ -677,13 +799,18 @@ namespace Eldenheim
             {
                 foreach (Controller c in All)
                 {
-                    Flying wall = c != this && c._caster != null && Suits(c._vp, 1) ? c._caster.Shots.Find(s => s.Attack == Barrier && s.At.Distance(to) <= s.Radius + shot.Radius) : null;
+                    Flying wall = c != this && c._caster != null && Suits(c._vp, 1) ? c._caster.Shots.Find(s => (s.Attack == Barrier || Fingers.Contains(s.Id)) && s.At.Distance(to) <= s.Radius + shot.Radius) : null;
                     if (wall != null && shot.Goes.Dot(to - wall.At) < 0f)
                     {
                         shot.Bounce((to - wall.At).NormalizeOrZero());
                         return false;
                     }
                 }
+            }
+            if (Fingers.Contains(shot.Id))
+            {
+                Magic.StopShots(_vp, V(to), shot.Radius, true, true);
+                return false;
             }
             bool met = false;
             Vector3 along = V(to - from);
@@ -706,7 +833,9 @@ namespace Eldenheim
             {
                 GameObject go = Projectile.FindHitObject(Near[i]);
                 Character who = go != null ? go.GetComponent<Character>() : null;
-                bool again = go != null && shot.Met.TryGetValue(go, out float when) && !(shot.Again > 0f && shot.Now - when >= shot.Again);
+                // (A great rock is one thing with many pieces, each mined by itself.)
+                GameObject part = go != null && who == null && go.GetComponent<MineRock5>() != null ? Near[i].gameObject : go;
+                bool again = go != null && shot.Met.TryGetValue(part, out float when) && !(shot.Again > 0f && shot.Now - when >= shot.Again);
                 if (go == null || again || who != null && (!Suits(who, shot.For) || who != _vp && who.IsDodgeInvincible() && (shot.For & 1) != 0))
                 {
                     continue;
@@ -715,7 +844,7 @@ namespace Eldenheim
                 {
                     continue;
                 }
-                shot.Met[go] = shot.Now;
+                shot.Met[part] = shot.Now;
                 met |= who != null;
                 if (!Remote && shot.By is Magic.Cast cast)
                 {
@@ -753,6 +882,10 @@ namespace Eldenheim
                     }
                     struck.Add(go);
                     Magic.Land(_vp, Now(), attack, go, who, who == null || Suits(who, 1), Near[i], Closest(Near[i], V(a)), Near[i].bounds.center - transform.position, null);
+                    if (who != null && Suits(who, 1) && (id == FullHorns || id == FullHorns + 1))
+                    {
+                        Effect(who, Combat.ThrowUp, 3f);
+                    }
                 }
             }
         }
@@ -848,15 +981,12 @@ namespace Eldenheim
 
         internal bool HoldsCatalyst => Active && Sim != null && (Sim.CastsRight || Sim.CastsLeft);
 
+        private const int MagicGlintblade = 4390;
+
         /// <summary>Carian Retaliation caught a shot: three glintblades, the skill Glintblade Phalanx's, wait over the caster, each as strong as Magic Glintblade's.</summary>
         private bool Retaliate(Magic.Cast cast)
         {
-            Spell blade = Spells.Ordered.FirstOrDefault(s => s.Name == "Magic Glintblade");
-            Row bullet = null, attack = null;
-            for (int id = blade?.Part(0).Row ?? 0; attack == null && Spells.Bullets.TryGetValue(id, out bullet); id = bullet.I32(0x68))
-            {
-                Spells.Attacks.TryGetValue(bullet.I32(0), out attack);
-            }
+            (Row bullet, Row attack) = Spells.Blow(Spells.Get(MagicGlintblade));
             if (cast != null && attack != null)
             {
                 Show(Look.Glintblades, null, transform.position, default, (on, at) =>
@@ -905,10 +1035,10 @@ namespace Eldenheim
             float lasts = shot.Of.F32(0x10);
             if (radius > 0f && lasts > 1.2f && shot.Spell != 7090)  // (Greyoll's Roar is one roar)
             {
-                // Poison Mist, Freezing Mist; the other clouds are Elden Ring's alone.
-                if (shot.Spell == 7220 || shot.Spell == 4420)
+                // Poison Mist, Freezing Mist, Night Maiden's Mist (hardly seen by itself in Valheim's light); the other clouds are Elden Ring's alone.
+                if (shot.Spell == 7220 || shot.Spell == 4420 || shot.Spell == 6500)
                 {
-                    SkillFx.SpellMist(shot.Spell == 7220, V(shot.At), lasts);
+                    SkillFx.SpellMist(shot.Spell == 7220, V(shot.At), lasts, shot.Spell == 6500 ? new Color(0.36f, 0.38f, 0.5f, 1f) : (Color?)null, Mathf.Max(1f, radius / 2.8f));
                 }
                 return;
             }
@@ -996,7 +1126,7 @@ namespace Eldenheim
         {
             Sim.CastsRight = Catalysts.Of(Right) != null;
             Sim.CastsLeft = Catalysts.Of(Left) != null;
-            Sim.SorceryPace = Held().Distinct().Aggregate(1f, (pace, k) => pace * (1f + k.Quicker / 100f));
+            Sim.CastPace = Held().Distinct().Aggregate(1f, (pace, k) => pace * (1f + k.Quicker / 100f));
             _bindings.Catalyst = Sim.CastsRight || Sim.CastsLeft;
             Spell[] order = Equipped;
             if (order.Length == 0 || !_bindings.Catalyst)

@@ -1449,7 +1449,7 @@ namespace Eldenheim
         }
 
         /// <summary>Controller.Effect's throw (a status effect's hash otherwise).</summary>
-        private const int ThrowUp = 0;
+        internal const int ThrowUp = 0;
 
         /// <summary>What Controller.Effect asks of the game that owns the creature: from the local player's own blow, or another's.</summary>
         internal static void OnOwned(Character ch, int effect, float value, bool exactly)
@@ -2040,6 +2040,8 @@ namespace Eldenheim
             // Moonlight Greatsword's (its damage frost); then looks alone, never a blow's: Dragonwound's pink fire, the Ancient Lightning
             // Spear's red lightning, glintstone's blue motes, Smithing Art's forge heat, Wolf's Assault's ice.
             Moon, PinkFire, RedLightning, Glint, Forge, Rime,
+            // The spells' coats: Scholar's Armament's, Order's Blade's, Bloodflame Blade's.
+            Sorcery, Holy, BloodFire,
         }
 
         /// <summary>A skill's element, paid in full or not.</summary>
@@ -3115,6 +3117,9 @@ namespace Eldenheim
                 case Element.RedLightning: return new Color(3f, 0.3f, 0.2f, 1f);
                 case Element.Glint: return new Color(0.5f, 1.3f, 3.2f, 1f);
                 case Element.Forge: return new Color(3f, 0.75f, 0.12f, 1f);
+                case Element.Sorcery: return new Color(0.2f, 1.05f, 3.2f, 1f);
+                case Element.Holy: return new Color(3f, 2.1f, 0.75f, 1f);
+                case Element.BloodFire: return new Color(3f, 0.3f, 0.12f, 1f);
                 default: return Color.white;
             }
         }

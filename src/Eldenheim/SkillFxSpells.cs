@@ -170,7 +170,16 @@ namespace Eldenheim
         }
 
         /// <summary>A cloud that stays: Blobs' fog through it, the poison ones' or the frost ones', as Poisonous Mist's and Chilling Mist's.</summary>
-        public static void SpellMist(bool poison, Vector3 at, float seconds) =>
-            Repeat.Make(where => Fog(poison ? "vfx_blob_attack" : "vfx_blob_frost_attack", where), Combat.GroundAt(at + Vector3.up), 1.5f, (int)((seconds - 3f) / 1.5f));
+        public static void SpellMist(bool poison, Vector3 at, float seconds, Color? tint, float size) =>
+            Repeat.Make(where =>
+            {
+                GameObject fog = Fog(poison ? "vfx_blob_attack" : "vfx_blob_frost_attack", where);
+                if (fog != null && tint.HasValue)
+                {
+                    fog.transform.localScale *= size;
+                    Whiten(fog);
+                    TintAll(fog, tint.Value);
+                }
+            }, Combat.GroundAt(at + Vector3.up), 1.5f, (int)((seconds - 3f) / 1.5f));
     }
 }

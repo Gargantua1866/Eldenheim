@@ -530,14 +530,14 @@ namespace Eldenheim
         }
 
         private static readonly Dictionary<Mesh, Mesh> Crystals = new Dictionary<Mesh, Mesh>();
-        private static Material _crystal;
+        private static Material _crystal, _glintstone;
 
         /// <summary>
         /// The blade (not the hilt) of a weapon as glowing blue crystal, laid over its own mesh: deep blue and violet in its flats, its edges
         /// bright. Null for a weapon whose mesh can't be read (or a skinned pair's). a, b: the blade's ends (world; not a scythe's, whose blade
         /// is a piece of its mesh by itself).
         /// </summary>
-        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool sword, bool scythe = false)
+        public static GameObject CrystalBlade(Transform item, Vector3 a, Vector3 b, bool sword, bool scythe = false, bool glintstone = false)
         {
             MeshFilter mf = item.GetComponentsInChildren<MeshFilter>().Where(m => m.sharedMesh != null && m.GetComponent<MeshRenderer>() != null && !m.name.StartsWith("Eldenheim"))
                 .OrderByDescending(m => m.transform.TransformVector(m.sharedMesh.bounds.size).magnitude).FirstOrDefault();
@@ -658,7 +658,8 @@ namespace Eldenheim
             MeshRenderer r = go.AddComponent<MeshRenderer>();
             // (HDR through the material: vertex colours stop at 1.)
             // (Ice: the same, washed pale and thinner.)
-            r.sharedMaterial = _crystal ? _crystal : (_crystal = Unlit(new Color(1.5f, 1.9f, 2.4f, 1f), false));
+            r.sharedMaterial = glintstone ? _glintstone ? _glintstone : (_glintstone = Unlit(new Color(0.45f, 2.6f, 2.6f, 1f), false))
+                : _crystal ? _crystal : (_crystal = Unlit(new Color(1.5f, 1.9f, 2.4f, 1f), false));
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
         }

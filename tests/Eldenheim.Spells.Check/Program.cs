@@ -89,14 +89,21 @@ Check(Parts(6810, 0, 5).Take(4).SequenceEqual(new[] { 0, 10, 20, 30 }), "Stone o
 Check(Parts(4200, 400, 1).Take(3).SequenceEqual(new[] { 0, 10, 12 }), "Comet Azur isn't held on");
 Check(Spells.Get(4080).Fp == 38 && Spells.Get(6001).Fp == 16 && Spells.Get(4460).Fp == 25 && Spells.Get(6810).Fp == 15, "the four spells' prices");
 Check(Spells.Catalysts.Length == 27 && Spells.Catalysts[4].Name == "Astrologer's Staff" && Spells.Catalysts[16].Name == "Finger Seal" && Spells.Catalysts.Count(c => c.Staff) == 16, "the catalysts");
-// A sorcery is cast that much quicker with Azur's staff, an incantation isn't, nor are the turns of one held on.
-foreach ((int id, bool quicker) in new[] { (4000, true), (6000, false) })
+// Spells are cast that much quicker with Azur's staff, but for the turns of one held on.
+foreach (int id in new[] { 4000, 6000 })
 {
-    var own = new Player(new Vec3(0f, 0f, 0f)) { Casting = id, SorceryPace = 1.2f };
+    var own = new Player(new Vec3(0f, 0f, 0f)) { Casting = id, CastPace = 1.2f };
     float Rate(byte part) => Player.RangedRate(own, new Act { Id = Spells.CastId(Spells.Get(id).Motion, 0, part) });
-    Check(Rate(Player.Fire) == (quicker ? 1.2f : 1f) && Rate(Player.Held) == 1f, $"{Spells.Get(id).Name}'s pace is {Rate(Player.Fire)}, held on {Rate(Player.Held)}");
+    Check(Rate(Player.Fire) == 1.2f && Rate(Player.Held) == 1f, $"{Spells.Get(id).Name}'s pace is {Rate(Player.Fire)}, held on {Rate(Player.Held)}");
     var other = new Player(new Vec3(0f, 0f, 0f));
-    Check(PoseState.Read(PoseState.Write(own), other) && other.SorceryPace == 1.2f && other.Casting == id, "a pose doesn't tell the others how fast");
+    Check(PoseState.Read(PoseState.Write(own), other) && other.CastPace == 1.2f && other.Casting == id, "a pose doesn't tell the others how fast");
+}
+// Carian Retaliation's blades are as strong as Magic Glintblade's, whose first bullets are only to be seen.
+Check(Spells.Blow(Spells.Get(4390)).Attack?.U16(0x52) == 182, "Magic Glintblade has no blow: Carian Retaliation's blades don't come");
+// What the coats add are whole numbers.
+foreach ((int coat, int kind, float much) in new[] { (1446000, 1, 75f), (1626000, 2, 65f), (1632000, 2, 40f), (1696000, 3, 75f), (1677000, 4, 75f) })
+{
+    Check(Math.Abs(Spells.Adds(Spells.Lasting[coat])[kind] - much) < 0.01f, $"coat {coat} adds {string.Join(" ", Spells.Adds(Spells.Lasting[coat]))}");
 }
 // What a sword's point leaves goes round with it: half of a quarter turn, seen from the hand, is as far out as its ends.
 {
@@ -160,7 +167,7 @@ foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contain
         var field = new Field { By = p, Target = new Vec3(0f, 1f, far) };
         var caster = new Caster(field, shown.Length > 0 ? Load : _ => null, 1);
         var level = BlockLevel.Arena();
-        for (int t = 0; t < 60 * 60 && (t < 10 || p.State == StateKind.Act || !caster.Idle); t++)
+        for (int t = 0; t < 70 * 60 && (t < 10  /* glintblades overhead wait a minute for someone within 7 m */ || p.State == StateKind.Act || !caster.Idle); t++)
         {
             var b = new Button { Pressed = t == 0, Held = t < 300 };
             p.Stamina = 100f;
@@ -217,7 +224,7 @@ internal sealed class Field : IStage
     public Vec3 Aim(Vec3 from) => Target;
     public float Pitch => 0f;
     public Vec3? Locked => Target;
-    public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default) => Target.Distance(to) <= range ? Target : (Vec3?)null;
+    public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default, float off = 30f) => Target.Distance(to) <= range ? Target : (Vec3?)null;
     public Vec3? Ahead(Vec3 from, Vec3 way, float range) => Nearest(from, range);
     public float Ground(Vec3 at) => 0f;
 

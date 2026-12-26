@@ -264,8 +264,9 @@ namespace Eldenheim
                 zdo.Set(ZDOVars.s_dodgeinv, invincible);
             }
             // The weapon's coat (its flames, sparks or glow), for other clients and replays to draw it too.
-            int coat = on ? (int)_combat.Coat : 0;
-            int coatItem = coat != 0 && _combat.CoatItem?.m_dropPrefab != null ? _combat.CoatItem.m_dropPrefab.name.GetStableHashCode() : 0;
+            (Combat.Element worn, ItemDrop.ItemData wears) = WeaponCoat();
+            int coat = on ? (int)worn : 0;
+            int coatItem = coat != 0 && wears?.m_dropPrefab != null ? wears.m_dropPrefab.name.GetStableHashCode() : 0;
             if (coat != _sentCoat || coatItem != _sentCoatItem)
             {
                 _sentCoat = coat;
@@ -467,7 +468,6 @@ namespace Eldenheim
             {
                 Active = true;
                 BuildPose();
-                ErSounds.Preload(_vp);
             }
             else if (!on && Active)
             {
@@ -829,7 +829,6 @@ namespace Eldenheim
             BuildPose();
             SyncEquipment(force: true);
             _steps?.Silence();
-            ErSounds.Preload(_vp);
         }
 
         /// <summary>The HUD's skill name and symbol hidden (Eldenheim off, or the player gone).</summary>
@@ -3111,8 +3110,7 @@ namespace Eldenheim
             SkillWind(p);
             Fx.Bind(_retarget?.Bones, _retarget?.RightAttach, _retarget?.LeftAttach, _retarget?.Hips, PhantomPose);
             Fx.Target = LockTarget;
-            Fx.Coat = _combat.Coat;
-            Fx.CoatItem = _combat.CoatItem;
+            (Fx.Coat, Fx.CoatItem) = WeaponCoat();
             _combat.GhostBlade = Fx.GhostBlade;
             Fx.Update(p, _rightBlade, _leftBlade, true,
                       (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting, _vp.GetLookDir());
@@ -4061,8 +4059,11 @@ namespace Eldenheim
         /// <summary>A held item's own skill (bare hands': the bare skill when both are empty); -1 for none.</summary>
         private int OwnSkill(ItemDrop.ItemData item)
         {
-            bool staff = Catalysts.Of(item)?.Staff == true;
-            if (ErData.Skills.Length == 0 || !staff && Catalysts.Of(item) != null)
+            if (Catalysts.Of(item) is Catalysts.Kind kind)
+            {
+                return kind.Staff ? ErData.SkillIndex(Settings.StaffSkill) : -1;  // (the staffs' one skill)
+            }
+            if (ErData.Skills.Length == 0)
             {
                 return -1;
             }
@@ -4074,7 +4075,7 @@ namespace Eldenheim
                     || Sim != null && (Sim.Grip == Grip.TwoHandRight && Right == null || Sim.Grip == Grip.TwoHandLeft && Left == null);
                 return bare ? BareSkill(false) : -1;
             }
-            string key = staff ? Settings.Staffs : MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
+            string key = MovesetKey(item, IsTwoHanded(item), Hands.IsPair(item));
             // The item's own (PerWeaponSkills), else its type's.
             string choice = (Settings.PerWeaponSkills.Value ? Settings.ItemChoice(item, Settings.ItemSkill) : null)
                             ?? (key != null ? Settings.SkillChoice(key) : Settings.ClassDefaultSkill);
@@ -4087,10 +4088,6 @@ namespace Eldenheim
             if (choice != Settings.ClassDefaultSkill && Settings.SkillsFor(key).Contains(choice) && SkillSuits(weapon, choice))
             {
                 return ErData.SkillIndex(choice);
-            }
-            if (staff)
-            {
-                return ErData.SkillIndex(Settings.StaffSkill);
             }
             // A Valheim weapon a skill suits plays it unless another is chosen for it (or its type).
             if (item.m_dropPrefab != null && UniqueSkills.TryGetValue(item.m_dropPrefab.name, out string unique))

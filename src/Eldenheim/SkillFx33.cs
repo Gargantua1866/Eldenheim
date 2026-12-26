@@ -1846,7 +1846,7 @@ namespace Eldenheim
     }
 
     /// <summary>
-    /// The Glintblade Phalanx: glintstone blades (the frost staff's shards) in an arch over the player's head, the outer ones lower. Each
+    /// The Glintblade Phalanx: glintstone blades (as the spells' of that name) in an arch over the player's head, the outer ones lower. Each
     /// watches for itself: once an enemy ahead of the player is near it, it flies; met by a wall or a lintel, it shatters.
     /// </summary>
     public class Phalanx : MonoBehaviour
@@ -1876,19 +1876,12 @@ namespace Eldenheim
             p._armed = Time.time + 0.5f;
             for (int i = 0; i < count; i++)
             {
-                GameObject look = SkillFx.Kept("staff_iceshard_projectile");
+                GameObject look = Controller.SpellLook.Make(scale > 1.5f ? 523052 : 523042, owner.position + Vector3.up * 2f, owner.rotation);
                 if (look == null)
                 {
                     break;
                 }
                 look.transform.SetParent(go.transform, false);
-                look.transform.localScale = Vector3.one * scale;
-                foreach (ParticleSystem ps in look.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    // (Its snow is meant for a shard in flight: hanging still it piled up white.)
-                    ParticleSystem.EmissionModule e = ps.emission;
-                    e.rateOverTimeMultiplier *= 0.2f;
-                }
                 float x = i - (count - 1) * 0.5f, outer = Mathf.Abs(x) < 1f ? 0f : 1f;
                 // (Its blow made as it is cast: by the time it flies the skill is long over, perhaps its weapon put away.)
                 p._blades.Add((look.transform, new Vector3(x * 0.6f * scale, -0.45f * scale * outer, 0f), strike()));
@@ -1912,7 +1905,7 @@ namespace Eldenheim
                 Vector3 at = b.Look.position;
                 if (Blocked(at))
                 {
-                    SkillFx.Fx(at, "fx_iceshard_hit");
+                    Controller.SpellLook.Make(_scale > 1.5f ? 523055 : 523045, at, b.Look.rotation, 1f);
                     Destroy(b.Look.gameObject);
                     _blades.RemoveAt(i);
                     continue;
@@ -1921,7 +1914,8 @@ namespace Eldenheim
                 if (target != null)
                 {
                     _blades.RemoveAt(i);
-                    Shot.Launch(b.Look.gameObject, at, (target.GetCenterPoint() - at).normalized, 28f, _reach + 5f, 0.4f * _scale, false, b.Strike, SkillFx.Glintstone);
+                    Destroy(b.Look.gameObject);
+                    Shot.Glintblade(at, (target.GetCenterPoint() - at).normalized, _scale > 1.5f, _reach + 5f, b.Strike);
                 }
             }
         }
@@ -2098,7 +2092,23 @@ namespace Eldenheim
             };
         }
 
-        /// <summary>A look made elsewhere, launched as a shot (a phalanx's blade off its place).</summary>
+        /// <summary>A phalanx's blade off its place, as the spells' look (great: Greatblade Phalanx's), fast and straight.</summary>
+        public static void Glintblade(Vector3 at, Vector3 way, bool great, float range, System.Func<Collider, Vector3, bool> strike)
+        {
+            GameObject look = Controller.SpellLook.Make(great ? 523053 : 523043, at, Quaternion.LookRotation(way));
+            if (look == null)
+            {
+                return;
+            }
+            Shot s = Launch(look, at, way, 28f, range, great ? 0.8f : 0.4f, false, strike, null);
+            s._onEnd = end =>
+            {
+                Object.Destroy(look);
+                Controller.SpellLook.Make(great ? 523054 : 523044, end, Quaternion.LookRotation(way), 1f);
+            };
+        }
+
+        /// <summary>A look made elsewhere, launched as a shot.</summary>
         public static Shot Launch(GameObject look, Vector3 at, Vector3 dir, float speed, float range, float radius, bool pierce,
                                   System.Func<Collider, Vector3, bool> strike, Color? trail, float scale = -1f)
         {
