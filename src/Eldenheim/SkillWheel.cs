@@ -272,10 +272,8 @@ namespace Eldenheim
                 var box = new GameObject("EldenheimHint", typeof(RectTransform), typeof(CanvasGroup)).AddComponent<UnityEngine.UI.Image>();
                 box.color = new Color(0f, 0f, 0f, 0.8f);
                 box.raycastTarget = false;
-                // As far from the right edge as Valheim's own info is from the left one.
                 box.rectTransform.SetParent(radial.transform, false);
                 box.rectTransform.anchorMin = box.rectTransform.anchorMax = box.rectTransform.pivot = new Vector2(1f, 0.5f);
-                box.rectTransform.anchoredPosition = new Vector2(-Edge, 0f);
                 _hint = Object.Instantiate(tooltip, box.transform, false);
                 _hint.name = "Text";
                 _hint.alpha = 1f;
@@ -294,6 +292,11 @@ namespace Eldenheim
                 around.gameObject.SetActive(spells || page is SkillGroupConfig || page is MovesetGroupConfig);
             }
             around.GetComponent<CanvasGroup>().alpha = tooltip.alpha;
+            // As far from the right edge as Valheim's own info is from the left one; left of the wheel where that is at the edge.
+            var wheel = (RectTransform)InfoOf(radial).transform;
+            float taken = RadialData.SO.RadialSize == RadialSizeSetting.SmallEdge
+                ? ((RectTransform)radial.transform).rect.width / 2f - wheel.anchoredPosition.x + RadialData.SO.RadialReferenceWidth * wheel.localScale.x / 2f : Edge;
+            around.anchoredPosition = new Vector2(-taken, 0f);
             if (page == null || !around.gameObject.activeSelf)
             {
                 return;
@@ -980,8 +983,8 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// The spells to carry: those starred (the carried ones first, in their order), those carried, in their order, then all the staff or the
-        /// seal in hand casts (every one without either), in Elden Ring's.
+        /// The spells to carry: those starred and not carried, those carried, in their order, then all the staff or the seal in hand casts
+        /// (every one without either), in Elden Ring's.
         /// Picking one takes it up or puts it away, with the Use key held it becomes the first; one dragged onto another takes its place. The page stays open.
         /// </summary>
         internal class SpellGroupConfig : ItemGroupConfig, IRadialConfig
@@ -1025,7 +1028,7 @@ namespace Eldenheim
                 }
                 List<string> names = ctl.Equipped.Concat(Eldenheim.Sim.Spells.Ordered.Where(s => Suits(s) && !ctl.Equipped.Contains(s))).Select(s => s.Name).ToList();
                 int At(string name) => System.Array.FindIndex(ctl.Equipped, s => s.Name == name) is int at && at >= 0 ? at : int.MaxValue;
-                foreach (string name in Starred(radial, Settings.FavoriteSpells, names).OrderBy(n => _front.Contains(n) ? 0 : 1).ThenBy(At))
+                foreach (string name in Starred(radial, Settings.FavoriteSpells, names).OrderBy(n => At(n) < int.MaxValue ? 1 : _front.Contains(n) ? 0 : 2).ThenBy(At))
                 {
                     Eldenheim.Sim.Spell spell = System.Array.Find(Eldenheim.Sim.Spells.Ordered, s => s.Name == name);
                     ItemElement el = Entry(held, spell.Name, spell.Name, "", Controller.Picture(spell.Id), false, () =>

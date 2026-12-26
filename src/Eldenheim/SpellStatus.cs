@@ -495,8 +495,7 @@ namespace Eldenheim
         private static readonly string[] Kinds = { "physical", "magic", "fire", "lightning", "holy", "frost" };
 
         /// <summary>
-        /// A spell's healing, buffs and debuffs in numbers, a line each, as strong as this caster's are (Magic.Strength) and, where the skill makes them
-        /// stronger, as strong as they get. A coat's by what 1 of it adds (Magic.Coats). "" for one that only strikes.
+        /// A spell's healing, buffs and debuffs in numbers, a line each, as strong as this caster's are (Magic.Strength). A coat's by what 1 of it adds (Magic.Coats). "" for one that only strikes.
         /// </summary>
         public static string Numbers(Spell spell, float level, float adds)
         {
@@ -510,7 +509,7 @@ namespace Eldenheim
                 float heals = brings.Where(b => (b.On & on) != 0).Sum(b => b.Of._rows.Where(b.Of.Once).Sum(Heals)), now = Mathf.Min(1f, heals * level);
                 if (heals > 0f)
                 {
-                    Add($"<color=orange>Heal:</color> {{0}} recover {Percent(now)} of maximum health{Later(now, Mathf.Min(1f, heals))}.", on);
+                    Add($"<color=orange>Heal:</color> {{0}} recover {Percent(now)} of maximum health.", on);
                 }
             }
             foreach ((SpellStatus s, int on) in brings)
@@ -536,9 +535,6 @@ namespace Eldenheim
         }
 
         private static string Percent(float share) => $"{share * 100f:0.#}%";
-
-        /// <summary>What it comes to with the skill at its most, if that is more.</summary>
-        private static string Later(float now, float most) => Percent(now) == Percent(most) ? "" : $" ({Percent(most)} at full skill)";
 
         private static string And(IEnumerable<string> all)
         {
@@ -576,7 +572,7 @@ namespace Eldenheim
                 takes,
                 Rates(takes.Length > 0 ? "take a further" : "take", k => _guards[k == 5 ? 1 : k], " while blocking", 0, 1, 2, 3, 5),
                 _stamina > 0f ? $"recover stamina {Percent(_stamina)} faster" : "",
-                heals > 0f ? $"recover {Percent(heals * level)} of maximum health a second{Later(heals * level, heals)}" : "",
+                heals > 0f ? $"recover {Percent(heals * level)} of maximum health a second" : "",
                 Id == Unseen ? $"are seen from {Percent(1f - Magic.UnseenUpright)} less far ({Percent(1f - Seen)} while sneaking)" : Seen < 1f && !foe ? $"are seen from {Percent(1f - Seen)} less far while sneaking" : "",
                 Id == Immutable ? "take no poison through the shield" : "",
                 Quiet ? "make no noise" : "",
