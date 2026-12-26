@@ -1144,6 +1144,13 @@ namespace Eldenheim
         private readonly Queue<float> _bursts = new Queue<float>();
         private const int OFlame = 6001;
 
+        /// <summary>The clouds of Darkness, anyone's: where, how wide, and until when they are to be seen.</summary>
+        private static readonly List<(Vector3 At, float Wide, float Until)> Clouds = new List<(Vector3, float, float)>();
+        /// <summary>The shot's three seconds and the two its cloud takes to thin out.</summary>
+        internal const float CloudLasts = 5f;
+
+        internal static bool InDarkness(Vector3 at) => Clouds.Exists(c => Time.time < c.Until && Vector3.Distance(c.At, at) <= c.Wide);
+
         void IStage.Born(Flying shot)
         {
             if (Caster.Overhead(shot) && shot.Index == 0)
@@ -1153,6 +1160,10 @@ namespace Eldenheim
             Vector3 way = Vector3.ProjectOnPlane(V(shot.Turn * Vec3.UnitZ), Vector3.up).normalized;
             switch (shot.Id)
             {
+                case 10653001:
+                    Clouds.RemoveAll(c => Time.time >= c.Until);
+                    Clouds.Add((V(shot.At), shot.Of.F32(0x48), Time.time + CloudLasts));
+                    break;
                 // Glintstone Arc's own line of light is lost against Valheim's day: the crescent of the skills' in it.
                 case 10407000:
                     SkillFx.SpellArc(V(shot.At), way, 15f, 0.2f * 3f + 0.65f);

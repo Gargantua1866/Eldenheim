@@ -44,6 +44,9 @@ namespace Eldenheim
             After(typeof(Character), "AddStaggerDamage", null, nameof(Staggers));
             After(typeof(HotkeyBar), "Update", null, nameof(HotbarWaits));
             After(typeof(Player), "GetStealthFactor", nameof(Stealthy));
+            After(typeof(BaseAI), "CanSeeTarget", nameof(Finds), of: new[] { typeof(Transform), typeof(Vector3), typeof(float), typeof(float), typeof(bool), typeof(bool), typeof(Character) });
+            After(typeof(BaseAI), "CanHearTarget", nameof(Finds), of: new[] { typeof(Transform), typeof(float), typeof(Character) });
+            After(typeof(MonsterAI), "UpdateTarget", nameof(Forgets));
             After(typeof(Player), "SetupPlacementGhost", nameof(NotThere));
             After(typeof(Skills), "CheatRaiseSkill", null, nameof(CheatRaise));
             After(typeof(Skills), "CheatResetSkill", null, nameof(CheatReset));
@@ -68,6 +71,24 @@ namespace Eldenheim
             if (!__instance.IsCrouching() && Controller.For(__instance)?.Unseen == true)
             {
                 __result *= UnseenUpright;
+            }
+        }
+
+        /// <summary>Darkness: no one finds a player who stands in its cloud, and an enemy it touched finds no one for a while. Bosses do, as in the game.</summary>
+        private static bool Hides(Character from, Character target) => from != null && target != null && !from.IsBoss()
+            && (target.IsPlayer() && Controller.InDarkness(target.transform.position) || from.GetSEMan().HaveStatusEffect(Blinded));
+
+        private static readonly int Blinded = SpellStatus.Hash(SpellStatus.Dark);
+
+        private static void Finds(Transform me, Character target, ref bool __result) => __result = __result && !Hides(me.GetComponent<Character>(), target);
+
+        /// <summary>(One already after them, or sent to hunt them, too.)</summary>
+        private static void Forgets(Character ___m_character, ref Character ___m_targetCreature, ref bool canHearTarget, ref bool canSeeTarget)
+        {
+            if (Hides(___m_character, ___m_targetCreature))
+            {
+                ___m_targetCreature = null;
+                canHearTarget = canSeeTarget = false;
             }
         }
 

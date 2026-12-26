@@ -40,9 +40,9 @@ namespace Eldenheim
         /// </summary>
         private int Kind => _rows[0].U16(0x13E);
 
-        private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002, Dark = 1653001;
+        private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002;
 
-        internal const int Unseen = 1467000;
+        internal const int Unseen = 1467000, Dark = 1653001;
         /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite: Valheim's frost.</summary>
         internal const int Blight = 1502000, Chill = 1442000;
         private const float MistLasts = 10f, BlightEach = 30f;
@@ -482,7 +482,7 @@ namespace Eldenheim
         public override void ModifyStaminaRegen(ref float staminaRegen) => staminaRegen += _stamina;
 
         /// <summary>How far one who sneaks is seen from, of how far they are without it. (Upright: Magic.Stealthy.)</summary>
-        private float Seen => (_rows[0].I16(0x156) == 8 || Id == Dark ? 0.3f : 1f) * (Id == Unseen ? 0.35f : 1f);
+        private float Seen => (_rows[0].I16(0x156) == 8 ? 0.3f : 1f) * (Id == Unseen ? 0.35f : 1f);
 
         public override void ModifyStealth(float baseStealth, ref float stealth) => stealth *= Seen;
 
@@ -511,6 +511,10 @@ namespace Eldenheim
                 {
                     Add($"<color=orange>Heal:</color> {{0}} recover {Percent(now)} of maximum health.", on);
                 }
+            }
+            if (brings.Exists(b => b.Of.Id == Dark))
+            {
+                Add($"<color=orange>Buff:</color> for {Controller.CloudLasts:0} seconds, no enemy but a boss sees or hears {{0}} inside the cloud, sneaking or not.", 6);
             }
             foreach ((SpellStatus s, int on) in brings)
             {
@@ -576,6 +580,7 @@ namespace Eldenheim
                 Id == Unseen ? $"are seen from {Percent(1f - Magic.UnseenUpright)} less far ({Percent(1f - Seen)} while sneaking)" : Seen < 1f && !foe ? $"are seen from {Percent(1f - Seen)} less far while sneaking" : "",
                 Id == Immutable ? "take no poison through the shield" : "",
                 Quiet ? "make no noise" : "",
+                Id == Dark ? "neither see nor hear you (bosses still do)" : "",
                 Id == Causality ? $"strike back at those around you after {Blows} hits taken" : "",
             }.Where(s => s.Length > 0);
         }
