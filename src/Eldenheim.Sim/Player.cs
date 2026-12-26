@@ -805,8 +805,8 @@ namespace Eldenheim.Sim
                     break;
             }
 
-            // (Eldenheim: casting has nothing to do with stamina.)
-            regen |= State == StateKind.Act && IsCast(Act.Id);
+            // (Eldenheim: a cast costs no stamina, but none comes back through all of it, as with Valheim's staffs.)
+            regen &= !(State == StateKind.Act && IsCast(Act.Id));
             Regenerating = regen;
             if (regen)
             {
