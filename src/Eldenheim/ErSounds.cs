@@ -150,7 +150,7 @@ namespace Eldenheim
         /// the clip's start: the Stamp's stomp and brace, a607_040000. With a frame it is played from, only those due since
         /// (called as the clip goes on: a bow skill's shot, which may be broken off). Any it can play start loading.
         /// </summary>
-        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f)
+        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f, float keep = LongestShotSound)
         {
             if (who == null || !Load() || !Clips.TryGetValue(clip, out var events))
             {
@@ -163,7 +163,7 @@ namespace Eldenheim
                 {
                     if (at * 30f <= toFrame && (since == null || at * 30f > since))
                     {
-                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : LongestShotSound));
+                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : keep));
                         Plugin.Trace($"skill sound: {clip} at {at * 30f:0}, {_trees[tree].All().Count(m => Loaded.ContainsKey(m + ".ogg"))} of {_trees[tree].All().Count()} recordings loaded");
                     }
                     foreach (int media in _trees[tree].All())
@@ -190,9 +190,22 @@ namespace Eldenheim
             }
         }
 
-        private static IEnumerator LoadAll(ErSounds by)
+        private static bool _preloadingSpells;
+
+        /// <summary>The spells' recordings too, as soon as someone here casts or holds a staff or a seal.</summary>
+        public static void PreloadSpells(Character who)
         {
-            string dir = Path.Combine(GameData.Dir, "sounds");
+            if (!_preloadingSpells)
+            {
+                _preloadingSpells = true;
+                Load();
+                Plugin.Instance.StartCoroutine(LoadAll(who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>(), "spells/sounds"));
+            }
+        }
+
+        private static IEnumerator LoadAll(ErSounds by, string folder = "sounds")
+        {
+            string dir = Path.Combine(GameData.Dir, folder);
             foreach (string path in Directory.Exists(dir) ? Directory.GetFiles(dir, "*.ogg") : new string[0])
             {
                 string file = Path.GetFileName(path);
@@ -365,6 +378,8 @@ namespace Eldenheim
         {
             using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(new System.Uri(path).AbsoluteUri, AudioType.OGGVORBIS))
             {
+                // (Those of the spells stay packed in memory: unpacked they are some 200 MB.)
+                ((DownloadHandlerAudioClip)request.downloadHandler).compressed = path.Contains("spells");
                 yield return request.SendWebRequest();
                 if (request.result == UnityWebRequest.Result.Success)
                 {

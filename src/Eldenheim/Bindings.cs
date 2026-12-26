@@ -33,7 +33,7 @@ namespace Eldenheim
         // Gamepad with the inventory open: only these actions (DodgeInInventory).
         private bool _padInventory;
         private static readonly string[] Actions =
-            { "Dodge", "Sprint", "Jump", "LightAttack", "HeavyAttack", "Guard", "Skill", "Crouch", "Walk", "LockOn", "TwoHandModifier" };
+            { "Dodge", "Sprint", "Jump", "LightAttack", "HeavyAttack", "Guard", "Skill", "Crouch", "Walk", "LockOn", "TwoHandModifier", "NextSpell", "PreviousSpell", "FirstSpell" };
         private bool _sprintHeld;
 
         private static readonly Bindings Probe = new Bindings();
@@ -89,7 +89,8 @@ namespace Eldenheim
             {
                 return true;
             }
-            bool pad = Read(Settings.Gamepad[action].Value);
+            // (The spells' D-pad is the hotbar's but for the modifier.)
+            bool pad = Read(Settings.Gamepad[action].Value) && (!action.EndsWith("Spell", System.StringComparison.Ordinal) || Read(Settings.Gamepad["TwoHandModifier"].Value));
             if (!pad)
             {
                 _blocked.Remove(action);
@@ -145,6 +146,19 @@ namespace Eldenheim
                 }
             }
             _sprintHeld = _was["Sprint"];
+        }
+
+        /// <summary>The gamepad's modifier is down (at once, not after ModifierHeld's wait).</summary>
+        public static bool ModifierDown() => Probe.Read(Settings.Gamepad["TwoHandModifier"].Value);
+
+        /// <summary>Which way the spells are gone through now (1 on, -1 back, 0 not), pressed: just now; first: back to the first.</summary>
+        public int SpellWay(bool input, out bool first, out bool pressed)
+        {
+            bool on = Edge("NextSpell", out bool onNow, out _), back = Edge("PreviousSpell", out bool backNow, out _);
+            Edge("FirstSpell", out first, out _);
+            first &= input;
+            pressed = input && (onNow || backNow);
+            return !input || on == back ? 0 : on ? 1 : -1;
         }
 
         private static void Feed(ref Button b, bool down, bool pressed, bool released)

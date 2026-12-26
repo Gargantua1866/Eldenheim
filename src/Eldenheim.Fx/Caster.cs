@@ -41,6 +41,8 @@ namespace Eldenheim.Fx
     {
         public int Id;
         public Row Of;
+        /// <summary>What the host had in Caster.By as it, or the first before it, was let go.</summary>
+        public object By;
         public Vec3 At;
         /// <summary>How it moves, metres a second.</summary>
         public Vec3 Goes;
@@ -77,6 +79,8 @@ namespace Eldenheim.Fx
 
         public readonly List<EffectPlayer> Playing = new List<EffectPlayer>();
         public readonly List<Flying> Shots = new List<Flying>();
+        /// <summary>The host's own: goes with each shot.</summary>
+        public object By;
 
         private readonly IStage _stage;
         private readonly Func<int, Fxr> _load;
@@ -488,7 +492,7 @@ namespace Eldenheim.Fx
                 float life = b.F32(0x10) + Roll(2f * b.F32(0xD0)), wide = b.F32(0x54);
                 var s = new Flying
                 {
-                    Id = id, Of = b, At = place, Turn = way * angles, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Math.Max(life, 0.01f),
+                    Id = id, Of = b, By = parent != null ? parent.By : By, At = place, Turn = way * angles, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Math.Max(life, 0.01f),
                     Radius = b.F32(0x44), Next = b.F32(0xBC), Aside = new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                 };
                 // (As fast as the one before went, if that says so.)

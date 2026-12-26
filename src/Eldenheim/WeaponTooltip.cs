@@ -35,6 +35,11 @@ namespace Eldenheim
             {
                 return;
             }
+            if (Catalysts.Of(item) is Catalysts.Kind kind)
+            {
+                __result += $"\nCasts: <color=orange>{(kind.Staff ? "Sorceries" : "Incantations")}</color>";
+                return;
+            }
             string moveset = Settings.MenuName(Controller.MovesetClass(item));
             string skill = Controller.Local.SkillNameFor(item);
             bool sprites = Symbol();

@@ -122,6 +122,7 @@ namespace Eldenheim
         {
             _fx?.Destroy();
             HideSkillHud();
+            EndCasting();
             All.Remove(this);
             if (Local == this)
             {
@@ -140,7 +141,7 @@ namespace Eldenheim
 
         /// <summary>In an attack (grounded or in the air): no equipping, sheathing or drawing.</summary>
         /// <summary>(Not reloading: the crossbow can be put away from that.)</summary>
-        public bool Attacking => Active && Sim != null && (Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && !IsReloading(Sim) || Sim.AirAttackState.HasValue);
+        public bool Attacking => Active && Sim != null && (Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && !IsReloading(Sim) || Casting || Sim.AirAttackState.HasValue);
 
         public ItemDrop.ItemData Left => Remote ? _remoteLeft : LeftItem(_vp);
 
@@ -276,7 +277,7 @@ namespace Eldenheim
                 _sentTarget = target;
                 zdo.Set(TargetKey, target);
             }
-            if (on && Sim != null && Sim.State == StateKind.Act && SimPlayer.IsSkill(Sim.Act.Id))
+            if (on && Sim != null && Sim.State == StateKind.Act && (SimPlayer.IsSkill(Sim.Act.Id) || SimPlayer.IsCast(Sim.Act.Id)))
             {
                 int aim = Mathf.RoundToInt(Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)) * Mathf.Rad2Deg);
                 if (aim != _sentAim)
@@ -469,6 +470,7 @@ namespace Eldenheim
                 Active = false;
                 _combat.StopTrails();
                 _fx?.End();
+                EndCasting();
                 RestoreHandVisuals();
                 RestorePoles();
             }
@@ -552,6 +554,8 @@ namespace Eldenheim
         private static string ClassOf(ItemDrop.ItemData item, bool twoHanded, bool dual) =>
             // Valheim files torches under clubs; ER has its own torch moveset.
             item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch ? "Torch"
+            // (Held as a straight sword is; its buttons cast.)
+            : Catalysts.Of(item) != null ? "Longsword"
             : MovesetKey(item, twoHanded, dual) is string key
                 ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ClassesFor(key).Contains(own)
                     && ManagerRules.MovesetAllowed(key, own)
@@ -761,6 +765,7 @@ namespace Eldenheim
             ExternalFallDamage = true,
             PairedCrouchAttack = true,
             CanAfford = CanAfford,
+            CanCast = CanCast,
             CanAffordAir = CanAffordAir,
             SkillPaid = SkillPaid,
             // Valheim's fall damage passes 50 (of its 100 cap) beyond 12 m.
@@ -847,6 +852,7 @@ namespace Eldenheim
                 SetCrouch?.Invoke(_vp, new object[] { true });
             }
             HideSkillHud();
+            EndCasting();
             _body.useGravity = true;
             // Valheim's own motion (swimming, say) carries on at the speed the body had, not its own stale one.
             Vector3 moving = _body.linearVelocity;
@@ -2625,6 +2631,7 @@ namespace Eldenheim
             bool powering = Powering();
             _bindings.Gather(!powering && (input || padInventory || Bindings.ForcedStick.HasValue || Bindings.Forced.Count > 0), menu, camYaw, padInventory, Hud.InRadial());
             LockSwitching(input && !menu && !Hud.InRadial());
+            ReadySpells(input && !menu && !Hud.InRadial());
             // Every rendered frame, at this frame's point between sim ticks (the
             // physics step runs at 50 Hz: a pose made there steps visibly).
             Pose(Sim, poseDt, (_acc + Time.time - Time.fixedTime) / Consts.DT, _clock + (Time.time - Time.fixedTime));
@@ -2811,6 +2818,7 @@ namespace Eldenheim
         {
             WritePose();
             _fx?.LateUpdate();
+            CastFrame();
             if (Active && Commands.Tracing)
             {
                 ChestPitch = MeasureChest();
@@ -3104,6 +3112,7 @@ namespace Eldenheim
             Fx.Update(p, _rightBlade, _leftBlade, true,
                       (h, stagger) => _combat.ShotStrike(_vp, Sim, AttackItem(Sim.Act.Id, -1), h, stagger), _combat.Boosting, _vp.GetLookDir());
             SkillHud();
+            SpellHud();
             Publish(true);
             DrawHitboxes();
             // (Valheim's own block walks, and steps, itself.)
@@ -3268,7 +3277,7 @@ namespace Eldenheim
             }
             AirAndSkills(inp);
             Character aim = LockTarget != null ? LockTarget : AutoTarget(inp);
-            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value ? null : ThrowFacing()) ?? GuardFacing(inp) ?? AimFacing();
+            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value && !Casting ? null : ThrowFacing()) ?? GuardFacing(inp) ?? AimFacing();
             AimInput(ref inp);
             SpendStab(ref inp);
             LoadsIn();
@@ -3342,7 +3351,8 @@ namespace Eldenheim
         }
 
         private static readonly AccessTools.FieldRef<VPlayer, float> StaminaField = AccessTools.FieldRefAccess<VPlayer, float>("m_stamina");
-        private static readonly AccessTools.FieldRef<VPlayer, float> RegenTimer = AccessTools.FieldRefAccess<VPlayer, float>("m_staminaRegenTimer");
+        private static readonly AccessTools.FieldRef<VPlayer, float> RegenTimer = AccessTools.FieldRefAccess<VPlayer, float>("m_staminaRegenTimer"),
+            EitrRegenTimer = AccessTools.FieldRefAccess<VPlayer, float>("m_eitrRegenTimer");
 
         /// <summary>
         /// Valheim stops regenerating only in its own attacks and dodges: here,
@@ -3351,6 +3361,11 @@ namespace Eldenheim
         /// </summary>
         private void PauseRegen()
         {
+            if (Casting)
+            {
+                // As in Valheim's own attacks, a staff's too: neither comes back meanwhile.
+                EitrRegenTimer(_vp) = Mathf.Max(EitrRegenTimer(_vp), 0.05f);
+            }
             bool waiting = Sim.Buffer == Req.Light || Sim.Buffer == Req.Heavy || Sim.Buffer == Req.Left;
             // A stance's end (lowering the weapon, striking nothing) regenerates as standing does.
             bool lowering = Sim.State == StateKind.Act && Sim.Act.Id.Kind == AttackKind.SkillStanceEnd && Sim.Act.Id.Def().Hits.Length == 0;
@@ -4041,7 +4056,7 @@ namespace Eldenheim
         /// <summary>A held item's own skill (bare hands': the bare skill when both are empty); -1 for none.</summary>
         private int OwnSkill(ItemDrop.ItemData item)
         {
-            if (ErData.Skills.Length == 0)
+            if (ErData.Skills.Length == 0 || Catalysts.Of(item) != null)
             {
                 return -1;
             }
@@ -4552,6 +4567,8 @@ namespace Eldenheim
         {
             bool throwing = Sim.AirAttackState is AirAttack air ? air.Def.Throw != 0 && air.F < air.Def.To
                 : Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && Sim.Act.Id.Def().Hits.Any(h => (h.Throw == 1 || h.Throw == 2) && Sim.Act.F < h.To);
+            // (A spell too goes where the player looks.)
+            throwing |= Casting && !SimPlayer.IsFailedCast(Sim.Act.Id);
             if (!throwing || GameCamera.instance == null)
             {
                 return null;
@@ -5077,7 +5094,7 @@ namespace Eldenheim
             // Valheim's head look (it still works out where, and syncs it to other players).
             Vector3 headLook = _animEvent != null ? HeadLookDir(_animEvent) : Vector3.zero;
             _chooser.HeadLook = headLook != Vector3.zero ? transform.InverseTransformDirection(headLook) : Vector3.zero;
-            _chooser.HeadLookOff = p.State == StateKind.Dead || p.State == StateKind.Act && p.Act.Id.IsAttack || p.AirAttackState.HasValue;
+            _chooser.HeadLookOff = p.State == StateKind.Dead || p.State == StateKind.Act && (p.Act.Id.IsAttack || SimPlayer.IsCast(p.Act.Id)) || p.AirAttackState.HasValue;
             if (!_chooser.Update(p, time, dt, alpha))
             {
                 return;
@@ -5222,17 +5239,25 @@ namespace Eldenheim
                 // (Not what is skinned to the hands, or is out of them.)
                 bool slides = crossbow == null && _bladeRight != Vector3.zero && !Hands.IsPair(Right) && SkillFx.Floats(p) == SkillFx.Floating.None;
                 _pose.Slide(slot, _retarget.SlideOffset(_chooser.Shown, false, Vector3.up, slides ? OnShaft(_chooser.SlideRight, _shaftRight) : 0f));
-                _pose.Set(slot++, crossbow ?? ScytheRotation(p) ?? _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
+                _pose.Set(slot++, crossbow ?? ScytheRotation(p) ?? CatalystRotation(p, false) ?? _retarget.RightAttachRotation(_chooser.Shown, _bladeRight));
             }
             if (_retarget.LeftAttach != null)
             {
                 bool slides = !bow && !_leftShield && _bladeLeft != Vector3.zero && !Hands.IsPair(Right) && _twin == null && CrossbowRotation(p, true) == null;
                 _pose.Slide(slot, _retarget.SlideOffset(_chooser.Shown, true, LeftBladeAxis, slides ? OnShaft(_chooser.SlideLeft, _shaftLeft) : 0f));
-                _pose.Set(slot, BowRotation(p) ?? CrossbowRotation(p, true) ?? _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
+                _pose.Set(slot, BowRotation(p) ?? CrossbowRotation(p, true) ?? CatalystRotation(p, true) ?? _retarget.LeftAttachRotation(_chooser.Shown, _bladeLeft, _leftShield ? ShieldFaceAxis : LeftBladeAxis));
             }
             float catchUp = Time.time < _catchUpUntil ? Mathf.Max(0f, Space.ToUnity(Sim.Pos).y - transform.position.y) : 0f;
             Vector3 world = transform.TransformPoint(hips) + Vector3.up * (SkillLift(Sim) + catchUp);
             _pose.SetHipsLocal(_retarget.Hips.parent.InverseTransformPoint(world));
+        }
+
+        /// <summary>A staff's or a seal's model is the game's own, so it stands in the hand exactly as there (the left hand's bone points down where the right one's points up).</summary>
+        private Quaternion? CatalystRotation(SimPlayer p, bool left)
+        {
+            ItemDrop.ItemData held = left ? Left : p.Grip == Grip.TwoHandLeft ? Left : Right;
+            return Catalysts.Of(held) == null ? (Quaternion?)null
+                : _retarget.HeldRotation(_chooser.Shown, left, Vector3.forward, Vector3.up, left ? Vector3.back : Vector3.forward, left ? Vector3.down : Vector3.up);
         }
 
         /// <summary>The held items' two ends along their blades, from the hand (m): butt, tip.</summary>

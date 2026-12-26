@@ -58,6 +58,8 @@ namespace Eldenheim.Anim
         public readonly List<Transform> Bones = new List<Transform>();
         public Transform Hips;
         public Transform RightAttach, LeftAttach;
+        /// <summary>Valheim's bone for one of ER's, by its name.</summary>
+        public readonly Dictionary<string, Transform> ByName = new Dictionary<string, Transform>();
 
         private readonly List<int> _er = new List<int>();
         private readonly List<Quaternion> _align = new List<Quaternion>();
@@ -122,6 +124,7 @@ namespace Eldenheim.Anim
                 }
                 lastAlign = align;
                 Bones.Add(vh);
+                ByName[row[0]] = vh;
                 _er.Add(er);
                 _align.Add(align);
                 if (row[1] == "Hips")

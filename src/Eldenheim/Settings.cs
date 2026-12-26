@@ -46,6 +46,7 @@ namespace Eldenheim
         public static ConfigEntry<float> DamageScale;
         public static ConfigEntry<float> SkillDamageScale;
         public static ConfigEntry<float> BaseEitr;
+        public static ConfigEntry<string> SpellOrder;
         public static ConfigEntry<float> PoiseScale;
         public static ConfigEntry<bool> SwingTrails;
         public static ConfigEntry<bool> IdleArrow;
@@ -179,6 +180,9 @@ namespace Eldenheim
             new[] { "LockOn", "<Keyboard>/capsLock", "<Gamepad>/rightStickPress", "Lock on to an enemy. With no enemy to lock on to, it recentres the camera if NoLockOnRecentre is off." },
             new[] { "TwoHandModifier", "Valheim:Use", "Valheim:JoyUse", "Hold this and press light attack to two-hand the right weapon, or guard to two-hand the left one. Hold it while equipping an item to put the item in the left hand. " +
                                                                        "On a gamepad, hold it for a moment before equipping. A quick tap equips to the right hand." },
+            new[] { "NextSpell", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right", "With a staff or a seal in hand: the next spell. Hold it to go on. On a gamepad, only while TwoHandModifier is held." },
+            new[] { "PreviousSpell", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left", "With a staff or a seal in hand: the previous spell. Hold it to go on. On a gamepad, only while TwoHandModifier is held." },
+            new[] { "FirstSpell", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "With a staff or a seal in hand: back to the first spell. On a gamepad, only while TwoHandModifier is held." },
         };
 
         /// <summary>
@@ -639,6 +643,8 @@ namespace Eldenheim
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim attack. At 1, a first light attack does the weapon's normal damage."), balance);
             BaseEitr = Bind(c, COMBAT, "BaseEitr", 100f, Combat("Eitr everyone has without eating for it, for casting spells."));
+            SpellOrder = Bind(c, COMBAT, "SpellOrder", "", Combat("The spells you switch between, by their Elden Ring names with semicolons between, in this order. The heavy attack button casts the first. " +
+                "Empty: all of them, sorceries first, in Elden Ring's order. Example: Glintstone Pebble; O, Flame!; Heal"));
             SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
                 "poison clouds and bleeding. Normal attacks don't change, not even those a skill has buffed or the jump attacks out of Raptor of the Mists."), balance);
             AdrenalineCostScale = Bind(c, COMBAT, "AdrenalineCostScale", 1f,

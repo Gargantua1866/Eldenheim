@@ -1,0 +1,818 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Eldenheim.Fx;
+using Eldenheim.Sim;
+using HarmonyLib;
+using UnityEngine;
+using Camera = UnityEngine.Camera;
+using SimPlayer = Eldenheim.Sim.Player;
+using VPlayer = global::Player;
+
+namespace Eldenheim
+{
+    /// <summary>
+    /// Casting: the world as Eldenheim.Fx's Caster sees it (where the hands are, what is aimed at, who is struck), for the local
+    /// player and, for looks alone, every other; the spell picked and its place on the screen. What a spell does: Magic.
+    /// </summary>
+    public partial class Controller : IStage
+    {
+        private Caster _caster;
+        private Magic.Cast _cast;
+        private ActionId _castAct;
+        private float _castFrame = -1f;
+
+        /// <summary>Whether it casts now (not the gesture of a spell that can't be).</summary>
+        public bool Casting => Active && Sim != null && Sim.State == StateKind.Act && SimPlayer.IsCast(Sim.Act.Id);
+
+        private static Vector3 V(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
+        private static Vec3 V(Vector3 v) => new Vec3(v.x, v.y, v.z);
+        private static Quat Q(Quaternion q) => new Quat(q.x, q.y, q.z, q.w);
+
+        // ---- drawing, for all of them ----
+
+        private static readonly Dictionary<int, Fxr> Effects = new Dictionary<int, Fxr>();
+        private static FxDraw _fxDraw;
+        private static string _fxDir;
+
+        private static Fxr LoadEffect(int id)
+        {
+            if (!Effects.TryGetValue(id, out Fxr f))
+            {
+                string file = Path.Combine(GameData.Dir, "spells", "effects", $"f{id:D9}.fxr");
+                try
+                {
+                    f = File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
+                }
+                catch (Exception e)
+                {
+                    Plugin.Report($"spells: effect {id} can't be read: {e.Message}");
+                }
+                Effects[id] = f;
+            }
+            return f;
+        }
+
+        /// <summary>What draws the effects (once: its shader is in the mod), or null.</summary>
+        private static FxDraw Drawer()
+        {
+            if (_fxDir == GameData.Dir)
+            {
+                return _fxDraw;
+            }
+            _fxDir = GameData.Dir;
+            Effects.Clear();
+            using (Stream s = typeof(Controller).Assembly.GetManifestResourceStream("eldenheimfx"))
+            {
+                Shader shader = _shader;
+                if (shader == null && s != null)
+                {
+                    var bytes = new byte[s.Length];
+                    for (int at = 0, n; at < bytes.Length && (n = s.Read(bytes, at, bytes.Length - at)) > 0; at += n)
+                    {
+                    }
+                    shader = _shader = AssetBundle.LoadFromMemory(bytes)?.LoadAsset<Shader>("Assets/EldenheimFx.shader");
+                }
+                if (shader == null || !shader.isSupported)
+                {
+                    Plugin.Report($"spells: no effects are drawn, the shader {(shader == null ? "is missing" : "doesn't run on this graphics card")}");
+                    return _fxDraw = null;
+                }
+            }
+            var under = new GameObject("Eldenheim spell lights");
+            DontDestroyOnLoad(under);
+            Camera.onPreCull -= DrawEffects;
+            Camera.onPreCull += DrawEffects;
+            return _fxDraw = new FxDraw(Path.Combine(_fxDir, "spells", "effects"), _shader, under.transform);
+        }
+
+        private static Shader _shader;
+
+        private static void DrawEffects(Camera camera)
+        {
+            if (_fxDraw == null || GameCamera.instance == null || camera.gameObject != GameCamera.instance.gameObject)
+            {
+                return;
+            }
+            bool had = _fxDraw.Playing.Count > 0;
+            _fxDraw.Playing.Clear();
+            foreach (Controller c in All)
+            {
+                if (c._caster != null)
+                {
+                    _fxDraw.Playing.AddRange(c._caster.Playing);
+                }
+            }
+            // (Once more when the last is over: an empty picture.)
+            if (had || _fxDraw.Playing.Count > 0)
+            {
+                _fxDraw.Show(camera);
+            }
+        }
+
+        // ---- each frame ----
+
+        /// <summary>After the pose: the cast's effects and shots go on, and what is worn (a seal's sign, a spell that lasts).</summary>
+        private void CastFrame()
+        {
+            bool holds = Active && (Catalysts.Of(Right) != null || Catalysts.Of(Left) != null);
+            if (_caster == null)
+            {
+                if (!holds && !Casting && !Lasts() || Spells.Ordered.Length == 0 || Drawer() == null)
+                {
+                    return;
+                }
+                _caster = new Caster(this, LoadEffect, UnityEngine.Random.Range(1, int.MaxValue));
+                ErSounds.PreloadSpells(_vp);
+            }
+            ActionId act = Casting ? Sim.Act.Id : default;
+            float frame = Casting ? Sim.Act.F : 0f;
+            if (Casting)
+            {
+                bool on = act == _castAct && frame >= _castFrame && _castFrame >= 0f;
+                ErSounds.PlayAll(_vp, act.Def().Source, frame, on ? _castFrame : -1f, 1f, 8f);
+                if (!on)
+                {
+                    _castStart++;
+                }
+                if (!on && !Remote)
+                {
+                    _vp.AddNoise(30f);
+                }
+            }
+            _castAct = act;
+            _castFrame = Casting ? frame : -1f;
+            if (!Casting)
+            {
+                _swings.Clear();
+                _cast = null;
+            }
+            bool casts = Casting && !SimPlayer.IsFailedCast(act);
+            if (casts && !Remote)
+            {
+                Now();
+            }
+            _caster.Update(Time.deltaTime, casts, act, frame, Sim?.Casting ?? 0);
+            Wear(holds);
+            while (this == Local && Magic.Soon.Count > 0)
+            {
+                Magic.Soon.Dequeue()();
+            }
+        }
+
+        private void EndCasting()
+        {
+            _caster?.Clear();
+            _worn.Clear();
+            _swings.Clear();
+            _castFrame = -1f;
+            Conceal(false);
+            HideSpellHud();
+        }
+
+        // ---- what is worn ----
+
+        /// <summary>An effect that stays on: the points it is at now (none: gone), and its players.</summary>
+        private sealed class Worn
+        {
+            public int Effect;
+            public Func<List<(Vector3 At, Quaternion Turn)>> Where;
+            public Func<bool> Lasts;
+            public readonly List<EffectPlayer> Looks = new List<EffectPlayer>();
+        }
+
+        private readonly Dictionary<(Character, int), Worn> _worn = new Dictionary<(Character, int), Worn>();
+        private readonly List<(Character, int)> _gone = new List<(Character, int)>();
+        private static readonly int WornKey = "eh_spells".GetStableHashCode();
+        private string _sentWorn = "", _gotWorn = "";
+        private HashSet<int> _lasting = new HashSet<int>();
+        private bool _concealed;
+
+        private bool Lasts() => LastingNow().Count > 0;
+
+        /// <summary>The spells that last on this player: its owner's own, told to the others.</summary>
+        private HashSet<int> LastingNow()
+        {
+            if (_nview == null || !_nview.IsValid())
+            {
+                return _lasting;
+            }
+            if (Remote)
+            {
+                string got = _nview.GetZDO().GetString(WornKey);
+                if (got != _gotWorn)
+                {
+                    _gotWorn = got;
+                    _lasting = new HashSet<int>(got.Split(' ').Where(s => s != "").Select(int.Parse));
+                }
+                return _lasting;
+            }
+            _lasting.Clear();
+            foreach (StatusEffect se in _vp.GetSEMan().GetStatusEffects())
+            {
+                if (se is SpellStatus s)
+                {
+                    _lasting.Add(s.Id);
+                }
+            }
+            string now = _lasting.Count == 0 ? "" : string.Join(" ", _lasting.OrderBy(i => i));
+            if (now != _sentWorn)
+            {
+                _sentWorn = now;
+                _nview.GetZDO().Set(WornKey, now);
+            }
+            return _lasting;
+        }
+
+        private void Wear(bool holds)
+        {
+            HashSet<int> lasting = LastingNow();
+            foreach (int id in lasting)
+            {
+                if (!_worn.ContainsKey((_vp, id)))
+                {
+                    WearLook(_vp, id, () => _lasting.Contains(id));
+                }
+            }
+            foreach (bool left in new[] { false, true })
+            {
+                Catalysts.Kind kind = Catalysts.Of(left ? Left : Right);
+                Catalyst c = kind == null ? null : Catalysts.Points(kind);
+                int key = left ? -2 : -1;
+                if (holds && c != null && c.Effect > 0 && !_worn.ContainsKey((_vp, key)))
+                {
+                    int point = (left ? 20000 : 10000) + c.EffectAt;
+                    Put(_vp, key, c.Effect, () => Catalysts.Of(left ? Left : Right) == kind && HandShows(left), () => At(point));
+                }
+            }
+            Conceal(Active && lasting.Contains(UnseenBlade));
+            _gone.Clear();
+            foreach (KeyValuePair<(Character, int), Worn> w in _worn)
+            {
+                bool on = w.Key.Item1 != null && w.Value.Lasts();
+                List<(Vector3 At, Quaternion Turn)> where = on ? w.Value.Where() : null;
+                for (int i = w.Value.Looks.Count; where != null && i < where.Count; i++)
+                {
+                    w.Value.Looks.Add(_caster.Play(w.Value.Effect, V(where[i].At), Q(where[i].Turn)));
+                }
+                for (int i = 0; i < w.Value.Looks.Count; i++)
+                {
+                    EffectPlayer look = w.Value.Looks[i];
+                    if (look != null && where != null && i < where.Count)
+                    {
+                        look.At = V(where[i].At);
+                        look.Turn = Q(where[i].Turn);
+                    }
+                    else
+                    {
+                        look?.Stop();
+                    }
+                }
+                if (!on)
+                {
+                    _gone.Add(w.Key);
+                }
+                else if (where == null)
+                {
+                    w.Value.Looks.Clear();
+                }
+            }
+            _gone.ForEach(k => _worn.Remove(k));
+        }
+
+        private bool HandShows(bool left) => Active && (left ? LeftInstance(_vis) : RightInstance(_vis)) is GameObject held && held != null && held.activeInHierarchy;
+
+        private void Put(Character on, int key, int effect, Func<bool> lasts, Func<List<(Vector3, Quaternion)>> where) =>
+            _worn[(on, key)] = new Worn { Effect = effect, Lasts = lasts, Where = where };
+
+        /// <summary>A lasting effect's look: how it starts, and what stays (along the blade for an enchantment, else at its point).</summary>
+        private void WearLook(Character on, int id, Func<bool> lasts)
+        {
+            if (!Spells.Lasting.TryGetValue(id, out Row e) || !Spells.Looks.TryGetValue(e.I32(0x170), out Row look))
+            {
+                Put(on, id, 0, lasts, () => null);
+                return;
+            }
+            List<(Vector3, Quaternion)> Spot(int point) => on == _vp ? At(point) : new List<(Vector3, Quaternion)> { (on.GetCenterPoint(), on.transform.rotation) };
+            List<(Vector3 At, Quaternion Turn)> starts = look.I32(8) > 0 ? Spot(look.I16(0x26)) : null;
+            if (starts != null)
+            {
+                _caster.Play(look.I32(8), V(starts[0].At), Q(starts[0].Turn));
+            }
+            if (look.I32(4) > 0 || look.I32(0xC) > 0)
+            {
+                ErSounds.PlayEffect(_vp, look.I32(0xC) > 0 ? look.I32(0xC) : look.I32(4), 0f, 3f, on.GetCenterPoint());
+            }
+            bool blade = e.U8(0x158) == 1;
+            int stays = look.I16(0x24);
+            Put(on, id, look.I32(0), lasts, () => blade ? AlongBlade() : Spot(stays));
+        }
+
+        /// <summary>A creature's, where its own game runs (shortcut: others don't see a frostbitten creature's mist, until creatures have a synced list as players do).</summary>
+        internal static void WearOn(Character on, SpellStatus status)
+        {
+            if (Local?._caster != null && on != null && !Local._worn.ContainsKey((on, status.Id)))
+            {
+                Local.WearLook(on, status.Id, () => on.GetSEMan().GetStatusEffects().Contains(status));
+            }
+        }
+
+        private List<(Vector3, Quaternion)> At(int point) =>
+            ((IStage)this).Point(point, out Vec3 at, out Quat turn) ? new List<(Vector3, Quaternion)> { (V(at), new Quaternion(turn.X, turn.Y, turn.Z, turn.W)) } : null;
+
+        /// <summary>The game's coats are clusters about 0.3 m long, one after another from the hilt to the tip.</summary>
+        private List<(Vector3, Quaternion)> AlongBlade()
+        {
+            Combat.Blade blade = _rightBlade;
+            if (!blade.Valid || !HandShows(false))
+            {
+                return null;
+            }
+            Vector3 along = blade.B - blade.A;
+            int n = Mathf.Clamp(Mathf.CeilToInt(along.magnitude / 0.3f), 1, 6);
+            Quaternion turn = along == Vector3.zero ? Quaternion.identity : Quaternion.LookRotation(along);
+            return Enumerable.Range(0, n).Select(i => (blade.A + along * (i / (float)n), turn)).ToList();
+        }
+
+        private const int UnseenBlade = 1466000;
+
+        private void Conceal(bool on)
+        {
+            GameObject held = _vis != null ? RightInstance(_vis) : null;
+            if ((on || _concealed) && held != null)
+            {
+                foreach (Renderer r in held.GetComponentsInChildren<Renderer>())
+                {
+                    r.enabled = !on;
+                }
+            }
+            _concealed = on;
+        }
+
+        // ---- the world, as spells ask of it ----
+
+        Vec3 IStage.Feet => V(transform.position);
+        Quat IStage.Facing => Q(Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
+
+        bool IStage.Point(int id, out Vec3 at, out Quat turn)
+        {
+            (at, turn) = (Vec3.Zero, Quat.Identity);
+            if (_retarget == null || _chooser?.Shown == null)
+            {
+                return false;
+            }
+            if (id >= 10000)
+            {
+                bool left = id >= 20000;
+                // Held in both hands, the left one's is in the right.
+                Catalysts.Kind kind = Catalysts.Of(left ? Left : Right) ?? Catalysts.Of(left ? Right : Left);
+                Catalyst c = kind == null ? null : Catalysts.Points(kind);
+                bool moved = left && Sim != null && Sim.Grip == Grip.TwoHandLeft;
+                Transform hand = left && !moved ? _retarget.LeftAttach : _retarget.RightAttach;
+                if (hand == null)
+                {
+                    return false;
+                }
+                if (c == null || !c.Points.TryGetValue(id % 10000, out FxPoint tip))
+                {
+                    tip = new FxPoint { Forward = Vec3.UnitZ, Up = Vec3.UnitY };
+                }
+                Quaternion held = Turned(left && !moved ? "L_Weapon" : "R_Weapon") * (left && !moved ? Quaternion.Euler(180f, 0f, 0f) : Quaternion.identity);
+                Caster.Place(tip, V(hand.position), Q(held), out at, out turn);
+                return true;
+            }
+            if (!Spells.Body.TryGetValue(id, out List<FxPoint> points))
+            {
+                return false;
+            }
+            FxPoint p = points[0];
+            Vec3 bone = V(transform.position);
+            Quat turned = ((IStage)this).Facing;
+            if (p.Bone != null)
+            {
+                if (Clips.Bone(p.Bone) >= 0)
+                {
+                    Transform mine = p.Bone == "R_Weapon" ? _retarget.RightAttach : p.Bone == "L_Weapon" || p.Bone == "L_Shield" ? _retarget.LeftAttach
+                        : _retarget.ByName.TryGetValue(p.Bone, out Transform t) ? t : _retarget.Hips;
+                    bone = V(mine != null ? mine.position : transform.position);
+                    turned = Q(Turned(p.Bone));
+                }
+                else if (Sim != null && Caster.Track(Spells.Cast(Sim.Act.Id), p.Bone, Sim.Act.F, out Vec3 from, out Quat way))
+                {
+                    bone += turned * from;
+                    turned *= way;
+                }
+                else
+                {
+                    // (One that only a cast moves, and no cast is on: a light over the shoulder.)
+                    bone += new Vec3(0f, 1.6f, 0f);
+                }
+            }
+            Caster.Place(p, bone, turned, out at, out turn);
+            return true;
+        }
+
+        private Quaternion Turned(string bone)
+        {
+            int i = Clips.Bone(bone);
+            return transform.rotation * (i >= 0 ? _chooser.Shown.Rot[i] : Quaternion.identity);
+        }
+
+        private Character AimedAt => Remote ? Fx.Target : LockTarget;
+
+        Vec3? IStage.Locked => AimedAt != null ? V(AimedAt.GetCenterPoint()) : (Vec3?)null;
+
+        private static readonly int BodyMask = LayerMask.GetMask("character", "character_net", "character_ghost", "hitbox", "character_noenv", "Default_small", "vehicle");
+
+        /// <summary>The one locked on, else what the camera looks at (another player's: how far up they look).</summary>
+        Vec3? IStage.Aim(Vec3 from)
+        {
+            if (AimedAt != null)
+            {
+                return V(AimedAt.GetCenterPoint());
+            }
+            if (Remote)
+            {
+                float pitch = _nview.IsValid() ? _nview.GetZDO().GetInt(AimKey) : 0f;
+                return V(_vp.GetEyePoint() + transform.rotation * Quaternion.Euler(-pitch, 0f, 0f) * Vector3.forward * 40f);
+            }
+            if (GameCamera.instance == null)
+            {
+                return null;
+            }
+            Transform cam = GameCamera.instance.transform;
+            // From beside the player on, not what is between them and the camera.
+            float past = Mathf.Max(0f, Vector3.Dot(_vp.GetEyePoint() - cam.position, cam.forward)) + 0.7f;
+            Vector3 start = cam.position + cam.forward * past;
+            foreach (RaycastHit hit in Physics.RaycastAll(start, cam.forward, 60f, SightMask | BodyMask, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+            {
+                if (hit.collider.GetComponentInParent<Character>() != _vp)
+                {
+                    return V(hit.point);
+                }
+            }
+            return V(start + cam.forward * 60f);
+        }
+
+        Vec3? IStage.Nearest(Vec3 to, float range)
+        {
+            Character best = null;
+            float least = range;
+            foreach (Character c in Character.GetAllCharacters())
+            {
+                float far = Vector3.Distance(c.GetCenterPoint(), V(to));
+                if (far <= least && Suits(c, 1))
+                {
+                    (best, least) = (c, far);
+                }
+            }
+            return best != null ? V(best.GetCenterPoint()) : (Vec3?)null;
+        }
+
+        bool IStage.Wall(Vec3 from, Vec3 to, out Vec3 at, out Vec3 normal)
+        {
+            (at, normal) = (to, Vec3.UnitY);
+            if (!Physics.Linecast(V(from), V(to), out RaycastHit hit, SightMask, QueryTriggerInteraction.Ignore) || hit.collider.GetComponentInParent<Character>() != null)
+            {
+                return false;
+            }
+            (at, normal) = (V(hit.point), V(hit.normal));
+            return true;
+        }
+
+        float IStage.Ground(Vec3 at) =>
+            Physics.Raycast(V(at), Vector3.down, out RaycastHit hit, 60f, PhysicsLevel.GroundMask, QueryTriggerInteraction.Ignore) ? hit.point.y : transform.position.y;
+
+        // ---- whom it strikes ----
+
+        private static readonly Collider[] Near = new Collider[256];
+        private static readonly int StrikeMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "piece_nonsolid",
+            "character", "character_net", "character_ghost", "hitbox", "character_noenv", "vehicle");
+        /// <summary>Whom each swing of a hand struck.</summary>
+        private readonly Dictionary<object, HashSet<GameObject>> _swings = new Dictionary<object, HashSet<GameObject>>();
+        /// <summary>Attacks that only stop what is shot: Carian Retaliation's, Eternal Darkness's and Thops's Barrier's.</summary>
+        private const int Retaliation = 79981, Darkness = 79982, Barrier = 79984;
+
+        /// <summary>Whether it is one of those an attack is for: 1 enemies, 2 allies, 4 the caster.</summary>
+        internal bool Suits(Character c, int whom)
+        {
+            if (c == null || c.IsDead())
+            {
+                return false;
+            }
+            if (c == _vp)
+            {
+                return (whom & 4) != 0;
+            }
+            bool pvp = c.IsPlayer() && _vp.IsPVPEnabled() && c.IsPVPEnabled();
+            bool enemy = BaseAI.IsEnemy(_vp, c) || c.GetBaseAI() != null && c.GetBaseAI().IsAggravatable() || c.GetFaction() == Character.Faction.TrainingDummy;
+            return pvp || enemy && !c.IsPlayer() ? (whom & 1) != 0 : (whom & 2) != 0 && (c.IsPlayer() || c.IsTamed());
+        }
+
+        bool IStage.Strike(Flying shot, Vec3 from, Vec3 to)
+        {
+            if (shot.Attack == Retaliation || shot.Attack == Darkness || shot.Attack == Barrier)
+            {
+                return !Remote && Magic.StopShots(_vp, V(to), shot.Radius) && shot.Attack == Retaliation && Retaliate();
+            }
+            bool met = false;
+            int n = Physics.OverlapCapsuleNonAlloc(V(from), V(to), Mathf.Max(shot.Radius, 0.05f), Near, StrikeMask, QueryTriggerInteraction.Ignore);
+            Spells.Attacks.TryGetValue(shot.Attack, out Row attack);
+            for (int i = 0; i < n; i++)
+            {
+                GameObject go = Projectile.FindHitObject(Near[i]);
+                Character who = go != null ? go.GetComponent<Character>() : null;
+                bool again = go != null && shot.Met.TryGetValue(go, out float when) && !(shot.Again > 0f && shot.Age - when >= shot.Again);
+                if (go == null || again || who != null && (!Suits(who, shot.For) || who != _vp && who.IsDodgeInvincible() && (shot.For & 1) != 0))
+                {
+                    continue;
+                }
+                if (who == null && (attack == null || (shot.For & 1) == 0 || go.GetComponent<IDestructible>() == null))
+                {
+                    continue;
+                }
+                shot.Met[go] = shot.Age;
+                met |= who != null;
+                if (!Remote && shot.By is Magic.Cast cast)
+                {
+                    Vector3 way = shot.Goes.LengthSquared() > 0.01f && shot.Radius < 1f ? V(shot.Goes) : (who != null ? who.GetCenterPoint() : Near[i].bounds.center) - V(shot.At);
+                    Magic.Land(_vp, cast, attack, go, who, who == null || Suits(who, 1), Near[i], Closest(Near[i], V(shot.At)), way, shot.Of);
+                }
+            }
+            return met;
+        }
+
+        /// <summary>(Unity measures only from simple shapes.)</summary>
+        private static Vector3 Closest(Collider c, Vector3 to) =>
+            c is BoxCollider || c is SphereCollider || c is CapsuleCollider || c is MeshCollider m && m.convex ? c.ClosestPoint(to) : c.bounds.ClosestPoint(to);
+
+        void IStage.Swing(int id, object swing, List<(Vec3 A, Vec3 B, float Radius)> where)
+        {
+            if (Remote || !Spells.Attacks.TryGetValue(id, out Row attack))
+            {
+                return;
+            }
+            if (!_swings.TryGetValue(swing, out HashSet<GameObject> struck))
+            {
+                _swings[swing] = struck = new HashSet<GameObject> { gameObject };
+            }
+            foreach ((Vec3 a, Vec3 b, float radius) in where)
+            {
+                int n = Physics.OverlapCapsuleNonAlloc(V(a), V(b), radius, Near, StrikeMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    GameObject go = Projectile.FindHitObject(Near[i]);
+                    Character who = go != null ? go.GetComponent<Character>() : null;
+                    if (go == null || struck.Contains(go) || who != null && (!Suits(who, attack.Bits(0x81, 0, 3)) || who.IsDodgeInvincible()) || who == null && go.GetComponent<IDestructible>() == null)
+                    {
+                        continue;
+                    }
+                    struck.Add(go);
+                    Magic.Land(_vp, Now(), attack, go, who, who == null || Suits(who, 1), Near[i], Closest(Near[i], V(a)), Near[i].bounds.center - transform.position, null);
+                }
+            }
+        }
+
+        // ---- the rest ----
+
+        /// <summary>The cast that is on, for what comes of it before it is paid.</summary>
+        private Magic.Cast Now()
+        {
+            if (_cast == null || _cast.Spell.Id != Sim.Casting)
+            {
+                _cast = Magic.Begin(_vp, Spells.Get(Sim.Casting), Sim.CastsWithLeft ? Left : Right);
+                _caster.By = _cast;
+            }
+            return _cast;
+        }
+
+        void IStage.Pay(bool more)
+        {
+            if (Remote)
+            {
+                return;
+            }
+            _cast = null;
+            Magic.Cast cast = Now();
+            // As much Eitr as it costs FP. The same part again (a spell held on) is a turn of it: Valheim's ice shards' skill, not a fireball's.
+            cast.Earns = Sim.Act.Id.C == SimPlayer.Held || _paidIn == (Sim.Act.Id, _castStart) ? 0.2f : 1f;
+            _paidIn = (Sim.Act.Id, _castStart);
+            _vp.UseEitr(more ? cast.Spell.FpMore : cast.Spell.Fp);
+        }
+
+        private (ActionId, int) _paidIn;
+        private int _castStart;
+
+        void IStage.Affect(int effect)
+        {
+            if (!Remote)
+            {
+                Magic.Affect(_vp, _vp, effect, Now());
+            }
+        }
+
+        void IStage.Sound(int id, Vec3 at) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at));
+
+        /// <summary>(RumbleCamParam's strengths aren't read: how much each jolts is a guess.)</summary>
+        void IStage.Shake(int id) => GameCamera.instance?.AddShake(transform.position, 25f, id <= 60 ? 0.4f : id == 65 ? 0.7f : id == 66 ? 1f : 1.4f, false);
+
+        /// <summary>An effect that strikes or shoots by itself (an aura): its row of the behaviours, from the body.</summary>
+        internal void Judge(int judge, Magic.Cast cast)
+        {
+            if (_caster == null || !Spells.Behaviours.TryGetValue(judge / 1000 * 100000000 + judge % 1000, out Row b) || cast == null)
+            {
+                return;
+            }
+            if (b.U8(9) == 1)
+            {
+                (object by, _caster.By) = (_caster.By, cast);
+                _caster.Fire(b.I32(0xC), ((IStage)this).Feet + Vec3.UnitY, ((IStage)this).Facing);
+                _caster.By = by;
+                return;
+            }
+            // Round the body. (Fire's Deadly Sin's flames have no damage in the row this comes to: 15 fire each quarter second, and how far both reach, are guesses.)
+            if (judge == 3020 && Spells.Attacks.TryGetValue(b.I32(0xC), out Row a))
+            {
+                Magic.Around(_vp, cast, new float[] { a.U16(0x50), a.U16(0x52), a.U16(0x54), a.U16(0x56), a.U16(0x188) }, 1, a.F32(0x84), a.U8(0x72), 3f, Suits);
+            }
+            else if (judge == 3000)
+            {
+                Magic.Around(_vp, cast, new[] { 0f, 0f, 15f, 0f, 0f }, 1, 0f, 0, 2f, Suits);
+            }
+        }
+
+        /// <summary>Rolling in a body of thorns.</summary>
+        internal void Prick(Magic.Cast cast, float body) => Magic.Around(_vp, cast, new[] { body, 0f, 0f, 0f, 0f }, 2, 3f, 1, 1.2f, Suits);
+
+        internal bool Rolling => Active && Sim != null && Sim.State == StateKind.Act && Sim.Act.Id.IsRollLike;
+
+        /// <summary>Put on the back, not away for another.</summary>
+        internal bool Sheathed(ItemDrop.ItemData item) => Hands.Sheathed(_vp, item);
+
+        /// <summary>The D-pad is the spells' now, not the hotbar's.</summary>
+        internal bool SwitchesSpells => Active && Sim != null && (Sim.CastsRight || Sim.CastsLeft) && Bindings.ModifierDown();
+
+        /// <summary>Carian Retaliation caught a shot: three glintblades of Magic Glintblade's go back.</summary>
+        private bool Retaliate()
+        {
+            Spell blade = Spells.Ordered.FirstOrDefault(s => s.Name == "Magic Glintblade");
+            for (int i = -1; blade != null && i <= 1; i++)
+            {
+                _caster.Fire(blade.Part(0).Row, V(transform.TransformPoint(new Vector3(i * 0.8f, 1.9f, 0f))), ((IStage)this).Facing);
+            }
+            return true;
+        }
+
+        private bool CanCast(int spell, bool left, bool more)
+        {
+            Spell s = Spells.Get(spell);
+            Catalysts.Kind with = Catalysts.Of(left ? Left : Right);
+            if (s == null || with == null || with.Staff != s.Sorcery || _vp.GetEitr() < (more ? s.FpMore : s.Fp))
+            {
+                return false;
+            }
+            // Those for a weapon buff the right hand's, so are cast with the left one's catalyst; those for a shield the other way round.
+            return !s.Enchants || (s.Bit(0x31, 3) ? !left && Left?.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield : left && Right != null && Catalysts.Of(Right) == null && Sim.Grip == Grip.OneHand);
+        }
+
+        // ---- the spell picked ----
+
+        private const string SpellMark = "eldenheim.spell";
+        private static Spell[] _order = new Spell[0];
+        private static string _orderOf;
+        private static Spell[] _orderFrom;
+        private int _picked;
+        private float _switchHeld, _switchNext;
+
+        /// <summary>The spells to go through: those the setting names, in its order, or all in the game's.</summary>
+        private static Spell[] Order()
+        {
+            string want = Settings.SpellOrder.Value;
+            if (want != _orderOf || _orderFrom != Spells.Ordered)
+            {
+                (_orderOf, _orderFrom) = (want, Spells.Ordered);
+                // (Some names have commas of their own: semicolons part them.)
+                Spell[] named = want.Split(';').Select(n => n.Trim()).Where(n => n != "")
+                    .Select(n => Array.Find(Spells.Ordered, s => string.Equals(s.Name, n, StringComparison.OrdinalIgnoreCase))).Where(s => s != null).Distinct().ToArray();
+                _order = named.Length > 0 ? named : Spells.Ordered;
+            }
+            return _order;
+        }
+
+        /// <summary>Before the tick's input: which hands cast, and what.</summary>
+        private void ReadySpells(bool input)
+        {
+            Sim.CastsRight = Catalysts.Of(Right) != null;
+            Sim.CastsLeft = Catalysts.Of(Left) != null;
+            Spell[] order = Order();
+            if (order.Length == 0 || !Sim.CastsRight && !Sim.CastsLeft)
+            {
+                Sim.Spell = Sim.FirstSpell = 0;
+                return;
+            }
+            if (_picked == 0 && _vp.m_customData.TryGetValue(SpellMark, out string was))
+            {
+                int.TryParse(was, out _picked);
+            }
+            int at = Mathf.Max(0, Array.FindIndex(order, s => s.Id == _picked));
+            int to = at, way = _bindings.SpellWay(input, out bool first, out bool pressed);
+            if (first)
+            {
+                to = 0;
+            }
+            else if (way == 0)
+            {
+                _switchHeld = 0f;
+            }
+            else
+            {
+                // At once, then on and on while it is held.
+                _switchHeld += Time.deltaTime;
+                if (pressed || _switchHeld > 0.4f && Time.time >= _switchNext)
+                {
+                    to = (at + way + order.Length) % order.Length;
+                    _switchNext = Time.time + 0.08f;
+                }
+            }
+            if (order[to].Id != _picked)
+            {
+                _picked = order[to].Id;
+                _vp.m_customData[SpellMark] = _picked.ToString();
+            }
+            Sim.Spell = _picked;
+            Sim.FirstSpell = order[0].Id;
+        }
+
+        // ---- its place on the screen ----
+
+        private static TMPro.TMP_Text _spellLabel;
+        private static UnityEngine.UI.Image _spellIcon;
+        private static int _spellShown;
+        private static readonly Dictionary<int, Sprite> Pictures = new Dictionary<int, Sprite>();
+
+        /// <summary>The spell's picture from the game's files (kept).</summary>
+        internal static Sprite Picture(int spell)
+        {
+            if (!Pictures.TryGetValue(spell, out Sprite s) || s == null)
+            {
+                Pictures[spell] = s = SkillWheel.Load(Path.Combine(GameData.Dir, "spells", "icons", spell + ".png"));
+            }
+            return s;
+        }
+
+        private void HideSpellHud()
+        {
+            if (Local == this && _spellLabel != null)
+            {
+                _spellLabel.gameObject.SetActive(false);
+                _spellIcon.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>The spell picked: its picture (grey if it can't be cast now), name and cost, over the food's corner of the screen.</summary>
+        private void SpellHud()
+        {
+            Hud hud = Hud.instance;
+            Spell spell = Spells.Get(Sim.Spell);
+            if (hud == null || hud.m_healthPanel == null || _skillLabel == null || spell == null || Hud.IsUserHidden())
+            {
+                HideSpellHud();
+                return;
+            }
+            if (_spellLabel == null)
+            {
+                foreach (Transform old in hud.m_gpRoot.parent)
+                {
+                    if (old.name == "EldenheimSpellName" || old.name == "EldenheimSpellIcon")
+                    {
+                        Destroy(old.gameObject);
+                    }
+                }
+                // (As the skill's, made just before.)
+                _spellLabel = Instantiate(_skillLabel.gameObject, _skillLabel.transform.parent, false).GetComponent<TMPro.TMP_Text>();
+                _spellLabel.name = "EldenheimSpellName";
+                _spellIcon = Instantiate(_skillIcon.gameObject, _skillIcon.transform.parent, false).GetComponent<UnityEngine.UI.Image>();
+                _spellIcon.name = "EldenheimSpellIcon";
+                _spellShown = 0;
+            }
+            if (_spellShown != spell.Id)
+            {
+                _spellShown = spell.Id;
+                _spellLabel.text = $"{spell.Name}  <color=#8fb4ff>{spell.Fp}</color>";
+                _spellIcon.sprite = Picture(spell.Id);
+            }
+            bool can = Sim.CastsRight && CanCast(spell.Id, false, false) || Sim.CastsLeft && CanCast(spell.Id, true, false);
+            _spellIcon.color = can ? Color.white : new Color(0.35f, 0.35f, 0.35f, 0.75f);
+            _spellLabel.color = can ? Color.white : new Color(0.65f, 0.65f, 0.65f);
+            _spellLabel.gameObject.SetActive(true);
+            _spellIcon.gameObject.SetActive(_spellIcon.sprite != null);
+            float size = _spellLabel.fontSize * _spellLabel.transform.lossyScale.y, tall = 3.4f;
+            hud.m_healthPanel.GetWorldCorners(HudCorners);
+            Vector3 at = HudCorners[1] + new Vector3(0f, tall * 0.5f + 0.6f) * size;
+            ((RectTransform)_spellIcon.transform).sizeDelta = Vector2.one * _spellLabel.fontSize * tall;
+            _spellIcon.transform.position = at;
+            _spellLabel.transform.position = at + Vector3.right * size * (tall + 0.4f);
+        }
+    }
+}

@@ -4,8 +4,8 @@ using HarmonyLib;
 
 namespace Eldenheim
 {
-    /// <summary>The three skills spells are cast with, and the Eitr everyone has for them. (Casting and the hits themselves: still to come.)</summary>
-    internal static class Magic
+    /// <summary>The three skills spells are cast with, the Eitr everyone has for them, and the patches (what spells do: MagicHits).</summary>
+    internal static partial class Magic
     {
         // (A hit carries its skill as a short.)
         public const Skills.SkillType Intelligence = (Skills.SkillType)2701, Faith = (Skills.SkillType)2702, Arcane = (Skills.SkillType)2703;
@@ -19,11 +19,12 @@ namespace Eldenheim
 
         public static void Apply(Harmony h)
         {
-            void After(Type type, string method, string mine)
+            void After(Type type, string method, string mine, string before = null, string last = null, Type[] of = null)
             {
                 try
                 {
-                    h.Patch(AccessTools.Method(type, method), postfix: new HarmonyMethod(typeof(Magic), mine));
+                    HarmonyMethod My(string name) => name == null ? null : new HarmonyMethod(typeof(Magic), name);
+                    h.Patch(AccessTools.Method(type, method, of), My(before), My(mine), finalizer: My(last));
                 }
                 catch (Exception e)
                 {
@@ -34,12 +35,41 @@ namespace Eldenheim
             After(typeof(Skills), "IsSkillValid", nameof(Valid));
             After(typeof(Localization), "SetupLanguage", nameof(Words));
             After(typeof(Player), "GetTotalFoodValue", nameof(BaseEitr));
+            After(typeof(ObjectDB), "GetStatusEffect", nameof(Status));
+            After(typeof(Character), "RPC_Damage", null, nameof(Struck), nameof(StruckOver));
+            After(typeof(HitData), "ApplyModifier", nameof(Scaled), of: new[] { typeof(float) });
+            After(typeof(HitData), "ApplyResistance", nameof(Resisted));
+            After(typeof(Character), "AddStaggerDamage", null, nameof(Staggers));
+            After(typeof(HotkeyBar), "Update", null, nameof(HotbarWaits));
+        }
+
+        /// <summary>A template for one of Elden Ring's effects, where Valheim has none of that name.</summary>
+        private static void Status(int nameHash, ref StatusEffect __result)
+        {
+            if (__result == null)
+            {
+                __result = SpellStatus.ByHash(nameHash);
+            }
+        }
+
+        /// <summary>The D-pad changes spells while the modifier is held with a staff or a seal in hand.</summary>
+        private static void HotbarWaits()
+        {
+            if (Controller.Local != null && Controller.Local.SwitchesSpells)
+            {
+                foreach (string button in new[] { "JoyHotbarLeft", "JoyHotbarRight", "JoyHotbarUse" })
+                {
+                    ZInput.ResetButtonStatus(button);
+                }
+            }
         }
 
         private static void AddSkills(Skills __instance)
         {
             foreach (Skills.SkillDef def in Defs)
             {
+                // They rise as fast as Valheim's own: Intelligence and Faith as Elemental magic, Arcane as Blood magic.
+                def.m_increseStep = __instance.m_skills.Find(d => d.m_skill == (def.m_skill == Arcane ? Skills.SkillType.BloodMagic : Skills.SkillType.ElementalMagic))?.m_increseStep ?? def.m_increseStep;
                 if (!__instance.m_skills.Contains(def))
                 {
                     __instance.m_skills.Add(def);

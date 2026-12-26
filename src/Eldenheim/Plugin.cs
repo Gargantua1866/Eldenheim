@@ -146,7 +146,7 @@ namespace Eldenheim
         private static void Compile()
         {
             const BindingFlags own = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-            foreach (Type type in new[] { typeof(Plugin), typeof(Eldenheim.Sim.Player) }.SelectMany(t => t.Assembly.GetTypes()).Where(t => !t.ContainsGenericParameters))
+            foreach (Type type in new[] { typeof(Plugin), typeof(Eldenheim.Sim.Player), typeof(Eldenheim.Fx.Caster) }.SelectMany(t => t.Assembly.GetTypes()).Where(t => !t.ContainsGenericParameters))
             {
                 foreach (MethodBase method in type.GetMethods(own).Concat<MethodBase>(type.GetConstructors(own & ~BindingFlags.Static)))
                 {

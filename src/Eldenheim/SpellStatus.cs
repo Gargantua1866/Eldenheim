@@ -1,0 +1,307 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Eldenheim.Sim;
+using HarmonyLib;
+using UnityEngine;
+using VPlayer = global::Player;
+
+namespace Eldenheim
+{
+    /// <summary>
+    /// One of Elden Ring's effects (SpEffectParam) as a status effect of Valheim's: healing, harm over time, buffs, coats on the
+    /// weapon, auras. Made from its row when Valheim asks for one by its name's hash, so nothing is added to Valheim's lists, and
+    /// it goes to whichever game owns the character as Valheim's own do.
+    /// </summary>
+    internal sealed class SpellStatus : StatusEffect
+    {
+        public int Id;
+        /// <summary>Whether it does or shows anything here.</summary>
+        public bool Matters;
+
+        /// <summary>Its row, and those it keeps bringing on while it lasts.</summary>
+        private Row[] _rows;
+        // Physical, magic, fire, lightning, holy: what the character deals, takes, and takes while blocking.
+        private float[] _deals, _takes, _guards;
+        private float[] _next;
+        private float _clock, _level = 1f, _due, _dueAt, _stamina;
+        private bool _once, _rolled;
+        private int _blows;
+        private ItemDrop.ItemData _weapon;
+
+        private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002, Dark = 1653001;
+
+        // ---- made from the row ----
+
+        private static readonly Dictionary<int, SpellStatus> Made = new Dictionary<int, SpellStatus>();
+        private static readonly Dictionary<int, int> Ids = new Dictionary<int, int>();
+        private static int _of;
+
+        public static int Hash(int id) => ("EldenheimSpell" + id).GetStableHashCode();
+
+        /// <summary>By its name's hash; null: not one of these.</summary>
+        public static SpellStatus ByHash(int hash)
+        {
+            if (_of != Spells.Lasting.Count)
+            {
+                _of = Spells.Lasting.Count;
+                Ids.Clear();
+                Made.Clear();
+                foreach (int id in Spells.Lasting.Keys)
+                {
+                    Ids[Hash(id)] = id;
+                }
+            }
+            return Ids.TryGetValue(hash, out int found) ? Of(found) : null;
+        }
+
+        public static SpellStatus Of(int id)
+        {
+            if (Made.TryGetValue(id, out SpellStatus s) && s != null || !Spells.Lasting.TryGetValue(id, out Row row))
+            {
+                return s;
+            }
+            s = CreateInstance<SpellStatus>();
+            s.name = "EldenheimSpell" + id;
+            s.m_name = "";
+            s.Id = id;
+            s.m_ttl = Mathf.Max(row.F32(8), id == Bait ? 4f : 1f);  // (one of a moment stays a second, for the others to see what it looks like)
+            var rows = new List<Row> { row };
+            for (Row r = row; rows.Count < 4 && Spells.Lasting.TryGetValue(r.I32(0x128), out Row next) && !rows.Contains(next) && r.F32(0xC) > 0f && r.F32(0xC) <= 1f; r = next)
+            {
+                rows.Add(next);
+            }
+            s._rows = rows.ToArray();
+            s._deals = s.Rates(false, 0x2A0, 0x2A4, 0x2A8, 0x2AC, 0x2B0);
+            float[] takes = s.Rates(false, 0x274, 0x278, 0x27C, 0x280, 0x284), cuts = s.Rates(false, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
+            s._takes = takes.Select((t, i) => t * cuts[i]).ToArray();
+            s._guards = id == Immutable ? new[] { 0.2f, 0.2f, 0.2f, 0.2f, 0.2f } : s.Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
+            s._stamina = rows.Sum(r => r.I32(0xB8)) / 45f;  // (against the 45 a second everyone has)
+            bool shows = Spells.Looks.TryGetValue(row.I32(0x170), out Row look) && (look.I32(0) > 0 || look.I32(8) > 0);
+            s.Matters = shows || s._deals.Concat(s._takes).Concat(s._guards).Any(r => r != 1f) || rows.Any(r => Changes(r) || Judge(r) > 0) || row.U8(0x158) == 1
+                || new[] { Bait, Causality, Thorns, Unheard, UnheardToo, Dark }.Contains(id) || Magic.BuildUps.Any(at => row.I32(at) < 0);
+            Made[id] = s;
+            return s;
+        }
+
+        /// <summary>Those of the rows for a raised shield (guard), or the others, together.</summary>
+        private float[] Rates(bool guard, params int[] at) =>
+            at.Select(a => _rows.Where(r => r.U8(0x158) == 2 == guard).Aggregate(1f, (all, r) => all * r.F32(a))).ToArray();
+
+        private static bool Changes(Row r) => r.F32(0x9C) != 0f || r.I32(0xA0) != 0 || r.F32(0xA4) != 0f || r.I32(0xA8) != 0;
+
+        /// <summary>Strikes or shoots by itself (3010 is Carian Retaliation's, done as it catches a shot; the 2100s are only looks; 3105 has nothing in the game's files: as 3100).</summary>
+        private static int Judge(Row r) => r.I32(0x98) == 3000 || r.I32(0x98) == 3100 ? r.I32(0x98) : r.I32(0x98) == 3005 ? 3000 : r.I32(0x98) == 3105 ? 3100 : 0;
+
+        /// <summary>Once each time it comes, not again and again while it lasts.</summary>
+        private bool Once(Row r) => r.F32(0xC) <= 0f || r.F32(0xC) >= m_ttl;
+
+        // ---- on someone ----
+
+        private bool Foe => _level > 1.5f;
+
+        public override void Setup(Character character)
+        {
+            _next = _rows.Select(r => r.F32(0xC)).ToArray();
+            base.Setup(character);
+            if (!character.IsPlayer())
+            {
+                Controller.WearOn(character, this);
+            }
+        }
+
+        /// <summary>The spell it is of, and how strong (Magic.Strength). Also as it comes again.</summary>
+        public override void SetLevel(int itemLevel, float skillLevel)
+        {
+            _level = skillLevel;
+            _once = true;
+            _blows = 0;
+            _weapon = _rows[0].U8(0x158) == 1 ? Mine?.Right : null;
+            if (Spells.Get(itemLevel) is Spell spell && m_character.IsPlayer() && m_ttl >= 5f)
+            {
+                m_name = spell.Name;
+                m_tooltip = spell.Line;
+                m_icon = Controller.Picture(spell.Id);
+            }
+        }
+
+        private Controller Mine => m_character is VPlayer p ? Controller.For(p) : null;
+
+        public override void UpdateStatusEffect(float dt)
+        {
+            base.UpdateStatusEffect(dt);
+            _clock += dt;
+            if (_once)
+            {
+                _once = false;
+                foreach (Row r in _rows.Where(Once))
+                {
+                    Tick(r);
+                }
+                Cure();
+            }
+            for (int i = 0; i < _rows.Length; i++)
+            {
+                Row r = _rows[i];
+                while (!Once(r) && _clock >= _next[i])
+                {
+                    _next[i] += r.F32(0xC);
+                    Tick(r);
+                    if (Judge(r) is int judge && judge > 0 && m_character is VPlayer)
+                    {
+                        Magic.Soon.Enqueue(() => Mine?.Judge(judge, Magic.Auras.TryGetValue(Id, out Magic.Cast c) ? c : null));
+                    }
+                }
+            }
+            // (Harm of a tenth of a second at a time shows as one number each half.)
+            if (_due > 0f && (_clock >= _dueAt || IsDone()))
+            {
+                _dueAt = _clock + 0.5f;
+                var hit = new HitData { m_point = m_character.GetCenterPoint(), m_hitType = HitData.HitType.PlayerHit };
+                hit.m_damage.m_damage = _due;
+                _due = 0f;
+                m_character.ApplyDamage(hit, true, false);
+            }
+            if (_weapon != null && Mine?.Right != _weapon && !(Mine?.Sheathed(_weapon) ?? false))
+            {
+                m_ttl = 0.01f;  // put away for another: the coat is gone
+            }
+            if (Id == Thorns && m_character is VPlayer)
+            {
+                bool rolls = Mine.Rolling;
+                if (rolls && !_rolled && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
+                {
+                    float body = _rows[0].F32(0x58);
+                    Magic.Soon.Enqueue(() => Mine?.Prick(cast, body));
+                }
+                _rolled = rolls;
+            }
+            if (Id == Bait && m_character.GetBaseAI() is MonsterAI ai)
+            {
+                // Shortcut: it forgets whom it was after; walking to the bait too would need the bait's place sent along.
+                Target(ai) = null;
+                Looks(ai) = 1f;
+            }
+        }
+
+        private static readonly AccessTools.FieldRef<MonsterAI, Character> Target = AccessTools.FieldRefAccess<MonsterAI, Character>("m_targetCreature");
+        private static readonly AccessTools.FieldRef<MonsterAI, float> Looks = AccessTools.FieldRefAccess<MonsterAI, float>("m_updateTargetTimer");
+
+        private void Tick(Row r)
+        {
+            float share = r.F32(0x9C) / 100f, points = r.I32(0xA0), max = m_character.GetMaxHealth();
+            if (share < 0f || points < 0f)
+            {
+                // (Points of health as a share of a middling caster's in Elden Ring; Valheim's health is a tenth to a quarter of that.)
+                m_character.Heal(-(share + points / 660f) * max * Mathf.Min(_level, 1f), r.F32(0xC) <= 0f);
+            }
+            else if (Foe)
+            {
+                _due += share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level;
+            }
+            else if (share > 0f || points > 0f)
+            {
+                // The caster's own price in blood never kills.
+                m_character.UseHealth(Mathf.Min((share + points / 1450f) * max, m_character.GetHealth() - 1f));
+            }
+            if (r.F32(0xA4) + r.I32(0xA8) > 0f && m_character is VPlayer p)
+            {
+                p.UseEitr(Mathf.Min(p.GetEitr(), p.GetMaxEitr() * r.F32(0xA4) / 100f + r.I32(0xA8)));
+            }
+        }
+
+        private void Cure()
+        {
+            bool any = false;
+            foreach (int kind in Magic.BuildUps.Where(at => _rows[0].I32(at) < 0))
+            {
+                any = true;
+                foreach (StatusEffect se in m_character.GetSEMan().GetStatusEffects())
+                {
+                    if (se is SpellStatus s && s._rows[0].I32(kind) > 0 || kind == 0xCC && se.NameHash() == SEMan.s_statusEffectPoison || kind == 0x1A8 && se.NameHash() == SEMan.s_statusEffectFrost)
+                    {
+                        se.m_ttl = 0.01f;
+                    }
+                }
+            }
+            if (any)
+            {
+                Magic.Forget(m_character);
+            }
+        }
+
+        // ---- what it changes ----
+
+        /// <summary>A hit's damage by these rates. (Valheim's frost goes with magic, its spirit with holy, as what is nearest to them.)</summary>
+        private static void Scale(HitData hit, float[] by)
+        {
+            HitData.DamageTypes d = hit.m_damage;
+            d.m_blunt *= by[0];
+            d.m_slash *= by[0];
+            d.m_pierce *= by[0];
+            d.m_poison *= by[0];
+            d.m_damage *= hit.m_skill == Magic.Intelligence ? by[1] : hit.m_skill == Magic.Faith ? by[4] : by[0];
+            d.m_frost *= by[1];
+            d.m_fire *= by[2];
+            d.m_lightning *= by[3];
+            d.m_spirit *= by[4];
+            hit.m_damage = d;
+        }
+
+        public override void ModifyAttack(Skills.SkillType skill, ref HitData hitData)
+        {
+            Scale(hitData, _deals);
+            if (_weapon == null || skill != _weapon.m_shared.m_skillType || !(m_character is VPlayer by))
+            {
+                return;
+            }
+            Row r = _rows[0];
+            float share = hitData.m_damage.GetTotalPhysicalDamage() / 250f * _level;
+            Character who = hitData.m_hitCollider != null ? Projectile.FindHitObject(hitData.m_hitCollider)?.GetComponent<Character>() : null;
+            hitData.m_damage.m_damage += share * (r.F32(0x5C) * (Magic.Resists(who) ? 0.5f : 1f) + r.F32(0x1E4));
+            hitData.m_damage.m_fire += share * r.F32(0x60);
+            hitData.m_damage.m_lightning += share * r.F32(0x64);
+            if (who != null && Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
+            {
+                Magic.Affect(by, who, r.I32(0x12C), cast);
+            }
+        }
+
+        public override void OnDamaged(HitData hit, Character attacker)
+        {
+            Scale(hit, _takes);
+            if (m_character.IsBlocking())
+            {
+                Scale(hit, _guards);
+            }
+            if (Id == Causality && attacker != null && hit.GetTotalDamage() > 0f && ++_blows == 5 && m_character is VPlayer p)
+            {
+                // (How many it takes is a guess: the game's count isn't in the tables.)
+                m_ttl = 0.01f;
+                Magic.Soon.Enqueue(() =>
+                {
+                    p.GetSEMan().AddStatusEffect(Hash(1676010), true, 0, 1f);
+                    Mine?.Judge(3020, Magic.Auras.TryGetValue(Causality, out Magic.Cast c) ? c : null);
+                });
+            }
+        }
+
+        public override void ModifyStaminaRegen(ref float staminaRegen) => staminaRegen += _stamina;
+
+        public override void ModifyStealth(float baseStealth, ref float stealth)
+        {
+            if (_rows[0].I16(0x156) == 8 || Id == Dark)
+            {
+                stealth *= 0.3f;
+            }
+        }
+
+        public override void ModifyNoise(float baseNoise, ref float noise)
+        {
+            if (Id == Unheard || Id == UnheardToo)
+            {
+                noise = 0f;
+            }
+        }
+    }
+}
