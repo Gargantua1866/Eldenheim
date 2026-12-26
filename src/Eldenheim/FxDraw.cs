@@ -20,6 +20,8 @@ namespace Eldenheim
         public int Count => _drawn.Count;
         /// <summary>The effects' own brightness against the scene's.</summary>
         public float Gain = 0.5f, LightGain = 0.04f, HaloGain = 1.5f;
+        /// <summary>How much glow what is bright gets: more where the game's own bloom is off.</summary>
+        public float Bloom = 1f;
 
         private const int Flat = 0, Shape = 1, Solid = 2, Shrink = 3, Grow = 4;
         private static readonly int ScreenCopy = Shader.PropertyToID("_FxScreen"), Color = Shader.PropertyToID("_FxColor"), Uv = Shader.PropertyToID("_FxUv"),
@@ -128,6 +130,7 @@ namespace Eldenheim
             _commands.SetGlobalVector("_FxSky", Color3((flat ? RenderSettings.ambientLight : RenderSettings.ambientSkyColor).linear * RenderSettings.ambientIntensity));
             _commands.SetGlobalVector("_FxGround", Color3((flat ? RenderSettings.ambientLight : RenderSettings.ambientGroundColor).linear * RenderSettings.ambientIntensity));
 
+            _commands.SetGlobalFloat("_FxBloom", Bloom);
             _commands.SetGlobalVectorArray("_FxLightAt", _lightAt);
             _commands.SetGlobalVectorArray("_FxLightColor", _lightColor);
 
@@ -261,7 +264,7 @@ namespace Eldenheim
             _data[5].Add(V(d.Color3));
             _data[6].Add(new Vector4(d.Light, d.Alpha, d.Fade, d.Cut));
             float half = size * 0.5f * d.Look.SoftSize;
-            _data[7].Add(d.Look.Soft ? new Vector4(d.Nearer + half + d.Look.SoftMetres, Math.Max(half + 2f * d.Look.SoftMetres, 0.0001f), d.Next.Z) : new Vector4(d.Nearer, 0f, d.Next.Z));
+            _data[7].Add(d.Look.Soft ? new Vector4(d.Nearer + half + d.Look.SoftMetres, Math.Max(half + 2f * d.Look.SoftMetres, 0.0001f), d.Next.Z, d.Dark) : new Vector4(d.Nearer, 0f, d.Next.Z, d.Dark));
         }
 
         private void Trail(in Drawn d)
@@ -330,7 +333,7 @@ namespace Eldenheim
             }
             _block.SetVector(Color, V(d.Color));
             _block.SetVector(Uv, V(d.Uv1));
-            _block.SetVector(Next, V(d.Next));
+            _block.SetVector(Next, new Vector4(d.Next.X, d.Next.Y, d.Next.Z, d.Dark));
             _block.SetVector(Much, new Vector4(d.Light, d.Alpha, d.Fade, d.Cut));
             var place = new Matrix4x4(V(d.X), V(d.Y), V(d.Z), new Vector4(d.At.X, d.At.Y, d.At.Z, 1f));
             Mesh mesh = d.Look.Pack > 0 ? Moved(d, model) : model.Mesh;
@@ -409,7 +412,7 @@ namespace Eldenheim
             m.SetInt("_Bump", bumps == null ? 0 : 1);
             m.SetTexture("_Normal", bumps == null ? Texture2D.normalTexture : Picture(bumps, Texture2D.normalTexture));
             m.SetTexture("_Tex2", glow == null ? Texture2D.blackTexture : Picture(glow, Texture2D.blackTexture));
-            m.SetVector("_FxGlow", made == null ? Vector4.zero : V(made.Glows));
+            m.SetVector("_FxGlow", made == null || glow == null ? Vector4.zero : V(made.Glows));
             m.SetFloat("_FxCut", made?.Cut ?? 0f);
             Vec4 halo = made?.Halo ?? new Vec4(0f, 0f, 0f, -1f);
             m.SetVector("_FxHalo", new Vector4(halo.X * look.Halo.X, halo.Y * look.Halo.Y, halo.Z * look.Halo.Z, halo.W * look.Halo.W));
@@ -429,6 +432,7 @@ namespace Eldenheim
             m.SetInt("_Dst", (int)(b == 1 || b == 3 ? BlendMode.Zero : adds || b == 5 ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
             m.SetInt("_Op", (int)(b == 5 ? BlendOp.ReverseSubtract : BlendOp.Add));
             m.SetInt("_Brighten", adds || b == 2 || b == 6 ? 1 : 0);
+            m.SetInt("_Glows", (b == 2 || b == 6) && !look.Lit ? 1 : 0);
             m.SetInt("_Kind", look.Kind == Kind.Layers ? 2 : look.Kind == Kind.Line ? 3 : look.Kind == Kind.Distortion ? 6 : look.Kind == Kind.Blur ? 7 : 1);
             m.SetVector("_FxHalo", V(look.Halo));
             m.SetInt("_ColorMode", look.ColorMode);
@@ -488,6 +492,55 @@ namespace Eldenheim
             t.LoadRawTextureData(bytes);
             t.Apply(false, true);
             return t;
+        }
+
+        /// <summary>
+        /// A catalyst's model made as Valheim's items are: its grip at the origin, its head along Z. The second part is its crystal.
+        /// Null: it has none.
+        /// </summary>
+        internal static Mesh Held(string file)
+        {
+            var f = new Flver(File.ReadAllBytes(file));
+            if (f.At.Length == 0)
+            {
+                return null;
+            }
+            // (The game's weapons point along their -Y.)
+            Vector3 Ours(Vec3 v) => new Vector3(-v.X, -v.Z, -v.Y);
+            Vector3[] at = Array.ConvertAll(f.At, Ours);
+            var box = new Bounds(at[0], Vector3.zero);
+            Array.ForEach(at, box.Encapsulate);
+            // (The Crystal Staff's stands 0.7 m beside its own middle.)
+            Vector3 aside = new Vector3(box.center.x, box.center.y, 0f);
+            if (aside.magnitude > 0.3f)
+            {
+                at = Array.ConvertAll(at, p => p - aside);
+            }
+            var uv = new Vector2[at.Length];
+            for (int i = 0; i < uv.Length; i++)
+            {
+                uv[i] = new Vector2(f.U[i], f.V[i]);
+            }
+            var mesh = new Mesh
+            {
+                name = Path.GetFileNameWithoutExtension(file), vertices = at, normals = Array.ConvertAll(f.Normal, Ours), uv = uv,
+                tangents = Array.ConvertAll(f.Tangent, t => { Vector3 v = Ours(t); return new Vector4(v.x, v.y, v.z, 1f); }), subMeshCount = 2,
+            };
+            for (int part = 0; part < 2; part++)
+            {
+                var corners = new List<int>();
+                foreach (Flver.Part p in f.Parts)
+                {
+                    if (p.Material.EndsWith("_crystal") == (part == 1))
+                    {
+                        corners.AddRange(p.Triangles);
+                    }
+                }
+                corners.Reverse();  // (Unity's face the other way round)
+                mesh.SetTriangles(corners, part);
+            }
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private Shaped LoadModel(int number)

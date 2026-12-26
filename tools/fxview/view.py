@@ -6,6 +6,8 @@
     python tools/fxview/view.py [--sheets] DATA_DIR OUT_DIR cast [ID...]   whole spells as the mod casts them (all without
                                                             an ID), from the data the maker made (its spells folder's parent)
 
+    --fired: five pictures a row, from just after each spell goes off; --bloom: with Valheim's Bloom setting on
+    --night: as at night in Valheim (else a clear day)
     python tools/fxview/view.py bundle                      the effects' shader for the mod: build/eldenheimfx.bundle, which
                                                             its next build takes into Eldenheim.dll
 
@@ -38,8 +40,10 @@ def unity(method, *args):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--sheets"]
-    sheets = len(args) < len(sys.argv) - 1
+    args = [a for a in sys.argv[1:] if a not in ("--sheets", "--night", "--fired", "--bloom")]
+    fired = "--fired" in sys.argv
+    sheets, night = fired or "--sheets" in sys.argv, sum(((f"-{o}", 1) for o in ("night", "fired", "bloom") if f"--{o}" in sys.argv), ())
+    across, down, wide = (5, 6, 384) if fired else (8, 8, 240)
     if args != ["bundle"]:
         fx, out, rest = Path(args[0]).resolve(), Path(args[1]).resolve(), args[2:]
     subprocess.run(["dotnet", "build", str(REPO / "src/Eldenheim.Fx"), "-c", "Release", "-v", "q", "-nologo"], check=True, stdout=subprocess.DEVNULL)
@@ -70,13 +74,13 @@ def main():
         shutil.rmtree(out / name, ignore_errors=True)
     if sheets:
         shutil.rmtree(PROJECT / "few", ignore_errors=True)
-        unity("Run", "-fx", fx, "-shots", shots, "-out", PROJECT / "few", "-few", 8)
+        unity("Run", "-fx", fx, "-shots", shots, "-out", PROJECT / "few", "-few", 8, *night)
         out.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(PROJECT / "few" / "%05d.png"), "-vf", "scale=240:-1,tile=8x8", str(out / "sheet%02d.png")], check=True)
-        for i in range(0, len(names), 8):
-            print(f"sheet{i // 8 + 1:02d}:", *names[i:i + 8])
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(PROJECT / "few" / "%05d.png"), "-vf", f"scale={wide}:-1,tile={across}x{down}", str(out / "sheet%02d.png")], check=True)
+        for i in range(0, len(names), down):
+            print(f"sheet{i // down + 1:02d}:", *names[i:i + down])
         return
-    unity("Run", "-fx", fx, "-shots", shots, "-out", out, "-few", 0)
+    unity("Run", "-fx", fx, "-shots", shots, "-out", out, "-few", 0, *night)
     films = []
     for name in names:
         every = max(1, len(list((out / name).iterdir())) // 16)

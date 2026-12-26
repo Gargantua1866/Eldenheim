@@ -23,15 +23,16 @@ Shader "Eldenheim/Fx"
     #define PLAIN 3
     #define DISTORTION 6
     #define BLUR 7
-    #define MOST 0.7  // brighter than this nothing gets: Valheim's bloom and exposure would burn it white (by eye)
-    #define GLOW 5  // how bright the models' glow is, set by footage of the game (gavel, crystals): its own sum isn't known
+    #define MOST 0.7  // brighter than this nothing gets: Valheim's exposure would burn it white (by eye)
+    #define GLOW 7  // how bright the models' glow is, by eye for Valheim's day (the game's own sum isn't known)
 
     sampler2D _Tex1, _Tex2, _Tex3, _Normal, _FxScreen;
     UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
-    int _Src, _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten;
+    int _Src, _Kind, _ColorMode, _LayerMode, _Layer2, _Layer3, _Premultiply, _Lit, _Bump, _Brighten, _Glows;
     // The world's light: FxDraw's, as a command buffer has none.
     float3 _FxSun, _FxSunWay, _FxSky, _FxGround;
     float4 _FxLightAt[8], _FxLightColor[8];
+    float _FxBloom;  // how much glow there is about what is bright
     float4 _FxHalo;  // the glow round it: colour, strength (below 0: none, and it hides that of others)
 
     struct Corner
@@ -46,7 +47,7 @@ Shader "Eldenheim/Fx"
         float4 color2 : TEXCOORD4;
         float4 color3 : TEXCOORD5;
         float4 much : TEXCOORD6;    // light, opacity, texture alpha to take off, opacity below which nothing is drawn
-        float4 soft : TEXCOORD7;    // metres nearer than it is, metres to fade over (0: none), how much of the next frame
+        float4 soft : TEXCOORD7;    // metres nearer than it is, metres to fade over (0: none), how much of the next frame, how dark it may be
     };
 
     struct Point
@@ -59,7 +60,7 @@ Shader "Eldenheim/Fx"
         nointerpolation float4 color2 : TEXCOORD4;
         nointerpolation float4 color3 : TEXCOORD5;
         nointerpolation float4 much : TEXCOORD6;
-        float4 soft : TEXCOORD7;    // depth it counts as, fade, frame, -
+        float4 soft : TEXCOORD7;    // depth it counts as, fade, frame, how dark it may be
         float3 normal : TEXCOORD8;
         float3 tangent : TEXCOORD9;
         float3 world : TEXCOORD10;
@@ -82,7 +83,7 @@ Shader "Eldenheim/Fx"
         o.color2 = v.color2;
         o.color3 = v.color3;
         o.much = v.much;
-        o.soft = float4(front, v.soft.yz, 0);
+        o.soft = float4(front, v.soft.yzw);
         o.normal = v.normal;
         o.tangent = v.tangent.xyz;
         return o;
@@ -124,17 +125,29 @@ Shader "Eldenheim/Fx"
         return v / max(length(v), 1e-5);
     }
 
-    // Dimmed the more the brighter it is, its hue kept.
-    float3 Tame(float3 c)
+    float Most(float3 c)
     {
-        return c / (1 + max(c.r, max(c.g, c.b)) / MOST);
+        return max(c.r, max(c.g, c.b));
     }
 
-    float4 Finish(float3 rgb, float a, float4 much)
+    // Dimmed the more the brighter it is: half with its hue kept, half each colour by itself, as film does it (fire goes yellow, not pink).
+    float3 Tame(float3 c)
+    {
+        return lerp(c / (1 + Most(c) / MOST), c / (1 + c / MOST), 0.3);
+    }
+
+    float4 Finish(float3 rgb, float a, float4 much, float dark)
     {
         a = a <= much.w ? 0 : a;
         rgb = max(rgb, 0) * (_Brighten && a > 1 ? a : 1);  // (what is more than opaque goes into the light)
-        return float4(_Kind == DISTORTION || _Kind == BLUR ? rgb : Tame(rgb), saturate(a));
+        if (_Kind == DISTORTION || _Kind == BLUR)
+        {
+            return float4(rgb, saturate(a));
+        }
+        rgb = Tame(rgb);
+        // What glows is laid over a dim world in the game: by Valheim's day its dark parts would be black spots, so those let through what is behind (unless it is to be dark).
+        a *= _Glows ? lerp(max(dark, 0.1), 1, smoothstep(0, 0.25, Most(rgb))) : 1;
+        return float4(rgb, saturate(a));
     }
 
     // The effects' own lights, falling off as Unity's do.
@@ -161,7 +174,7 @@ Shader "Eldenheim/Fx"
         float soft = i.soft.y > 0 ? saturate((Depth(screen) - i.soft.x) / i.soft.y) : 1;
         if (_Kind == PLAIN)
         {
-            return Finish(i.color.rgb * i.much.x, i.color.a * i.much.y, i.much);
+            return Finish(i.color.rgb * i.much.x, i.color.a * i.much.y, i.much, i.soft.w);
         }
         if (_Kind == DISTORTION)
         {
@@ -172,7 +185,7 @@ Shader "Eldenheim/Fx"
             float3 behind = tex2Dlod(_FxScreen, float4(Depth(to) > i.soft.x ? to : screen, 0, 0)).rgb;
             float4 mask = tex2D(_Tex1, i.uv12.xy);
             float3 c = i.color.rgb * mask.rgb;
-            return Finish(behind * c * c * i.much.x, mask.a * i.color.a * i.much.y * soft, i.much);
+            return Finish(behind * c * c * i.much.x, mask.a * i.color.a * i.much.y * soft, i.much, 1);
         }
         if (_Kind == BLUR)
         {
@@ -187,7 +200,7 @@ Shader "Eldenheim/Fx"
                 float3 c = tex2Dlod(_FxScreen, float4(screen + along * step, 0, 0)).rgb;
                 sum += c * c;
             }
-            return Finish(sqrt(sum / 16) * i.color.rgb * i.much.x, a * i.much.y, i.much);
+            return Finish(sqrt(sum / 16) * i.color.rgb * i.much.x, a * i.much.y, i.much, 1);
         }
         float4 t = tex2D(_Tex1, i.uv12.xy);
         if (i.soft.z > 0)
@@ -244,7 +257,7 @@ Shader "Eldenheim/Fx"
             }
             rgb = saturate(rgb) * (_Bump ? Light(normal, 1) : _FxSun + (_FxSky + _FxGround) * 0.5);
         }
-        return Finish(rgb, t.a * i.color.a * i.much.y * soft, i.much);
+        return Finish(rgb, t.a * i.color.a * i.much.y * soft, i.much, i.soft.w);
     }
 
     struct Both
@@ -257,7 +270,9 @@ Shader "Eldenheim/Fx"
     {
         Both o;
         o.color = c;
-        o.halo = _Src == 2 ? 1 : _FxHalo.w < 0 ? float4(0, 0, 0, c.a) : float4(c.rgb * _FxHalo.rgb, c.a * _FxHalo.w);  // (2: it multiplies)
+        // The game's own halo where the effect has one, and a glow about all that is bright, as its bloom makes.
+        float3 glow = c.rgb * (_Lit || _Kind == DISTORTION || _Kind == BLUR ? 0 : _FxBloom * smoothstep(0.15, 0.7, Most(c.rgb))) + c.rgb * _FxHalo.rgb * max(_FxHalo.w, 0);
+        o.halo = _Src == 2 ? 1 : float4(glow, c.a);  // (2: it multiplies)
         return o;
     }
 
@@ -321,7 +336,7 @@ Shader "Eldenheim/Fx"
                 c.uv12 = float4(_FxUv.xy + _FxUv.zw * v.texcoord.xy, 0, 0);
                 c.uv3 = float4(0, 0, _FxNext.xy);
                 c.much = _FxMuch;
-                c.soft = float4(0, 0, _FxNext.z, 0);
+                c.soft = float4(0, 0, _FxNext.zw);
                 c.normal = UnityObjectToWorldNormal(v.normal);
                 c.tangent = float4(Unit(mul((float3x3)unity_ObjectToWorld, v.tangent.xyz)), 1);
                 return Place(c, mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1)).xyz);
@@ -370,13 +385,14 @@ Shader "Eldenheim/Fx"
                 clip(t.a - _FxCut);
                 float3 c = i.color.rgb * i.color.rgb, glow = tex2D(_Tex2, i.uv12.xy).rgb * _FxGlow.rgb * _FxGlow.a;
                 Both o;
-                glow = Tame(glow * i.color.rgb * GLOW * i.much.x);
+                float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
+                float edge = 1 - saturate(abs(dot(look, normal)));
+                glow = Tame((glow + _FxGlow.rgb * _FxGlow.a * (0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
                 o.color = float4(c * t.rgb * t.rgb * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
                 // What it mirrors: most at the edges.
-                float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
-                float shine = smooth * (0.04 + 0.96 * pow(1 - saturate(abs(dot(look, normal))), 5));
+                float shine = smooth * (0.04 + 0.96 * pow(edge, 5));
                 o.color.rgb += shine * (lerp(_FxGround, _FxSky, away.y * 0.5 + 0.5) + _FxSun * 8 * pow(saturate(dot(away, _FxSunWay)), 40) + Lights(i.world, away) * 2);
-                o.halo = float4(glow * _FxHalo.rgb * max(_FxHalo.w, 0), 1);
+                o.halo = float4(glow * (_FxHalo.rgb * max(_FxHalo.w, 0) + _FxBloom * smoothstep(0.15, 0.7, Most(glow))), 1);
                 return o;
             }
             ENDCG

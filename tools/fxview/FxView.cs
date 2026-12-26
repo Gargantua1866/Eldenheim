@@ -19,6 +19,7 @@ public static class FxView
 {
     private const int Width = 960, Height = 540;
     private const float Step = 1f / 30f;
+    private static readonly int[] After = { 1, 5, 11, 20, 36 };
 
     private sealed class Cue
     {
@@ -107,7 +108,7 @@ public static class FxView
                 {
                     p = new FxPoint { Forward = Vec3.UnitZ, Up = Vec3.UnitY };
                 }
-                Eldenheim.Fx.Caster.Place(p, hand, held, out at, out turn);
+                Eldenheim.Fx.Caster.Place(p, hand, held * Eldenheim.Fx.Caster.InHand(id >= 20000), out at, out turn);
                 return true;
             }
             if (!Spells.Body.TryGetValue(id, out List<FxPoint> points))
@@ -217,7 +218,7 @@ public static class FxView
         {
             Graphics.Blit(steps[i], steps[i - 1], post, 2);
         }
-        post.SetTexture("_Bloom", steps[1]);
+        post.SetTexture("_Bloom", Arg("-bloom") != null ? steps[1] : Texture2D.blackTexture);
         Graphics.Blit(from, to, post, 3);
         steps.ForEach(RenderTexture.ReleaseTemporary);
     }
@@ -244,14 +245,14 @@ public static class FxView
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.transform.rotation = Quaternion.Euler(40f, 140f, 0f);
-        sun.color = new Color(1f, 0.93f, 0.82f);
-        sun.intensity = 1.1f;
+        // Valheim's Meadows on a clear day, or at night.
+        bool night = Arg("-night") != null;
+        sun.color = night ? new Color(0.36f, 0.38f, 0.49f) : new Color(1f, 0.77f, 0.48f);
+        sun.intensity = night ? 1f : 1.7f;
         sun.shadows = LightShadows.Soft;
         RenderSettings.sun = sun;
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.55f, 0.60f, 0.68f);
-        RenderSettings.ambientEquatorColor = new Color(0.48f, 0.48f, 0.48f);
-        RenderSettings.ambientGroundColor = new Color(0.32f, 0.30f, 0.27f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = night ? new Color(0.36f, 0.37f, 0.49f) : new Color(0.46f, 0.57f, 0.71f);
         GameObject Thing(PrimitiveType type, Vector3 at, Vector3 size, float grey)
         {
             GameObject g = GameObject.CreatePrimitive(type);
@@ -262,7 +263,20 @@ public static class FxView
             g.GetComponent<Renderer>().sharedMaterial = m;
             return g;
         }
-        Thing(PrimitiveType.Cube, new Vector3(0f, -0.5f, 10f), new Vector3(60f, 1f, 60f), 0.42f);
+        // The first staff or seal, in Unity's plain material as near as it gets to Valheim's.
+        void Hold(GameObject hand, bool staff)
+        {
+            string model = Path.Combine(Data, "spells", "catalysts", Spells.Catalysts[staff ? 0 : 7].Model);
+            hand.GetComponent<MeshFilter>().sharedMesh = FxDraw.Held(model + ".flver");
+            var m = new Material(Shader.Find("Standard")) { color = new Color(1.4f, 1.4f, 1.4f), mainTexture = FxDraw.Dds(File.ReadAllBytes(model + "_a.dds"), "a", true) };
+            m.SetFloat("_Glossiness", 0.1f);
+            var crystal = new Material(m);
+            crystal.EnableKeyword("_EMISSION");
+            crystal.SetTexture("_EmissionMap", m.mainTexture);
+            crystal.SetColor("_EmissionColor", new Color(0.2f, 0.45f, 0.8f));
+            hand.GetComponent<Renderer>().sharedMaterials = new[] { m, crystal };
+        }
+        Thing(PrimitiveType.Cube, new Vector3(0f, -0.5f, 10f), new Vector3(60f, 1f, 60f), 0.3f);
         GameObject self = Thing(PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 0.9f, 0.5f), 0.45f);  // the caster
         GameObject target = Thing(PrimitiveType.Capsule, Vector3.zero, new Vector3(0.6f, 1f, 0.6f), 0.45f);
         for (int i = -6; i <= 14; i++)
@@ -274,8 +288,9 @@ public static class FxView
         var camera = new GameObject("Camera").AddComponent<UnityEngine.Camera>();
         camera.enabled = false;
         camera.allowHDR = true;
+        camera.renderingPath = RenderingPath.DeferredShading;
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0.35f, 0.42f, 0.50f);
+        camera.backgroundColor = night ? new Color(0.03f, 0.04f, 0.07f) : new Color(0.35f, 0.42f, 0.50f);
         camera.fieldOfView = 43f;
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 200f;
@@ -311,7 +326,7 @@ public static class FxView
                     clips = Clips.Load(Path.Combine(Data, "spells", "anims.bin"));
                     foreach (string b in new[] { "Head", "Pelvis", "R_Hand", "L_Hand", "R_Foot", "L_Foot", "R_Weapon" })
                     {
-                        body[b] = Thing(PrimitiveType.Cube, Vector3.zero, b == "R_Weapon" ? new Vector3(0.04f, 0.04f, 1.2f) : Vector3.one * (b == "Pelvis" ? 0.3f : b == "Head" ? 0.2f : 0.12f), 0.3f);
+                        body[b] = Thing(PrimitiveType.Cube, Vector3.zero, b == "R_Weapon" ? Vector3.one : Vector3.one * (b == "Pelvis" ? 0.3f : b == "Head" ? 0.2f : 0.12f), 0.3f);
                     }
                     self.SetActive(false);
                 }
@@ -320,6 +335,7 @@ public static class FxView
                 bool left = ErData.Action(Spells.CastId(Spells.Get(spell).Motion, 0, SimPlayer.Launch)) == null;
                 field = new Field(clips) { Target = target.transform.position, Caster = new SimPlayer(Vec3.Zero) { Spell = spell, CastsRight = !left, CastsLeft = left } };
                 caster = new Caster(field, Load, 1);
+                Hold(body["R_Weapon"], !left);
                 lines.RemoveAt(1);
             }
             List<Cue> cues = lines.Skip(1).Select(l => new Cue
@@ -330,7 +346,7 @@ public static class FxView
             draw.Playing.Clear();
             string frames = Path.Combine(into, name);
             Directory.CreateDirectory(few > 0 ? into : frames);
-            int count = Mathf.RoundToInt(N(head, 1) / Step), most = 0;
+            int count = Mathf.RoundToInt(N(head, 1) / Step), most = 0, paidAt = -1, had = all;
             for (int i = 0; i < count; i++)
             {
                 float t = i * Step;
@@ -352,7 +368,9 @@ public static class FxView
                     {
                         int bone = clips.Bone(b.Key);
                         var facing = new Quaternion(field.Facing.X, field.Facing.Y, field.Facing.Z, field.Facing.W);
-                        b.Value.transform.SetPositionAndRotation(new Vector3(field.Feet.X, field.Feet.Y, field.Feet.Z) + facing * field.Pose.Pos[bone], facing * field.Pose.Rot[bone]);
+                        // (The staff's model lies along its Z: as Controller.CatalystRotation.)
+                        Quaternion held = b.Key == "R_Weapon" ? Quaternion.LookRotation(Vector3.up, Vector3.forward) : Quaternion.identity;
+                        b.Value.transform.SetPositionAndRotation(new Vector3(field.Feet.X, field.Feet.Y, field.Feet.Z) + facing * field.Pose.Pos[bone], facing * field.Pose.Rot[bone] * held);
                     }
                 }
                 foreach (Cue c in cues.Where(c => t >= c.From - 0.001f))
@@ -372,7 +390,9 @@ public static class FxView
                     c.Player.Turn = new Quat(c.Turn.x, c.Turn.y, c.Turn.z, c.Turn.w);
                     c.Player.Update(i == 0 ? 0f : Step);
                 }
-                if (few > 0 && (i + 1) * few / count == i * few / count)
+                // Those after it goes off (-fired), or so many over the whole.
+                paidAt = paidAt < 0 && field != null && field.Paid > 0 ? i : paidAt;
+                if (Arg("-fired") != null ? !After.Any(a => i == Math.Min(count - 1, (paidAt < 0 ? 10000 : paidAt) + a)) && !(i == count - 1 && paidAt < 0) : few > 0 && (i + 1) * few / count == i * few / count)
                 {
                     continue;
                 }
@@ -383,6 +403,10 @@ public static class FxView
                 RenderTexture.active = ldr;
                 picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 File.WriteAllBytes(few > 0 ? Path.Combine(into, $"{all++:D5}.png") : Path.Combine(frames, $"{i:D4}.png"), picture.EncodeToPNG());
+            }
+            for (; Arg("-fired") != null && all < had + After.Length; all++)
+            {
+                File.WriteAllBytes(Path.Combine(into, $"{all:D5}.png"), picture.EncodeToPNG());
             }
             Debug.Log($"FXVIEW {name}: {count} pictures, at most {most} things drawn" + (field == null ? ""
                 : $"; {Spells.Get(field.Caster.Casting)?.Name}: paid {field.Paid}, struck {field.Struck}, {string.Join(", ", field.Told.Distinct().Take(8))}"));

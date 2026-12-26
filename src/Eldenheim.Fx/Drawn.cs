@@ -189,6 +189,8 @@ namespace Eldenheim.Fx
         public float Light, Alpha, Fade, Cut;
         /// <summary>Metres nearer to the camera than it is, for what hides it.</summary>
         public float Nearer;
+        /// <summary>How much of what is dark in it is seen (1 all, 0 hardly any).</summary>
+        public float Dark;
         /// <summary>A distortion's or blur's strength; a distortion's edge (0 to 1); a light's reach.</summary>
         public float Strength, Radius;
         public List<TrailPoint> Trail;
@@ -234,7 +236,7 @@ namespace Eldenheim.Fx
             var d = new Drawn
             {
                 Look = look, At = at, Order = to.Dot(ahead) + (n[Attributes] == null ? 0f : Fxr.Action.Float(n[Attributes].A, 3)),
-                Light = Q(0, 1f), Alpha = Q(1, 1f) * _left, Cut = Q(6, 0f) / 255f, Fade = look.Fade < 0 ? 0f : P(look.Fade) / 255f, Nearer = P(look.Depth),
+                Light = Q(0, 1f), Alpha = Q(1, 1f) * _left, Cut = Q(6, 0f) / 255f, Fade = look.Fade < 0 ? 0f : P(look.Fade) / 255f, Nearer = P(look.Depth), Dark = Dark,
                 Color1 = Vec4.All(1f), Color2 = Vec4.All(1f), Color3 = Vec4.All(1f), Uv1 = new Vec4(0f, 0f, 1f, 1f),
             };
             if (look.Kind == Kind.Light)

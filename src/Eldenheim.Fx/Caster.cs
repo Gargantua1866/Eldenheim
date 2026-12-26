@@ -43,6 +43,8 @@ namespace Eldenheim.Fx
         public Row Of;
         /// <summary>What the host had in Caster.By as it, or the first before it, was let go.</summary>
         public object By;
+        /// <summary>The spell it is of.</summary>
+        public int Spell;
         public Vec3 At;
         /// <summary>How it moves, metres a second.</summary>
         public Vec3 Goes;
@@ -121,6 +123,9 @@ namespace Eldenheim.Fx
         }
 
         private static Vec3 Ours(Vec3 v) => new Vec3(-v.X, v.Y, -v.Z);
+
+        /// <summary>How a weapon's own axes stand in its hand's weapon bone: the game's models point along their -Y, the right hand's bone along Y, the left's along -Y.</summary>
+        public static Quat InHand(bool left) => left ? Quat.Euler(0f, 180f, 0f) : Quat.Euler(0f, 0f, 180f);
 
         /// <summary>A bone only effects use, at a frame of a cast that moves it: from the feet, as the caster faces.</summary>
         public static bool Track(CastInfo cast, string bone, float frame, out Vec3 at, out Quat turn)
@@ -302,7 +307,7 @@ namespace Eldenheim.Fx
             // (One told to last no longer than a moment is not to be cut short by its event's end.)
             _running.Add(new Running
             {
-                Event = e, Effect = effect, Dummy = dummy, Slot = slot, Follows = follows, Ends = e.To - e.From > 3f, Look = Play(effect, at, level ? _stage.Facing : turn),
+                Event = e, Effect = effect, Dummy = dummy, Slot = slot, Follows = follows, Ends = e.To - e.From > 3f, Look = Play(effect, at, level ? _stage.Facing : turn, _spell.Id),
             });
         }
 
@@ -317,15 +322,18 @@ namespace Eldenheim.Fx
             return dummy <= 0 || dummy == 900;
         }
 
-        /// <summary>Starts an effect there; whoever asked moves and stops it. Null: there is none of that number.</summary>
-        public EffectPlayer Play(int effect, Vec3 at, Quat turn)
+        /// <summary>Spells whose effects are dark by design. The others only glow.</summary>
+        private static readonly HashSet<int> Darks = new HashSet<int> { 6210, 6230, 6240, 6250, 6260, 6270, 4650, 6530, 6500, 4610, 4620, 5000, 5001, 5020, 7530, 7210, 2007200, 6520, 4660, 4670, 4600 };
+
+        /// <summary>Starts an effect of a spell's there; whoever asked moves and stops it. Null: there is none of that number.</summary>
+        public EffectPlayer Play(int effect, Vec3 at, Quat turn, int spell = 0)
         {
             Fxr f = effect > 0 ? _load(effect) : null;
             if (f == null)
             {
                 return null;
             }
-            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn };
+            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : 0f };
             Playing.Add(p);
             return p;
         }
@@ -492,7 +500,7 @@ namespace Eldenheim.Fx
                 float life = b.F32(0x10) + Roll(2f * b.F32(0xD0)), wide = b.F32(0x54);
                 var s = new Flying
                 {
-                    Id = id, Of = b, By = parent != null ? parent.By : By, At = place, Turn = way * angles, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Math.Max(life, 0.01f),
+                    Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = way * angles, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Math.Max(life, 0.01f),
                     Radius = b.F32(0x44), Next = b.F32(0xBC), Aside = new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                 };
                 // (As fast as the one before went, if that says so.)
@@ -506,7 +514,7 @@ namespace Eldenheim.Fx
                 }
                 else
                 {
-                    s.Look = Play(b.I32(4), place, stands);
+                    s.Look = Play(b.I32(4), place, stands, s.Spell);
                 }
                 foreach (int sound in new[] { b.I32(0xD8), b.I32(0xDC) })
                 {
@@ -607,7 +615,7 @@ namespace Eldenheim.Fx
 
         private void Hit(Flying s, Vec3 normal)
         {
-            Play(s.Of.I32(8), s.At, s.Of.U8(0xC0) == 2 ? Quat.Look(normal, s.Turn * Vec3.UnitZ) : s.Turn);
+            Play(s.Of.I32(8), s.At, s.Of.U8(0xC0) == 2 ? Quat.Look(normal, s.Turn * Vec3.UnitZ) : s.Turn, s.Spell);
             if (s.Of.I32(0xE0) > 0)
             {
                 _stage.Sound(s.Of.I32(0xE0), s.At);
@@ -660,7 +668,11 @@ namespace Eldenheim.Fx
             }
         }
 
-        private Vec3? Homes(Flying s) => _stage.Locked ?? (s.Of.Bit(0x9C, 4) ? _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f) : null);
+        /// <summary>
+        /// Who it turns to: the one locked on, else for true seekers (stars, rancor, flies) the nearest. The other shots' turn of up to
+        /// 90 degrees a second to whoever is near only bent aimed ones off their way.
+        /// </summary>
+        private Vec3? Homes(Flying s) => _stage.Locked ?? (s.Of.Bit(0x9C, 4) && s.Of.I16(0x82) >= 100 ? _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f) : null);
 
         /// <summary>In an arc over the caster's shoulders (its shape a guess), each turned to what it would go for; true: now it goes, one after another (as the bullet that comes of it).</summary>
         private bool Wait(Flying s)

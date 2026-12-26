@@ -177,12 +177,14 @@ namespace Eldenheim
             model.transform.SetParent(attach.transform, false);
             model.GetComponent<MeshFilter>().sharedMesh = mesh;
             model.GetComponent<MeshRenderer>().sharedMaterial = material;
-            made.AddComponent<BoxCollider>().size = k.Staff ? new Vector3(0.12f, 1.4f, 0.12f) : new Vector3(0.15f, 0.15f, 0.15f);
+            made.AddComponent<BoxCollider>().size = k.Staff ? new Vector3(0.12f, 0.12f, 1.4f) : new Vector3(0.15f, 0.15f, 0.15f);
 
             ItemDrop.ItemData.SharedData s = made.GetComponent<ItemDrop>().m_itemData.m_shared;
             s.m_name = k.Name;
             s.m_description = k.About;
             s.m_itemType = ItemDrop.ItemData.ItemType.OneHandedWeapon;
+            // On the back a staff goes where Valheim's staffs go, a seal hangs at the belt.
+            s.m_attachOverride = k.Staff ? ItemDrop.ItemData.ItemType.Bow : ItemDrop.ItemData.ItemType.Tool;
             s.m_skillType = k.Staff ? Magic.Intelligence : Magic.Faith;
             s.m_maxQuality = 4;
             s.m_weight = k.Staff ? 2f : 0.5f;
@@ -233,23 +235,29 @@ namespace Eldenheim
                     string model = Path.Combine(_dir, "catalysts", c.Model);
                     Texture2D Picture(string kind, bool color) =>
                         File.Exists(model + kind + ".dds") ? FxDraw.Dds(File.ReadAllBytes(model + kind + ".dds"), c.Model + kind, color) : null;
-                    Looks[k.Id] = look = (Shape(model + ".flver"), Picture("_a", true), Picture("_n", false), SkillWheel.Load(Path.Combine(_dir, "icons", k.Id + ".png")));
+                    Looks[k.Id] = look = (FxDraw.Held(model + ".flver"), Picture("_a", true), Picture("_n", false), SkillWheel.Load(Path.Combine(_dir, "icons", k.Id + ".png")));
                 }
                 Transform at = k.Made.transform.Find("attach/model");
                 // (Two of the seals are no more than the effect that is always on them.)
                 at.GetComponent<MeshFilter>().sharedMesh = look.Mesh;
-                Material m = at.GetComponent<MeshRenderer>().sharedMaterial;
-                void Set(string name, Texture t)
+                MeshRenderer shown = at.GetComponent<MeshRenderer>();
+                Material m = shown.sharedMaterial;
+                if (m != null)
                 {
-                    if (m != null && m.HasProperty(name))
+                    m.SetTexture("_MainTex", look.Color);
+                    m.SetTexture("_BumpMap", look.Bumps);
+                    // (The game's wood and metal are dark, made for its own light.)
+                    m.SetColor("_Color", new Color(1.4f, 1.4f, 1.4f));
+                    if (k.Staff && shown.sharedMaterials.Length == 1)
                     {
-                        m.SetTexture(name, t);
+                        // Its crystal glows, faintly, as there.
+                        var crystal = new Material(m);
+                        crystal.EnableKeyword("_EMISSION");
+                        crystal.SetTexture("_EmissionMap", look.Color);
+                        crystal.SetColor("_EmissionColor", new Color(0.2f, 0.45f, 0.8f));
+                        shown.sharedMaterials = new[] { m, crystal };
                     }
                 }
-                Set("_MainTex", look.Color);
-                Set("_BumpMap", look.Bumps);
-                Set("_MetallicGlossMap", null);
-                Set("_EmissionMap", null);
                 if (look.Icon != null)
                 {
                     k.Made.GetComponent<ItemDrop>().m_itemData.m_shared.m_icons = new[] { look.Icon };
@@ -259,34 +267,6 @@ namespace Eldenheim
             {
                 Plugin.Report($"catalysts: {k.Name} has no looks: {e.Message}");
             }
-        }
-
-        /// <summary>A catalyst's model in Unity's axes, its grip at the origin and its head up; null: it has none.</summary>
-        private static Mesh Shape(string file)
-        {
-            var f = new Flver(File.ReadAllBytes(file));
-            if (f.At.Length == 0)
-            {
-                return null;
-            }
-            Vector3 Ours(Vec3 v) => new Vector3(-v.X, v.Y, -v.Z);
-            Vector3[] at = Array.ConvertAll(f.At, Ours);
-            var box = new Bounds(at[0], Vector3.zero);
-            Array.ForEach(at, box.Encapsulate);
-            // (The Crystal Staff's stands 0.7 m beside its own middle.)
-            Vector3 aside = new Vector3(box.center.x, 0f, box.center.z);
-            if (aside.magnitude > 0.3f)
-            {
-                at = Array.ConvertAll(at, p => p - aside);
-            }
-            var mesh = new Mesh
-            {
-                name = Path.GetFileNameWithoutExtension(file), vertices = at, normals = Array.ConvertAll(f.Normal, Ours),
-                tangents = Array.ConvertAll(f.Tangent, t => new Vector4(-t.X, t.Y, -t.Z, 1f)), uv = f.U.Select((u, i) => new Vector2(u, f.V[i])).ToArray(),
-            };
-            mesh.triangles = f.Parts.SelectMany(p => p.Triangles).ToArray();
-            mesh.RecalculateBounds();
-            return mesh;
         }
     }
 }
