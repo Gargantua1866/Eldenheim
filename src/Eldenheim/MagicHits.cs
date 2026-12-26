@@ -247,13 +247,18 @@ namespace Eldenheim
         internal static readonly Queue<Action> Soon = new Queue<Action>();
 
         /// <summary>An effect of the game's (SpEffectParam) on someone: at once, for a while, or a little nearer to bleeding, frostbite, madness...</summary>
-        internal static void Affect(VPlayer by, Character on, int id, Cast cast)
+        internal static void Affect(VPlayer by, Character on, int id, Cast cast, bool direct = true)
         {
             if (id <= 0 || on == null || on.IsDead() || Controller.Local == null || !Spells.Lasting.TryGetValue(id, out Row e))
             {
                 return;
             }
             bool foe = on != by && Controller.Local.Suits(on, 1);
+            // (A shot that heals or shields reaches everyone near: which of its effects is whose, they say themselves.)
+            if (direct && !Spells.IsFor(e, on == by ? 4 : foe ? 1 : 2))
+            {
+                return;
+            }
             if (id == SpellStatus.Blight || id == SpellStatus.Chill)
             {
                 // Valheim's spirit damage for a while after the last touch, and its frost for as long at the first: no build-up.
@@ -295,7 +300,7 @@ namespace Eldenheim
             int then = e.I32(0x124);
             if (lasts == 0f && then != id)
             {
-                Affect(by, on, then, cast);
+                Affect(by, on, then, cast, false);  // (what it brings on is its bearer's own)
             }
         }
 

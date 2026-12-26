@@ -155,6 +155,11 @@ namespace Eldenheim.Sim
             return (null, null);
         }
 
+        /// <summary>Whom an effect is for, of those its shot or blow reaches: 1 enemies, 2 allies, 4 the caster.</summary>
+        private static int For(Row effect) => effect.Bits(0x16C, 0, 3);
+
+        public static bool IsFor(Row effect, int whom) => (For(effect) & whom) != 0;
+
         /// <summary>
         /// The effects a spell brings, as its casting and its shots do and not as they hurt, each with whom it is for (bits: 1 enemies, 2 allies, 4 the caster).
         /// Of one that lasts no time, what it brings on in turn too.
@@ -165,6 +170,11 @@ namespace Eldenheim.Sim
             var seen = new HashSet<int>();
             void Add(int id, int on)
             {
+                on = Lasting.TryGetValue(id, out Row first) ? on & For(first) : 0;
+                if (on == 0)
+                {
+                    return;
+                }
                 for (int far = 0; far < 5 && Lasting.TryGetValue(id, out Row e); far++)
                 {
                     all[id] = on | (all.TryGetValue(id, out int had) ? had : 0);
