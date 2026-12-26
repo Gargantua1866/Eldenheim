@@ -1393,7 +1393,7 @@ namespace Eldenheim.Sim
                 DoJump(a, def, step, inp, level, target.HasValue);
                 return false;
             }
-            if (ActFalling && a.Id.C >= FireInAir && IsCast(a.Id) && !Hovers(a))
+            if (ActFalling && a.Id.C >= QuickUp && IsCast(a.Id))
             {
                 level.Slide(ref Pos, _castCarry * Consts.DT);
             }
@@ -1616,7 +1616,7 @@ namespace Eldenheim.Sim
         /// </summary>
         private bool FallsOnInAct(Act a, ILevel level)
         {
-            AttackKind k = a.Id.IsAttack ? a.Id.Kind : AttackKind.JumpLightLand;
+            AttackKind k = a.Id.IsAttack ? a.Id.Kind : AttackKind.Light1;
             if (!AttacksOffLedges || !Strikes(a.Id) || k == AttackKind.JumpLightLand || k == AttackKind.JumpHeavyLand || k == AttackKind.PairedJumpLand)
             {
                 return false;

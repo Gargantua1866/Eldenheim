@@ -51,6 +51,9 @@ namespace Eldenheim.Anim
 
         public static Clips Load(string path) => new Clips().Read(path);
 
+        /// <summary>The casts with both hands (aNNN_145xxx, 149990): the game keeps the body lower in them than the ground allows.</summary>
+        private static bool Low(string clip) => clip.Length > 8 && clip[4] == '_' && clip[5] == '1' && clip[6] == '4';
+
         /// <summary>Another file's clips (the spells') to these, of the same bones.</summary>
         public Clips Read(string path)
         {
@@ -103,6 +106,13 @@ namespace Eldenheim.Anim
                     {
                         System.Buffer.BlockCopy(raw, f * (rot + pos), clip.Rot, f * rot, rot);
                         System.Buffer.BlockCopy(raw, f * (rot + pos) + rot, clip.Pos, f * pos, pos);
+                    }
+                    if (Low(clip.Name))
+                    {
+                        for (int y = 1; y < clip.Pos.Length; y += 3)
+                        {
+                            clip.Pos[y] += Sim.Spells.TwoHandLift;
+                        }
                     }
                     c._clips[clip.Name] = clip;
                 }

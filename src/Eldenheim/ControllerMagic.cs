@@ -378,8 +378,8 @@ namespace Eldenheim
                 {
                     tip = new FxPoint { Forward = Vec3.UnitZ, Up = Vec3.UnitY };
                 }
-                Quaternion held = Turned(left && !moved ? "L_Weapon" : "R_Weapon") * (left && !moved ? Quaternion.Euler(180f, 0f, 0f) : Quaternion.identity);
-                Caster.Place(tip, V(hand.position), Q(held), out at, out turn);
+                Quat held = Q(Turned(left && !moved ? "L_Weapon" : "R_Weapon")) * Caster.InHand(left && !moved);
+                Caster.Place(tip, V(hand.position), held, out at, out turn);
                 return true;
             }
             if (!Spells.Body.TryGetValue(id, out List<FxPoint> points))
@@ -425,7 +425,7 @@ namespace Eldenheim
 
         private static readonly int BodyMask = LayerMask.GetMask("character", "character_net", "character_ghost", "hitbox", "character_noenv", "Default_small", "vehicle");
 
-        /// <summary>The one locked on, else what the camera looks at (another player's: how far up they look).</summary>
+        /// <summary>The one locked on, else with AttackTowardCamera what the camera looks at (another player's: how far up they look), without it straight ahead.</summary>
         Vec3? IStage.Aim(Vec3 from)
         {
             if (AimedAt != null)
@@ -437,7 +437,7 @@ namespace Eldenheim
                 float pitch = _nview.IsValid() ? _nview.GetZDO().GetInt(AimKey) : 0f;
                 return V(_vp.GetEyePoint() + transform.rotation * Quaternion.Euler(-pitch, 0f, 0f) * Vector3.forward * 40f);
             }
-            if (GameCamera.instance == null)
+            if (GameCamera.instance == null || !Settings.AttackTowardCamera.Value)
             {
                 return null;
             }

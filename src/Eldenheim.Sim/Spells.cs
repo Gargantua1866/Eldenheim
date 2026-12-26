@@ -73,7 +73,7 @@ namespace Eldenheim.Sim
         public float Next;
         /// <summary>The frames its legs are its own, not the walk's.</summary>
         public float StandFrom = Consts.NEVER, StandTo;
-        /// <summary>The frames gravity doesn't pull (a spell cast on wings), from the first.</summary>
+        /// <summary>The frames gravity doesn't pull (a spell cast on wings), from the first; 0: the cast doesn't say.</summary>
         public float Hovers;
         public string[] Bones = new string[0];
         /// <summary>For each frame, each bone's place (3) and turn (4), in the game's own axes.</summary>
@@ -100,6 +100,18 @@ namespace Eldenheim.Sim
     /// <summary>The spells' data (spells.bin, SpellFiles in Eldenheim.Maker).</summary>
     public static class Spells
     {
+        /// <summary>How much higher (m) the casts with both hands are to be played: their hips are that much lower than the same casts' with one, feet and all.</summary>
+        public const float TwoHandLift = 0.67f;
+        /// <summary>The motions whose casts with one hand put the other hand's armament away (event 712 of their animations).</summary>
+        private static readonly HashSet<byte> PutAway = new HashSet<byte>
+        {
+            0, 5, 6, 7, 14, 15, 22, 24, 48, 50, 51, 54, 55, 56, 57, 58, 60, 67, 71, 74, 81, 82, 86, 87, 88, 89, 90, 91, 98,
+            102, 105, 115, 116, 120, 121, 123, 128, 129, 130, 131, 133, 134, 135, 136, 137, 144, 146, 147, 150, 152, 156, 157, 159, 161,
+        };
+        /// <summary>Whether this is such a cast of the left (or the right) hand.</summary>
+        public static bool PutsAway(ActionId cast, bool left) => cast.Tag == ActionTag.Cast && cast.B == (left ? 1 : 0) && PutAway.Contains(cast.A);
+        /// <summary>Those that only guard against holy damage, which no creature of Valheim deals: Divine Fortification, Lord's Divine Fortification.</summary>
+        private static readonly int[] Needless = { 6480, 6490 };
         /// <summary>The motion of the casts that fail.</summary>
         public const byte CantCast = 255;
 
@@ -138,7 +150,7 @@ namespace Eldenheim.Sim
                     var s = new Spell { Id = r.ReadInt32(), Sorcery = r.ReadBoolean(), Order = r.ReadInt32(), Name = Str(r), Line = Str(r), Text = Str(r) };
                     All[s.Id] = s.Read<Spell>(r);
                 }
-                Ordered = All.Values.OrderBy(s => !s.Sorcery).ThenBy(s => s.Order).ThenBy(s => s.Id).ToArray();
+                Ordered = All.Values.Where(s => !Needless.Contains(s.Id)).OrderBy(s => !s.Sorcery).ThenBy(s => s.Order).ThenBy(s => s.Id).ToArray();
                 foreach (Dictionary<int, Row> table in new[] { Bullets, Attacks, Lasting, Looks, Behaviours })
                 {
                     table.Clear();
@@ -150,7 +162,15 @@ namespace Eldenheim.Sim
                 Casts.Clear();
                 foreach (ActionId id in ErData.ReadCasts(r, data))
                 {
-                    Casts[id.Key] = ReadCast(r, id.Def().Total);
+                    CastInfo c = Casts[id.Key] = ReadCast(r, id.Def().Total);
+                    for (int i = 0; id.B == 2 && i < c.Bones.Length; i++)
+                    {
+                        // (Not one that stays on the ground.)
+                        if (c.Tracks.Length > 0 && c.Tracks.Min(t => t[i * 7 + 1]) < -0.3f)
+                        {
+                            Array.ForEach(c.Tracks, t => t[i * 7 + 1] += TwoHandLift);
+                        }
+                    }
                 }
                 Body.Clear();
                 foreach ((int id, FxPoint p) in Points(r))

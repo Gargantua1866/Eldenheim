@@ -192,7 +192,7 @@ namespace Eldenheim.Sim
             return true;
         }
 
-        /// <summary>Whether gravity leaves a cast be now.</summary>
-        private static bool Hovers(Act a) => IsCast(a.Id) && a.Id.C >= FireInAir && a.Id.C < QuickUp && Spells.Cast(a.Id) is CastInfo c && a.F < c.Hovers;
+        /// <summary>Whether gravity leaves a cast be now: a dragon's breath in the air holds its caster there until it lets go of them.</summary>
+        private static bool Hovers(Act a) => IsCast(a.Id) && a.Id.C >= FireInAir && a.Id.C < QuickUp && Spells.Cast(a.Id) is CastInfo c && a.F < (c.Hovers > 0f ? c.Hovers : a.Id.Def().CancelMove);
     }
 }

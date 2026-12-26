@@ -77,7 +77,7 @@ foreach (Spell s in Spells.Ordered)
         Console.WriteLine($"{s.Id} {s.Name} ({(s.Sorcery ? "sorcery" : "incantation")}, FP {s.Fp}/{s.FpMore}, stamina {s.Stamina}/{s.StaminaMore}): tapped {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 0))}; held {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 400).Take(8))}; pressed on {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 0, 5))}");
     }
 }
-Check(Spells.Ordered.Length == 213, $"{Spells.Ordered.Length} spells");
+Check(Spells.Ordered.Length == 211, $"{Spells.Ordered.Length} spells");
 Check(Cast(4080, 0, 0, 1, (_, _, _) => false)[0].Part == -1, "one that can't be cast is cast");
 int[] Parts(int id, int hold, int presses) => Cast(id, 0, hold, presses).Select(p => p.Part).ToArray();
 Check(Parts(4080, 0, 1).SequenceEqual(new[] { 0, 10, 11 }), "Cannon of Haima, tapped, isn't cut short");
@@ -87,6 +87,32 @@ Check(Parts(6810, 0, 5).Take(4).SequenceEqual(new[] { 0, 10, 20, 30 }), "Stone o
 Check(Parts(4200, 400, 1).Take(3).SequenceEqual(new[] { 0, 10, 12 }), "Comet Azur isn't held on");
 Check(Spells.Get(4080).Fp == 38 && Spells.Get(6001).Fp == 16 && Spells.Get(4460).Fp == 25 && Spells.Get(6810).Fp == 15, "the four spells' prices");
 Check(Spells.Catalysts.Length == 14 && Spells.Catalysts[0].Name == "Astrologer's Staff" && Spells.Catalysts[7].Name == "Finger Seal", "the catalysts");
+
+// Cast off a jump: the great dragons' breaths, and no others, hold their caster where they are until it is over.
+var hang = new HashSet<string>();
+foreach (Spell s in Spells.Ordered)
+{
+    foreach (int hand in new[] { 0, 1, 2 })
+    {
+        var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = s.Id, FirstSpell = s.Id, CastsRight = hand != 1, CastsLeft = hand == 1, Grip = hand == 2 ? Grip.TwoHandRight : Grip.OneHand, AttacksOffLedges = true };
+        int still = 0, t = 0;
+        for (; t < 60 * 20 && (t < 10 || p.State != StateKind.Ground); t++)
+        {
+            float y = p.Pos.Y;
+            var b = new Button { Pressed = t == 24, Held = t >= 24 && t < 400 };
+            p.Stamina = 100f;
+            p.Step(hand == 1 ? new Input { Jump = new Button { Pressed = t == 0, Held = t < 5 }, Guard = b } : new Input { Jump = new Button { Pressed = t == 0, Held = t < 5 }, Light = b }, BlockLevel.Arena(), null, false);
+            still += p.State == StateKind.Act && p.Pos.Y > 0.3f && p.Pos.Y == y ? 1 : 0;
+        }
+        Check(p.State == StateKind.Ground && p.Pos.Y == 0f, $"{s.Name}, cast in the air (hand {hand}): never lands");
+        if (still > 60)
+        {
+            hang.Add($"{s.Name} {hand}");
+        }
+    }
+}
+Check(hang.SetEquals(new[] { "Agheel's Flame", "Smarag's Glintstone Breath", "Ekzykes's Decay", "Borealis's Mist", "Ghostflame Breath", "Placidusax's Ruin" }.SelectMany(n => new[] { n + " 0", n + " 1", n + " 2" })),
+    "hang in the air: " + string.Join(", ", hang));
 bool One(Vec3 v) => Math.Abs(v.Length() - 1f) < 0.01f;
 foreach (FxPoint p in Spells.Body.Values.SelectMany(p => p).Concat(Spells.Catalysts.SelectMany(c => c.Points.Values)))
 {

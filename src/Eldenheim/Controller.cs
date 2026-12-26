@@ -279,7 +279,7 @@ namespace Eldenheim
             }
             if (on && Sim != null && Sim.State == StateKind.Act && (SimPlayer.IsSkill(Sim.Act.Id) || SimPlayer.IsCast(Sim.Act.Id)))
             {
-                int aim = Mathf.RoundToInt(Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)) * Mathf.Rad2Deg);
+                int aim = SimPlayer.IsCast(Sim.Act.Id) && !Settings.AttackTowardCamera.Value ? 0 : Mathf.RoundToInt(Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)) * Mathf.Rad2Deg);
                 if (aim != _sentAim)
                 {
                     _sentAim = aim;
@@ -1315,14 +1315,14 @@ namespace Eldenheim
                 {
                     left.transform.SetParent(want, false);
                 }
-                bool show = (p.Grip == Grip.OneHand && !SkillSheathesLeft(p) || twoLeft) && SwapHiding() != SwapKind.NextLeft && !(twoLeft ? thrownRight : thrownLeft);
+                bool show = (p.Grip == Grip.OneHand && !PutsAway(p, true) || twoLeft) && SwapHiding() != SwapKind.NextLeft && !(twoLeft ? thrownRight : thrownLeft);
                 Show(left, show);
             }
             if (right != null)
             {
                 // A pair with a mesh for each hand loses only the thrown one (below).
                 bool gone = _pairHands != null && _pairHands.Length > 0 ? thrownRight && thrownLeft : thrownRight;
-                Show(right, !twoLeft && SwapHiding() != SwapKind.NextWeapon && !gone);
+                Show(right, !twoLeft && !PutsAway(p, false) && SwapHiding() != SwapKind.NextWeapon && !gone);
             }
             SheatheIdleHand(p);
             bool twinChanged = TwinBlade(p, twoLeft ? left : right, thrownLeft);
@@ -1762,15 +1762,16 @@ namespace Eldenheim
         /// equip sound; going back to one hand draws it again.
         /// </summary>
         /// <summary>
-        /// Something in each hand, one-handed: a skill (the right weapon's) shows the left one (weapon, shield, torch) in its
-        /// sheath while it plays, as two-handing does; only the look, nothing is unequipped or heard.
+        /// Something in each hand, one-handed: a skill (the right weapon's), and some spells, show the other hand's (weapon, shield,
+        /// torch) in its sheath while they play, as two-handing does; only the look, nothing is unequipped or heard.
         /// </summary>
-        private bool SkillSheathesLeft(SimPlayer p) =>
-            p.Grip == Grip.OneHand && p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id) && Right != null && Left != null && Left != Right && !Hands.IsPair(Left);
+        private bool PutsAway(SimPlayer p, bool left) =>
+            p.Grip == Grip.OneHand && p.State == StateKind.Act && (left && SimPlayer.IsSkill(p.Act.Id) || Spells.PutsAway(p.Act.Id, !left))
+            && Right != null && Left != null && Left != Right && !Hands.IsPair(Left);
 
         private void SheatheIdleHand(SimPlayer p)
         {
-            ItemDrop.ItemData idle = p.Grip == Grip.TwoHandRight || SkillSheathesLeft(p) ? Left : p.Grip == Grip.TwoHandLeft ? Right : null;
+            ItemDrop.ItemData idle = p.Grip == Grip.TwoHandRight || PutsAway(p, true) ? Left : p.Grip == Grip.TwoHandLeft || PutsAway(p, false) ? Right : null;
             if (Hands.IsPair(Right))
             {
                 idle = null;
@@ -3277,7 +3278,7 @@ namespace Eldenheim
             }
             AirAndSkills(inp);
             Character aim = LockTarget != null ? LockTarget : AutoTarget(inp);
-            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value && !Casting ? null : ThrowFacing()) ?? GuardFacing(inp) ?? AimFacing();
+            Vec3? target = aim != null ? Space.ToSim(aim.transform.position) : (Settings.AttackTowardCamera.Value != Casting ? null : ThrowFacing()) ?? GuardFacing(inp) ?? AimFacing();
             AimInput(ref inp);
             SpendStab(ref inp);
             LoadsIn();
@@ -4178,6 +4179,16 @@ namespace Eldenheim
             _combat.Roars.AddRange(_roars.Select(r => (r.Item, r.Damage)));
         }
 
+        /// <summary>Whether a skill's coat, boost or roar is on it.</summary>
+        internal bool SkillBuffed(ItemDrop.ItemData item) => _combat.Buffed(item) || _roars.Exists(r => r.Item == item);
+
+        /// <summary>One buff a weapon: a spell's ends the skills'.</summary>
+        internal void EndSkillBuffs(ItemDrop.ItemData item)
+        {
+            _combat.ClearBuffs(item);
+            _roars.RemoveAll(r => r.Item == item);
+        }
+
         /// <summary>In either hand. (An off hand's skill holds it in both hands for a moment: that isn't putting the main hand's away.)</summary>
         private bool InHands(ItemDrop.ItemData item) =>
             item != null && (item == Right && !(Sim.Grip == Grip.TwoHandLeft && !_skillFromLeft) || item == Left && !(Sim.Grip == Grip.TwoHandRight && Left != Right));
@@ -4567,7 +4578,7 @@ namespace Eldenheim
         {
             bool throwing = Sim.AirAttackState is AirAttack air ? air.Def.Throw != 0 && air.F < air.Def.To
                 : Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && Sim.Act.Id.Def().Hits.Any(h => (h.Throw == 1 || h.Throw == 2) && Sim.Act.F < h.To);
-            // (A spell too goes where the player looks.)
+            // (A spell too goes where the player looks, with AttackTowardCamera alone.)
             throwing |= Casting && !SimPlayer.IsFailedCast(Sim.Act.Id);
             if (!throwing || GameCamera.instance == null)
             {
@@ -5252,12 +5263,12 @@ namespace Eldenheim
             _pose.SetHipsLocal(_retarget.Hips.parent.InverseTransformPoint(world));
         }
 
-        /// <summary>A staff's or a seal's model is the game's own, so it stands in the hand exactly as there (the left hand's bone points down where the right one's points up).</summary>
+        /// <summary>A staff's or a seal's model is the game's own, so it stands in the hand exactly as there (FxDraw.Held, Caster.InHand).</summary>
         private Quaternion? CatalystRotation(SimPlayer p, bool left)
         {
             ItemDrop.ItemData held = left ? Left : p.Grip == Grip.TwoHandLeft ? Left : Right;
             return Catalysts.Of(held) == null ? (Quaternion?)null
-                : _retarget.HeldRotation(_chooser.Shown, left, Vector3.forward, Vector3.up, left ? Vector3.back : Vector3.forward, left ? Vector3.down : Vector3.up);
+                : _retarget.HeldRotation(_chooser.Shown, left, Vector3.forward, Vector3.up, left ? Vector3.down : Vector3.up, left ? Vector3.back : Vector3.forward);
         }
 
         /// <summary>The held items' two ends along their blades, from the hand (m): butt, tip.</summary>

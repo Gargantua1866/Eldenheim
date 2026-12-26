@@ -28,6 +28,13 @@ namespace Eldenheim
         private bool _once, _rolled;
         private int _blows;
         private ItemDrop.ItemData _weapon;
+        private int _spell;
+
+        /// <summary>
+        /// Its kind, of which one lasts at a time, the newest: a body's (151), an aura (160), a slow healing (161), an armament's (162),
+        /// a shield's (163), quiet steps (154), what weakens (157), a poison, a rot, a frostbite. Lower ones go with anything.
+        /// </summary>
+        private int Kind => _rows[0].U16(0x13E);
 
         private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002, Dark = 1653001;
 
@@ -75,6 +82,7 @@ namespace Eldenheim
             s._deals = s.Rates(false, 0x2A0, 0x2A4, 0x2A8, 0x2AC, 0x2B0);
             float[] takes = s.Rates(false, 0x274, 0x278, 0x27C, 0x280, 0x284), cuts = s.Rates(false, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
             s._takes = takes.Select((t, i) => t * cuts[i]).ToArray();
+            s._takes[4] = Mathf.Max(1f, s._takes[4]);  // (no buff against holy damage: nothing in Valheim deals it)
             s._guards = id == Immutable ? new[] { 0.2f, 0.2f, 0.2f, 0.2f, 0.2f } : s.Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
             s._stamina = rows.Sum(r => r.I32(0xB8)) / 45f;  // (against the 45 a second everyone has)
             bool shows = Spells.Looks.TryGetValue(row.I32(0x170), out Row look) && (look.I32(0) > 0 || look.I32(8) > 0);
@@ -116,7 +124,20 @@ namespace Eldenheim
             _level = skillLevel;
             _once = true;
             _blows = 0;
+            _spell = itemLevel;
+            m_ttl = Of(Id).m_ttl;  // (come again as it was about to end)
+            foreach (StatusEffect se in m_character.GetSEMan().GetStatusEffects())
+            {
+                if (Kind >= 100 && se is SpellStatus old && old != this && old.Kind == Kind && old._spell != _spell)
+                {
+                    old.m_ttl = 0.01f;
+                }
+            }
             _weapon = _rows[0].U8(0x158) == 1 ? Mine?.Right : null;
+            if (_weapon != null)
+            {
+                Mine.EndSkillBuffs(_weapon);
+            }
             if (Spells.Get(itemLevel) is Spell spell && m_character.IsPlayer() && m_ttl >= 5f)
             {
                 m_name = spell.Name;
@@ -162,9 +183,9 @@ namespace Eldenheim
                 _due = 0f;
                 m_character.ApplyDamage(hit, true, false);
             }
-            if (_weapon != null && Mine?.Right != _weapon && !(Mine?.Sheathed(_weapon) ?? false))
+            if (_weapon != null && Mine is Controller c && (c.Right != _weapon && !c.Sheathed(_weapon) || c.SkillBuffed(_weapon)))
             {
-                m_ttl = 0.01f;  // put away for another: the coat is gone
+                m_ttl = 0.01f;  // put away for another, or a skill's buff on it since: the coat is gone
             }
             if (Id == Thorns && m_character is VPlayer)
             {
