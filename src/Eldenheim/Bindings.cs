@@ -35,6 +35,9 @@ namespace Eldenheim
         private static readonly string[] Actions =
             { "Dodge", "Sprint", "Jump", "LightAttack", "HeavyAttack", "Guard", "Skill", "Crouch", "Walk", "LockOn", "TwoHandModifier", "NextSpell", "PreviousSpell", "FirstSpell" };
         private bool _sprintHeld;
+        /// <summary>A staff or a seal is in hand (whose spells SpellSwitching.SkillButton goes through).</summary>
+        public bool Catalyst;
+        private bool _switched;
 
         private static readonly Bindings Probe = new Bindings();
 
@@ -89,8 +92,12 @@ namespace Eldenheim
             {
                 return true;
             }
-            // (The spells' D-pad is the hotbar's but for the modifier.)
-            bool pad = Read(Settings.Gamepad[action].Value) && (!action.EndsWith("Spell", System.StringComparison.Ordinal) || Read(Settings.Gamepad["TwoHandModifier"].Value));
+            bool spell = action.EndsWith("Spell", System.StringComparison.Ordinal);
+            if (spell && Settings.SpellSwitch.Value == SpellSwitching.SkillButton && Down("Skill") && Down(action == "NextSpell" ? "LightAttack" : action == "PreviousSpell" ? "Guard" : "HeavyAttack"))
+            {
+                return true;
+            }
+            bool pad = Read(Settings.Gamepad[action].Value) && (!spell || PadSwitches(action != "FirstSpell"));
             if (!pad)
             {
                 _blocked.Remove(action);
@@ -148,8 +155,9 @@ namespace Eldenheim
             _sprintHeld = _was["Sprint"];
         }
 
-        /// <summary>The gamepad's modifier is down (at once, not after ModifierHeld's wait).</summary>
-        public static bool ModifierDown() => Probe.Read(Settings.Gamepad["TwoHandModifier"].Value);
+        /// <summary>Whether the D-pad's sides (or its up) are the spells' now, not the hotbar's.</summary>
+        public static bool PadSwitches(bool sides) =>
+            Settings.SpellSwitch.Value != SpellSwitching.SkillButton && (sides && Settings.SpellSwitch.Value == SpellSwitching.Dpad || Probe.Read(Settings.Gamepad["TwoHandModifier"].Value));
 
         /// <summary>Which way the spells are gone through now (1 on, -1 back, 0 not), pressed: just now; first: back to the first.</summary>
         public int SpellWay(bool input, out bool first, out bool pressed)
@@ -273,6 +281,17 @@ namespace Eldenheim
                 _pending.TwoHandLeft |= gp;
                 lp = gp = false;
                 light = guard = false;
+            }
+            if (Catalyst && Settings.SpellSwitch.Value == SpellSwitching.SkillButton)
+            {
+                // The skill button goes through the spells: a skill (of a weapon in the other hand) comes as it is let go, unless it did.
+                _switched = !sp && (_switched || skill && (light || heavy || guard));
+                if (skill)
+                {
+                    light = heavy = guard = lp = hp = gp = false;
+                }
+                sp = sr &= !_switched;
+                skill = false;
             }
             Feed(ref _pending.Light, light, lp, lr);
             Feed(ref _pending.Heavy, heavy, hp, hr);

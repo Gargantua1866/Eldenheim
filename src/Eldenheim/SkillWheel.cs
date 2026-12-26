@@ -18,6 +18,8 @@ namespace Eldenheim
     /// Each element is an ItemElement on its own copy of the held weapon's item (so only the chosen one shows
     /// equipped, and nothing else, a drop or a throw page, can reach the real item); its little stack label
     /// shows the skill's name instead (SetAmount), its durability bar none.
+    ///
+    /// With a staff or a seal in hand a "Spells" page too, where the spells to carry are chosen.
     /// </summary>
     internal static class SkillWheel
     {
@@ -60,6 +62,12 @@ namespace Eldenheim
             GroupElement movesets = Object.Instantiate(RadialData.SO.GroupElement);
             movesets.Init(MovesetConfig(), __instance, radial);
             elements.Add(movesets);
+            if (Controller.Local.HoldsCatalyst)
+            {
+                GroupElement spells = Object.Instantiate(RadialData.SO.GroupElement);
+                spells.Init(SpellConfig(), __instance, radial);
+                elements.Add(spells);
+            }
             // The winged sword a little smaller; the EH a little lower (its letters sat high in the ring).
             if (IconOf(group) is UnityEngine.UI.Image sword)
             {
@@ -292,6 +300,18 @@ namespace Eldenheim
             return _movesetConfig;
         }
 
+        private static SpellGroupConfig _spellConfig;
+
+        private static SpellGroupConfig SpellConfig()
+        {
+            if (_spellConfig == null)
+            {
+                _spellConfig = ScriptableObject.CreateInstance<SpellGroupConfig>();
+                _spellConfig.GroupName = "Spells";
+            }
+            return _spellConfig;
+        }
+
         /// <summary>Test harness: which page Open shows (false: the skills').</summary>
         public static bool OpenMovesets;
 
@@ -440,6 +460,10 @@ namespace Eldenheim
             for (int i = 0; i < 2 && _warmed < _toWarm.Length; i++)
             {
                 Icon(_toWarm[_warmed++]);
+            }
+            if (_warmed >= _toWarm.Length && _warmed - _toWarm.Length < Eldenheim.Sim.Spells.Ordered.Length)
+            {
+                Controller.Picture(Eldenheim.Sim.Spells.Ordered[_warmed++ - _toWarm.Length].Id);
             }
         }
 
@@ -807,6 +831,64 @@ namespace Eldenheim
                         return true;
                     }), Settings.FavoriteMovesets, c));
                 }
+                Construct(radial, list);
+            }
+        }
+
+        /// <summary>
+        /// The spells to carry: those carried first, in their order, then all the staff or the seal in hand casts, in Elden Ring's.
+        /// Picking one takes it up or puts it away; the page stays open.
+        /// </summary>
+        internal class SpellGroupConfig : ItemGroupConfig, IRadialConfig
+        {
+            string IRadialConfig.LocalizedName => "Spells";
+
+            Sprite IRadialConfig.Sprite => Controller.Local?.Equipped.FirstOrDefault() is Eldenheim.Sim.Spell first ? Controller.Picture(first.Id) : Catalyst()?.GetIcon();
+
+            private static ItemDrop.ItemData Catalyst() =>
+                Controller.Local is Controller c ? Catalysts.Of(c.Right) != null ? c.Right : Catalysts.Of(c.Left) != null ? c.Left : null : null;
+
+            void IRadialConfig.InitRadialConfig(RadialBase radial)
+            {
+                var list = new List<RadialMenuElement>();
+                Labels.Clear();
+                Shown.Clear();
+                Starrable.Clear();
+                Controller ctl = Controller.Local;
+                ItemDrop.ItemData held = Catalyst();
+                if (held == null || RadialData.SO?.ItemElement == null)
+                {
+                    radial.ConstructRadial(list);
+                    return;
+                }
+                bool Suits(Eldenheim.Sim.Spell s) => Catalysts.Of(ctl.Right)?.Staff == s.Sorcery || Catalysts.Of(ctl.Left)?.Staff == s.Sorcery;
+                var entries = new List<(Eldenheim.Sim.Spell Spell, ItemElement El)>();
+                // Which are carried, and how many slots are left, on the page as it stands.
+                void Say()
+                {
+                    foreach ((Eldenheim.Sim.Spell s, ItemElement el) in entries)
+                    {
+                        int at = System.Array.IndexOf(ctl.Equipped, s);
+                        el.m_data.m_equipped = at >= 0;
+                        Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : s.Name;
+                        SetDescription(el, $"Eitr Cost: <color=orange>{s.Fp}{(s.FpMore > 0 ? $" ( {s.FpMore} )" : "")}</color>\n" +
+                            $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsUsed} of {Controller.MemorySlots} used)\n\n{s.Text}");
+                    }
+                }
+                foreach (Eldenheim.Sim.Spell spell in ctl.Equipped.Concat(Eldenheim.Sim.Spells.Ordered.Where(s => Suits(s) && !ctl.Equipped.Contains(s))).ToList())
+                {
+                    ItemElement el = Entry(held, spell.Name, spell.Name, "", Controller.Picture(spell.Id), false, () =>
+                    {
+                        bool room = ctl.Equip(spell);
+                        Player.m_localPlayer?.Message(room ? MessageHud.MessageType.TopLeft : MessageHud.MessageType.Center,
+                            $"{(room ? "Memory slots" : "Not enough memory slots")}: {ctl.SlotsUsed} of {Controller.MemorySlots} used");
+                        Say();
+                        return true;
+                    }, closes: false);
+                    entries.Add((spell, el));
+                    list.Add(el);
+                }
+                Say();
                 Construct(radial, list);
             }
         }

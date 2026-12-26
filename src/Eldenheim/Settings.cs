@@ -5,6 +5,9 @@ namespace Eldenheim
 {
     public enum DodgeTrigger { Release, Press }
 
+    /// <summary>What goes through the spells on a gamepad.</summary>
+    public enum SpellSwitching { UseAndDpad, SkillButton, Dpad }
+
     /// <summary>Where the HUD names the held weapon's skill.</summary>
     public enum SkillNameSpot { AboveHotbar, ByForsakenPower, UnderFood, Off }
 
@@ -46,7 +49,7 @@ namespace Eldenheim
         public static ConfigEntry<float> DamageScale;
         public static ConfigEntry<float> SkillDamageScale;
         public static ConfigEntry<float> BaseEitr;
-        public static ConfigEntry<string> SpellOrder;
+        public static ConfigEntry<SpellSwitching> SpellSwitch;
         public static ConfigEntry<float> PoiseScale;
         public static ConfigEntry<bool> SwingTrails;
         public static ConfigEntry<bool> IdleArrow;
@@ -180,9 +183,9 @@ namespace Eldenheim
             new[] { "LockOn", "<Keyboard>/capsLock", "<Gamepad>/rightStickPress", "Lock on to an enemy. With no enemy to lock on to, it recentres the camera if NoLockOnRecentre is off." },
             new[] { "TwoHandModifier", "Valheim:Use", "Valheim:JoyUse", "Hold this and press light attack to two-hand the right weapon, or guard to two-hand the left one. Hold it while equipping an item to put the item in the left hand. " +
                                                                        "On a gamepad, hold it for a moment before equipping. A quick tap equips to the right hand." },
-            new[] { "NextSpell", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right", "With a staff or a seal in hand: the next spell. Hold it to go on. On a gamepad, only while TwoHandModifier is held." },
-            new[] { "PreviousSpell", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left", "With a staff or a seal in hand: the previous spell. Hold it to go on. On a gamepad, only while TwoHandModifier is held." },
-            new[] { "FirstSpell", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "With a staff or a seal in hand: back to the first spell. On a gamepad, only while TwoHandModifier is held." },
+            new[] { "NextSpell", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right", "With a staff or a seal in hand: the next spell. Hold it to go on. On a gamepad, see SpellSwitching." },
+            new[] { "PreviousSpell", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left", "With a staff or a seal in hand: the previous spell. Hold it to go on. On a gamepad, see SpellSwitching." },
+            new[] { "FirstSpell", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "With a staff or a seal in hand: back to the first spell. On a gamepad, see SpellSwitching." },
         };
 
         /// <summary>
@@ -494,6 +497,11 @@ namespace Eldenheim
             AttackTowardCamera = Bind(c, CONTROLS, "AttackTowardCamera", false, Controls(
                 "Which way attacks and skills go without lock-on. Off (Elden Ring): the way you face or move. On (Valheim): the way the camera looks when you attack. " +
                 "During the attack you can only turn as far as that attack allows. With UnlockedAimAssist on, its target comes first."));
+            SpellSwitch = Bind(c, CONTROLS, "SpellSwitching", SpellSwitching.UseAndDpad, Controls(
+                "How you change spells with a staff or a seal in hand. UseAndDpad: hold TwoHandModifier (Use) and press the D-pad's right or left, or up for the first spell. " +
+                "SkillButton: hold the skill button and press light attack for the next spell, guard for the previous one, heavy attack for the first. A weapon beside the staff or seal then uses its skill as you let go of the button. " +
+                "Dpad: the D-pad's right and left alone, which then no longer go through the hotbar. The keyboard's NextSpell, PreviousSpell and FirstSpell keys always work. " +
+                "Which spells you carry is chosen on the radial wheel's Spells page."));
             // Was InstantJump (its jump part): a saved choice carries over.
             if (_orphans != null && _orphans.TryGetValue(new ConfigDefinition(CONTROLS, "InstantJump"), out string instant))
             {
@@ -643,8 +651,6 @@ namespace Eldenheim
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim attack. At 1, a first light attack does the weapon's normal damage."), balance);
             BaseEitr = Bind(c, COMBAT, "BaseEitr", 100f, Combat("Eitr everyone has without eating for it, for casting spells."));
-            SpellOrder = Bind(c, COMBAT, "SpellOrder", "", Combat("The spells you switch between, by their Elden Ring names with semicolons between, in this order. The heavy attack button casts the first. " +
-                "Empty: all of them, sorceries first, in Elden Ring's order. Example: Glintstone Pebble; O, Flame!; Heal"));
             SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
                 "poison clouds and bleeding. Normal attacks don't change, not even those a skill has buffed or the jump attacks out of Raptor of the Mists."), balance);
             AdrenalineCostScale = Bind(c, COMBAT, "AdrenalineCostScale", 1f,

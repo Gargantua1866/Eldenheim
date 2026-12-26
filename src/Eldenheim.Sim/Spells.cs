@@ -40,6 +40,8 @@ namespace Eldenheim.Sim
         /// <summary>The stronger version's own (0: it has none), and each turn's of one held on.</summary>
         public int FpMore => I16(0x5C);
         public int StaminaMore => I16(0x5E);
+        /// <summary>How many memory slots it takes.</summary>
+        public int Slots => U8(0x21);
         public int CastEffect => I32(0x34);
         public int FireEffect => I32(0x38);
         public int HitEffect => I32(0x3C);

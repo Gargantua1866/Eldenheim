@@ -650,8 +650,7 @@ namespace Eldenheim
         /// <summary>Put on the back, not away for another.</summary>
         internal bool Sheathed(ItemDrop.ItemData item) => Hands.Sheathed(_vp, item);
 
-        /// <summary>The D-pad is the spells' now, not the hotbar's.</summary>
-        internal bool SwitchesSpells => Active && Sim != null && (Sim.CastsRight || Sim.CastsLeft) && Bindings.ModifierDown();
+        internal bool HoldsCatalyst => Active && Sim != null && (Sim.CastsRight || Sim.CastsLeft);
 
         /// <summary>Carian Retaliation caught a shot: three glintblades of Magic Glintblade's go back.</summary>
         private bool Retaliate()
@@ -678,26 +677,43 @@ namespace Eldenheim
 
         // ---- the spell picked ----
 
-        private const string SpellMark = "eldenheim.spell";
-        private static Spell[] _order = new Spell[0];
-        private static string _orderOf;
-        private static Spell[] _orderFrom;
+        private const string SpellMark = "eldenheim.spell", SpellsMark = "eldenheim.spells";
+        /// <summary>As many as Elden Ring's with every Memory Stone and the Moon of Nokstella; some spells take two or three.</summary>
+        internal const int MemorySlots = 12;
+        /// <summary>What a character starts with, an Astrologer's and a Prophet's: Glintstone Pebble, Glintstone Arc, Catch Flame, Heal.</summary>
+        private const string FirstSpells = "4000,4070,6000,6421";
+        private Spell[] _equipped, _equippedOf;
         private int _picked;
         private float _switchHeld, _switchNext;
 
-        /// <summary>The spells to go through: those the setting names, in its order, or all in the game's.</summary>
-        private static Spell[] Order()
+        /// <summary>The spells the character carries, in the order gone through (kept with the character).</summary>
+        internal Spell[] Equipped
         {
-            string want = Settings.SpellOrder.Value;
-            if (want != _orderOf || _orderFrom != Spells.Ordered)
+            get
             {
-                (_orderOf, _orderFrom) = (want, Spells.Ordered);
-                // (Some names have commas of their own: semicolons part them.)
-                Spell[] named = want.Split(';').Select(n => n.Trim()).Where(n => n != "")
-                    .Select(n => Array.Find(Spells.Ordered, s => string.Equals(s.Name, n, StringComparison.OrdinalIgnoreCase))).Where(s => s != null).Distinct().ToArray();
-                _order = named.Length > 0 ? named : Spells.Ordered;
+                if (_equipped == null || _equippedOf != Spells.Ordered)
+                {
+                    _equippedOf = Spells.Ordered;
+                    string ids = _vp.m_customData.TryGetValue(SpellsMark, out string kept) ? kept : FirstSpells;
+                    _equipped = ids.Split(',').Select(id => Array.Find(Spells.Ordered, s => s.Id.ToString() == id)).Where(s => s != null).ToArray();
+                }
+                return _equipped;
             }
-            return _order;
+        }
+
+        internal int SlotsUsed => Equipped.Sum(s => s.Slots);
+
+        /// <summary>Takes a spell up, last in the order, or puts it away again. False: no room for it.</summary>
+        internal bool Equip(Spell spell)
+        {
+            bool had = Equipped.Contains(spell);
+            if (!had && SlotsUsed + spell.Slots > MemorySlots)
+            {
+                return false;
+            }
+            _equipped = had ? _equipped.Where(s => s != spell).ToArray() : _equipped.Concat(new[] { spell }).ToArray();
+            _vp.m_customData[SpellsMark] = string.Join(",", _equipped.Select(s => s.Id));
+            return true;
         }
 
         /// <summary>Before the tick's input: which hands cast, and what.</summary>
@@ -705,8 +721,9 @@ namespace Eldenheim
         {
             Sim.CastsRight = Catalysts.Of(Right) != null;
             Sim.CastsLeft = Catalysts.Of(Left) != null;
-            Spell[] order = Order();
-            if (order.Length == 0 || !Sim.CastsRight && !Sim.CastsLeft)
+            _bindings.Catalyst = Sim.CastsRight || Sim.CastsLeft;
+            Spell[] order = Equipped;
+            if (order.Length == 0 || !_bindings.Catalyst)
             {
                 Sim.Spell = Sim.FirstSpell = 0;
                 return;
@@ -747,7 +764,8 @@ namespace Eldenheim
         // ---- its place on the screen ----
 
         private static TMPro.TMP_Text _spellLabel;
-        private static UnityEngine.UI.Image _spellIcon;
+        // The one before, the one after, and over them the one picked.
+        private static UnityEngine.UI.Image[] _spellIcons;
         private static int _spellShown;
         private static readonly Dictionary<int, Sprite> Pictures = new Dictionary<int, Sprite>();
 
@@ -766,11 +784,11 @@ namespace Eldenheim
             if (Local == this && _spellLabel != null)
             {
                 _spellLabel.gameObject.SetActive(false);
-                _spellIcon.gameObject.SetActive(false);
+                Array.ForEach(_spellIcons, i => i.gameObject.SetActive(false));
             }
         }
 
-        /// <summary>The spell picked: its picture (grey if it can't be cast now), name and cost, over the food's corner of the screen.</summary>
+        /// <summary>The spell picked: its picture (grey if it can't be cast now) before those either side of it, its name and cost, over the food's corner of the screen.</summary>
         private void SpellHud()
         {
             Hud hud = Hud.instance;
@@ -792,27 +810,41 @@ namespace Eldenheim
                 // (As the skill's, made just before.)
                 _spellLabel = Instantiate(_skillLabel.gameObject, _skillLabel.transform.parent, false).GetComponent<TMPro.TMP_Text>();
                 _spellLabel.name = "EldenheimSpellName";
-                _spellIcon = Instantiate(_skillIcon.gameObject, _skillIcon.transform.parent, false).GetComponent<UnityEngine.UI.Image>();
-                _spellIcon.name = "EldenheimSpellIcon";
+                _spellIcons = new UnityEngine.UI.Image[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    _spellIcons[i] = Instantiate(_skillIcon.gameObject, _skillIcon.transform.parent, false).GetComponent<UnityEngine.UI.Image>();
+                    _spellIcons[i].name = "EldenheimSpellIcon";
+                }
                 _spellShown = 0;
             }
             if (_spellShown != spell.Id)
             {
                 _spellShown = spell.Id;
                 _spellLabel.text = $"{spell.Name}  <color=#8fb4ff>{spell.Fp}</color>";
-                _spellIcon.sprite = Picture(spell.Id);
             }
             bool can = Sim.CastsRight && CanCast(spell.Id, false, false) || Sim.CastsLeft && CanCast(spell.Id, true, false);
-            _spellIcon.color = can ? Color.white : new Color(0.35f, 0.35f, 0.35f, 0.75f);
             _spellLabel.color = can ? Color.white : new Color(0.65f, 0.65f, 0.65f);
             _spellLabel.gameObject.SetActive(true);
-            _spellIcon.gameObject.SetActive(_spellIcon.sprite != null);
-            float size = _spellLabel.fontSize * _spellLabel.transform.lossyScale.y, tall = 3.4f;
+            Spell[] order = Equipped;
+            int at = Array.IndexOf(order, spell);
+            // (With two, the other one is shown once, as the next.)
+            Spell[] shown = { order.Length > 2 && at >= 0 ? order[(at + order.Length - 1) % order.Length] : null, order.Length > 1 && at >= 0 ? order[(at + 1) % order.Length] : null, spell };
+            const float Tall = 5.1f, Beside = 3.7f, Out = 1.1f;
+            float size = _spellLabel.fontSize * _spellLabel.transform.lossyScale.y;
             hud.m_healthPanel.GetWorldCorners(HudCorners);
-            Vector3 at = HudCorners[1] + new Vector3(0f, tall * 0.5f + 0.6f) * size;
-            ((RectTransform)_spellIcon.transform).sizeDelta = Vector2.one * _spellLabel.fontSize * tall;
-            _spellIcon.transform.position = at;
-            _spellLabel.transform.position = at + Vector3.right * size * (tall + 0.4f);
+            Vector3 corner = HudCorners[1] + new Vector3(0f, Tall * 0.5f + 0.6f) * size;
+            float[] left = { 0f, Out + Tall - Beside + Out, Out };
+            for (int i = 0; i < 3; i++)
+            {
+                UnityEngine.UI.Image icon = _spellIcons[i];
+                icon.sprite = shown[i] != null ? Picture(shown[i].Id) : null;
+                icon.gameObject.SetActive(icon.sprite != null);
+                icon.color = i < 2 ? new Color(0.6f, 0.6f, 0.6f, 0.85f) : can ? Color.white : new Color(0.35f, 0.35f, 0.35f, 0.85f);
+                ((RectTransform)icon.transform).sizeDelta = Vector2.one * _spellLabel.fontSize * (i < 2 ? Beside : Tall);
+                icon.transform.position = corner + Vector3.right * size * left[i];
+            }
+            _spellLabel.transform.position = corner + Vector3.right * size * (2f * Out + Tall + 0.3f);
         }
     }
 }

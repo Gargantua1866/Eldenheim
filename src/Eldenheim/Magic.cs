@@ -52,12 +52,12 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>The D-pad changes spells while the modifier is held with a staff or a seal in hand.</summary>
+        /// <summary>The D-pad changes spells with a staff or a seal in hand (SpellSwitching).</summary>
         private static void HotbarWaits()
         {
-            if (Controller.Local != null && Controller.Local.SwitchesSpells)
+            foreach (string button in new[] { "JoyHotbarLeft", "JoyHotbarRight", "JoyHotbarUse" })
             {
-                foreach (string button in new[] { "JoyHotbarLeft", "JoyHotbarRight", "JoyHotbarUse" })
+                if (Controller.Local != null && Controller.Local.HoldsCatalyst && Bindings.PadSwitches(button != "JoyHotbarUse"))
                 {
                     ZInput.ResetButtonStatus(button);
                 }
