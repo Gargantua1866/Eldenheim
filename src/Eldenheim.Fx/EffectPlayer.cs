@@ -352,7 +352,7 @@ namespace Eldenheim.Fx
             {
                 float Get(int i) => Fxr.Action.Float(a.A, i) + (a.Type == 36 ? Fxr.Action.Float(a.A, i + 6) * (2f * Random() - 1f) : 0f);
                 n.Offset = new Vec3(Get(0), Get(1), Get(2));
-                n.LocalTurn = Quat.Euler(Get(3), Get(4), Get(5));
+                n.LocalTurn = Turned(Get(3), Get(4), Get(5));
             }
             n.BaseAt = parentAt + parentTurn * n.EmitAt;
             n.BaseTurn = parentTurn * n.EmitTurn;
@@ -453,7 +453,8 @@ namespace Eldenheim.Fx
                     float follow = kind == 106 ? P(5) : kind == 122 ? P(4) : 0f;
                     if (follow != 0f)
                     {
-                        bool turned = a.A.Length < 4 || a.A[3] != 0;
+                        // (1: not in its parent's turns. All the trails of swings have 0, and go along with the blade; taken the other way they hung in the air beside it.)
+                        bool turned = a.A.Length < 4 || a.A[3] == 0;
                         Quat by = turned ? parentTurn * n.ParentTurn.Inverse() : Quat.Identity;
                         Vec3 way = n.BaseTurn * (n.Offset + n.Moved) + n.Risen, now = n.BaseAt + way;
                         n.BaseTurn = Quat.Lerp(Quat.Identity, by, follow) * n.BaseTurn;
@@ -463,7 +464,7 @@ namespace Eldenheim.Fx
             }
             (n.ParentAt, n.ParentTurn) = (parentAt, parentTurn);
             n.At = n.BaseAt + n.BaseTurn * (n.Offset + n.Moved) + n.Risen;
-            n.Turn = n.BaseTurn * n.LocalTurn * Quat.Euler(n.Spun.X, n.Spun.Y, n.Spun.Z);
+            n.Turn = n.BaseTurn * n.LocalTurn * Turned(n.Spun.X, n.Spun.Y, n.Spun.Z);
             int faces = gains || kind == 15 || kind == 121 || kind == 122 ? 0 : kind == 120 ? 1 : 2;
             if (kind != 34 && a != null && a.A.Length > faces && a.A[faces] == 1)
             {
@@ -472,6 +473,13 @@ namespace Eldenheim.Fx
                 n.Turn = n.Facing ?? n.Turn;
             }
         }
+
+        /// <summary>
+        /// An effect's angles as a turn of ours: up and to the side they go the other way round, over to the side the same. (All 115 of its emitters that are
+        /// pitched and throw something ahead are pitched up so: what bursts out of the ground went into it, and Catch Flame's tongues went down and together.
+        /// Adula's Moonblade's waves lean as its swings do.)
+        /// </summary>
+        private static Quat Turned(float x, float y, float z) => Quat.Euler(-x, -y, z);
 
         /// <summary>A turn by this much from Z, to a random side.</summary>
         private Quat Aside(float degrees) => Aside(degrees, ref _random);

@@ -485,15 +485,17 @@ namespace Eldenheim
             m.SetInt("_Bump", bumps == null ? 0 : 1);
             m.SetTexture("_Normal", bumps == null ? Texture2D.normalTexture : Picture(bumps, Texture2D.normalTexture));
             m.SetTexture("_Tex2", glow == null ? Texture2D.blackTexture : Picture(glow, Texture2D.blackTexture));
-            Vec4 glows = made == null || glow == null ? Vec4.All(0f) : made.Glows;
+            Vec4 glows = made?.Fall > 0f ? made.Edge : made == null || glow == null ? Vec4.All(0f) : made.Glows;
             // (Light held inside is a gem's, of its own colour; a white one is a picture that glows by itself. Scarlet Aeonia's petals glow all over: burnt out as strong as the rest.)
             m.SetFloat("_FxInside", glows.X * glows.Y * glows.Z < 0.99f ? 1f : 0f);
             glows.W *= of.Material.Contains("petal") ? 0.12f : 1f;
             Vec4 halo = made?.Halo ?? new Vec4(0f, 0f, 0f, -1f);
             // (The Crucible's thorns: their picture is plain white, the colour a number of the material's.)
-            glows.W *= made?.Plain == null ? 1f : 0.02f;
+            // Maliketh's blade is the other way round: all but black, with a glow of its own; that is made up for what the black takes from it (Draw multiplies by it).
+            glows.W *= made?.Plain is Vec3 dark ? made.Fall > 0f ? 0.13f / Math.Max(0.45f * dark.X, 1e-4f) : 0.02f : 1f;
             m.SetVector(Plain, made?.Plain is Vec3 plain ? new Vector4(plain.X * 0.45f, plain.Y * 0.45f, plain.Z * 0.45f, 1f) : Vector4.one);
             m.SetVector("_FxGlow", V(glows));
+            m.SetFloat("_FxFall", made?.Fall ?? 0f);
             m.SetFloat("_FxCut", made?.Cut ?? 0f);
             m.SetVector("_FxHalo", new Vector4(halo.X * look.Halo.X, halo.Y * look.Halo.Y, halo.Z * look.Halo.Z, halo.W * look.Halo.W));
             return m;

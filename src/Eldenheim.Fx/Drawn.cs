@@ -450,11 +450,14 @@ namespace Eldenheim.Fx
                 // shortcut: a trail's frames are taken as rows; none of the spells' has several to a row
                 d.Uv1 = new Vec4(p.Scroll[0], row / (float)rows, a.A[10] != 0 ? P(12) : 0f, 1f / rows);
                 d.Alpha *= p.Fading < 0f ? 1f : Math.Max(0f, 1f - p.Fading / look.TrailFade);
+                // (A dark one that takes light, about the glowing ones of a swing, is air stirred: the game shows no more than a shimmer there, where it was a grey ribbon.)
+                d.Alpha *= look.Lit ? Math.Min(1f, 1.2f * color.X) : 1f;
                 into.Add(d);
                 return;
             }
             Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, attached ? n.Turn * p.Way : p.Way, camera);
-            Quat turn = Quat.Euler(P(look.Angle) + p.Angles.X, look.Angle < 0 ? 0f : P(look.Angle + 1) + p.Angles.Y, look.Angle < 0 ? 0f : P(look.Angle + 2) + p.Angles.Z);
+            (float x, float y, float z) = look.Angle < 0 ? (0f, 0f, 0f) : (P(look.Angle) + p.Angles.X, P(look.Angle + 1) + p.Angles.Y, P(look.Angle + 2) + p.Angles.Z);
+            Quat turn = look.Kind == Kind.Model ? Turned(x, y, z) : Quat.Euler(x, y, z);
             Vec3 Axis(Vec3 v, float size)
             {
                 Vec3 r = turn * v;

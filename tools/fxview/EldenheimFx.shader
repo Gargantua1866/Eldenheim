@@ -320,7 +320,7 @@ Shader "Eldenheim/Fx"
 
     // Solid models: lit as Valheim's own.
     float4 _FxColor, _FxUv, _FxNext, _FxMuch, _FxGlow;
-    float _FxCut, _FxInside;
+    float _FxCut, _FxInside, _FxFall;
 
     Point StoneVert(appdata_full v)
     {
@@ -347,7 +347,7 @@ Shader "Eldenheim/Fx"
         Both o;
         float3 look = normalize(i.world - _WorldSpaceCameraPos), away = reflect(look, normal);
         float edge = 1 - saturate(abs(dot(look, normal)));
-        glow = Tame((glow + _FxInside * _FxGlow.rgb * _FxGlow.a * (0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
+        glow = Tame((glow + _FxInside * _FxGlow.rgb * _FxGlow.a * (_FxFall > 0 ? pow(edge, _FxFall) : 0.1 + 0.6 * edge * edge)) * i.color.rgb * GLOW * i.much.x);  // (light held inside: most seen at the edges)
         // (Both colour and picture unsquared or nearly: made for a dim world, dark stone was a black hole by Valheim's day.)
         o.color = float4(c * (Light(normal, 0) + Lights(i.world, normal)) + glow, 1);
         // What it mirrors: most at the edges.

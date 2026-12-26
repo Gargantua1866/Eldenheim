@@ -19,6 +19,9 @@ namespace Eldenheim.Fx
         public Vec3? Crystal;
         /// <summary>The colour of one whose picture is plain white, or null.</summary>
         public Vec3? Plain;
+        /// <summary>What such a one shines with, how strongly, the more the further it is turned from the eye, and by what power of that (Maliketh's black blade: a red all over but for black flecks); no power: it doesn't.</summary>
+        public Vec4 Edge;
+        public float Fall;
         /// <summary>Where the colour picture's alpha is under this there is nothing.</summary>
         public float Cut;
 
@@ -61,6 +64,22 @@ namespace Eldenheim.Fx
                 {
                     Plain = new Vec3(F(at) * F(at), F(at + 4) * F(at + 4), F(at + 8) * F(at + 8));
                 }
+                else if (name.EndsWith("__Falloff_snp_0_color_2"))
+                {
+                    Plain = new Vec3(F(at), F(at + 4), F(at + 8));
+                }
+                else if (name.EndsWith("__Falloff_snp_0_color_3"))
+                {
+                    Edge = new Vec4(F(at) * F(at), F(at + 4) * F(at + 4), F(at + 8) * F(at + 8), Edge.W);
+                }
+                else if (name.EndsWith("__Falloff_snp_0_float_3"))
+                {
+                    Edge.W = F(at);
+                }
+                else if (name.EndsWith("__Falloff_snp_0_float_4"))
+                {
+                    Fall = F(at);
+                }
                 else if (name.EndsWith("0_color_1"))
                 {
                     Glows = new Vec4(F(at), F(at + 4), F(at + 8), Glows.W);
@@ -87,6 +106,7 @@ namespace Eldenheim.Fx
                 Glow = kind.Contains("EmissiveMap") && file.EndsWith("_em") ? Glow ?? file : Glow;
             }
             Plain = Picture == White ? Plain : null;
+            Fall = Plain == null ? 0f : Fall;
         }
 
         private const string White = "s00001_a";
