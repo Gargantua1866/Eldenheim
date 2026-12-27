@@ -478,7 +478,7 @@ namespace Eldenheim
             {
                 data.m_damage.Modify(1f + (1f - vp.GetHealthPercentage()) * attack.m_damageMultiplierByTotalHealthMissing);
             }
-            vp.GetSEMan().ModifyAttack(weapon.m_shared.m_skillType, ref data);
+            SpellStatus.Strengthen(vp, weapon, weapon.m_shared.m_skillType, ref data);
             Projectile projectile = go.GetComponent<Projectile>();
             if (projectile != null)
             {

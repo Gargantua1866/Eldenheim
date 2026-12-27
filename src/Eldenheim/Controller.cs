@@ -24,6 +24,8 @@ namespace Eldenheim
         public bool Active { get; private set; }
         public SimPlayer Sim { get; private set; }
         public bool BlockingNow;
+        /// <summary>The hit being judged met the raised guard, whether a shield can stop it in Valheim or not.</summary>
+        internal bool Guarded { get; private set; }
         public Character LockTarget;
         public readonly List<string> Log = new List<string>();
         public string Why = "";
@@ -4826,7 +4828,7 @@ namespace Eldenheim
         /// </summary>
         public bool Incoming(HitData hit)
         {
-            BlockingNow = false;
+            BlockingNow = Guarded = false;
             _judging = true;
             if (!Active)
             {
@@ -4906,6 +4908,7 @@ namespace Eldenheim
                 case HitResult.Blocked:
                 case HitResult.GuardBroken:
                     BlockingNow = hit.m_blockable;
+                    Guarded = true;
                     // As Valheim: what gets past the guard fills the block meter again in ApplyDamage.
                     hit.m_staggerMultiplier = stagger;
                     return true;

@@ -111,6 +111,7 @@ namespace Eldenheim
         public Started AfterTick(SimPlayer p)
         {
             Started what = Started.None;
+            bool quiet = Controller.For(_vp).Quiet;  // (Assassin's Approach)
             bool acting = p.State == StateKind.Act;
             bool started = acting && (_lastState != StateKind.Act || !p.Act.Id.Equals(_lastAct) || p.Act.F < _lastF);
             if (started)
@@ -118,14 +119,20 @@ namespace Eldenheim
                 switch (p.Act.Id.Tag)
                 {
                     case ActionTag.Jump:
-                        _vp.m_jumpEffects.Create(_vp.transform.position, _vp.transform.rotation, _vp.transform, 1f, -1, _vp.GetZDOID());
+                        if (!quiet)
+                        {
+                            _vp.m_jumpEffects.Create(_vp.transform.position, _vp.transform.rotation, _vp.transform, 1f, -1, _vp.GetZDOID());
+                        }
                         Last = "jump";
                         what = Started.Jump;
                         break;
                     case ActionTag.Roll:
                     case ActionTag.CrouchRoll:
                     case ActionTag.Backstep:
-                        _vp.m_dodgeEffects.Create(_vp.transform.position, Quaternion.identity, _vp.transform, 1f, -1, _vp.GetZDOID());
+                        if (!quiet)
+                        {
+                            _vp.m_dodgeEffects.Create(_vp.transform.position, Quaternion.identity, _vp.transform, 1f, -1, _vp.GetZDOID());
+                        }
                         Last = "dodge";
                         what = Started.Dodge;
                         break;

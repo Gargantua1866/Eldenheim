@@ -52,6 +52,9 @@ namespace Eldenheim
         private const int FrozenArmament = 1449000;
         private const float FrozenFor = 2f;
 
+        /// <summary>Immutable Shield: all but physical damage by half, not none of it as in the game.</summary>
+        private const float ImmutableTakes = 0.5f;
+
         // ---- made from the row ----
 
         private static readonly Dictionary<int, SpellStatus> Made = new Dictionary<int, SpellStatus>();
@@ -105,7 +108,7 @@ namespace Eldenheim
             _takes = takes.Select((t, i) => t * cuts[i]).ToArray();
             _takes[4] = Mathf.Max(1f, _takes[4]);  // (no buff against holy damage: nothing in Valheim deals it)
             Resist();
-            _guards = Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0);
+            _guards = Rates(true, 0x28, 0x2C, 0x30, 0x34, 0x1D0).Select(g => id == Immutable ? Mathf.Max(g, ImmutableTakes) : g).ToArray();
             _stamina = rows.Sum(r => r.I32(0xB8)) / 45f;  // (against the 45 a second everyone has)
             bool shows = Spells.Looks.TryGetValue(row.I32(0x170), out Row look) && (look.I32(0) > 0 || look.I32(8) > 0);
             Matters = shows || _resists.Count > 0 || _deals.Concat(_takes).Concat(_guards).Any(r => r != 1f) || rows.Any(r => Changes(r) || Judge(r) > 0) || row.U8(0x158) == 1
@@ -424,10 +427,21 @@ namespace Eldenheim
             hit.m_damage = d;
         }
 
+        /// <summary>What strikes, while a blow's damage is reckoned.</summary>
+        private static ItemDrop.ItemData _strikes;
+
+        /// <summary>Valheim's status effects on a blow of this weapon's: a coat only counts on the one it is on, not on another of its kind.</summary>
+        internal static void Strengthen(VPlayer by, ItemDrop.ItemData with, Skills.SkillType skill, ref HitData hit)
+        {
+            _strikes = with;
+            by.GetSEMan().ModifyAttack(skill, ref hit);
+            _strikes = null;
+        }
+
         public override void ModifyAttack(Skills.SkillType skill, ref HitData hitData)
         {
             Scale(hitData, _deals);
-            if (!Coat || _weapon == null || skill != _weapon.m_shared.m_skillType || !(m_character is VPlayer by) || !Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
+            if (!Coat || _weapon == null || skill != _weapon.m_shared.m_skillType || _strikes != null && _strikes != _weapon || !(m_character is VPlayer by) || !Magic.Auras.TryGetValue(Id, out Magic.Cast cast))
             {
                 return;
             }
@@ -458,10 +472,11 @@ namespace Eldenheim
             {
                 hit.m_damage.m_frost = frost;  // (Valheim's own resistance sees to it)
             }
-            if (m_character.IsBlocking() && (!Shields || Mine?.Blocker == _weapon))
+            // (Also what no shield stops in Valheim: a blob's cloud, a cultist's flames.)
+            if ((Mine is Controller c && c.Active ? c.Guarded : m_character.IsBlocking()) && (!Shields || Mine?.Blocker == _weapon))
             {
                 Scale(hit, _guards);
-                hit.m_damage.m_poison *= Id == Immutable ? 0f : 1f;  // (and ailments)
+                hit.m_damage.m_poison *= Id == Immutable ? ImmutableTakes : 1f;  // (and ailments)
             }
             if (Id == Causality && attacker != null && hit.GetTotalDamage() > 0f && ++_blows == Blows && m_character is VPlayer p)
             {
@@ -470,7 +485,7 @@ namespace Eldenheim
                 Magic.Soon.Enqueue(() =>
                 {
                     p.GetSEMan().AddStatusEffect(Hash(1676010), true, 0, 1f);
-                    Mine?.Judge(3020, Magic.Auras.TryGetValue(Causality, out Magic.Cast c) ? c : null);
+                    Mine?.Judge(3020, Magic.Auras.TryGetValue(Causality, out Magic.Cast of) ? of : null);
                 });
             }
         }
@@ -478,11 +493,14 @@ namespace Eldenheim
         public override void ModifyStaminaRegen(ref float staminaRegen) => staminaRegen += _stamina;
 
         /// <summary>How far one who sneaks is seen from, of how far they are without it. (Upright: Magic.Stealthy.)</summary>
-        private float Seen => (_rows[0].I16(0x156) == 8 ? 0.3f : 1f) * (Id == Unseen ? 0.35f : 1f);
+        private float Seen => (_rows[0].I16(0x156) == 8 ? 0.3f : 1f) * (Id == Unseen ? 0.35f : Quiet ? 0.5f : 1f);
 
         public override void ModifyStealth(float baseStealth, ref float stealth) => stealth *= Seen;
 
-        private bool Quiet => Id == Unheard || Id == UnheardToo;
+        private bool Quiet => Quiets(Id);
+
+        /// <summary>Assassin's Approach. (What was heard before it, and footsteps: Magic.Unheard, Magic.Treads.)</summary>
+        internal static bool Quiets(int id) => id == Unheard || id == UnheardToo;
 
         public override void ModifyNoise(float baseNoise, ref float noise) => noise = Quiet ? 0f : noise;
 
@@ -574,8 +592,8 @@ namespace Eldenheim
                 _stamina > 0f ? $"recover stamina {Percent(_stamina)} faster" : "",
                 heals > 0f ? $"recover {Percent(heals * level)} of maximum health a second" : "",
                 Id == Unseen ? $"are seen from {Percent(1f - Magic.UnseenUpright)} less far ({Percent(1f - Seen)} while sneaking)" : Seen < 1f && !foe ? $"are seen from {Percent(1f - Seen)} less far while sneaking" : "",
-                Id == Immutable ? "take no poison through the shield" : "",
-                Quiet ? "make no noise" : "",
+                Id == Immutable ? $"take {Percent(1f - ImmutableTakes)} less poison while blocking" : "",
+                Quiet ? "make no noise enemies can hear (they still see you)" : "",
                 Id == Dark ? "neither see nor hear you (bosses still do)" : "",
                 Id == Causality ? $"strike back at those around you after {Blows} hits taken" : "",
             }.Where(s => s.Length > 0);

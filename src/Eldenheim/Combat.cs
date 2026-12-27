@@ -515,7 +515,7 @@ namespace Eldenheim
             {
                 data.m_damage.Modify(1f + (1f - vp.GetHealthPercentage()) * throwing.m_damageMultiplierByTotalHealthMissing);
             }
-            vp.GetSEMan().ModifyAttack(weapon.m_shared.m_skillType, ref data);
+            SpellStatus.Strengthen(vp, weapon, weapon.m_shared.m_skillType, ref data);
             // ThrowSpears: the spear itself flies (the projectile drops it where
             // it lands) and leaves the inventory, as vanilla's throw does. Never
             // the harpoon: its line stays in the hand.
@@ -1050,7 +1050,7 @@ namespace Eldenheim
                 Object.Instantiate(weapon.m_shared.m_spawnOnHit, point, Quaternion.identity).GetComponent<IProjectile>()
                     ?.Setup(vp, Vector3.zero, own.m_attackHitNoise, null, weapon, null);
             }
-            vp.GetSEMan().ModifyAttack(skill, ref data);
+            SpellStatus.Strengthen(vp, weapon, skill, ref data);
             Elemental(p, weapon, ref data, character);
             Special33(p, weapon, hit, ref data, character);
             if (thrown?.Skill ?? SkillBlow(p))

@@ -510,7 +510,8 @@ namespace Eldenheim
             _gone.ForEach(k => _worn.Remove(k));
         }
 
-        private bool HandShows(bool left) => Active && (left ? LeftInstance(_vis) : RightInstance(_vis)) is GameObject held && held != null && held.activeInHierarchy;
+        /// <summary>(An item put away for a two-handed grip on the other stays in the hand, only not drawn.)</summary>
+        private bool HandShows(bool left) => Active && Sim?.Grip != (left ? Grip.TwoHandRight : Grip.TwoHandLeft) && (left ? LeftInstance(_vis) : RightInstance(_vis)) is GameObject held && held != null && held.activeInHierarchy;
 
         private void Put(Character on, int key, int effect, Func<bool> lasts, Func<List<(Vector3, Quaternion)>> where) =>
             _worn[(on, key)] = new Worn { Effect = effect, Lasts = lasts, Where = where };
@@ -718,6 +719,9 @@ namespace Eldenheim
 
         /// <summary>Under Unseen Form (another player's too: their enemies may be this game's to run).</summary>
         internal bool Unseen => Active && _lasting.Contains(SpellStatus.Unseen);
+
+        /// <summary>Under Assassin's Approach (another player's too).</summary>
+        internal bool Quiet => Active && _lasting.Any(SpellStatus.Quiets);
 
         // ---- the world, as spells ask of it ----
 

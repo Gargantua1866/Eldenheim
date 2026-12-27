@@ -46,6 +46,8 @@ namespace Eldenheim
             After(typeof(Player), "GetStealthFactor", nameof(Stealthy));
             After(typeof(BaseAI), "CanSeeTarget", nameof(Finds), of: new[] { typeof(Transform), typeof(Vector3), typeof(float), typeof(float), typeof(bool), typeof(bool), typeof(Character) });
             After(typeof(BaseAI), "CanHearTarget", nameof(Finds), of: new[] { typeof(Transform), typeof(float), typeof(Character) });
+            After(typeof(Character), "GetNoiseRange", nameof(Unheard));
+            After(typeof(FootStep), "DoEffect", null, nameof(Treads));
             After(typeof(MonsterAI), "UpdateTarget", nameof(Forgets));
             After(typeof(Player), "SetupPlacementGhost", nameof(NotThere));
             After(typeof(Skills), "CheatRaiseSkill", null, nameof(CheatRaise));
@@ -73,6 +75,14 @@ namespace Eldenheim
                 __result *= UnseenUpright;
             }
         }
+
+        private static bool IsQuiet(Character c) => c is Player p && Controller.For(p)?.Quiet == true;
+
+        /// <summary>Assassin's Approach: what was heard of them before it, the cast itself, isn't any more.</summary>
+        private static void Unheard(Character __instance, ref float __result) => __result = __result > 0f && IsQuiet(__instance) ? 0f : __result;
+
+        /// <summary>...and their steps and landings make no sound (nor dust).</summary>
+        private static bool Treads(Character ___m_character) => !IsQuiet(___m_character);
 
         /// <summary>Darkness: no one finds a player who stands in its cloud, and an enemy it touched finds no one for a while. Bosses do, as in the game.</summary>
         private static bool Hides(Character from, Character target) => from != null && target != null && !from.IsBoss()
