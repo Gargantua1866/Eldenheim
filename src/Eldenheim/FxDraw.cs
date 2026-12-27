@@ -115,7 +115,11 @@ namespace Eldenheim
         {
             if (_camera != camera)
             {
-                _camera?.RemoveCommandBuffer(CameraEvent.AfterForwardAlpha, _commands);
+                // (Not `?.`: back from the main menu the last world's camera is destroyed, which only Unity's own != sees. It threw here every frame.)
+                if (_camera != null)
+                {
+                    _camera.RemoveCommandBuffer(CameraEvent.AfterForwardAlpha, _commands);
+                }
                 _camera = camera;
                 camera.AddCommandBuffer(CameraEvent.AfterForwardAlpha, _commands);
                 camera.depthTextureMode |= DepthTextureMode.Depth;
