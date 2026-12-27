@@ -283,29 +283,29 @@ staff's or seal's school are locked until your character has had it in the inven
 | Staff or seal | Made at | Materials | Bonus |
 |---|---|---|---|
 | Astrologer's Staff | Workbench | 10 Wood, 4 Flint, 8 Resin, 2 Leather Scraps | — |
-| Digger's Staff | Forge | 10 Corewood, 4 Bronze, 5 Thistle, 8 Bone Fragments | Stonedigger Sorceries +20% damage |
+| Digger's Staff | Forge | 10 Finewood, 4 Bronze, 5 Thistle, 8 Bone Fragments | Stonedigger Sorceries +20% damage |
 | Staff of the Guilty | Forge | 10 Corewood, 4 Bronze, 2 Surtling Core, 10 Greydwarf Eye | Thorn Sorceries +20% damage |
-| Prince of Death's Staff | Forge | 10 Ancient Bark, 10 Iron, 4 Withered Bone, 4 Guck | Death Sorceries +10% damage |
-| Staff of Loss | Forge | 10 Ancient Bark, 8 Iron, 2 Chain, 6 Ooze | Night Sorceries +30% damage |
-| Crystal Staff | Forge | 10 Finewood, 15 Silver, 4 Crystal, 5 Freeze Gland | Crystalian Sorceries +10% damage |
-| Carian Glintstone Staff | Forge | 10 Finewood, 12 Silver, 2 Crystal, 8 Obsidian | Carian Sword Sorceries +15% damage |
-| Maternal Staff | Forge | 10 Finewood, 12 Black Metal, 6 Linen Thread, 5 Tar | Finger Sorceries +15% damage |
-| Carian Glintblade Staff | Forge | 10 Finewood, 15 Black Metal, 8 Linen Thread, 5 Needle | Glintblade Sorceries +15% damage |
+| Prince of Death's Staff | Forge | 10 Ancient Bark, 5 Iron, 3 Withered Bone, 4 Guck | Death Sorceries +10% damage |
+| Staff of Loss | Forge | 10 Ancient Bark, 5 Iron, 2 Chain, 4 Ooze | Night Sorceries +30% damage |
+| Crystal Staff | Forge | 10 Finewood, 5 Silver, 4 Crystal, 4 Freeze Gland | Crystalian Sorceries +10% damage |
+| Carian Glintstone Staff | Forge | 10 Finewood, 5 Silver, 2 Crystal, 6 Obsidian | Carian Sword Sorceries +15% damage |
+| Maternal Staff | Forge | 10 Finewood, 5 Black Metal, 4 Linen Thread, 4 Tar | Finger Sorceries +15% damage |
+| Carian Glintblade Staff | Forge | 10 Finewood, 5 Black Metal, 4 Linen Thread, 4 Needle | Glintblade Sorceries +15% damage |
 | Carian Regal Scepter | Galdr table | 15 Yggdrasil Wood, 12 Refined Eitr, 8 Soft Tissue, 1 Black Core | Full Moon Sorceries +10% damage |
 | Staff of the Great Beyond | Galdr table | 15 Yggdrasil Wood, 16 Refined Eitr, 4 Blood Clot, 2 Black Core | casts both sorceries and incantations |
-| Meteorite Staff | Galdr table | 15 Ashwood, 10 Flametal, 12 Refined Eitr, 1 Iolite | Gravity Sorceries +30% damage |
-| Gelmir Glintstone Staff | Galdr table | 15 Ashwood, 8 Flametal, 12 Refined Eitr, 8 Sulfur | Magma Sorceries +15% damage |
+| Meteorite Staff | Galdr table | 15 Ashwood, 5 Flametal, 8 Refined Eitr, 1 Iolite | Gravity Sorceries +30% damage |
+| Gelmir Glintstone Staff | Galdr table | 15 Ashwood, 5 Flametal, 12 Sulfur, 1 Bloodstone | Magma Sorceries +15% damage |
 | Lusat's Glintstone Staff | Galdr table | 15 Timberwood, 10 Bloodgold, 5 Nornathread, 1 Frostfire Essence | highest Spell Scaling; sorceries cost 50% more Eitr |
 | Azur's Glintstone Staff | Galdr table | 15 Timberwood, 8 Bloodgold, 5 Nornathread, 1 Thunderblood Essence | all spells 20% faster; sorceries cost 20% more Eitr |
-| Finger Seal | Workbench | 8 Resin, 4 Leather Scraps, 2 Flint, 5 Dandelion | — |
-| Clawmark Seal | Forge | 8 Bone Fragments, 4 Bronze, 5 Thistle, 2 Surtling Core | Bestial Incantations +10% damage |
+| Finger Seal | Workbench | 6 Resin, 2 Leather Scraps, 2 Flint, 2 Dandelion | — |
+| Clawmark Seal | Forge | 1 Bear Paw, 4 Bronze, 5 Blueberries, 2 Surtling Core | Bestial Incantations +10% damage |
 | Dryleaf Seal | Forge | 4 Bronze, 2 Ancient Seed, 2 Troll Hide, 5 Dandelion | Ring of Light Incantations +15% damage |
-| Spiraltree Seal | Forge | 8 Ancient Bark, 8 Iron, 4 Withered Bone, 4 Bloodbag | Spiral Incantations +20% damage |
-| Gravel Stone Seal | Forge | 12 Silver, 4 Wolf Fang, 10 Obsidian, 4 Freeze Gland | Dragon Cult Incantations +15% damage |
-| Dragon Communion Seal | Forge | 10 Silver, 1 Drake Trophy, 4 Fenris Hair, 5 Freeze Gland | Dragon Communion Incantations +15% damage |
-| Godslayer's Seal | Forge | 12 Black Metal, 2 Lox Pelt, 5 Tar, 4 Needle | Godslayer Incantations +10% damage |
+| Spiraltree Seal | Forge | 8 Ancient Bark, 5 Iron, 3 Withered Bone, 4 Bloodbag | Spiral Incantations +20% damage |
+| Gravel Stone Seal | Forge | 5 Silver, 4 Wolf Fang, 6 Obsidian, 4 Freeze Gland | Dragon Cult Incantations +15% damage |
+| Dragon Communion Seal | Forge | 5 Silver, 1 Drake Trophy, 4 Fenris Hair, 4 Freeze Gland | Dragon Communion Incantations +15% damage |
+| Godslayer's Seal | Forge | 5 Black Metal, 2 Lox Pelt, 4 Tar, 4 Needle | Godslayer Incantations +10% damage |
 | Frenzied Flame Seal | Galdr table | 12 Refined Eitr, 8 Soft Tissue, 10 Black Marble, 1 Black Core | Frenzied Flame Incantations +20% damage |
-| Fire Knight's Seal | Galdr table | 8 Flametal, 10 Charred Bone, 5 Sulfur, 1 Bloodstone | Messmer's Flame Incantations +15% damage |
+| Fire Knight's Seal | Galdr table | 5 Flametal, 10 Charred Bone, 5 Sulfur, 1 Bloodstone | Messmer's Flame Incantations +15% damage |
 | Giant's Seal | Galdr table | 8 Bloodgold, 4 Moose Hide, 5 Nornathread, 1 Thunderblood Essence | Giants' Flame Incantations +20% damage |
 | Golden Order Seal | Galdr table | 12 Bloodgold, 4 Moose Sinew, 5 Nornathread, 1 Frostfire Essence | Golden Order Incantations +10% damage |
 

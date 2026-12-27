@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Eldenheim.Fx;
 using Eldenheim.Sim;
 
@@ -14,6 +16,7 @@ ErData.Load(Path.Combine(args[0], "eldenheim_data.bin"));
 Spells.Load(File.ReadAllBytes(Path.Combine(args[0], "spells", "spells.bin")));
 int[] shown = args.Skip(1).Select(int.Parse).ToArray();
 int wrong = 0;
+static string Here([CallerFilePath] string path = "") => path;
 void Check(bool ok, string what)
 {
     if (!ok)
@@ -863,6 +866,20 @@ foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contain
 Check(shown.Length > 0 || azur >= 8 && azur <= 14, $"Comet Azur, held for five seconds (two of them the beam's), takes its price {azur} times");
 // (Carian Slicer is a swing: a hand's reach is shorter than the nearest of those.)
 Check(never.TrueForAll(n => n == "4440 Carian Slicer"), "never struck: " + string.Join(", ", never));
+
+// The staffs' and seals' recipes, by the source (the plugin itself needs the game): four things or fewer, no upgrade dearer than half of it, and the README's table the same.
+string repo = Path.Combine(Path.GetDirectoryName(Here()), "..", ".."), readme = File.ReadAllText(Path.Combine(repo, "README.md"));
+var recipes = Regex.Matches(File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "Catalysts.cs")), @"New\(\d, \w+, ""\w+"", ""([^""]+)"".*\n\s*((?:\(""\w+"", \d+, \d+\)(?:, )?)+)\)")
+    .ToDictionary(m => m.Groups[1].Value, m => Regex.Matches(m.Groups[2].Value, @"\(""(\w+)"", (\d+), (\d+)\)").Select(o => (Item: o.Groups[1].Value, Amount: int.Parse(o.Groups[2].Value), More: int.Parse(o.Groups[3].Value))).ToArray());
+Check(recipes.Count == 26, $"{recipes.Count} staffs and seals have recipes, not 26");
+foreach (var (name, of) in recipes)
+{
+    Check(of.Length <= 4 && of.Select(o => o.Item).Distinct().Count() == of.Length, $"{name}: more than four things, or one twice");
+    Check(of.All(o => o.Amount > 0 && o.More * 2 <= o.Amount), $"{name}: an upgrade costs more than half of making it");
+    string row = Regex.Match(readme, $@"(?m)^\| {Regex.Escape(name)} \|[^|]*\|([^|]*)\|").Groups[1].Value;
+    Check(Regex.Matches(row, @"\d+").Select(m => int.Parse(m.Value)).SequenceEqual(of.Select(o => o.Amount)), $"{name}: the README says {row.Trim()}");
+}
+
 Console.WriteLine($"whole casts: at most {most} shots at once");
 Console.WriteLine($"{Spells.Ordered.Length} spells, {Spells.Bullets.Count} bullets, {Spells.Attacks.Count} attacks, {Spells.Lasting.Count} lasting effects; {string.Join(", ", Spells.Catalysts.Select(c => c.Name))}");
 Console.WriteLine(wrong == 0 ? "PASS" : $"FAIL: {wrong}");
