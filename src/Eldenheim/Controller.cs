@@ -327,7 +327,7 @@ namespace Eldenheim
         /// The body is low while crouched or rolling, whoever moves it (Eldenheim or Valheim) and for other
         /// players too (a creature's blows are judged on its owner's machine), until there is room to stand.
         /// Blows find it a little taller crouched, and at its full height in a roll (whose i-frames are its defence). In Raptor of the
-        /// Mists' crouch they find it as high as the head is drawn, down to the crouched height.
+        /// Mists' crouch they find it as high as the head is drawn, down to the crouched height; in a cast, as low and as high as its pose reaches (CastBody).
         /// </summary>
         private void FitCapsule()
         {
@@ -348,11 +348,14 @@ namespace Eldenheim
             bool crouched = LowCeiling || Settings.On && (Remote && Active ? Sim.Crouching : _vp.IsCrouching());
             bool rolling = Settings.On && (Active ? Sim != null && Sim.State == StateKind.Act && Sim.Act.Id.IsRollLike : _vp.InDodge());
             bool raptor = Settings.On && Active && Sim != null && InRaptor();
-            low = crouched || rolling || raptor;
+            float from = 0f, to = _standHeight;
+            bool cast = Settings.On && Active && CastBody.Fit(Sim, _reachLow, _reachHigh, _standHeight, CrouchHeight, out from, out to);
+            low = crouched || rolling || raptor || cast && from <= 0f;
             Stand(_capsule, low ? CrouchHeight : _standHeight);
-            Stand(_hitCapsule, crouched ? CrouchHitHeight : raptor ? Mathf.Clamp(HeadHeight() + HeadTop, CrouchHitHeight, _standHeight) : _standHeight);
+            Stand(_hitCapsule, cast ? to - from : crouched ? CrouchHitHeight : raptor ? Mathf.Clamp(HeadHeight() + HeadTop, CrouchHitHeight, _standHeight) : _standHeight);
+            _hitCapsule.center += Vector3.up * from;
             _hitCapsule.gameObject.layer = gameObject.layer;
-            _hitCapsule.enabled = low;
+            _hitCapsule.enabled = low || cast;
             _level.Low = low;
             if (Sim != null)
             {
@@ -372,6 +375,35 @@ namespace Eldenheim
                 _head = _retarget?.Bones.Find(t => t != null && t.name == "Head");
             }
             return _head != null ? _head.position.y - transform.position.y : _standHeight;
+        }
+
+        /// <summary>From where to where the drawn body reached over its feet in this cast, last frame (m).</summary>
+        private float _reachLow, _reachHigh = float.MaxValue;
+
+        private static readonly (string Bone, float Thick)[] BodyParts =
+        {
+            ("Neck", CastBody.Neck), ("Pelvis", CastBody.Hips), ("L_Calf", CastBody.Knee), ("R_Calf", CastBody.Knee),
+            ("L_Foot", CastBody.Ankle), ("R_Foot", CastBody.Ankle), ("L_Toe0", CastBody.Toe), ("R_Toe0", CastBody.Toe),
+        };
+
+        /// <summary>Measured as the pose is written: Valheim's own animation has the bones again by the next physics step.</summary>
+        private void Reach()
+        {
+            (_reachLow, _reachHigh) = (0f, float.MaxValue);
+            if (!Active || !CastBody.Shapes(Sim) || _retarget == null || !_retarget.ByName.TryGetValue("Head", out Transform head))
+            {
+                return;
+            }
+            float feet = transform.position.y, middle = head.position.y + head.up.y * CastBody.HeadMiddle - feet;
+            (_reachLow, _reachHigh) = (middle - CastBody.Head, middle + CastBody.Head);
+            foreach ((string bone, float thick) in BodyParts)
+            {
+                if (_retarget.ByName.TryGetValue(bone, out Transform t))
+                {
+                    _reachLow = Mathf.Min(_reachLow, t.position.y - feet - thick);
+                    _reachHigh = Mathf.Max(_reachHigh, t.position.y - feet + thick);
+                }
+            }
         }
 
         /// <summary>A capsule of this height, its foot where the standing body's is.</summary>
@@ -2741,6 +2773,7 @@ namespace Eldenheim
             }
             _posedFrame = Time.frameCount;
             _pose?.Write();
+            Reach();
         }
 
         private float _posedAt;
@@ -2787,6 +2820,7 @@ namespace Eldenheim
             Pose(Sim, Time.time - _posedAt, (_acc + step) / Consts.DT, _clock + step, feet: false);
             _posedAt = Time.time;
             _pose?.Write();
+            Reach();
         }
 
         private static bool _clothFailed;
@@ -4364,7 +4398,7 @@ namespace Eldenheim
         private const float ValheimDodgeIframes = 0.44f, ValheimDodgeGap = 0.92f;
 
         /// <summary>In the air and clear of the ground: hits below the hips miss (Incoming, the sim's Jumped).</summary>
-        private bool LegsClear() => Sim != null && (Sim.Airborne() && Sim.Pos.Y - _level.Height(Sim.Pos.X, Sim.Pos.Z) > Consts.JUMP_CLEARANCE || SkillAirborne());
+        private bool LegsClear() => Sim != null && (Sim.Airborne() && Sim.Pos.Y - _level.Height(Sim.Pos.X, Sim.Pos.Z) > Consts.JUMP_CLEARANCE || SkillAirborne() || CastBody.Raised(Sim, _reachLow));
 
         private bool Below(Vector3 point) => _retarget?.Hips != null && point.y < _retarget.Hips.position.y;
 
@@ -4865,10 +4899,10 @@ namespace Eldenheim
             // the hips misses while the body is in the air, clear of the ground (the sim's JUMP_CLEARANCE).
             Transform hips = _retarget?.Hips;
             bool low = hit.m_point != Vector3.zero && Below(hit.m_point);
-            if (low && SkillAirborne())
+            if (low && (SkillAirborne() || CastBody.Raised(Sim, _reachLow)))
             {
-                // A leaping skill high enough: the blow passes under the legs (the sim's own Jumped is for its own air).
-                Log.Add("Incoming below the hips of a leaping skill: passes under");
+                // A leaping skill or cast high enough: the blow passes under the legs (the sim's own Jumped is for its own air).
+                Log.Add("Incoming below the hips of a leaping skill or cast: passes under");
                 return false;
             }
             // Spinning Strikes' spin turns arrows: held, and its start's from as the spin gets going (not its finishers).

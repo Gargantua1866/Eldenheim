@@ -1,6 +1,7 @@
 // Casts every spell in the simulation, with each hand, tapped and held, from the made data.
 //
 //     dotnet run --project tests/Eldenheim.Spells.Check -c Release -- DATA_DIR [SPELL_ID...]
+//     (with BODIES set: how low and high each cast has the body, and when)
 //     (with DAMAGE set in the environment: what each does to one enemy at 2.5, 5, 8 and 12 m, held for five seconds)
 using System;
 using System.Collections.Generic;
@@ -242,6 +243,89 @@ Console.WriteLine("adrenaline, tapped: " + string.Join(", ", new[] { 2007740, 60
 // Those that bring frostbite (Valheim's frost: MagicHits); Frozen Armament's comes of the weapon's blows.
 Check(Spells.Ordered.Where(s => Spells.Brings(s).Any(b => (b.Value & 1) != 0 && (Spells.Lasting[b.Key].I32(0x1A8) > 0 || Spells.Lasting.TryGetValue(Spells.Lasting[b.Key].I32(0x128), out Row child) && child.I32(0x1A8) > 0))).Select(s => s.Id)
     .ToHashSet().SetEquals(new[] { 4361, 4431, 4400, 4410, 4420, 2005000, 5010, 2006210, 2006200, 6921, 7020, 7021, 2007020 }), "other spells bring frostbite");
+// The dearer the longer: Icecrag, Rings, Zamor, Freezing Mist, Adula's, Explosive Ghostflame, Dragonice, Mass of Putrescence, Borealis's, Ranni's.
+float[] frosts = new[] { 4400, 2005000, 4410, 4420, 4431, 5010, 7020, 2006210, 7021, 4361 }.Select(id => Spells.Get(id).Frost).ToArray();
+Check(frosts.Zip(frosts.Skip(1)).All(f => f.First < f.Second) && frosts[0] >= 2f && frosts[^1] == 10f, "frost lasts " + string.Join(" ", frosts));
+
+// Where blows find a caster (CastBody), by the body Valheim draws. A draugr's axe or sword is a line 1.2 m up, without a width (its prefabs').
+const float Draugr = 1.2f, Stands = 1.85f, Crouched = 0.98f;
+var bodies = new Bodies(Path.Combine(args[0], "spells", "anims.bin"), Spells.TwoHandLift);
+bool Found(Player p, out float from, out float to)
+{
+    (from, to) = (0f, Stands);
+    if (p.State != StateKind.Act || !Player.IsCast(p.Act.Id))
+    {
+        return false;
+    }
+    ActionDef def = p.Act.Id.Def();
+    (float down, float up, _) = bodies.At(def.Source, p.Act.F);
+    float lift = def.Lifted(p.Act.F);
+    return CastBody.Fit(p, down + lift, up + lift, Stands, Crouched, out from, out to);
+}
+// How long (s) it is under the draugr's swing, and up in the air.
+(float Under, float Up) Moves(int id, int hold)
+{
+    int under = 0, up = 0, last = 0, at = 0;
+    float lowest = Stands, highest = 0f;
+    var times = new List<string>();
+    char was = ' ';
+    Whole(id, hold, new Vec3(0f, 1f, 8f), true, (p, c) =>
+    {
+        bool fits = Found(p, out float from, out float to);
+        Check(from >= 0f && to >= Crouched && to > from && (fits || from == 0f && to == Stands), $"{Spells.Get(id).Name}: blows find it from {from:0.00} to {to:0.00} m");
+        under += from == 0f && to < Draugr ? 1 : 0;
+        up += from > Consts.JUMP_CLEARANCE ? 1 : 0;
+        char now = from > 0f ? 'u' : to < Draugr ? 'd' : ' ';
+        if (now != was)
+        {
+            times.Add($"{(was != ' ' ? $"-{at / 60f:0.0}" : "")}{(now == ' ' ? "" : $" {(now == 'u' ? "up" : "low")} {at / 60f:0.0}")}");
+            was = now;
+        }
+        at++;
+        (lowest, highest) = (Math.Min(lowest, to), Math.Max(highest, from));
+        last = p.State == StateKind.Act || !fits ? 0 : last + 1;
+    });
+    Check(last == 0, $"{Spells.Get(id).Name}: over, blows still find its pose");
+    if (Environment.GetEnvironmentVariable("BODIES") != null && under + up > 0)
+    {
+        Console.WriteLine($"BODY {Spells.Get(id).Name}|{(hold == 3 ? "tapped" : "held")}|top {lowest:0.00}|feet {highest:0.00}|{string.Concat(times).Trim()}");
+    }
+    return (under / 60f, up / 60f);
+}
+foreach (Spell s in Spells.Ordered)
+{
+    foreach (int hold in new[] { 3, 300 })
+    {
+        Moves(s.Id, hold);
+    }
+}
+foreach (int hold in new[] { 3, 300 })
+{
+    (float under, float up) = Moves(2006650, hold);
+    Check(under > 0.8f && up == 0f, $"Thorns, held {hold}: {under:0.00} s under a draugr's swing, {up:0.00} s in the air");
+    (under, up) = Moves(2007820, hold);
+    Check(hold == 3 ? up > 0.9f && up < 1.3f : up > 2f && up < 2.5f, $"Messmer's Orb, held {hold}: {up:0.00} s in the air");
+    Check(under > 1f, $"Messmer's Orb, held {hold}: {under:0.00} s low after it");
+}
+Check(Moves(4000, 3) == (0f, 0f), "Glintstone Pebble ducks or leaps");
+// Whatever ends a cast stands the body up again.
+foreach ((string how, Action<Player> ends) in new (string, Action<Player>)[] { ("knocked down", p => p.Knockdown(new Vec3(0f, 0f, 3f))), ("dead", p => p.State = StateKind.Dead), ("falling", p => p.State = StateKind.Air) })
+{
+    foreach (int id in new[] { 2006650, 2007820 })
+    {
+        bool shaped = false, done = false;
+        Whole(id, 3, new Vec3(0f, 1f, 8f), true, (p, c) =>
+        {
+            if (!done && Found(p, out float from, out float to) && (id == 2006650 ? to < Draugr : from > 1f))
+            {
+                (shaped, done) = (true, true);
+                ends(p);
+                Check(!CastBody.Fit(p, 1f, 1.1f, Stands, Crouched, out from, out to) && from == 0f && to == Stands && !CastBody.Raised(p, 1f), $"{Spells.Get(id).Name}, {how}: the body stays from {from:0.00} to {to:0.00} m");
+            }
+        });
+        Check(shaped, $"{Spells.Get(id).Name} never has its pose");
+    }
+}
 
 // The rings turn ten metres out, Surge, O Flame! stays as high as the hand, and glintstone shards go for no one not locked on, but Swift Glintstone Shard.
 foreach (int id in new[] { 6700, 6701 })
@@ -260,7 +344,7 @@ foreach (int id in new[] { 4000, 4001, 4020, 4021, 4030, 4600, 4610, 4620, 4010 
     Check(id == 4010 ? aside > 1f : aside < 1f, $"{Spells.Get(id).Name}, not locked on, goes {aside:0.0} m aside");
 }
 // Where Valheim's explosion is shown: once a cast.
-foreach ((int id, int hold, int blast) in new[] { (6100, 3, 10610001), (6100, 300, 10610051), (6110, 3, 10611005) })
+foreach ((int id, int hold, int blast) in new[] { (6100, 3, 10610001), (6100, 300, 10610051), (6110, 3, 10611005), (2007820, 3, 210782001), (2007820, 300, 210782051) })
 {
     int born = Whole(id, hold, new Vec3(0f, 1f, 8f), true).Field.Births.Count(b => b == blast);
     Check(born == 1, $"{Spells.Get(id).Name}'s blast {blast} comes {born} times");
