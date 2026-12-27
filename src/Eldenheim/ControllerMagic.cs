@@ -1044,7 +1044,10 @@ namespace Eldenheim
             return _cast;
         }
 
-        void IStage.Pay(bool more)
+        /// <summary>What a second of casting earns: as Valheim's Staff of Embers does, 3 a shot and a shot each 0.79 s (its two-shot chain takes 1.583).</summary>
+        private const float AdrenalineEach = 3f / 0.79f;
+
+        void IStage.Pay(bool more, float seconds)
         {
             if (Remote)
             {
@@ -1056,6 +1059,9 @@ namespace Eldenheim
             cast.Earns = Sim.Act.Id.C == SimPlayer.Held || _paidIn == (Sim.Act.Id, _castStart) ? 0.2f : 1f;
             _paidIn = (Sim.Act.Id, _castStart);
             _vp.UseEitr(Cost(cast.Spell, more));
+            // (As Valheim's staffs: for the shot, whether it hits or not.)
+            CombatLog.AdrenalineReason = cast.Spell.Name;
+            _vp.AddAdrenaline(AdrenalineEach * seconds);
         }
 
         /// <summary>The catalysts in the hands (two alike are both there: each does its part for a school's damage; what else they do counts once).</summary>

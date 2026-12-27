@@ -33,8 +33,8 @@ namespace Eldenheim.Fx
         void Swing(int attack, object swing, List<(Vec3 A, Vec3 B, float Radius)> where);
         /// <summary>An effect (SpEffectParam) on the caster.</summary>
         void Affect(int effect);
-        /// <summary>Part of the spell went off: its price, or (more) the stronger one's.</summary>
-        void Pay(bool more);
+        /// <summary>Part of the spell went off: its price, or (more) the stronger one's. seconds: how much of the caster's time this shot takes that none before it did.</summary>
+        void Pay(bool more, float seconds);
         /// <summary>A sound from there. One that goes on and on does so until `over`; null: there is no such one.</summary>
         void Sound(int id, Vec3 at, Func<bool> over = null);
         /// <summary>A jolt of the camera.</summary>
@@ -140,6 +140,8 @@ namespace Eldenheim.Fx
         private ActionId _act;
         private bool _casting;
         private float _frame;
+        /// <summary>The frames of this cast's parts before this one, and up to which of all its frames its shots so far were for.</summary>
+        private float _before, _worth;
         private Spell _spell;
         private CastInfo _cast;
         private uint _seed = 1;
@@ -296,6 +298,7 @@ namespace Eldenheim.Fx
             bool same = casting && _casting && act == _act && frame >= _frame;
             if (!same)
             {
+                (_before, _worth) = casting && _casting ? (_before + _frame, _worth) : (0f, 0f);
                 if (!(casting && act == _act && act.C == Player.Held))
                 {
                     _met = new Dictionary<object, float>();
@@ -342,7 +345,7 @@ namespace Eldenheim.Fx
                 {
                     case 64:
                         _running.Add(new Running { Event = e, Dummy = e.I32(0) });
-                        Price(e);
+                        Price(e, e.From);
                         break;
                     case 66:
                     case 67:
@@ -379,13 +382,30 @@ namespace Eldenheim.Fx
         }
 
         /// <summary>Takes a part's price, each time it goes off (Comet Azur's is 10 FP for every fifth of a second).</summary>
-        private void Price(CastEvent e)
+        private void Price(CastEvent e, float at)
         {
             (int _, int id, int pay) = _spell.Part(e.Params[8]);
             if (pay < 2 && id >= 0 && e.Params[9] != 0)  // (byte 9: this one takes it)
             {
-                _stage.Pay(pay == 1);
+                // From the start of the cast, or the last shot's end, till another spell may be cast; a spell held on: till now. (Divine
+                // Bird Feathers without its wind-up: the first feather would be worth twenty of the others.)
+                bool on = _cast.Events.Any(Sprays) || _cast.Again >= Consts.NEVER && ErData.Action(Spells.CastId(_spell.Motion, _act.B, Player.Held)) != null;
+                float end = on ? at : _cast.Again < Consts.NEVER ? _cast.Again : _cast.Next, till = _before + Math.Max(at, end);
+                float since = _worth == 0f && _spell.Id == BirdFeathers ? till : _worth;
+                _worth = Math.Max(_worth, till);
+                _stage.Pay(pay == 1, Math.Max(0f, till - since) / Fps);
             }
+        }
+
+        /// <summary>A part that shoots, and is paid for, again and again: how long goes by how long it is held.</summary>
+        private bool Sprays(CastEvent e)
+        {
+            if (e.Type != 64 || e.To - e.From <= 10f || e.Params[4] == 0 || e.Params[9] == 0)
+            {
+                return false;
+            }
+            (int kind, int row, int pay) = _spell.Part(e.Params[8]);
+            return pay < 2 && kind == Spell.Shot && Spells.Bullets.TryGetValue(row, out Row b) && b.F32(0x18) > 0f;
         }
 
         private void Look(CastEvent e, int effect, int dummy, int slot, bool follows, List<Running> before)
@@ -482,7 +502,7 @@ namespace Eldenheim.Fx
                 float every = 0f;
                 if (r.Again)
                 {
-                    Price(r.Event);
+                    Price(r.Event, _frame);
                 }
                 r.Again = true;
                 if (kind == Spell.Lasting)

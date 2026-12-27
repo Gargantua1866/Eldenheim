@@ -341,7 +341,12 @@ internal sealed class Field : IStage
 
     public void Affect(int effect) => Brought.Add(effect);
 
-    public void Pay(bool more) => Paid++;
+    public float Seconds;
+    public void Pay(bool more, float seconds)
+    {
+        Paid++;
+        Seconds += seconds;
+    }
 
     public void Sound(int id, Vec3 at, Func<bool> over = null)
     {

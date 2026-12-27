@@ -164,7 +164,7 @@ public static class FxView
 
         public void Swing(int attack, object swing, List<(Vec3 A, Vec3 B, float Radius)> where) => Told.Add($"swings {attack} ({where.Count})");
         public void Affect(int effect) => Told.Add("effect " + effect);
-        public void Pay(bool more) => Paid++;
+        public void Pay(bool more, float seconds) => Paid++;
         public void Sound(int id, Vec3 at, Func<bool> over = null)
         {
         }
