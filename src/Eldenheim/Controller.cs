@@ -166,12 +166,13 @@ namespace Eldenheim
         private static readonly int CoatKey = "eh_coat".GetStableHashCode(), CoatItemKey = "eh_coat_item".GetStableHashCode();
         private int _sentCoat, _sentCoatItem;
         private const string TargetKey = "eh_target", LookRpc = "EldenheimLook", EffectRpc = "EldenheimEffect";
-        private static readonly int AimKey = "eh_aim".GetStableHashCode();
+        private static readonly int AimKey = "eh_aim".GetStableHashCode(), AimAtKey = "eh_aim_at".GetStableHashCode();
         private ZDOID _sentTarget = ZDOID.None;
         private int _sentAim;
+        private Vector3 _sentAimAt;
 
         /// <summary>What only the owner's machine knows of (its blows' marks, Moonlight's waves): drawn here, and told to the others.</summary>
-        public enum Look { Blood, BlackBurn, RedMark, PoisonBurst, Bloom, Moonlight, IgonLands, Glintblades }
+        public enum Look { Blood, BlackBurn, RedMark, PoisonBurst, Bloom, Moonlight, IgonLands, Glintblades, Worn }
 
         /// <summary>The local player's: draws it and tells the others. strike: a shot's, here alone.</summary>
         public static void Show(Look look, Character target, Vector3 at, Vector3 way = default, System.Func<Collider, Vector3, bool> strike = null)
@@ -239,6 +240,7 @@ namespace Eldenheim
                 case Look.PoisonBurst: SkillFx.Visual("vfx_blob_attack", at); break;
                 case Look.Bloom: SkillFx.Bloom(at, 3.4f); break;
                 case Look.IgonLands: ErSounds.PlayEffect(_vp, SkillFx.IgonHit, 0f, 2.5f, at, SkillFx.IgonGain); break;
+                case Look.Worn when target != null: WearTold(target, way); break;
                 case Look.Glintblades: Phalanx.Make(transform, 3, 1f, () => strike, _vp); break;
                 case Look.Moonlight:
                     Shot.Cut(at, way, strike, 26f, 8f, SkillFx.MoonlightCut, false, SkillFx.FrostTrail);
@@ -291,6 +293,13 @@ namespace Eldenheim
                 {
                     _sentAim = aim;
                     zdo.Set(AimKey, aim);
+                }
+                // A spell's shots go to the crosshair's point: drawn along the owner's look alone, they passed beside whom they struck.
+                Vector3 at = !Casting ? _sentAimAt : LockTarget != null ? Vector3.zero : V(((Fx.IStage)this).Aim(V(_vp.GetEyePoint())));
+                if ((at - _sentAimAt).sqrMagnitude > 0.01f)
+                {
+                    _sentAimAt = at;
+                    zdo.Set(AimAtKey, at);
                 }
             }
             byte[] now = on && Sim != null ? PoseState.Write(Sim) : System.Array.Empty<byte>();
@@ -2907,8 +2916,29 @@ namespace Eldenheim
             }
         }
 
+        private double _netTime;
+
+        /// <summary>The clock jumped (a replay skipped through, or a sleep): another player's spells of before are gone, and what they do now shows at once, paused too.</summary>
+        private void AfterSkip()
+        {
+            double was = _netTime;
+            _netTime = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
+            if (was == 0.0 || System.Math.Abs(_netTime - was - Time.deltaTime) < 1.0)
+            {
+                return;
+            }
+            _caster?.Clear();
+            _worn.Clear();
+            _castFrame = -1f;
+            FixedUpdate();
+        }
+
         private void LateUpdate()
         {
+            if (Remote)
+            {
+                AfterSkip();
+            }
             WritePose();
             _fx?.LateUpdate();
             var watch = System.Diagnostics.Stopwatch.StartNew();

@@ -521,7 +521,8 @@ namespace Eldenheim
         }
 
         /// <summary>(An item put away for a two-handed grip on the other stays in the hand, only not drawn.)</summary>
-        private bool HandShows(bool left) => Active && Sim?.Grip != (left ? Grip.TwoHandRight : Grip.TwoHandLeft) && (left ? LeftInstance(_vis) : RightInstance(_vis)) is GameObject held && held != null && held.activeInHierarchy;
+        private bool HandShows(bool left) => Active && Sim?.Grip != (left ? Grip.TwoHandRight : Grip.TwoHandLeft) && (left ? LeftInstance(_vis) : RightInstance(_vis)) is GameObject held && held != null && held.activeInHierarchy
+            && !(held.GetComponentInChildren<Renderer>() is Renderer r && r != null && r.forceRenderingOff);  // (Replay Mod's unseen viewer, or what it was told to hide)
 
         private void Put(Character on, int key, int effect, Func<bool> lasts, Func<List<(Vector3, Quaternion)>> where) =>
             _worn[(on, key)] = new Worn { Effect = effect, Lasts = lasts, Where = where };
@@ -562,12 +563,28 @@ namespace Eldenheim
             Put(on, id, own.I32(0), lasts, () => blade ? AlongBlade() : Spot(stays));
         }
 
-        /// <summary>A creature's, where its own game runs (shortcut: others don't see a frostbitten creature's mist, until creatures have a synced list as players do).</summary>
+        /// <summary>A creature's, where its own game runs; the others are told once, with how long it lasts (shortcut: not that it ended sooner or began anew, until creatures have a synced list as players do).</summary>
         internal static void WearOn(Character on, SpellStatus status)
         {
             if (Local?._caster != null && on != null && !Local._worn.ContainsKey((on, status.Id)))
             {
                 Local.WearLook(on, status.Id, () => on.GetSEMan().GetStatusEffects().Contains(status));
+                if (Local._nview != null && Local._nview.IsValid())
+                {
+                    // (The number in two: a float holds no more than seven digits.)
+                    Local._nview.InvokeRPC(ZNetView.Everybody, LookRpc, (int)Look.Worn, on.GetZDOID(), on.GetCenterPoint(), new Vector3(status.Id / 1000, status.Id % 1000, status.m_ttl));
+                }
+            }
+        }
+
+        /// <summary>Another player's spell lasts on a creature: WearOn's way.</summary>
+        private void WearTold(Character on, Vector3 what)
+        {
+            int id = (int)what.x * 1000 + (int)what.y;
+            float until = Time.time + what.z;
+            if (_caster != null && !_worn.ContainsKey((on, id)))
+            {
+                WearLook(on, id, () => on != null && !on.IsDead() && Time.time < until);
             }
         }
 
@@ -843,6 +860,10 @@ namespace Eldenheim
         /// <summary>With AttackTowardCamera what the camera looks at; without it, as far away and as high as that, straight ahead (another player's: as far up as they look).</summary>
         Vec3 IStage.Aim(Vec3 from)
         {
+            if (Remote && _nview.IsValid() && _nview.GetZDO().GetVec3(AimAtKey, Vector3.zero) is Vector3 told && told != Vector3.zero)
+            {
+                return V(told);
+            }
             if (Remote || GameCamera.instance == null)
             {
                 return V(_vp.GetEyePoint() + transform.rotation * Quaternion.Euler(-((IStage)this).Pitch, 0f, 0f) * Vector3.forward * 40f);
