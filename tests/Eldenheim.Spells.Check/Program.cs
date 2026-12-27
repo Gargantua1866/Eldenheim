@@ -223,13 +223,14 @@ Check(new[] { "s523042", "s523043", "s522003" }.All(soundNames.Contains), "Caria
     return (field, busy / 60f);
 }
 
-// What casts earn goes by the time they take (3.8 adrenaline a second, as Valheim's Staff of Embers).
+// The moons.
 foreach (int id in new[] { 4360, 4361, 2004320 })
 {
     CastInfo[] parts = Spells.CastsOf(Spells.Get(id).Motion).ToArray();
     Check(parts.Any(p => p.Seen(0f) == 1f && p.Seen(75f) == 0f) && parts.Any(p => p.Seen(0f) == 0f && p.Seen(76f) == 1f), $"{Spells.Get(id).Name}: its caster doesn't go into the moon and come out of it");
 }
 
+// What casts earn goes by the time they take and what they cost (at most 3.8 adrenaline a second, as Valheim's Staff of Embers).
 var earned = new Dictionary<int, float>();
 foreach (Spell s in Spells.Ordered)
 {
@@ -244,7 +245,74 @@ foreach ((int id, float least, float greatest) in new[] { (4000, 1f, 1.15f), (60
 {
     Check(earned[id] >= least && earned[id] <= greatest, $"{Spells.Get(Math.Abs(id)).Name}{(id < 0 ? ", held," : "")} earns for {earned[id]:0.00} s");
 }
-Console.WriteLine("adrenaline, tapped: " + string.Join(", ", new[] { 2007740, 6000, 4000, 4021, 6100, 6421, 4360, 7240 }.Select(id => $"{Spells.Get(id).Name} {earned[id] * 3f / 0.79f:0.0}")));
+Console.WriteLine("adrenaline, tapped: " + string.Join(", ", new[] { 2007740, 6000, 4000, 5000, 4021, 4220, 6100, 6421, 4360, 7240 }.Select(id => $"{Spells.Get(id).Name} {earned[id] * Caster.Earns(Spells.Get(id)) * 3f / 0.79f:0.0}")));
+// Cast again and again, as fast as it goes: no spell faster than that staff.
+foreach (Spell s in Spells.Ordered)
+{
+    bool left = ErData.Action(Spells.CastId(s.Motion, 0, Player.Launch)) == null;
+    var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = s.Id, CastsRight = !left, CastsLeft = left };
+    var f = new Field { By = p, Target = new Vec3(0f, 1f, 8f) };
+    var c = new Caster(f, _ => null, 1);
+    (float first, float last, float had, float got) = (-1f, 0f, 0f, 0f);
+    for (int t = 0; t < 60 * 20; t++)
+    {
+        var b = new Button { Pressed = t % 6 == 0, Held = t % 6 < 3, Released = t % 6 == 3 };
+        p.Stamina = 100f;
+        p.Step(left ? new Input { Guard = b } : new Input { Light = b }, BlockLevel.Arena(), null, false);
+        int paid = f.Paid;
+        c.Update(1f / 60f, p.State == StateKind.Act && Player.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+        if (f.Paid > paid)
+        {
+            (first, had) = first < 0f ? (t / 60f, f.Seconds) : (first, had);
+            (last, got) = (t / 60f, f.Seconds);
+        }
+    }
+    float rate = last > first ? (got - had) * Caster.Earns(s) / (last - first) : 0f;
+    Check(rate <= 1.001f, $"{s.Name}, tapped on and on, earns {rate:0.00} times what the Staff of Embers does");
+    if (new[] { 4000, 5000, 4021, 4220, 4360, 7240, 2007740 }.Contains(s.Id))
+    {
+        Console.WriteLine($"adrenaline a second, {s.Name}: {rate * 3f / 0.79f:0.00}");
+    }
+}
+// Eternal Darkness: a shot past it, or at its caster below, is drawn round it and into the black, and never as low as a head.
+foreach ((Vec3 from, Vec3 flies) in new[] { (new Vec3(-9f, -1.7f, 1f), new Vec3(15f, 0f, 0f)), (new Vec3(0f, -1.5f, 9f), new Vec3(0f, -1f, -20f)), (new Vec3(5f, 0f, 5f), new Vec3(8f, 0f, -8f)), (new Vec3(6f, 1f, 0f), new Vec3(-10f, 0f, 0f)) })
+{
+    (Vec3 at, Vec3 way) = (from, flies);
+    (float round, float under, int t) = (0f, 0f, 0);
+    for (; t < 60 * 6 && at.Length() > Caster.Black; t++)
+    {
+        way = Caster.Orbit(at, way, 1f / 60f);
+        Vec3 was = at;
+        at += way * (1f / 60f);
+        round += (float)Math.Abs(Math.IEEERemainder(Math.Atan2(at.Z, at.X) - Math.Atan2(was.Z, was.X), 2.0 * Math.PI));
+        under = at.Length() < 3f ? Math.Min(under, at.Y) : under;
+    }
+    Console.WriteLine($"orbit from {from}: {round * 180f / Math.PI:0} degrees round in {t / 60f:0.0} s, {under:0.0} m under the middle at the lowest");
+    Check(at.Length() <= Caster.Black && round > Math.PI * 0.75f && t < 60 * 4 && under > -1f, $"a shot from {from} isn't drawn round and in: {at}");
+}
+// Meteorite of Astel's come from the air, those at the sides too; and Night Maiden's Mist is one cloud, 15 s long.
+{
+    var f = new Field { By = new Player(new Vec3(0f, 0f, 0f)) { Spell = 4701, CastsRight = true }, Target = new Vec3(0f, 1f, 8f) };
+    var c = new Caster(f, _ => null, 1);
+    var lowest = new Dictionary<int, float>();
+    for (int t = 0; t < 60 * 6; t++)
+    {
+        f.By.Stamina = 100f;
+        f.By.Step(new Input { Light = new Button { Pressed = t == 0, Held = t < 240, Released = t == 240 } }, BlockLevel.Arena(), null, false);
+        c.Update(1f / 60f, f.By.State == StateKind.Act && Player.IsCast(f.By.Act.Id), f.By.Act.Id, f.By.Act.F, f.By.Casting);
+        foreach (Flying s in c.Shots.Where(s => s.Age < 0.02f && new[] { 10470105, 10470115, 10470125 }.Contains(s.Id)))
+        {
+            lowest[s.Id] = Math.Min(lowest.TryGetValue(s.Id, out float y) ? y : 99f, s.At.Y);
+        }
+    }
+    Check(lowest.Count == 3 && lowest.Values.Min() > 1f, "Meteorite of Astel's come from " + string.Join(" ", lowest));
+    Check(Spells.Bullets[10650001].F32(0x10) + Spells.Bullets[10650002].F32(0x10) == 15f && Spells.Bullets[10650001].I32(0x68) == 10650002, "Night Maiden's Mist lasts another time");
+}
+// Stars of Ruin is twelve stars.
+{
+    (Field f, float _) = Whole(4220, 3, new Vec3(0f, 1f, 8f), true);
+    Check(f.Struck.Values.Sum() == 12, $"Stars of Ruin strikes {f.Struck.Values.Sum()} times");
+}
 
 // Those that bring frostbite (Valheim's frost: MagicHits); Frozen Armament's comes of the weapon's blows.
 Check(Spells.Ordered.Where(s => Spells.Brings(s).Any(b => (b.Value & 1) != 0 && (Spells.Lasting[b.Key].I32(0x1A8) > 0 || Spells.Lasting.TryGetValue(Spells.Lasting[b.Key].I32(0x128), out Row child) && child.I32(0x1A8) > 0))).Select(s => s.Id)

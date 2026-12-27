@@ -51,10 +51,14 @@ namespace Eldenheim
             After(typeof(FootStep), "DoEffect", null, nameof(Treads));
             After(typeof(MonsterAI), "UpdateTarget", nameof(Forgets));
             After(typeof(Player), "SetupPlacementGhost", nameof(NotThere));
+            After(typeof(Player), "RaiseSkill", null, nameof(Teaches));
             After(typeof(Skills), "CheatRaiseSkill", null, nameof(CheatRaise));
             After(typeof(Skills), "CheatResetSkill", null, nameof(CheatReset));
             After(typeof(Terminal.ConsoleCommand), "GetTabOptions", nameof(Names));
         }
+
+        /// <summary>Only casting teaches a spell's skills: with Eldenheim off, Valheim's own blows with a staff or a seal did too.</summary>
+        private static bool Teaches(Skills.SkillType skill) => Settings.On || skill != Intelligence && skill != Faith && skill != Arcane;
 
         /// <summary>A template for one of Elden Ring's effects, where Valheim has none of that name.</summary>
         private static void Status(int nameHash, ref StatusEffect __result)

@@ -1554,8 +1554,8 @@ namespace Eldenheim
             return copy;
         }
 
-        /// <summary>A Blob's burst's lingering fog ("ooz (1)") without its splash, thicker, spread 30% less.</summary>
-        private static GameObject Fog(string prefab, Vector3 at)
+        /// <summary>A Blob's burst's lingering fog ("ooz (1)") without its splash, thicker, spread 30% less. Seconds: one steady cloud for so long (a burst each 1.5 s was seen to begin again and again).</summary>
+        private static GameObject Fog(string prefab, Vector3 at, float seconds = 0f)
         {
             GameObject fog = Stripped(prefab);
             if (fog == null)
@@ -1585,9 +1585,16 @@ namespace Eldenheim
                 m.maxParticles = Mathf.Max(m.maxParticles, 1) * 3;
                 Color c = m.startColor.color;
                 m.startColor = new Color(c.r, c.g, c.b, Mathf.Min(1f, c.a * 1.3f));
+                if (seconds > 0f)
+                {
+                    float each = bursts.Sum(b => b.count.constantMax) / 1.5f, lives = m.startLifetime.constantMax;
+                    m.duration = Mathf.Max(1f, seconds - lives * 0.75f);  // (the last of it thins out as the cloud ends)
+                    m.maxParticles = Mathf.Max(m.maxParticles, Mathf.CeilToInt(each * (lives + 2f)));
+                    e.rateOverTime = each;
+                }
             }
             fog.SetActive(true);
-            Object.Destroy(fog, 6f);
+            Object.Destroy(fog, 6f + seconds);
             return fog;
         }
 

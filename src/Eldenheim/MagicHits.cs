@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Eldenheim.Fx;
 using Eldenheim.Sim;
 using HarmonyLib;
 using UnityEngine;
@@ -208,6 +209,9 @@ namespace Eldenheim
 
         private static readonly AccessTools.FieldRef<Projectile, Vector3> ShotGoes = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
 
+        /// <summary>All of Valheim's shots there are. (Looked for among all of a world's objects by each moon, rock and barrier at each of its steps, they took 8 ms a time.)</summary>
+        internal static readonly List<Projectile> InFlight = new List<Projectile>();
+
         /// <summary>
         /// Enemies' shots there go out, or turned they bounce off, magic ones alone (Thops's Barrier) or any (Cherishing Fingers). Each game does so with the shots it
         /// runs, as only it knows whose they are, for the barriers of all players (shortcut: Carian Retaliation's blades come only of a
@@ -216,14 +220,14 @@ namespace Eldenheim
         internal static bool StopShots(VPlayer by, Vector3 at, float radius, bool turned, bool any = false)
         {
             bool stopped = false;
-            foreach (Projectile p in UnityEngine.Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None))
+            InFlight.RemoveAll(p => p == null);
+            foreach (Projectile p in InFlight)
             {
                 Character owner = ShotOwner(p);
                 Vector3 apart = p.transform.position - at, goes = ShotGoes(p);
                 // One that goes out does so by where it will be in the next eighth of a second: an arrow is past two metres in a frame or two.
                 float soon = turned || goes == Vector3.zero ? 0f : Mathf.Clamp(-Vector3.Dot(apart, goes) / goes.sqrMagnitude, 0f, 0.125f);
-                if (owner == null || owner == by || (apart + goes * soon).magnitude > radius + 0.5f || turned && !any && !IsMagic(p)
-                    || !(owner is VPlayer other ? other.IsPVPEnabled() && by.IsPVPEnabled() : BaseAI.IsEnemy(by, owner)))
+                if ((apart + goes * soon).magnitude > radius + 0.5f || turned && !any && !IsMagic(p) || !Against(by, owner))
                 {
                     continue;
                 }
@@ -240,6 +244,31 @@ namespace Eldenheim
                 }
             }
             return stopped;
+        }
+
+        private static bool Against(VPlayer by, Character owner) =>
+            owner != null && owner != by && (owner is VPlayer other ? other.IsPVPEnabled() && by.IsPVPEnabled() : BaseAI.IsEnemy(by, owner));
+
+        /// <summary>Eternal Darkness: enemies' magic near it goes round it, nearer and nearer, till the black takes it. Arrows, bolts and stones fly on, as in the game. (By the game that runs each shot, as StopShots; the others see it go so.)</summary>
+        internal static void DrawIn(VPlayer by, Vector3 at)
+        {
+            InFlight.RemoveAll(p => p == null);
+            foreach (Projectile p in InFlight)
+            {
+                Vector3 apart = p.transform.position - at, goes = ShotGoes(p);
+                if (apart.magnitude > Caster.Pulls || goes == Vector3.zero || !IsMagic(p) || !Against(by, ShotOwner(p)))
+                {
+                    continue;
+                }
+                if (apart.magnitude <= Caster.Black)
+                {
+                    Plugin.Trace($"spells: {by.GetPlayerName()}'s darkness took {p.name} of {ShotOwner(p).name}");
+                    ZNetScene.instance.Destroy(p.gameObject);
+                    continue;
+                }
+                Vec3 way = Caster.Orbit(new Vec3(apart.x, apart.y, apart.z), new Vec3(goes.x, goes.y, goes.z), Time.deltaTime);
+                ShotGoes(p) = new Vector3(way.X, way.Y, way.Z) + Vector3.up * (p.m_gravity * Time.deltaTime);
+            }
         }
 
         /// <summary>A staff's or a shaman's shot, not an arrow (a fire arrow's still is one), a bolt or a stone.</summary>

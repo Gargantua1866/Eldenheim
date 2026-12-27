@@ -798,11 +798,7 @@ namespace Eldenheim
                     bone += turned * from + Vec3.UnitY * _castLift;
                     turned *= way;
                 }
-                else
-                {
-                    // (One that only a cast moves, and no cast is on: a light over the shoulder.)
-                    bone += new Vec3(0f, 1.6f, 0f);
-                }
+                // (Else one that only a cast moves, and no cast is on: it rests at the feet. Starlight's star is 2.1 m over it.)
             }
             if (id == Torso && _retarget.ByName.TryGetValue("Neck", out Transform neck) && _retarget.Hips != null)
             {
@@ -922,7 +918,7 @@ namespace Eldenheim
         /// <summary>Whom each swing of a hand struck.</summary>
         private readonly Dictionary<object, HashSet<GameObject>> _swings = new Dictionary<object, HashSet<GameObject>>();
         /// <summary>Attacks that only stop what is shot: Carian Retaliation's, Eternal Darkness's and Thops's Barrier's.</summary>
-        private const int Retaliation = 79981, Darkness = 79982, Barrier = 79984;
+        private const int Retaliation = 79981, Darkness = 79982, Barrier = 79984, EternalDarkness = 4650;
         /// <summary>What Cherishing Fingers puts round its caster while the fingers are there: no shot of any kind gets in.</summary>
         private static readonly int[] Fingers = { 210742007, 210742008, 210742057, 210742058 };
 
@@ -950,6 +946,11 @@ namespace Eldenheim
 
         bool IStage.Strike(Flying shot, Vec3 from, Vec3 to)
         {
+            if (shot.Spell == EternalDarkness)
+            {
+                Magic.DrawIn(_vp, V(to));
+                return false;
+            }
             if (shot.Attack == Darkness && !shot.ThroughBodies)
             {
                 Magic.StopShots(_vp, V(to), shot.Radius, false);  // (a moon, which bursts on whom it meets)
@@ -1068,7 +1069,7 @@ namespace Eldenheim
             return _cast;
         }
 
-        /// <summary>What a second of casting earns: as Valheim's Staff of Embers does, 3 a shot and a shot each 0.79 s (its two-shot chain takes 1.583).</summary>
+        /// <summary>What a second of casting earns at most: as Valheim's Staff of Embers does, 3 a shot and a shot each 0.79 s (its two-shot chain takes 1.583). A cheap spell earns less (Caster.Earns).</summary>
         private const float AdrenalineEach = 3f / 0.79f;
 
         void IStage.Pay(bool more, float seconds)
@@ -1085,7 +1086,7 @@ namespace Eldenheim
             _vp.UseEitr(Cost(cast.Spell, more));
             // (As Valheim's staffs: for the shot, whether it hits or not.)
             CombatLog.AdrenalineReason = cast.Spell.Name;
-            _vp.AddAdrenaline(AdrenalineEach * seconds);
+            _vp.AddAdrenaline(AdrenalineEach * seconds * Caster.Earns(cast.Spell));
         }
 
         /// <summary>The catalysts in the hands (two alike are both there: each does its part for a school's damage; what else they do counts once).</summary>
@@ -1264,6 +1265,11 @@ namespace Eldenheim
         void IStage.Burst(Flying shot, float radius)
         {
             float lasts = shot.Of.F32(0x10);
+            if (Caster.GoesOn(shot.Id))
+            {
+                return;
+            }
+            lasts += Spells.Bullets.TryGetValue(shot.Of.I32(0x68), out Row second) && Caster.GoesOn(shot.Of.I32(0x68)) ? second.F32(0x10) : 0f;
             if (radius > 0f && lasts > 1.2f && shot.Spell != 7090)  // (Greyoll's Roar is one roar)
             {
                 // Poison Mist, Freezing Mist, Night Maiden's Mist (hardly seen by itself in Valheim's light); the other clouds are Elden Ring's alone.

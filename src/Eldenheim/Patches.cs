@@ -53,6 +53,7 @@ namespace Eldenheim
             Try(h, typeof(Player), "RPC_HitWhileDodging", prefix: nameof(HitWhileDodging));
             Try(h, typeof(Character), nameof(Character.OnAutoJump), prefix: nameof(AutoJump));
             Try(h, typeof(Character), nameof(Character.SetTempParent), postfix: nameof(TempParent));
+            Try(h, typeof(Projectile), "Awake", postfix: nameof(ProjectileAwake));
             Try(h, typeof(Projectile), "UpdateVisual", prefix: nameof(ProjectileVisual));
             Try(h, typeof(Projectile), "OnHit", prefix: nameof(ArrowHit), postfix: nameof(ProjectileHit));
             Try(h, typeof(Player), "UpdateWeaponLoading", prefix: nameof(WeaponLoading));
@@ -258,6 +259,8 @@ namespace Eldenheim
         /// <summary>A thrown sledge (Smithscript Hammer) slams where it struck.</summary>
         private static readonly AccessTools.FieldRef<Projectile, bool> DidHit = AccessTools.FieldRefAccess<Projectile, bool>("m_didHit");
         private static readonly AccessTools.FieldRef<Projectile, bool> DidBounce = AccessTools.FieldRefAccess<Projectile, bool>("m_didBounce");
+
+        private static void ProjectileAwake(Projectile __instance) => Magic.InFlight.Add(__instance);
 
         // Only where it struck: OnHit is also called for what it passes (the thrower's own body, skipped).
         private static void ProjectileHit(Projectile __instance, Collider collider, Vector3 hitPoint)

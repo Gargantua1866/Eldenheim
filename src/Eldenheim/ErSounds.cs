@@ -391,6 +391,7 @@ namespace Eldenheim
             private AudioSource _source;
             private System.Func<bool> _over;
             private float _till, _volume, _since;
+            private int _frames;
 
             public void Begin(AudioSource source, System.Func<bool> over)
             {
@@ -400,9 +401,9 @@ namespace Eldenheim
 
             private void Update()
             {
-                // (Over for a moment only, between a spell's wind-up and its cast, isn't over.)
-                _since = _over != null && _over() ? _since + Time.deltaTime : 0f;
-                if (_over != null && (_since > 0.1f || Time.time > _till))
+                // (Over for a moment only, between a spell's wind-up and its cast, isn't over; nor is it by one slow frame.)
+                (_since, _frames) = _over != null && _over() ? (_since + Time.deltaTime, _frames + 1) : (0f, 0);
+                if (_over != null && (_since > 0.1f && _frames > 2 || Time.time > _till))
                 {
                     _over = null;
                 }

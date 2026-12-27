@@ -421,9 +421,16 @@ namespace Eldenheim.Fx
                 float end = on ? at : _cast.Again < Consts.NEVER ? _cast.Again : _cast.Next, till = _before + Math.Max(at, end);
                 float since = _worth == 0f && _spell.Id == BirdFeathers ? till : _worth;
                 _worth = Math.Max(_worth, till);
-                _stage.Pay(pay == 1, Math.Max(0f, till - since) / Fps);
+                // (Never more than has gone by since the last: tapped again and again, some spells come faster than their motion's own end.)
+                _stage.Pay(pay == 1, Math.Min(Math.Max(0f, till - since) / Fps, _clock - _paid));
+                _paid = _clock;
             }
         }
+
+        private float _paid = float.MinValue;
+
+        /// <summary>How much of what a second of Valheim's Staff of Embers earns (35 Eitr a shot) one of this spell's does: by what it costs, and never more.</summary>
+        public static float Earns(Spell spell) => Math.Min(1f, spell.Fp / 35f);
 
         /// <summary>A part that shoots, and is paid for, again and again: how long goes by how long it is held.</summary>
         private bool Sprays(CastEvent e)
@@ -829,7 +836,7 @@ namespace Eldenheim.Fx
                     s.Goes = s.Turn * new Vec3(0f, 0f, 28f);
                 }
                 Quat stands = Stands(b, s.Turn, way);
-                if (parent?.Look != null && b.Bit(0x9C, 7))
+                if (parent?.Look != null && (b.Bit(0x9C, 7) || GoesOn(id)))
                 {
                     s.Look = parent.Look;
                     parent.Look = null;
@@ -882,6 +889,22 @@ namespace Eldenheim.Fx
                 ahead.Y = 0f;
             }
             return Quat.Look(ahead, Vec3.UnitY);
+        }
+
+        /// <summary>The second half of Night Maiden's Mist's fifteen seconds: the same cloud, that was seen to begin anew.</summary>
+        public static bool GoesOn(int id) => id == 10650002 || id == 10650052;
+
+        /// <summary>How near Eternal Darkness draws magic in from (a guess, the game's table has no such number), and how wide its black is, where that ends.</summary>
+        public const float Pulls = 10f, Black = 0.9f;
+
+        /// <summary>The way of a shot that Eternal Darkness draws in, after a moment: round it, nearer and nearer (once about, from its edge to the black). Apart: from its middle.</summary>
+        public static Vec3 Orbit(Vec3 apart, Vec3 goes, float dt)
+        {
+            float far = Math.Max(apart.Length(), 0.1f), speed = Math.Max(goes.Length(), 6f);
+            Vec3 round = new Vec3(apart.Z, 0f, -apart.X).NormalizeOrZero();
+            round = round.Dot(goes) < 0f ? -round : round;
+            Vec3 want = (round - apart * (0.5f / far)).NormalizeOrZero(), way = goes.NormalizeOrZero();
+            return (way + (want - way) * (1f - (float)Math.Exp(-8f * speed / far * dt))).NormalizeOrZero() * speed;
         }
 
         private const int TibiasSkeletons = 10503011;
@@ -981,7 +1004,8 @@ namespace Eldenheim.Fx
                 s.Look.Turn = stands;
             }
             int often = b.I32(0xAC);
-            if (Has(often) && s.Age >= s.Next && b.F32(0xB4) > 0f)
+            // (Not as its own time is up as well: Stars of Ruin's twelve, each let go by one that lives for twice the time between two, were twenty-four.)
+            if (Has(often) && s.Age >= s.Next && s.Age < s.Life - 1e-4f && b.F32(0xB4) > 0f)
             {
                 s.Next = Math.Max(s.Next, s.Age - dt) + Every(b);
                 Child(often, s, s.At, Vec3.Zero, false);
@@ -1060,7 +1084,7 @@ namespace Eldenheim.Fx
             }
             s.At += s.Goes * dt;
             s.Far += within * dt;
-            if (follow == 4)
+            if (follow == 4 && speed > 0f)  // (one that stands does so where it is: Meteorite of Astel's rifts beside the caster are in the air)
             {
                 // (Surge, O Flame!'s goes on from the hand as it was aimed: along the ground, all but its first step came from the feet.)
                 float ground = _stage.Ground(s.At + Vec3.UnitY * 1.5f) + 0.05f;
