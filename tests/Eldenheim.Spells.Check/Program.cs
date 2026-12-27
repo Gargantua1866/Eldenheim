@@ -196,8 +196,97 @@ foreach (int hold in new[] { 1, 300 })
     Console.WriteLine($"Thorns on a troll's size, {(hold == 1 ? "tapped" : "held")}: {string.Join(" ", dealt)}");
 }
 // The Rune Arc of a boss beaten (Eldenheim.BossEitr), with its sounds.
+var fxrs = new Dictionary<int, Fxr>();
 string soundNames = System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(args[0], "spells", "player_sounds.bin")));
 Check(new[] { 304570, 304571, 304573 }.All(id => Load(id) != null) && new[] { "s304570", "s806975", "s806976" }.All(soundNames.Contains), "the Rune Arc's effects or sounds are missing");
+// Carian Retaliation's blades' sounds: they come, they fly, they strike.
+Check(new[] { "s523042", "s523043", "s522003" }.All(soundNames.Contains), "Carian Retaliation's blades' sounds are missing");
+
+// One cast, tapped or held so many ticks, with someone there, locked on or not; each step, what flies.
+(Field Field, float Seconds) Whole(int id, int hold, Vec3 target, bool locked, Action<Player, Caster> each = null)
+{
+    bool left = ErData.Action(Spells.CastId(Spells.Get(id).Motion, 0, Player.Launch)) == null;
+    var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = id, CastsRight = !left, CastsLeft = left };
+    var field = new Field { By = p, Target = target, Sees = locked };
+    var caster = new Caster(field, _ => null, 1);
+    int busy = 0;
+    for (int t = 0; t < 60 * 30 && (t < 10 || p.State == StateKind.Act || !caster.Idle); t++)
+    {
+        var b = new Button { Pressed = t == 0, Held = t < hold, Released = t == hold };
+        p.Stamina = 100f;
+        p.Step(left ? new Input { Guard = b } : new Input { Light = b }, BlockLevel.Arena(), null, false);
+        busy += p.State == StateKind.Act ? 1 : 0;
+        caster.Update(1f / 60f, p.State == StateKind.Act && Player.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+        each?.Invoke(p, caster);
+    }
+    return (field, busy / 60f);
+}
+
+// What casts earn goes by the time they take (3.8 adrenaline a second, as Valheim's Staff of Embers).
+var earned = new Dictionary<int, float>();
+foreach (Spell s in Spells.Ordered)
+{
+    foreach (int hold in new[] { 3, 300 })
+    {
+        (Field f, float seconds) = Whole(s.Id, hold, new Vec3(0f, 1f, 8f), true);
+        earned[hold == 3 ? s.Id : -s.Id] = f.Seconds;
+        Check(f.Seconds > 0f && f.Seconds <= seconds * 1.15f, $"{s.Name}, held {hold}: {f.Seconds:0.00} s earned of {seconds:0.00}");
+    }
+}
+foreach ((int id, float least, float greatest) in new[] { (4000, 1f, 1.15f), (6000, 0.7f, 0.85f), (4021, 1.3f, 1.5f), (-4021, 2.1f, 2.4f), (2007740, 0.4f, 0.8f), (7240, 7f, 8f) })
+{
+    Check(earned[id] >= least && earned[id] <= greatest, $"{Spells.Get(Math.Abs(id)).Name}{(id < 0 ? ", held," : "")} earns for {earned[id]:0.00} s");
+}
+Console.WriteLine("adrenaline, tapped: " + string.Join(", ", new[] { 2007740, 6000, 4000, 4021, 6100, 6421, 4360, 7240 }.Select(id => $"{Spells.Get(id).Name} {earned[id] * 3f / 0.79f:0.0}")));
+
+// Those that bring frostbite (Valheim's frost: MagicHits); Frozen Armament's comes of the weapon's blows.
+Check(Spells.Ordered.Where(s => Spells.Brings(s).Any(b => (b.Value & 1) != 0 && (Spells.Lasting[b.Key].I32(0x1A8) > 0 || Spells.Lasting.TryGetValue(Spells.Lasting[b.Key].I32(0x128), out Row child) && child.I32(0x1A8) > 0))).Select(s => s.Id)
+    .ToHashSet().SetEquals(new[] { 4361, 4431, 4400, 4410, 4420, 2005000, 5010, 2006210, 2006200, 6921, 7020, 7021, 2007020 }), "other spells bring frostbite");
+
+// The rings turn ten metres out, Surge, O Flame! stays as high as the hand, and glintstone shards go for no one not locked on, but Swift Glintstone Shard.
+foreach (int id in new[] { 6700, 6701 })
+{
+    float far = 0f;
+    Whole(id, 3, new Vec3(0f, 1f, 60f), true, (p, c) => far = Math.Max(far, c.Shots.Select(b => b.At.Length()).DefaultIfEmpty(0f).Max()));
+    Check(far > 9f && far < 12.5f, $"{Spells.Get(id).Name} goes {far:0.0} m out");
+}
+float low = 9f;
+Whole(6220, 120, new Vec3(0f, 1f, 60f), true, (p, c) => low = Math.Min(low, c.Shots.Select(b => b.At.Y).DefaultIfEmpty(9f).Min()));
+Check(low > 1.2f && low < 1.4f, $"Surge, O Flame! comes down to {low:0.00} m");
+foreach (int id in new[] { 4000, 4001, 4020, 4021, 4030, 4600, 4610, 4620, 4010 })
+{
+    float aside = 0f;
+    Whole(id, 3, new Vec3(3f, 1f, 9f), false, (p, c) => aside = Math.Max(aside, c.Shots.Select(b => Math.Abs(b.At.X)).DefaultIfEmpty(0f).Max()));
+    Check(id == 4010 ? aside > 1f : aside < 1f, $"{Spells.Get(id).Name}, not locked on, goes {aside:0.0} m aside");
+}
+// Where Valheim's explosion is shown: once a cast.
+foreach ((int id, int hold, int blast) in new[] { (6100, 3, 10610001), (6100, 300, 10610051), (6110, 3, 10611005) })
+{
+    int born = Whole(id, hold, new Vec3(0f, 1f, 8f), true).Field.Births.Count(b => b == blast);
+    Check(born == 1, $"{Spells.Get(id).Name}'s blast {blast} comes {born} times");
+}
+// An effect its event is too short to end ends by itself.
+var lives = new Dictionary<int, bool>();
+Fxr Kept(int id) => fxrs.TryGetValue(id, out Fxr f) ? f : fxrs[id] = Load(id);
+bool Stays(int id)
+{
+    if (!lives.TryGetValue(id, out bool stays) && Kept(id) is Fxr f)
+    {
+        var look = new EffectPlayer(f, Kept, 1);
+        for (int i = 0; i < 450 && !look.Over; i++)
+        {
+            look.Update(1f / 30f);
+            look.Sounds.Clear();
+        }
+        lives[id] = stays = !look.Over;
+    }
+    return stays;
+}
+foreach (int id in Spells.Ordered.SelectMany(s => Enumerable.Range(0, 256).Select(part => Spells.Cast(Spells.CastId(s.Motion, 0, part)))).Where(c => c != null)
+    .SelectMany(c => c.Events).Where(e => (e.Type == 96 || e.Type == 118 || e.Type == 119 || e.Type == 121) && e.To - e.From <= 3f).Select(e => e.I32(0)).Distinct())
+{
+    Check(!Stays(id) || Caster.Endless.Contains(id), $"effect {id} never ends");
+}
 int most = 0, azur = 0;
 var never = new List<string>();
 foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contains(s.Id)))
@@ -271,9 +360,11 @@ internal sealed class Field : IStage
     private static bool Hurts(int attack) => Caster.Hurts(attack);
     public Vec3 Feet => Ours(By.Pos);
     public Quat Facing => Quat.Look(Ours(By.Facing()), Vec3.UnitY);
-    public Vec3 Aim(Vec3 from) => Target;
+    public Vec3 Aim(Vec3 from) => Sees ? Target : from + Facing * Vec3.UnitZ * 30f;
     public float Pitch => 0f;
-    public Vec3? Locked => Target;
+    /// <summary>Whoever stands there is locked on.</summary>
+    public bool Sees = true;
+    public Vec3? Locked => Sees ? Target : (Vec3?)null;
     public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default, float off = 30f) => Target.Distance(to) <= range ? Target : (Vec3?)null;
     public Vec3? Ahead(Vec3 from, Vec3 way, float range) => Nearest(from, range);
     public float Ground(Vec3 at) => 0f;
@@ -356,9 +447,9 @@ internal sealed class Field : IStage
     {
     }
 
-    public void Born(Flying shot)
-    {
-    }
+    public readonly List<int> Births = new List<int>();
+
+    public void Born(Flying shot) => Births.Add(shot.Id);
 
     public void Burst(Flying shot, float radius)
     {
