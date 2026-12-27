@@ -447,6 +447,7 @@ namespace Eldenheim
         private void Wear(bool holds)
         {
             HashSet<int> lasting = LastingNow();
+            Charge(lasting);
             foreach (int id in lasting)
             {
                 if (!_worn.ContainsKey((_vp, id)))
@@ -539,11 +540,11 @@ namespace Eldenheim
 
         private bool OnSpin(int n) => Spinning && Sim.Act.F >= OnScepter[n].From && Sim.Act.F < OnScepter[n].To;
 
-        /// <summary>A lasting effect's look: how it starts, and what stays (along the blade for an enchantment, else at its point).</summary>
         /// <summary>How long a buff on the body is heard (s): not over and over, two seconds of it, for the minute or two it lasts. Fire's Deadly Sin's burning is.</summary>
         private const float BuffHums = 3f;
         private const int DeadlySin = 525413;
 
+        /// <summary>A lasting effect's look: how it starts, and what stays (along the blade for an enchantment, else at its point).</summary>
         private void WearLook(Character on, int id, Func<bool> lasts)
         {
             if (!Spells.Lasting.TryGetValue(id, out Row e) || !Spells.Looks.TryGetValue(e.I32(0x170), out Row look))
@@ -561,9 +562,14 @@ namespace Eldenheim
             {
                 ErSounds.PlayEffect(_vp, look.I32(0xC) > 0 ? look.I32(0xC) : look.I32(4), 0f, 3f, on.GetCenterPoint(), Settings.SpellVolume.Value / 100f);
             }
+            if (id == SpellStatus.Blast)
+            {
+                SkillFx.SpellBursts(SkillFx.SpellKind.Holy, on.GetCenterPoint(), 3f);
+            }
             bool blade = e.U8(0x158) == 1;
-            int stays = look.I16(0x24);
-            Put(on, id, look.I32(0), lasts, () => blade ? AlongBlade() : Spot(stays));
+            Row own = SpellStatus.Of(id)?.Stays ?? look;
+            int stays = own.I16(0x24);
+            Put(on, id, own.I32(0), lasts, () => blade ? AlongBlade() : Spot(stays));
         }
 
         /// <summary>A creature's, where its own game runs (shortcut: others don't see a frostbitten creature's mist, until creatures have a synced list as players do).</summary>
@@ -960,6 +966,10 @@ namespace Eldenheim
                 Magic.DrawIn(_vp, V(to));
                 return false;
             }
+            if (shot.Spell == Regression && shot.Radius > 10f)
+            {
+                Magic.StopShots(_vp, V(to), shot.Radius, false);
+            }
             if (shot.Attack == Darkness && !shot.ThroughBodies)
             {
                 Magic.StopShots(_vp, V(to), shot.Radius, false);  // (a moon, which bursts on whom it meets)
@@ -1141,9 +1151,50 @@ namespace Eldenheim
             {
                 Magic.Around(_vp, cast, Magic.Does(a), 1, a.F32(0x84), a.U8(0x72), 3f, Suits);
             }
-            else if (judge == 3000)
+            else if (judge == 3000 && Time.time >= _kindles)
             {
-                Magic.Around(_vp, cast, new[] { 0f, 0f, 15f, 0f, 0f }, 1, 0f, 0, 2f, Suits);
+                // Valheim's burning, 60 a second at the strongest: it spends what is left of it over five seconds, so the first touch lights all five and each second after adds one.
+                _kindles = Time.time + 1f;
+                bool Lit(Character c) => _lit.TryGetValue(c, out float at) && Time.time - at < 1.5f;
+                Magic.Around(_vp, cast, new[] { 0f, 0f, Burns, 0f, 0f }, 1, 0f, 0, KindleReach, (c, whom) => Lit(c) && Kindle(c, whom));
+                Magic.Around(_vp, cast, new[] { 0f, 0f, Burns * 5f, 0f, 0f }, 1, 0f, 0, KindleReach, (c, whom) => !Lit(c) && Kindle(c, whom));
+            }
+        }
+
+        private const float Burns = 60f;
+        internal const float KindleReach = 3f, ChargeReach = 3f, ChargeEvery = 2f;
+        private float _kindles, _charges;
+        private readonly Dictionary<Character, float> _lit = new Dictionary<Character, float>();
+
+        private bool Kindle(Character c, int whom)
+        {
+            if (Suits(c, whom))
+            {
+                _lit[c] = Time.time;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Electrocharge, and held longer: the ring of lightning its cast makes, and its strength. (The game's tables have it go off again and again, but only a shot
+        /// without damage for it: every two seconds, a second's worth of Fire's Deadly Sin's for each, is a guess.)
+        /// </summary>
+        internal static readonly Dictionary<int, (int Ring, float Does)> Charges = new Dictionary<int, (int, float)> { { 21692000, (541132, 120f) }, { 21692010, (541137, 148f) } };
+
+        private void Charge(HashSet<int> lasting)
+        {
+            int on = lasting.FirstOrDefault(Charges.ContainsKey);
+            if (on == 0 || Time.time < _charges)
+            {
+                _charges = on == 0 ? Time.time + ChargeEvery : _charges;  // (its cast has the first)
+                return;
+            }
+            _charges = Time.time + ChargeEvery;
+            _caster.Play(Charges[on].Ring, V(_vp.GetCenterPoint()), Q(transform.rotation));
+            if (!Remote && Magic.Auras.TryGetValue(on, out Magic.Cast cast))
+            {
+                Magic.Around(_vp, cast, new[] { 0f, 0f, 0f, Charges[on].Does, 0f }, 1, 5f, 1, ChargeReach, Suits);
             }
         }
 
@@ -1229,6 +1280,9 @@ namespace Eldenheim
                         SkillFx.SpellStrikes(SkillFx.SpellKind.Lightning, V(shot.At));
                     }
                     break;
+                case 10652001:
+                    SpellStatus.Lay(Combat.GroundAt(V(shot.At) + Vector3.up), shot.Life + 1.5f);
+                    break;
                 case 10624000: case 10624050:
                     SkillFx.SpellBursts(SkillFx.SpellKind.BlackFlame, V(shot.At), shot.Id == 10624050 ? 3f : 2f);
                     break;
@@ -1260,9 +1314,10 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Whose own flames are all there is to see: O, Flame!; Catch Flame; Flame Sling; Flame, Fall Upon Them; Whirl, O Flame!; Giantsflame Take Thee.
+        /// Whose own flames are all there is to see: O, Flame!; Catch Flame; Flame Sling; Flame, Fall Upon Them; Whirl, O Flame!; Giantsflame Take Thee; Burn, O Flame! (the spheres round its pillars were all one saw, and what lagged); and Death Lightning's own bolts.
         /// </summary>
-        private static readonly HashSet<int> Unadorned = new HashSet<int> { 6001, 6000, 6010, 6020, 6030, 6100 };
+        private static readonly HashSet<int> Unadorned = new HashSet<int> { 6001, 6000, 6010, 6020, 6030, 6100, 6120, 5040 };
+        private const int Regression = 6730;
 
         /// <summary>
         /// Whose blasts are Valheim's explosion and Elden Ring's own effect: Roiling Magma, Rykard's Rancor. And how much is seen of the sphere of light

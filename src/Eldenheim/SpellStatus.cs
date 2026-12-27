@@ -41,6 +41,9 @@ namespace Eldenheim
         private int Kind => _rows[0].U16(0x13E);
 
         private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002;
+        /// <summary>Law of Causality struck back: a second of gathering, then the blast. Law of Regression: on its caster, on the others near.</summary>
+        private const int Gathers = 1676010, Regresses = 1673000, RegressesToo = 1673020;
+        internal const int Blast = 1676007;
 
         internal const int Unseen = 1467000, Dark = 1653001;
         /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite, and all spells': Valheim's frost.</summary>
@@ -49,7 +52,7 @@ namespace Eldenheim
         /// <summary>How many hits Law of Causality waits for.</summary>
         private const int Blows = 5;
         /// <summary>Frozen Armament: a moment of Valheim's frost with each blow, as Frostner's, not Elden Ring's build-up.</summary>
-        private const int FrozenArmament = 1449000;
+        private const int FrozenArmament = 1449000, BlackFlameBlade = 1626000;
         private const float FrozenFor = 2f;
 
         /// <summary>Immutable Shield: all but physical damage by half, not none of it as in the game.</summary>
@@ -151,8 +154,8 @@ namespace Eldenheim
 
         private static bool Changes(Row r) => r.F32(0x9C) != 0f || r.I32(0xA0) != 0 || r.F32(0xA4) != 0f || r.I32(0xA8) != 0;
 
-        /// <summary>Strikes or shoots by itself (3010 is Carian Retaliation's, done as it catches a shot; the 2100s are only looks; 3105 has nothing in the game's files: as 3100).</summary>
-        private static int Judge(Row r) => r.I32(0x98) == 3000 || r.I32(0x98) == 3100 ? r.I32(0x98) : r.I32(0x98) == 3005 ? 3000 : r.I32(0x98) == 3105 ? 3100 : 0;
+        /// <summary>Strikes or shoots by itself (3010 is Carian Retaliation's, done as it catches a shot; the 2100s are only looks; Electrocharge's 3100 is a shot without damage, its 3105 nothing in the game's files: Controller.Charge).</summary>
+        private static int Judge(Row r) => r.I32(0x98) == 3000 || r.I32(0x98) == 3005 ? 3000 : 0;
 
         /// <summary>Once each time it comes, not again and again while it lasts.</summary>
         private bool Once(Row r) => r.F32(0xC) <= 0f || r.F32(0xC) >= m_ttl;
@@ -160,6 +163,9 @@ namespace Eldenheim
         // ---- on someone ----
 
         private bool Foe => _level > 1.5f;
+
+        /// <summary>The look of its own that stays, or that of what it keeps bringing on (Dragonbolt of Florissax's).</summary>
+        internal Row Stays => _rows.Select(r => Spells.Looks.TryGetValue(r.I32(0x170), out Row look) && look.I32(0) > 0 ? look : null).FirstOrDefault(look => look != null);
 
         /// <summary>On the right hand's weapon; on the left hand's shield.</summary>
         private bool Coat => _rows[0].U8(0x158) == 1;
@@ -181,6 +187,8 @@ namespace Eldenheim
         {
             _level = skillLevel;
             _once = true;
+            _paid = _clock;
+            _blasted = false;
             _blows = 0;
             _spell = itemLevel;
             m_ttl = Of(Id).m_ttl;  // (come again as it was about to end)
@@ -310,6 +318,10 @@ namespace Eldenheim
                     Tick(r);
                 }
                 Cure();
+                if (Id == Regresses || Id == RegressesToo)
+                {
+                    Regress();
+                }
             }
             for (int i = 0; i < _rows.Length; i++)
             {
@@ -333,6 +345,15 @@ namespace Eldenheim
                 _due = 0f;
                 m_character.ApplyDamage(hit, true, false);
             }
+            if (Id == Gathers && IsDone() && !_blasted && m_character is VPlayer struck)
+            {
+                _blasted = true;
+                Magic.Soon.Enqueue(() =>
+                {
+                    struck.GetSEMan().AddStatusEffect(Hash(Blast), true, 0, 1f);
+                    Mine?.Judge(3020, Magic.Auras.TryGetValue(Causality, out Magic.Cast of) ? of : null);
+                });
+            }
             if (_weapon != null && Mine is Controller c && ((Shields ? c.Left : c.Right) != _weapon && !c.Sheathed(_weapon) || Coat && c.SkillBuffed(_weapon)))
             {
                 m_ttl = 0.01f;  // put away for another (not only on the back), or a skill's buff on it since: the coat is gone
@@ -350,14 +371,57 @@ namespace Eldenheim
             }
             if (Id == Bait && m_character.GetBaseAI() is MonsterAI ai)
             {
-                // Shortcut: it forgets whom it was after; walking to the bait too would need the bait's place sent along.
-                Target(ai) = null;
-                Looks(ai) = 1f;
+                // (With no one to go for, as it was, they only wandered off from it.)
+                StaticTarget bait = Baits.Where(b => b != null).OrderBy(b => Vector3.Distance(b.transform.position, ai.transform.position)).FirstOrDefault();
+                if (bait != null && !(ai.IsAggravatable() && !ai.IsAggravated()))
+                {
+                    (Target(ai), Static(ai), Looks(ai)) = (null, bait, 1f);
+                }
             }
         }
 
+        /// <summary>Shadow Bait's, each game's own (every one plays every caster's spells): what Valheim's creatures go to and strike, as at a wall.</summary>
+        private static readonly List<StaticTarget> Baits = new List<StaticTarget>();
+
+        internal static void Lay(Vector3 at, float lasts)
+        {
+            Baits.RemoveAll(b => b == null);
+            StaticTarget bait = new GameObject("eldenheim-bait").AddComponent<StaticTarget>();
+            bait.transform.position = at;
+            // (Nothing to bump into: its middle is told, not found from its colliders.)
+            (BaitBody(bait), BaitMiddle(bait), BaitKnown(bait)) = (new List<Collider>(), Vector3.up * 0.5f, true);
+            Destroy(bait.gameObject, lasts);
+            Baits.Add(bait);
+        }
+
+        private static readonly AccessTools.FieldRef<StaticTarget, List<Collider>> BaitBody = AccessTools.FieldRefAccess<StaticTarget, List<Collider>>("m_colliders");
+        private static readonly AccessTools.FieldRef<StaticTarget, Vector3> BaitMiddle = AccessTools.FieldRefAccess<StaticTarget, Vector3>("m_localCenter");
+        private static readonly AccessTools.FieldRef<StaticTarget, bool> BaitKnown = AccessTools.FieldRefAccess<StaticTarget, bool>("m_haveCenter");
+        private static readonly AccessTools.FieldRef<MonsterAI, StaticTarget> Static = AccessTools.FieldRefAccess<MonsterAI, StaticTarget>("m_targetStatic");
+
+        /// <summary>Law of Regression: all that Eldenheim's spells and skills have put on a player goes, and what helps an enemy. Not Valheim's own: food, rest, meads.</summary>
+        private void Regress()
+        {
+            foreach (StatusEffect se in m_character.GetSEMan().GetStatusEffects())
+            {
+                if (se is SpellStatus s && s != this && (m_character.IsPlayer() || !s.Foe && !s._sick))
+                {
+                    s.m_ttl = 0.01f;
+                }
+            }
+            if (m_character is VPlayer p)
+            {
+                p.GetInventory().GetAllItems().ForEach(i => Mine?.EndSkillBuffs(i));
+            }
+        }
+
+        private bool _blasted;
+        private float _paid;
+
         private static readonly AccessTools.FieldRef<MonsterAI, Character> Target = AccessTools.FieldRefAccess<MonsterAI, Character>("m_targetCreature");
         private static readonly AccessTools.FieldRef<MonsterAI, float> Looks = AccessTools.FieldRefAccess<MonsterAI, float>("m_updateTargetTimer");
+
+        private const float PaysFor = 5f;
 
         /// <summary>The thorn sorceries' price in blood: Briars of Sin's, of Punishment's, Mantle of Thorns's and Impenetrable Thorns's.</summary>
         private static readonly int[] Briars = { 1490000, 1491000, 21490002, 21491000 };
@@ -378,8 +442,19 @@ namespace Eldenheim
             }
             else if (share > 0f || points > 0f)
             {
-                // The caster's own price in blood never kills.
-                m_character.UseHealth(Mathf.Min((share + points / (Briars.Contains(Id) ? 1000f : 1450f)) * max, m_character.GetHealth() - 1f));
+                // The caster's own price in blood never kills. Paid for up to five seconds at once: each time the screen flashes red.
+                if (_clock < _paid)
+                {
+                    return;
+                }
+                float each = Once(r) ? 0f : r.F32(0xC), ahead = Mathf.Min(PaysFor, m_ttl - _clock);
+                float price = Mathf.Min((share + points / (Briars.Contains(Id) ? 1000f : 1450f)) * max * (each > 0f ? Mathf.Max(1f, Mathf.Round(ahead / each)) : 1f), m_character.GetHealth() - 1f);
+                _paid = each > 0f ? _clock + ahead - each / 2f : 0f;
+                m_character.UseHealth(price);
+                if (price > 0.05f)
+                {
+                    DamageText.instance?.ShowText(HitData.DamageModifier.Normal, m_character.GetTopPoint(), price, true);
+                }
             }
             if (r.F32(0xA4) + r.I32(0xA8) > 0f && m_character is VPlayer p)
             {
@@ -462,6 +537,11 @@ namespace Eldenheim
             {
                 Controller.Effect(who, SEMan.s_statusEffectFrost, FrozenFor);
             }
+            else if (who != null && Id == BlackFlameBlade)
+            {
+                Controller.Show(Controller.Look.BlackBurn, who, who.GetCenterPoint());
+                Magic.Affect(by, who, _rows[0].I32(0x12C), cast);
+            }
             else if (who != null)
             {
                 Magic.Affect(by, who, _rows[0].I32(0x12C), cast);
@@ -486,11 +566,7 @@ namespace Eldenheim
             {
                 // (How many it takes is a guess: the game's count isn't in the tables.)
                 m_ttl = 0.01f;
-                Magic.Soon.Enqueue(() =>
-                {
-                    p.GetSEMan().AddStatusEffect(Hash(1676010), true, 0, 1f);
-                    Mine?.Judge(3020, Magic.Auras.TryGetValue(Causality, out Magic.Cast of) ? of : null);
-                });
+                Magic.Soon.Enqueue(() => p.GetSEMan().AddStatusEffect(Hash(Gathers), true, 0, 1f));
             }
         }
 
@@ -599,6 +675,8 @@ namespace Eldenheim
                 Id == Immutable ? $"take {Percent(1f - ImmutableTakes)} less poison while blocking" : "",
                 Quiet ? "make no noise enemies can hear (they still see you)" : "",
                 Id == Dark ? "neither see nor hear you (bosses still do)" : "",
+                Controller.Charges.ContainsKey(Id) ? $"strike everyone within {Controller.ChargeReach:0} metres of you with lightning every {Controller.ChargeEvery:0} seconds" : "",
+                _rows.Any(r => Judge(r) > 0) ? $"set enemies within {Controller.KindleReach:0} metres of you on fire, at the price of your own health" : "",
                 Id == Causality ? $"strike back at those around you after {Blows} hits taken" : "",
             }.Where(s => s.Length > 0);
         }
@@ -611,7 +689,7 @@ namespace Eldenheim
             {
                 if (adds[i] > 0f)
                 {
-                    yield return $"deals about {adds[i] * each:0.#} additional {(i == 4 ? "spirit" : Kinds[i])} damage with a plain hit, by the Spell Scaling of the catalyst that casts it";
+                    yield return $"deals about {adds[i] * each:0.#} additional {(i == 4 ? "spirit" : Kinds[i])} damage scaled by the catalyst that casts it";
                 }
             }
             if (Id == FrozenArmament)

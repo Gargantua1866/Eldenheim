@@ -117,6 +117,11 @@ namespace Eldenheim
                 float far = moves < 0f ? Mathf.Clamp(Vector3.Distance(who.transform.position, by.transform.position) - 1.5f, 0f, -moves) : moves;
                 push = Mathf.Max(moves < 0f ? 0f : push, 80f * Mathf.Sqrt(far)) * Mathf.Sign(moves);
             }
+            if (who != null && Array.IndexOf(Throws, cast.Spell.Id) >= 0)
+            {
+                // (Valheim pushes at 20 m/s for force x 2.5 / mass hundredths of a second: twice the mass a metre.)
+                push = 2f * Mass(who) * Thrown(Mass(who), Combat.Boss(who));
+            }
             bool horns = cast.Spell.Id == CrucibleHorns;
             push = horns ? 0f : push;  // (straight up: below)
             float factor = cast.Power / Pebble * cast.Skills.Sum(s => s.Share * by.GetRandomSkillFactor(s.Skill)) * Settings.DamageScale.Value;
@@ -165,9 +170,21 @@ namespace Eldenheim
             hit.m_damage.m_spirit = does[4] * 0.35f * factor;
             hit.m_damage.m_fire = does[2] * factor;
             hit.m_damage.m_lightning = does[3] * factor;
+            if (cast.Spell.Id == Litany)
+            {
+                (hit.m_damage.m_damage, hit.m_damage.m_spirit) = (0f, does[4] * 1.35f * factor);  // (all of it spirit: as much as before to those that hurts)
+            }
+            else if (cast.Spell.Id == DeathLightning)
+            {
+                hit.m_damage.m_spirit += hit.m_damage.m_lightning *= 0.5f;
+            }
             by.GetSEMan().ModifyAttack(hit.m_skill, ref hit);
             CombatLog.Dealt($"{cast.Spell.Name} → {go.name.Replace("(Clone)", "")}", hit.GetTotalDamage());
             who.Damage(hit);
+            if (hit.m_damage.m_fire > 0f && SkillFx.KindOf(cast.Spell.Id, 2) == SkillFx.SpellKind.BlackFlame)
+            {
+                Controller.Show(Controller.Look.BlackBurn, who, who.GetCenterPoint());
+            }
             if (all <= 0f && !Combat.Boss(who))
             {
                 who.Stagger(hit.m_dir);  // (Rejection: no damage, but it throws them back)
@@ -178,6 +195,15 @@ namespace Eldenheim
             }
             Earn(by, cast);
         }
+
+        private const int Litany = 6750, DeathLightning = 5040;
+        /// <summary>Rejection, Wrath of Gold, Wrath from Afar: what they are for is to throw everyone far off.</summary>
+        private static readonly int[] Throws = { 6400, 6410, 2006690 };
+
+        private static float Mass(Character who) => who.GetComponent<Rigidbody>()?.mass ?? 50f;
+
+        /// <summary>How far (m): 14 what weighs as a greydwarf or less (10), 10 a draugr (20), 6 a troll (50), a boss 1.</summary>
+        internal static float Thrown(float mass, bool boss) => boss ? 1f : 14f * Mathf.Sqrt(10f / Mathf.Max(mass, 10f));
 
         internal const int Stonedigger = 4;
 

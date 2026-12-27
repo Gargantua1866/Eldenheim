@@ -39,14 +39,25 @@ namespace Eldenheim
         /// <summary>A small shot striking.</summary>
         public static void SpellStrikes(SpellKind of, Vector3 at)
         {
+            void Strike(Color colour)
+            {
+                GameObject hit = Visual("fx_himminafl_hit", at);
+                TintAll(hit, colour);
+                foreach (ParticleSystem ps in hit != null ? hit.GetComponentsInChildren<ParticleSystem>() : new ParticleSystem[0])
+                {
+                    // (Its sparks lie there alight for four seconds: five spears' worth lit the ground.)
+                    ParticleSystem.MainModule main = ps.main;
+                    main.startLifetimeMultiplier = Mathf.Min(main.startLifetimeMultiplier, 0.5f);
+                }
+            }
             switch (of)
             {
                 case SpellKind.Fire: FlameBurst(at, Vector3.up, 0.07f); break;
                 case SpellKind.BlackFlame: FlameBurst(at, Vector3.up, 0.09f, true); break;
                 case SpellKind.Blood: Visual(Combat.BloodMist, at); break;
-                case SpellKind.Lightning: TintAll(Visual("fx_himminafl_hit", at), BoltGold); break;
-                case SpellKind.RedLightning: TintAll(Visual("fx_himminafl_hit", at), RedLightning); break;
-                case SpellKind.IceLightning: TintAll(Visual("fx_himminafl_hit", at), PaleLightning); break;
+                case SpellKind.Lightning: Strike(BoltGold); break;
+                case SpellKind.RedLightning: Strike(RedLightning); break;
+                case SpellKind.IceLightning: Strike(PaleLightning); break;
                 case SpellKind.Frost:
                 case SpellKind.Crystal: Copy("fx_iceshard_hit", at, false, null, "smoke", "sfx"); break;
                 case SpellKind.Blow:
@@ -74,11 +85,11 @@ namespace Eldenheim
             switch (of)
             {
                 case SpellKind.Fire:
-                    Explosion(at, radius, new Color(2.8f, 1.2f, 0.3f, 1f), new Color(0.14f, 0.11f, 0.1f, 0.4f), false);
+                    Explosion(at, radius, new Color(2.8f, 1.2f, 0.3f, 1f), new Color(0.14f, 0.11f, 0.1f, 0.4f), false, sphere);
                     FlameBurst(at, Vector3.up, 0.12f);
                     break;
                 case SpellKind.BlackFlame:
-                    Explosion(at, radius, new Color(2.2f, 2.15f, 2.1f, 1f), new Color(0.015f, 0.01f, 0.012f, 0.75f), false);
+                    Explosion(at, radius, new Color(2.2f, 2.15f, 2.1f, 1f), new Color(0.015f, 0.01f, 0.012f, 0.75f), false, 0f);
                     FlameBurst(at, Vector3.up, 0.16f, true);
                     break;
                 case SpellKind.Frenzy:
