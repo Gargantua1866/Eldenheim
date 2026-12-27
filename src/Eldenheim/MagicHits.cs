@@ -12,11 +12,13 @@ namespace Eldenheim
     /// What spells do to whom they meet. A spell's strength is Elden Ring's own numbers against Glintstone Pebble's (152), times
     /// what the catalyst does with that one, times the caster's skill as Valheim reckons a weapon's: shared between Intelligence,
     /// Faith and Arcane as the spell asks for them. Magic and holy damage are Valheim's untyped damage, told apart by the hit's
-    /// skill (Intelligence: magic, Faith: holy); a spell that brings frostbite does Valheim's frost instead of magic.
+    /// skill (Intelligence: magic, Faith: holy); a spell that brings frostbite does a quarter of its magic as Valheim's frost.
     /// </summary>
     internal static partial class Magic
     {
         private const float Pebble = 152f;
+        /// <summary>How much of a frost spell's magic is Valheim's frost: the rest hurts those immune to it too.</summary>
+        private const float Cold = 0.25f;
 
         /// <summary>A spell as it was cast: whatever comes of it later is as strong as it was then.</summary>
         internal sealed class Cast
@@ -27,7 +29,7 @@ namespace Eldenheim
             public short Tier, Level;
             /// <summary>What its first use to anyone earns: a fireball's 1, or for each further turn of one held on an ice shard's 0.2.</summary>
             public float Earns;
-            /// <summary>It brings frostbite: its magic damage is Valheim's frost, and whom it hits has Valheim's frost at once.</summary>
+            /// <summary>It brings frostbite: a quarter of its magic damage is Valheim's frost, and whom it hits has Valheim's frost at once.</summary>
             public bool Frost;
             /// <summary>Whom its freezing mist has frozen: once each.</summary>
             public readonly HashSet<Character> Frozen = new HashSet<Character>();
@@ -156,8 +158,9 @@ namespace Eldenheim
                 default: hit.m_damage.m_blunt = body; break;
             }
             // Holy: a third more against what Valheim's spirit damage hurts (the undead).
-            hit.m_damage.m_damage = ((cast.Frost ? 0f : does[1]) + does[4]) * factor;
-            hit.m_damage.m_frost = cast.Frost ? does[1] * factor : 0f;
+            float cold = cast.Frost ? does[1] * Cold : 0f;
+            hit.m_damage.m_damage = (does[1] - cold + does[4]) * factor;
+            hit.m_damage.m_frost = cold * factor;
             hit.m_damage.m_spirit = does[4] * 0.35f * factor;
             hit.m_damage.m_fire = does[2] * factor;
             hit.m_damage.m_lightning = does[3] * factor;
@@ -266,7 +269,7 @@ namespace Eldenheim
             }
             if (id == SpellStatus.Blight || id == SpellStatus.Chill)
             {
-                // Valheim's spirit damage for a while after the last touch, and its frost for as long at the first: no build-up.
+                // Valheim's spirit damage for a while after the last touch, and its frost at the first, once a cast: no build-up.
                 if (foe && (id == SpellStatus.Blight || cast.Frozen.Add(on)))
                 {
                     on.GetSEMan().AddStatusEffect(SpellStatus.Hash(id), true, cast.Spell.Id, Strength(cast, foe));
@@ -426,10 +429,18 @@ namespace Eldenheim
         internal static bool Resists(Character c) => c != null && Array.Exists(Resisting, n => c.name.Contains(n));
 
         private static Character _struck;
+        private static bool _bySpell;
 
-        private static void Struck(Character __instance, HitData hit) => _struck = hit != null && IsSpell(hit) ? __instance : null;
+        private static void Struck(Character __instance, HitData hit) => _struck = (_bySpell = hit != null && IsSpell(hit)) ? __instance : null;
 
-        private static void StruckOver() => _struck = null;
+        private static void StruckOver()
+        {
+            _struck = null;
+            _bySpell = false;
+        }
+
+        /// <summary>A spell's frost lasts as long as the spell says (SpellStatus.Mist), not by its damage: Valheim's goes up to 50 seconds.</summary>
+        private static bool Freezes() => !_bySpell;
 
         /// <summary>(Valheim leaves untyped damage out of what it scales: difficulty, a staggered enemy's double.)</summary>
         private static void Scaled(HitData __instance, float multiplier)

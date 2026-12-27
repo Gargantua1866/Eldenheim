@@ -262,7 +262,7 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Valheim's own spirit or frost status, ten seconds of it from now, on those Valheim's spirit or frost damage hurts (few that live take the
+        /// Valheim's own spirit or frost status, so many seconds of it from now (a frost that lasts longer goes on), on those Valheim's spirit or frost damage hurts (few that live take the
         /// first). The spirit damage is put there directly, each second as much.
         /// </summary>
         private void Mist()
@@ -279,8 +279,12 @@ namespace Eldenheim
             {
                 return;
             }
-            se.m_ttl = MistLasts;
-            se.ResetTime();
+            float lasts = Id == Chill && Spells.Get(_spell) is Spell cold ? cold.Frost : MistLasts;
+            if (Id == Blight || se.GetRemaningTime() < lasts)
+            {
+                se.m_ttl = lasts;
+                se.ResetTime();
+            }
             if (se is SE_Burning spirit && spirit != null)
             {
                 float each = Mathf.Max(SpiritEach(spirit), BlightEach * spirit.m_damageInterval / 152f * _level * through * (Combat.Boss(m_character) ? 0.5f : 1f));

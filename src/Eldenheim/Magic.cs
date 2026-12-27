@@ -39,6 +39,7 @@ namespace Eldenheim
             After(typeof(Player), "GetTotalFoodValue", nameof(BaseEitr));
             After(typeof(ObjectDB), "GetStatusEffect", nameof(Status));
             After(typeof(Character), "RPC_Damage", null, nameof(Struck), nameof(StruckOver));
+            After(typeof(Character), "AddFrostDamage", null, nameof(Freezes));
             After(typeof(HitData), "ApplyModifier", nameof(Scaled), of: new[] { typeof(float) });
             After(typeof(HitData), "ApplyResistance", nameof(Resisted));
             After(typeof(Character), "AddStaggerDamage", null, nameof(Staggers));

@@ -37,6 +37,8 @@ namespace Eldenheim.Sim
         public byte Motion => (byte)U8(0x29);
         public int Fp => I16(0x10);
         public int Stamina => I16(0x12);
+        /// <summary>One that brings frostbite: how long Valheim's frost of it lasts (s), a second for every 5 FP.</summary>
+        public float Frost => F.Clamp(Fp / 5f, 2f, 10f);
         /// <summary>The stronger version's own (0: it has none), and each turn's of one held on.</summary>
         public int FpMore => I16(0x5C);
         public int StaminaMore => I16(0x5E);
