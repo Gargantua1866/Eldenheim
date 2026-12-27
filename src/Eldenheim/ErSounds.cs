@@ -73,7 +73,7 @@ namespace Eldenheim
         }
 
         private static Tree[] _trees;
-        private static readonly Dictionary<string, List<(float At, int Tree)>> Clips = new Dictionary<string, List<(float, int)>>();
+        private static readonly Dictionary<string, List<(float At, int Tree, float Until)>> Clips = new Dictionary<string, List<(float, int, float)>>();
         private static readonly Dictionary<int, HashSet<string>> Families = new Dictionary<int, HashSet<string>>();
         private static readonly Dictionary<string, AudioClip> Loaded = new Dictionary<string, AudioClip>();
         private static readonly HashSet<string> Pending = new HashSet<string>();
@@ -103,7 +103,7 @@ namespace Eldenheim
                 return;
             }
             ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
-            foreach ((float t, int tree) in events)
+            foreach ((float t, int tree, _) in events)
             {
                 if (tree >= 0 && tree < _trees.Length)
                 {
@@ -125,7 +125,7 @@ namespace Eldenheim
             }
             ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
             int queued = 0;
-            foreach ((float at, int tree) in events)
+            foreach ((float at, int tree, _) in events)
             {
                 if (Own(tree, clip))
                 {
@@ -150,21 +150,27 @@ namespace Eldenheim
         /// Plays every sound of a clip up to a frame (tools/pick_sounds.py ships them: ALL_SOUNDS), from now as
         /// the clip's start: the Stamp's stomp and brace, a607_040000. With a frame it is played from, only those due since
         /// (called as the clip goes on: a bow skill's shot, which may be broken off). Any it can play start loading.
+        /// A spell's: `now`, the clip's frame (below 0: over); `on`, it goes on from another part of the same cast.
         /// </summary>
-        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f, float keep = LongestShotSound, System.Func<bool> over = null)
+        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f, float keep = LongestShotSound, System.Func<float> now = null, bool on = false)
         {
             if (who == null || !Load() || !Clips.TryGetValue(clip, out var events))
             {
                 return;
             }
             ErSounds s = who.GetComponent<ErSounds>() ?? who.gameObject.AddComponent<ErSounds>();
-            foreach ((float at, int tree) in events)
+            if (since < 0f && !on)
+            {
+                s._sung.Clear();
+            }
+            foreach ((float at, int tree, float until) in events)
             {
                 if (tree >= 0 && tree < _trees.Length)
                 {
-                    if (over != null && at <= 0f && since < 0f && s._sung.TryGetValue(tree, out Sung was) && Time.time - was.At < 3f && was.Clip == clip.Substring(0, clip.Length - 2) + "00")
+                    System.Func<bool> over = now == null ? (System.Func<bool>)null : () => now() is float frame && (frame < 0f || frame / 30f > until);
+                    if (over != null && at <= 0f && since < 0f && s._sung.TryGetValue(tree, out Sung was))
                     {
-                        // A spell's wind-up and its cast each start what sounds through both: Crucible Breath's was heard twice. It goes on for as long as the cast now.
+                        // The parts of one cast each start what sounds through all of them: Crucible Breath's was heard twice. It goes on for as long as this part says.
                         was.Over = over;
                         continue;
                     }
@@ -173,7 +179,7 @@ namespace Eldenheim
                         System.Func<bool> ends = null;
                         if (over != null)
                         {
-                            Sung sung = s._sung[tree] = new Sung { Clip = clip, At = Time.time, Over = over };
+                            Sung sung = s._sung[tree] = new Sung { Over = over };
                             ends = () => sung.Over();
                         }
                         s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : keep, ends));
@@ -187,11 +193,9 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>What a spell's clip last started, by the sound: until when it goes on may change.</summary>
+        /// <summary>What the parts of the cast that is on have started, by the sound: until when it goes on may change.</summary>
         private sealed class Sung
         {
-            public string Clip;
-            public float At;
             public System.Func<bool> Over;
         }
 
@@ -291,7 +295,7 @@ namespace Eldenheim
                 foreach (Recording sound in _trees[e.Tree].Pick())
                 {
                     AudioClip clip = Clip(sound.Media + ".ogg");
-                    if (clip != null)
+                    if (clip != null && !Twice(sound.Media, e.Where ?? transform.position))
                     {
                         AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * e.Gain * Settings.SkillVolume.Value / 100f,
                             Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where, sound.Loops ? e.Over : null);
@@ -320,6 +324,23 @@ namespace Eldenheim
                 }
             }
             return true;
+        }
+
+        private static readonly List<(int Media, Vector3 At, float When)> Heard = new List<(int, Vector3, float)>();
+
+        /// <summary>
+        /// Whether this recording has only just begun near there: two of a kind at once are no other sound, only a louder one (a bubble's burst was
+        /// its shot's and its effect's, a volley of crystals thirteen times the same crack).
+        /// </summary>
+        private static bool Twice(int media, Vector3 at)
+        {
+            Heard.RemoveAll(h => Time.time - h.When > 0.08f);
+            if (Heard.Exists(h => h.Media == media && Vector3.Distance(h.At, at) < 8f))
+            {
+                return true;
+            }
+            Heard.Add((media, at, Time.time));
+            return false;
         }
 
         private void Play(Recording sound, float volume, float keep = float.MaxValue, System.Func<bool> over = null)
@@ -476,7 +497,7 @@ namespace Eldenheim
                 foreach (var entry in Clips)
                 {
                     string family = entry.Key.Substring(entry.Key.Length - 3);
-                    foreach ((float _, int tree) in entry.Value)
+                    foreach ((float _, int tree, float _) in entry.Value)
                     {
                         if (tree < 0 || tree >= _trees.Length)
                         {
@@ -512,9 +533,11 @@ namespace Eldenheim
         {
             using (var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8))
             {
-                if (new string(r.ReadChars(4)) != "ERSD" || r.ReadUInt32() != 2)
+                // (3, the spells' file: each of a clip's also has the frame it is told to stop at.)
+                uint version = new string(r.ReadChars(4)) == "ERSD" ? r.ReadUInt32() : 0;
+                if (version != 2 && version != 3)
                 {
-                    throw new InvalidDataException("not an ERSD v2 file");
+                    throw new InvalidDataException("not an ERSD v2 or v3 file");
                 }
                 var trees = new Tree[r.ReadUInt32()];
                 for (int i = 0; i < trees.Length; i++)
@@ -527,12 +550,12 @@ namespace Eldenheim
                 {
                     string name = Encoding.UTF8.GetString(r.ReadBytes(r.ReadByte()));
                     int n = r.ReadUInt16();
-                    var list = new List<(float, int)>(n);
+                    var list = new List<(float, int, float)>(n);
                     for (int e = 0; e < n; e++)
                     {
                         float at = r.ReadSingle() / 30f;
                         int tree = (int)r.ReadUInt32();
-                        list.Add((at, tree < 0 ? tree : tree + before));
+                        list.Add((at, tree < 0 ? tree : tree + before, version == 3 ? r.ReadSingle() / 30f : float.MaxValue));
                     }
                     if (!Clips.ContainsKey(name))
                     {

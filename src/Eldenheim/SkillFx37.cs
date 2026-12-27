@@ -294,6 +294,8 @@ namespace Eldenheim
     {
         /// <summary>Tip to tip (m), how far its sheet trails behind its edge (m), how far its flanks spread (of that).</summary>
         public float Size, Deep, Spread;
+        /// <summary>How much wider it is at the end of its way than at first (m).</summary>
+        public float Grows;
         /// <summary>90: upright, 0: flat.</summary>
         public float Roll;
         /// <summary>The bright edge's colour and width (HDR), and the sheet's.</summary>
@@ -400,7 +402,7 @@ namespace Eldenheim
             float age = Time.time - _start, t = Mathf.Clamp01(age / Mathf.Max(0.1f, _life));
             // Opening out of the blow, then torn the more, the further it has gone.
             float open = Mathf.SmoothStep(0.35f, 1f, age / 0.08f), tear = 0.45f * t * t + 0.75f * gone, fade = (1f - gone) * Mathf.Clamp01(age / 0.03f + 0.3f);
-            float half = _look.Size * 0.5f * open, deep = _look.Deep * Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(age / 0.14f));
+            float half = (_look.Size + _look.Grows * t) * 0.5f * open, deep = _look.Deep * Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(age / 0.14f));
             const float bow = 62f * Mathf.Deg2Rad;
             float round = half / Mathf.Sin(bow);
             for (int i = 0; i <= Along; i++)

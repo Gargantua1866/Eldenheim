@@ -91,6 +91,11 @@ namespace Eldenheim.Fx
         public void Stop() => _ending = 1f;
         /// <summary>Stopped, or on its way out by itself.</summary>
         public bool Ends => _ending > 0f || _state < 0 || Over;
+        /// <summary>Makes no sound of its own: it goes on from another of the same, whose Heir it is.</summary>
+        public bool Silent;
+        public EffectPlayer Heir;
+        /// <summary>The one that has taken its place, or its place's, or itself.</summary>
+        public EffectPlayer Last => Heir == null ? this : Heir.Last;
 
         /// <summary>Nothing is left to see, nor to come.</summary>
         public bool Over => _begun && (_left <= 0f || Idle(_root));

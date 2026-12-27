@@ -48,7 +48,7 @@ namespace Eldenheim
                 case SpellKind.RedLightning: TintAll(Visual("fx_himminafl_hit", at), RedLightning); break;
                 case SpellKind.IceLightning: TintAll(Visual("fx_himminafl_hit", at), PaleLightning); break;
                 case SpellKind.Frost:
-                case SpellKind.Crystal: Copy("fx_iceshard_hit", at, false, null, "smoke"); break;
+                case SpellKind.Crystal: Copy("fx_iceshard_hit", at, false, null, "smoke", "sfx"); break;
                 case SpellKind.Blow:
                 case SpellKind.Roar: Dust(at, 0.5f, 10); break;
                 default: StarBurst(at, 0.35f, ColourOf(of)); break;
@@ -111,7 +111,7 @@ namespace Eldenheim
                     FrostBurst(at, radius * 0.75f, 0.55f);
                     break;
                 case SpellKind.Crystal:
-                    Copy("fx_iceshard_hit", at, false, null, "smoke");
+                    Copy("fx_iceshard_hit", at, false, null, "smoke", "sfx");
                     MagicBurst(at, radius * 0.5f);
                     break;
                 case SpellKind.Holy:
@@ -152,11 +152,11 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>A wide, flat crescent of glintstone's blue, this fast and for so long.</summary>
+        /// <summary>A flat crescent of glintstone's blue, this fast and for so long, as wide on its way as what it strikes with (by its rows 1.2 m, then 2.5, then 3.2).</summary>
         public static void SpellArc(Vector3 at, Vector3 way, float speed, float lasts)
         {
             Slash arc = MoonlightCut;
-            (arc.Size, arc.Deep, arc.EdgeWidth, arc.Roll) = (3f, 0.9f, 0.08f, 0f);
+            (arc.Size, arc.Grows, arc.Deep, arc.EdgeWidth, arc.Roll) = (1.2f, 2.6f, 0.9f, 0.08f, 0f);
             Shot.Cut(at, way, (_, __) => false, speed, speed * lasts, arc, true, new Color(0.6f, 1.2f, 2f));
         }
 

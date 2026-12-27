@@ -1756,6 +1756,12 @@ namespace Eldenheim
                 {
                     continue;
                 }
+                // (Its scripts gone, a burst's light stood there till Copy's ten seconds were over.)
+                if (c is LightFlicker flicker && flicker.m_ttl > 0f)
+                {
+                    SpentLight spent = c.gameObject.AddComponent<SpentLight>();
+                    (spent.Lasts, spent.Fades) = (flicker.m_ttl, flicker.m_fadeDuration);
+                }
                 Object.DestroyImmediate(c);
             }
             foreach (Transform t in copy.transform)
@@ -3263,6 +3269,29 @@ namespace Eldenheim
             {
                 enabled = false;
             }
+        }
+    }
+
+    /// <summary>A light that goes out as Valheim's own does (its LightFlicker's time and fade).</summary>
+    public class SpentLight : MonoBehaviour
+    {
+        public float Lasts, Fades;
+        private Light _light;
+        private float _start, _bright;
+
+        private void Start() => (_light, _start) = (GetComponent<Light>(), Time.time);
+
+        private void Update()
+        {
+            float left = Lasts - (Time.time - _start);
+            if (_light == null || left > Fades)
+            {
+                _bright = _light != null ? _light.intensity : 0f;
+                return;
+            }
+            _bright = _bright > 0f ? _bright : _light.intensity;
+            _light.intensity = _bright * Mathf.Clamp01(left / Mathf.Max(0.01f, Fades));
+            _light.enabled = left > 0f;
         }
     }
 

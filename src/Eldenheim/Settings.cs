@@ -160,6 +160,7 @@ namespace Eldenheim
         public static ConfigEntry<int> GuardCounterVolume;
         public static ConfigEntry<int> GuardBreakVolume;
         public static ConfigEntry<int> SkillVolume;
+        public static ConfigEntry<int> SpellVolume;
 
         public static ConfigEntry<bool> CombatLog;
         public static ConfigEntry<bool> EventLog;
@@ -833,6 +834,9 @@ namespace Eldenheim
                 new ConfigDescription("How loud the parry sound is. 100 is its volume in Elden Ring.", new AcceptableValueRange<int>(0, 100)));
             SkillVolume = Bind(c, SOUND, "SkillVolumePercent", 60,
                 new ConfigDescription("How loud weapon skills are. At 100, their volume in Elden Ring, they stand out over Valheim's sounds. 0 turns them off. " +
+                                      needsSounds, new AcceptableValueRange<int>(0, 100)));
+            SpellVolume = Bind(c, SOUND, "SpellVolumePercent", 60,
+                new ConfigDescription("How loud sorceries and incantations are, next to weapon skills: 100 is as loud as those (SkillVolumePercent, which changes both), 0 turns them off. " +
                                       needsSounds, new AcceptableValueRange<int>(0, 100)));
 
             IframeDebug = Bind(c, DEBUG, "IframeDebug", false,

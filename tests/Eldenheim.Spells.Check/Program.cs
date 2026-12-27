@@ -204,12 +204,12 @@ Check(new[] { 304570, 304571, 304573 }.All(id => Load(id) != null) && new[] { "s
 Check(new[] { "s523042", "s523043", "s522003" }.All(soundNames.Contains), "Carian Retaliation's blades' sounds are missing");
 
 // One cast, tapped or held so many ticks, with someone there, locked on or not; each step, what flies.
-(Field Field, float Seconds) Whole(int id, int hold, Vec3 target, bool locked, Action<Player, Caster> each = null)
+(Field Field, float Seconds) Whole(int id, int hold, Vec3 target, bool locked, Action<Player, Caster> each = null, Func<int, Fxr> load = null, float pitch = 0f)
 {
     bool left = ErData.Action(Spells.CastId(Spells.Get(id).Motion, 0, Player.Launch)) == null;
     var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = id, CastsRight = !left, CastsLeft = left };
-    var field = new Field { By = p, Target = target, Sees = locked };
-    var caster = new Caster(field, _ => null, 1);
+    var field = new Field { By = p, Target = target, Sees = locked, Pitch = pitch };
+    var caster = new Caster(field, load ?? (_ => null), 1);
     int busy = 0;
     for (int t = 0; t < 60 * 30 && (t < 10 || p.State == StateKind.Act || !caster.Idle); t++)
     {
@@ -342,6 +342,66 @@ foreach (int id in new[] { 4000, 4001, 4020, 4021, 4030, 4600, 4610, 4620, 4010 
     float aside = 0f;
     Whole(id, 3, new Vec3(3f, 1f, 9f), false, (p, c) => aside = Math.Max(aside, c.Shots.Select(b => Math.Abs(b.At.X)).DefaultIfEmpty(0f).Max()));
     Check(id == 4010 ? aside > 1f : aside < 1f, $"{Spells.Get(id).Name}, not locked on, goes {aside:0.0} m aside");
+}
+// No other spell goes for anyone who isn't locked on. (One of Elden Stars' many small ones meets one of the two there.)
+var goes = new List<int>();
+foreach (Spell s in Spells.Ordered)
+{
+    double[] ways = new[] { -3f, 3f }.Select(x =>
+    {
+        double sum = 0.0;
+        Whole(s.Id, 3, new Vec3(x, 8f, 20f), false, (p, c) => sum += c.Shots.Sum(b => b.At.X + 3.0 * b.At.Y + 7.0 * b.At.Z));
+        return sum;
+    }).ToArray();
+    if (Math.Abs(ways[0] - ways[1]) > 0.5)
+    {
+        goes.Add(s.Id);
+    }
+}
+Check(goes.All(id => id == 4010 || id == 6720), "not locked on, go for someone: " + string.Join(", ", goes.Select(id => $"{id} {Spells.Get(id).Name}")));
+// Thrown at someone locked on, they come down on them, near or far, level with the caster or not.
+foreach (int id in new[] { 4080, 2006210, 4800, 4820, 6010, 6100, 6210, 6810, 5110 })
+{
+    foreach (Vec3 at in new[] { new Vec3(0f, 1f, 2f), new Vec3(0f, 1f, 5f), new Vec3(0f, 1f, 11f), new Vec3(0f, 3f, 8f) })
+    {
+        Check(Whole(id, 3, at, true).Field.Dealt > 0, $"{Spells.Get(id).Name}, locked on, misses {at}");
+    }
+}
+// Looking down, they burst at the caster's feet.
+foreach (int id in new[] { 4080, 2006210, 5110 })
+{
+    float lands = 0f;
+    Whole(id, 3, new Vec3(0f, 1f, 60f), false, (p, c) => lands = Math.Max(lands, c.Shots.Where(b => b.Id < 210621002 || b.Id > 210621010).Select(b => b.At.Z).DefaultIfEmpty(0f).Max()), pitch: -80f);
+    Check(lands < 2f, $"{Spells.Get(id).Name}, aimed at the feet, goes {lands:0.0} m");
+}
+// What was let go at someone stays theirs, whoever else is locked on by then; all three of the Trio's strike.
+foreach ((int id, int hits) in new[] { (4380, 1), (4390, 1), (2004310, 3), (4220, 12), (2004710, 1) })
+{
+    Field f = null;
+    int dealt = Whole(id, 3, new Vec3(3f, 1f, 11f), true).Field.Struck.Values.Sum();
+    var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = id, CastsRight = true };
+    f = new Field { By = p, Target = new Vec3(3f, 1f, 11f) };
+    var caster = new Caster(f, _ => null, 1);
+    bool shot = false;
+    for (int t = 0; t < 60 * 12; t++)
+    {
+        p.Stamina = 100f;
+        p.Step(new Input { Light = new Button { Pressed = t == 0, Held = t < 3, Released = t == 3 } }, BlockLevel.Arena(), null, false);
+        caster.Update(1f / 60f, p.State == StateKind.Act && Player.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+        shot |= f.Paid > 0;
+        f.Sees = !shot || id == 2004310 && caster.Shots.Count(b => b.Id == 210431003) + f.Struck.Count < 3 && t < 60 * 2;
+    }
+    Check(dealt >= hits && f.Struck.Values.Sum() >= hits, $"{Spells.Get(id).Name}: strikes {dealt} times, {f.Struck.Values.Sum()} with no one locked on any more");
+}
+// Founding Rain of Stars comes down round whom it is for.
+var rain = new List<Vec3>();
+Whole(4210, 3, new Vec3(4f, 1f, 14f), true, (p, c) => rain.AddRange(c.Shots.Where(b => b.Id == 10421006).Select(b => b.At)));
+Check(rain.Count > 20 && rain.All(v => v.Distance(new Vec3(4f, 0f, 14f)) < 8f), $"Founding Rain of Stars: {rain.Count} stars, {rain.Select(v => v.Distance(new Vec3(4f, 0f, 14f))).DefaultIfEmpty(0f).Max():0.0} m off at most");
+// A volley sounds once, and so does a star that only begins to seek.
+foreach ((int id, int sound, int times) in new[] { (4090, 523937, 1), (4040, 523857, 3), (4500, 523197, 1) })
+{
+    int heard = Whole(id, 3, new Vec3(0f, 1f, 9f), true, null, Kept).Field.Heard.Count(h => h == sound);
+    Check(heard >= 1 && heard <= times, $"{Spells.Get(id).Name}: sound {sound} is heard {heard} times");
 }
 // Where Valheim's explosion is shown: once a cast.
 foreach ((int id, int hold, int blast) in new[] { (6100, 3, 10610001), (6100, 300, 10610051), (6110, 3, 10611005), (2007820, 3, 210782001), (2007820, 300, 210782051) })
@@ -496,11 +556,14 @@ internal sealed class Field : IStage
     private static bool Hurts(int attack) => Caster.Hurts(attack);
     public Vec3 Feet => Ours(By.Pos);
     public Quat Facing => Quat.Look(Ours(By.Facing()), Vec3.UnitY);
-    public Vec3 Aim(Vec3 from) => Sees ? Target : from + Facing * Vec3.UnitZ * 30f;
-    public float Pitch => 0f;
+    public Vec3 Aim(Vec3 from) => Sees ? Target : from + Facing * Quat.Euler(-Pitch, 0f, 0f) * Vec3.UnitZ * 30f;
+    public float Pitch { get; set; }
     /// <summary>Whoever stands there is locked on.</summary>
     public bool Sees = true;
     public Vec3? Locked => Sees ? Target : (Vec3?)null;
+    /// <summary>How the one locked on goes on by itself, once it no longer is.</summary>
+    public Func<Vec3?> Keeps;
+    public Func<Vec3?> Keep(Vec3 at) => Keeps ?? (() => Target);
     public Vec3? Nearest(Vec3 to, float range, Vec3 from = default, Vec3 way = default, float off = 30f) => Target.Distance(to) <= range ? Target : (Vec3?)null;
     public Vec3? Ahead(Vec3 from, Vec3 way, float range) => Nearest(from, range);
     public float Ground(Vec3 at) => 0f;
@@ -575,9 +638,9 @@ internal sealed class Field : IStage
         Seconds += seconds;
     }
 
-    public void Sound(int id, Vec3 at, Func<bool> over = null)
-    {
-    }
+    public readonly List<int> Heard = new List<int>();
+
+    public void Sound(int id, Vec3 at, Func<bool> over = null) => Heard.Add(id);
 
     public void Shake(int id)
     {

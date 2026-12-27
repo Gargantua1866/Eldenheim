@@ -311,11 +311,12 @@ namespace Eldenheim.Maker
                 return plays;
             }
 
-            var clips = new List<(string Name, (double At, int Tree)[] Events)>();
+            // (Until: when one that goes on is told to stop; Zamor Ice Storm's hum ends with its wind-up, not with the whole motion.)
+            var clips = new List<(string Name, (double At, int Tree, double Until)[] Events)>();
             foreach ((string file, int id) in wanted)
             {
                 offsets.TryGetValue(file, out int offset);
-                var events = new List<(double At, int Tree)>();
+                var events = new List<(double At, int Tree, double Until)>();
                 foreach (Event e in src.Anim(file, id)?.Events ?? new List<Event>())
                 {
                     if (e.Type != SoundEvent || e.Params.Length < 8 || e.S32(1) < 0)
@@ -333,7 +334,7 @@ namespace Eldenheim.Maker
                         case Effect: candidates = new[] { sound }; break;
                         default: continue;
                     }
-                    events.AddRange((candidates.Select(c => Resolve(kind == Effect ? 's' : 'c', c)).FirstOrDefault(p => p.Length > 0) ?? new (double, int)[0]).Select(p => (e.Start * 30.0 + p.At, p.Tree)));
+                    events.AddRange((candidates.Select(c => Resolve(kind == Effect ? 's' : 'c', c)).FirstOrDefault(p => p.Length > 0) ?? new (double, int)[0]).Select(p => (e.Start * 30.0 + p.At, p.Tree, e.End * 30.0)));
                 }
                 if (events.Count > 0)
                 {
@@ -345,7 +346,7 @@ namespace Eldenheim.Maker
             {
                 if (Resolve(letter, sound) is var plays && plays.Length > 0)
                 {
-                    clips.Add((letter.ToString() + sound, plays));
+                    clips.Add((letter.ToString() + sound, plays.Select(p => (p.At, p.Tree, 0.0)).ToArray()));
                 }
             }
 
@@ -386,18 +387,22 @@ namespace Eldenheim.Maker
                     t.Children.ForEach(Tree);
                 }
                 w.Write(Encoding.ASCII.GetBytes("ERSD"));
-                w.Write(2);
+                w.Write(loops ? 3 : 2);
                 w.Write(trees.Count);
                 trees.ForEach(Tree);
                 w.Write(clips.Count);
-                foreach ((string name, (double At, int Tree)[] events) in clips)
+                foreach ((string name, (double At, int Tree, double Until)[] events) in clips)
                 {
                     w.Write(name);
                     w.Write((ushort)events.Length);
-                    foreach ((double at, int tree) in events)
+                    foreach ((double at, int tree, double until) in events)
                     {
                         w.Write((float)at);
                         w.Write(tree);
+                        if (loops)
+                        {
+                            w.Write((float)until);
+                        }
                     }
                 }
             }
@@ -414,13 +419,13 @@ namespace Eldenheim.Maker
         }
 
         /// <summary>The recordings the mod plays: the skills' effect sounds, whole clips', and each guard counter's own.</summary>
-        private static HashSet<uint> Played(List<SoundTree> trees, List<(string Name, (double At, int Tree)[] Events)> clips, IEnumerable<uint> fixedMedia, Func<string, bool> whole)
+        private static HashSet<uint> Played(List<SoundTree> trees, List<(string Name, (double At, int Tree, double Until)[] Events)> clips, IEnumerable<uint> fixedMedia, Func<string, bool> whole)
         {
             string Family(string clip) => clip.Substring(clip.Length - 3);
             var families = clips.SelectMany(c => c.Events.SelectMany(e => trees[e.Tree].Every()).Select(m => (Media: m, Family: Family(c.Name))))
                 .ToLookup(x => x.Media, x => x.Family);
             var played = new HashSet<uint>(fixedMedia);
-            foreach ((string name, (double At, int Tree)[] events) in clips)
+            foreach ((string name, (double At, int Tree, double Until)[] events) in clips)
             {
                 bool all = whole(name) || (name[0] == 's' || name[0] == 'c') && name.Skip(1).All(char.IsDigit);
                 foreach (uint[] sounds in events.Select(e => trees[e.Tree].Every().ToArray()))

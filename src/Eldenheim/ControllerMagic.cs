@@ -192,7 +192,9 @@ namespace Eldenheim
             {
                 bool on = act == _castAct && frame >= _castFrame && _castFrame >= 0f;
                 bool lands = act.C == SimPlayer.QuickLand && _castAct.C >= SimPlayer.QuickUp && _castAct.C < SimPlayer.QuickFall && frame >= _castFrame;
-                ErSounds.PlayAll(_vp, act.Def().Source, frame, on || lands ? _castFrame : -1f, 1f, 8f, () => !Casting || Sim.Act.Id != act);
+                // (On from another part of the same cast: from its wind-up, or to one that only comes after another. 10, 20, 30: a cast of their own.)
+                bool parts = _castFrame >= 0f && act.A == _castAct.A && act.B == _castAct.B && (act.C % 10 != 0 || (_castAct.C == SimPlayer.Launch || _castAct.C == SimPlayer.Low) && act.C == _castAct.C + SimPlayer.Fire);
+                ErSounds.PlayAll(_vp, act.Def().Source, frame, on || lands ? _castFrame : -1f, Settings.SpellVolume.Value / 100f, 8f, () => Casting && Sim.Act.Id == act ? Sim.Act.F : -1f, parts);
                 if (!on)
                 {
                     _castStart++;
@@ -546,7 +548,7 @@ namespace Eldenheim
             }
             if (look.I32(4) > 0 || look.I32(0xC) > 0)
             {
-                ErSounds.PlayEffect(_vp, look.I32(0xC) > 0 ? look.I32(0xC) : look.I32(4), 0f, 3f, on.GetCenterPoint());
+                ErSounds.PlayEffect(_vp, look.I32(0xC) > 0 ? look.I32(0xC) : look.I32(4), 0f, 3f, on.GetCenterPoint(), Settings.SpellVolume.Value / 100f);
             }
             bool blade = e.U8(0x158) == 1;
             int stays = look.I16(0x24);
@@ -821,6 +823,12 @@ namespace Eldenheim
         private Character AimedAt => Remote ? Fx.Target : LockTarget;
 
         Vec3? IStage.Locked => AimedAt != null ? V(AimedAt.GetCenterPoint()) : (Vec3?)null;
+
+        System.Func<Vec3?> IStage.Keep(Vec3 at)
+        {
+            Character who = Character.GetAllCharacters().Where(c => c != _vp && !c.IsDead()).OrderBy(c => (V(c.GetCenterPoint()) - at).LengthSquared()).FirstOrDefault();
+            return () => who != null && !who.IsDead() ? V(who.GetCenterPoint()) : (Vec3?)null;
+        }
 
         private static readonly int BodyMask = LayerMask.GetMask("character", "character_net", "character_ghost", "hitbox", "character_noenv", "Default_small", "vehicle");
 
@@ -1097,7 +1105,7 @@ namespace Eldenheim
             }
         }
 
-        void IStage.Sound(int id, Vec3 at, Func<bool> over) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), 1f, over);
+        void IStage.Sound(int id, Vec3 at, Func<bool> over) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), Settings.SpellVolume.Value / 100f, over);
 
         /// <summary>(RumbleCamParam's strengths aren't read: how much each jolts is a guess.)</summary>
         void IStage.Shake(int id) => GameCamera.instance?.AddShake(transform.position, 25f, id <= 60 ? 0.4f : id == 65 ? 0.7f : id == 66 ? 1f : 1.4f, false);
@@ -1185,7 +1193,7 @@ namespace Eldenheim
                     break;
                 // Glintstone Arc's own line of light is lost against Valheim's day: the crescent of the skills' in it.
                 case 10407000:
-                    SkillFx.SpellArc(V(shot.At), way, 15f, 0.2f * 3f + 0.65f);
+                    SkillFx.SpellArc(V(shot.At), V(shot.Turn * Vec3.UnitZ), 15f, 0.2f * 3f + 0.65f);
                     break;
                 // The magma that Magma Shot, Gelmir's Fury and Roiling Magma leave.
                 case 10480004: case 10480054: case 10481010: case 10482007: case 10482057:
