@@ -175,6 +175,26 @@ foreach ((int id, int coat, bool shield) in new[] { (4460, 1446000, false), (449
     }
     Check(field.Paid == 1 && field.Brought.Contains(coat), $"{Spells.Get(id).Name}: paid {field.Paid}, brought {string.Join(" ", field.Brought)}");
 }
+// Aspects of the Crucible: Thorns on someone as big as a troll: each volley strikes, its spikes once together.
+foreach (int hold in new[] { 1, 300 })
+{
+    var dealt = new List<int>();
+    foreach (float far in new[] { 2.5f, 4f, 5f, 6f })
+    {
+        var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = 2006650, CastsRight = true };
+        var field = new Field { By = p, Target = new Vec3(0f, 1f, far), Wide = 1.5f, Tall = 3f };
+        var caster = new Caster(field, _ => null, 1);
+        for (int t = 0; t < 60 * 15; t++)
+        {
+            p.Stamina = 100f;
+            p.Step(new Input { Light = new Button { Pressed = t == 0, Held = t < hold, Released = t == hold } }, BlockLevel.Arena(), null, false);
+            caster.Update(1f / 60f, p.State == StateKind.Act && Player.IsCast(p.Act.Id), p.Act.Id, p.Act.F, p.Casting);
+        }
+        dealt.Add(field.Dealt);
+        Check(field.Volleys.Count > 1 && field.Volleys.Values.All(n => n == 1), $"Thorns at {far} m, held {hold}: volleys struck {string.Join(" ", field.Volleys.Select(v => $"{v.Key}x{v.Value}"))}");
+    }
+    Console.WriteLine($"Thorns on a troll's size, {(hold == 1 ? "tapped" : "held")}: {string.Join(" ", dealt)}");
+}
 // The Rune Arc of a boss beaten (Eldenheim.BossEitr), with its sounds.
 string soundNames = System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(args[0], "spells", "player_sounds.bin")));
 Check(new[] { 304570, 304571, 304573 }.All(id => Load(id) != null) && new[] { "s304570", "s806975", "s806976" }.All(soundNames.Contains), "the Rune Arc's effects or sounds are missing");
@@ -240,6 +260,10 @@ internal sealed class Field : IStage
     public bool Armed;
     /// <summary>All of its damage to the one who stands there, in the game's own numbers.</summary>
     public int Dealt;
+    /// <summary>How big the one who stands there is, about its middle.</summary>
+    public float Wide = 0.35f, Tall = 0.6f;
+    /// <summary>How often each volley (its bullet, when it was let go) struck.</summary>
+    public readonly Dictionary<(int, int), int> Volleys = new Dictionary<(int, int), int>();
     private static int Damage(int attack) => Spells.Attacks[attack] is Row a ? a.U16(0x50) + a.U16(0x52) + a.U16(0x54) + a.U16(0x56) + a.U16(0x188) : 0;
     public readonly SortedDictionary<int, int> Struck = new SortedDictionary<int, int>();
 
@@ -278,8 +302,8 @@ internal sealed class Field : IStage
         Vec3 way = to - from;
         float t = way.LengthSquared() < 1e-8f ? 0f : Math.Max(0f, Math.Min(1f, (Target - from).Dot(way) / way.LengthSquared()));
         Vec3 apart = Target - (_nearest = from + way * t);
-        apart.Y = Math.Max(0f, Math.Abs(apart.Y) - 0.6f);
-        return apart.Length() <= radius + 0.35f;
+        apart.Y = Math.Max(0f, Math.Abs(apart.Y) - Tall);
+        return apart.Length() <= radius + Wide;
     }
 
     public bool Strike(Flying shot, Vec3 from, Vec3 to)
@@ -295,6 +319,8 @@ internal sealed class Field : IStage
         {
             Struck[shot.Id] = Struck.TryGetValue(shot.Id, out int n) ? n + 1 : 1;
             Dealt += Damage(shot.Attack);
+            var volley = (shot.Id, (int)Math.Round((shot.Now - shot.Age) * 60f));
+            Volleys[volley] = Volleys.TryGetValue(volley, out int v) ? v + 1 : 1;
         }
         return true;
     }

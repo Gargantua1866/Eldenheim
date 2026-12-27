@@ -101,10 +101,11 @@ namespace Eldenheim.Fx
         public float Again => AsOne.TryGetValue(Attack, out float again) ? again : Of.F32(0x58);
         /// <summary>
         /// Attacks that strike one enemy no oftener than this, all their bullets together, though the game's rows don't say so: with them alone
-        /// the two dozen spikes of Aspects of the Crucible: Thorns, Vortex of Putrescence's and Light of Miquella's bolts did many times other
+        /// the spikes of Aspects of the Crucible: Thorns (one volley's together, each volley by itself), Vortex of Putrescence's and Light of Miquella's bolts did many times other
         /// spells' damage for their price (by the damage table of Eldenheim.Spells.Check).
         /// </summary>
-        internal static readonly Dictionary<int, float> AsOne = new Dictionary<int, float> { { 210665000, 1f }, { 210620000, 1f }, { 210670001, 0.4f }, { 44200, 1f }, { 44205, 1f } };
+        internal const int Thorns = 210665000;
+        internal static readonly Dictionary<int, float> AsOne = new Dictionary<int, float> { { Thorns, 1f }, { 210620000, 1f }, { 210670001, 0.4f }, { 44200, 1f }, { 44205, 1f } };
         public bool ThroughBodies => Of.Bit(0x98, 0);
     }
 
@@ -641,7 +642,8 @@ namespace Eldenheim.Fx
             {
                 way = Quat.Look(parent.Way, Vec3.UnitY) * Quat.Euler(0f, -b.I16(0x84), 0f);
             }
-            shared = parent?.Shared ?? shared ?? new Dictionary<object, float>();
+            // (Each volley of the Crucible's thorns strikes by itself, its own spikes as one.)
+            shared = b.I32(0) == Flying.Thorns ? new Dictionary<object, float>() : parent?.Shared ?? shared ?? new Dictionary<object, float>();
             for (int i = 0; i < count; i++)
             {
                 Vec3 place = at;
