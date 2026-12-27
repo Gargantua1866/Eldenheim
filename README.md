@@ -4,8 +4,8 @@ Eldenheim uses the Elden Ring movement and combat sandbox
 ([ELDEN-RING-Combat-Rewrite](https://github.com/Funny-Bones/ELDEN-RING-Combat-Rewrite))
 to control Valheim's player. Melee weapons and bare fists use the
 sandbox's simulation to attack, move, dodge, jump, guard, and take hits,
-all with Elden Ring's frame data and animations. Ranged weapons have been added
-separately.
+all with Elden Ring's frame data and animations. Spellcasting, Weapon skills,
+and Ranged weapons have been added separately.
 
 Eldenheim adds three new radial wheel pages with support for favoriting
 by pressing middle-click:
@@ -15,6 +15,8 @@ by pressing middle-click:
 - **Spells** for equipping spells
 
 <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="150" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="150" alt="Scrolling through the weapon skill wheel">
+
+<img src="docs/wheel-spells.gif" width="150" alt="Scrolling through the spell wheel">
 
 Showcase video
 
@@ -129,7 +131,7 @@ backstep's attack. Milady's unique attack chain is included.
 
 ### Weapon skills
 
-Eldenheim has 112 Elden Ring weapon skills (Ashes of War): 101 melee, 10 bow and 1 crossbow. Pick one for each Valheim weapon class in F1 → 5b - Weapon Skills. Any melee skill fits any melee class. The bow skills and Repeating Fire (crossbows) are the last three rows.
+Eldenheim has 112 Elden Ring weapon skills (Ashes of War): 101 melee, 10 bow and 1 crossbow. Pick one for each Valheim weapon class in F1 → 5b - Weapon Skills. Any melee skill fits any melee class.
 
 | Weapon skills | | | |
 |---|---|---|---|
@@ -182,9 +184,10 @@ A roar on the left hand's weapon works together with a buff on the right's.
 
 ### Spells
 
-Eldenheim adds 205 of Elden Ring's spells: 83 sorceries, cast with a staff, and 122
-incantations, cast with a seal. Choose the ones you carry on the radial wheel's **Spells** page. Light attack
-casts the selected spell and heavy attack the first one. The number after each spell is its Eitr cost.
+Eldenheim adds 205 of Elden Ring's spells: 83 sorceries and 122
+incantations. Spells look, sound, and behave nearly identical to Elden Ring down to tiny details. 
+Equip them on the radial wheel's new **Spells** page. Light attack
+casts the selected spell, and heavy attack casts the first one.
 
 | Sorceries | | | |
 |---|---|---|---|
@@ -246,30 +249,37 @@ casts the selected spell and heavy attack the first one. The number after each s
 
 - **Choosing spells:** you start with Glintstone Pebble, Glintstone Arc, Catch Flame and Urgent Heal. There are
   12 memory slots (`MemorySlots`), and a spell takes one unless the table says more. On the Spells page, middle click stars a
-  favorite, Use + click makes a spell your first, dragging an equipped spell reorders it, and Valheim's walk key
+  favorite, Use key + click makes a spell your first, dragging an equipped spell reorders it, and Valheim's walk key
   (C; Y on a gamepad) sorts by Eitr cost.
 - **Changing spells:** tap Q for the next spell and hold it for the first, or use the left and right arrow keys. On a
-  gamepad, hold Use and press right or left on the D-pad, or up as Q. `SpellSwitching` (F1 → 2 - Controls) has two other ways.
+  gamepad, hold Use and press right or left on the D-pad, or up as Q. `SpellSwitching` (F1 → 2 - Controls) has two other methods.
 - **Casting:** with the staff or seal in the left hand, guard casts instead of light attack.
   Hold the button for the spells that can be charged or held on in Elden Ring. With no spell equipped,
   you strike with the staff or seal itself.
 - **Weapon and shield spells:** to put one on the weapon in your right hand, cast it with a staff or seal in
   your left. Scholar's Shield and Immutable Shield are cast from the right hand onto a shield in the left.
 - **Eitr:** a spell costs as much Eitr as it costs FP in Elden Ring, and spells you hold on with cost more as they
-  go on. You have 15 without eating for it (`StartingEitr`) and 5 more for each boss you beat for the first
+  go on. You have 15 base Eitr without food (`StartingEitr`) and gain 5 for each boss you beat for the first
   time (`EitrPerBoss`). Hildir's three minibosses and Lord Reto count, and so do bosses you beat before.
-  **Starlight Shards** give 120 back over a minute. They come from chests and bosses.
+  **Starlight Shards** give 120 back over a minute. Loot from chests and bosses and are uncraftable.
 - **Damage** comes from the staff's or seal's Spell Scaling, which rises as you upgrade it, and from three new
-  skills: **Intelligence**, **Faith** and **Arcane**. Casting raises the ones the spell asks for in Elden Ring.
-- **Against magic:** Thops's Barrier turns enemies' magic shots back, and Eternal Darkness draws them in. Law of
-  Regression removes spell effects, poison, burning and other harmful effects, trinket effects, meads and magic barriers.
+  skills: **Intelligence**, **Faith** and **Arcane**. Casting earns XP for the ones the spell requires in Elden Ring.
+- **Elemental/Status Damage** Magic damage has been added for spells that do it in Elden Ring. Magical enemies resist it (like Shamans and Hexens).
+  Spirit damage replaces Holy damage and Deathblight buildup. Poison damage replaces Scarlet Rot.
+  Spells with Frostbite buildup apply the Frost status effect. Fire damage inflicts Burning status effect. 
+  Blood Loss and Madness do %MaxHP damage like Elden Ring.
+- **Hyperamor** comes with spells that have it in Elden Ring.
+- **Magic vs. magic:** Thops's Barrier repels enemies' magic, and Eternal Darkness draws it in. Carian Retaliation
+  absorbs projectiles and gives you glintblades. 
+- Law of Regression removes spell effects, poison, burning and other harmful effects, trinket effects, meads and magic barriers.
   It breaks enemies' barriers too, such as a Fuling shaman's. Food and Rested stay.
+- **Mining with spells** Stonedigger sorceries Shatter Earth and Rock Blaster can mine rocks and ore appropriate to their staff's biome tier.
 - **Settings** (F1): `SpellDamageScale`, `SpellKnockbackScale`, `MemorySlots`, `StartingEitr`, `EitrPerBoss` and
   `LockSpellSchools` under 6 - Combat (server), `EitrRegenScale` under 7 - Stamina & Movement (server), and
   `SpellVolumePercent` under 9 - Sound.
 - **From your own game:** the spells' animations, effects and sounds are made from your copy of Elden Ring.
 
-**Staffs and seals:** craft them at the station listed. Each can be upgraded to level 4. A bonus works
+**Staffs and seals:** craft them at the station listed. A bonus works
 while the staff or seal is in either hand, whichever hand casts. With `LockSpellSchools` on, the spells of a
 staff's or seal's school are locked until your character has had it in the inventory.
 
