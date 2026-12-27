@@ -724,6 +724,8 @@ namespace Eldenheim.Fx
                 };
                 // (As fast as the one before went, if that says so, but only as this one may.)
                 s.Goes = s.Turn * new Vec3(0f, 0f, last && parent.Of.Bit(0xC3, 0) ? Math.Max(b.F32(0x38), Math.Min(b.F32(0x34), parent.Goes.Length())) : b.F32(0x28));
+                // (Not up as well: unseen, it dropped its bolts from 18 m, onto any roof between.)
+                s.Goes = Climbs(id) ? new Vec3(s.Goes.X, 0f, s.Goes.Z) : s.Goes;
                 s.Struck = last && parent.Struck && s.Goes == Vec3.Zero;
                 if (Blades.Contains(id))
                 {
@@ -1030,13 +1032,16 @@ namespace Eldenheim.Fx
             }
         }
 
+        /// <summary>Frozen Lightning Spear's ice goes on the way of its first leap, up at 50 degrees, dropping bolts as it goes: level from there it ran 21 m out, further than the game's.</summary>
+        private static bool Climbs(int id) => id >= 10692103 && id <= 10692107;
+
         /// <summary>What comes of one: as it ends (last: on from it, perhaps as fast), or on its way. Normal: of what it struck, or none.</summary>
         private void Child(int id, Flying s, Vec3 at, Vec3 normal, bool last)
         {
             Row b = Spells.Bullets[id];
             // (Rises and falls don't add up. One that starts from the ground goes level; one that turned to someone goes on that way.)
             Quat way = b.Bit(0x9C, 6) ? _stage.Facing : s.Of.U8(0xC0) == 1 ? Stands(s.Of, s.Turn, s.Turn) : s.Of.U8(0xC0) == 2 && normal != Vec3.Zero ? Quat.Look(normal, s.Turn * Vec3.UnitZ)
-                : s.Of.I16(0x82) > 0 ? s.Turn : s.Base;
+                : s.Of.I16(0x82) > 0 || Climbs(id) ? s.Turn : s.Base;
             if (b.Bits(0x9A, 3, 3) == 2)
             {
                 way = Level(way, s.Way);

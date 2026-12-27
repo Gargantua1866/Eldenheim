@@ -409,6 +409,17 @@ foreach (int id in new[] { 525532, 525562, 525573, 525672 })
     }
     Check(under > -3f && over > 10f, $"effect {id}: its bolts go from {over:0.0} to {under:0.0} m");
 }
+float near = 99f, furthest = 0f, high = 0f;
+int landed = 0;
+var counted = new HashSet<Flying>();
+Whole(6921, 3, new Vec3(0f, 1f, 60f), true, (p, c) =>
+{
+    foreach (Flying b in c.Shots.Where(b => b.Id == 10692111 && counted.Add(b)))
+    {
+        (near, furthest, high, landed) = (Math.Min(near, b.At.Z), Math.Max(furthest, b.At.Z), Math.Max(high, b.At.Y), landed + 1);
+    }
+});
+Check(near < 6f && furthest > 15f && furthest < 18f && high < 0.3f && landed >= 15, $"Frozen Lightning Spear's {landed} blasts lie {near:0.0} to {furthest:0.0} m out, at most {high:0.0} m up");
 float blasts = 0f;
 Whole(5040, 3, new Vec3(0f, 1f, 8f), true, (p, c) => blasts = Math.Max(blasts, c.Shots.Where(b => b.Id == 10504001 || b.Id == 10504004).Select(b => b.At.Y).DefaultIfEmpty(0f).Max()));
 Check(blasts < 0.3f, $"Death Lightning's blasts are {blasts:0.0} m up");
