@@ -1005,7 +1005,7 @@ namespace Eldenheim
             HeldLeft(left, right);
             bool rightHand = right != null && right.Item != null && right.Instance == null;
             Combat.Blade rightEdge = Edged(right, _edgeRight);
-            bool worn = _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, rightEdge, rightHand ? _rightAttach : null);
+            _coatRight.Show(right != null && (right.Item == coatItem || coatItem == null) ? coat : Combat.Element.None, rightEdge, rightHand ? _rightAttach : null);
             // (A pair's left blade may carry no item: the pair's, the right's.)
             ItemDrop.ItemData leftItem = left?.Item ?? (right != null && Hands.IsPair(right.Item) ? right.Item : null);
             bool leftHand = left != null && leftItem != null && (left.Instance == null || left.Instance == right?.Instance);
@@ -1018,9 +1018,9 @@ namespace Eldenheim
             {
                 _coatLeft.Show(left != null && leftItem != null && leftItem == coatItem ? coatCopy : Combat.Element.None, Edged(left, _edgeLeft), leftHand ? _leftAttach : null);
             }
-            bool purple = Time.time < _purpleUntil, coated = !purple && glow <= 0f && coat != Combat.Element.None && coat != Combat.Element.Frost && !worn;
-            // (A coat's glow faint: at the buffs' strength the poison's green bloomed into a cloud round the blade.)
-            Color coatTint = Combat.ElementColour(coat);
+            // (No glow of the coat's colour here: a coat not worn by the right hand's blade is another weapon's, put away or in the left hand,
+            // and Scholar's Armament's blue sparks came off whatever was two-handed instead of it.)
+            bool purple = Time.time < _purpleUntil;
             // Vacuum Slice: Royal Knight's Resolve's white glow rising up the blade from its charge's sound, from the hands to the
             // tip as it comes down to loose the crescent; gone as it flies.
             float charge = -1f;
@@ -1049,8 +1049,7 @@ namespace Eldenheim
             }
             else
             {
-                Glow(purple ? 1f : coated ? 0.15f : glow, rightEdge, left,
-                     purple ? PurpleGlow : coated ? new Color(coatTint.r * 0.5f, coatTint.g * 0.5f, coatTint.b * 0.5f, 0.45f) : WhiteGlow);
+                Glow(purple ? 1f : glow, rightEdge, left, purple ? PurpleGlow : WhiteGlow);
             }
             Phantom(p, skill, full, f, from, right, shoot);
             // Blinkbolt: through its i-frames the body is a bolt of lightning (gone from sight, a streak of sparks), a burst
