@@ -37,8 +37,8 @@ namespace Eldenheim.Fx
         void Affect(int effect);
         /// <summary>Part of the spell went off: its price, or (more) the stronger one's. seconds: how much of the caster's time this shot takes that none before it did.</summary>
         void Pay(bool more, float seconds);
-        /// <summary>A sound from there. One that goes on and on does so until `over`; null: there is no such one.</summary>
-        void Sound(int id, Vec3 at, Func<bool> over = null);
+        /// <summary>A sound from there. One that goes on does so until `on` says null, and is heard from where it says; null: there is no such one.</summary>
+        void Sound(int id, Vec3 at, Func<Vec3?> on = null);
         /// <summary>A jolt of the camera.</summary>
         void Shake(int id);
         /// <summary>A shot that stays where it is came to be, this wide: a blast, or a cloud. 0: a small shot struck, and nothing more comes of it.</summary>
@@ -296,7 +296,7 @@ namespace Eldenheim.Fx
             }
             if (!just && !of.Silent)
             {
-                _stage.Sound(id, at, roars ? (Func<bool>)(() => _clock - _said[id].When > 0.5f) : () => of.Last.Ends);
+                _stage.Sound(id, at, roars ? (Func<Vec3?>)(() => _clock - _said[id].When > 0.5f ? (Vec3?)null : _said[id].At) : () => of.Sings(id));
             }
         }
 
@@ -492,16 +492,22 @@ namespace Eldenheim.Fx
         }
 
         /// <summary>Spells whose effects are dark by design. The others only glow.</summary>
-        private static readonly HashSet<int> Darks = new HashSet<int> { 6210, 6230, 6240, 6250, 6260, 6270, 4650, 6530, 6500, 4610, 4620, 5000, 5001, 5020, 7530, 7210, 2007200, 6520, 4660, 4670, 4600 };
+        private static readonly HashSet<int> Darks = new HashSet<int> { 4650, 6530, 6500, 4610, 4620, 5000, 5001, 5020, 7210, 2007200, 6520, 4660, 4670, 4600 };
         /// <summary>Putrescence: dark as those, but purple where they are black (the shader knows it by this Dark).</summary>
         private static readonly HashSet<int> Putrid = new HashSet<int> { 2006210, 2006200 };
         private const float PutridDark = 0.9f;
+        /// <summary>The black flame: dark, but seen through at its edges as fire is (the shader knows it by this Dark too).</summary>
+        private static readonly HashSet<int> BlackFlames = new HashSet<int> { 6210, 6230, 6240, 6250, 6260, 6270, 7530 };
+        private const float BlackDark = 0.98f;
 
         /// <summary>
         /// Spells of lightning: white-hot in the middle and brighter all round. By Valheim's day their bolts were thin lines of one colour, and what ran
         /// over the ground from them was hardly seen.
         /// </summary>
         private static readonly HashSet<int> Bolts = new HashSet<int> { 6900, 2006900, 6910, 6920, 6921, 6930, 6940, 6941, 6950, 2006910, 2006920, 2007010, 5040 };
+
+        /// <summary>...but not Knight's Lightning Spear's further spears while they wait: they outshone the one thrown.</summary>
+        private static readonly HashSet<int> Waiting = new HashSet<int> { 541111, 541112, 541116, 541117 };
 
         /// <summary>Starts an effect of a spell's there; whoever asked moves and stops it. Null: there is none of that number.</summary>
         public EffectPlayer Play(int effect, Vec3 at, Quat turn, int spell = 0)
@@ -511,7 +517,7 @@ namespace Eldenheim.Fx
             {
                 return null;
             }
-            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : Putrid.Contains(spell) ? PutridDark : Bolts.Contains(spell) ? 2f : 0f };
+            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : BlackFlames.Contains(spell) ? BlackDark : Putrid.Contains(spell) ? PutridDark : Bolts.Contains(spell) && !Waiting.Contains(effect) ? 2f : 0f };
             p.Update(0f);  // (it begins here, however far a shot goes in its first step: Placidusax's beam is what a shot leaves behind)
             Playing.Add(p);
             return p;
@@ -760,7 +766,12 @@ namespace Eldenheim.Fx
             shared = b.I32(0) == Flying.Thorns ? new Dictionary<object, float>() : parent?.Shared ?? shared ?? new Dictionary<object, float>();
             mark = parent != null ? parent.Mark : mark;
             goal = parent != null ? parent.Goal : goal == Vec3.Zero ? at + way * Vec3.UnitZ * 30f : goal;
-            float rises = b.I8(0x90);
+            float rises = Climb.TryGetValue(id, out float climbs) ? climbs : b.I8(0x90);
+            if (Math.Abs(rises) > 85f)
+            {
+                // (Straight up or down it is, however steep the one before went: thrown at someone right before the caster, Honed Bolt came down behind them.)
+                way = Level(way, parent != null ? parent.Way : _stage.Facing * Vec3.UnitZ);
+            }
             if (CloudGoes.Contains(id) || mark != null && Eager.Contains(id))
             {
                 rises = 0f;
@@ -819,7 +830,7 @@ namespace Eldenheim.Fx
                 var s = new Flying
                 {
                     Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Returns(b) && !Has(b.I32(0x68)) ? 10f : id == VortexFire ? VortexBurns : Math.Max(life, 0.01f),
-                    Radius = b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
+                    Radius = b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = !Further.Contains(id) && (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
                     From = parent?.From ?? at, Way = parent?.Way ?? (aimed == Vec3.Zero ? way * Vec3.UnitZ : aimed), Aside = mark != null && Eager.Contains(id) ? Vec3.Zero : new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                     Mark = mark, Goal = goal,
                 };
@@ -855,7 +866,7 @@ namespace Eldenheim.Fx
                 {
                     if (sound > 0)
                     {
-                        _stage.Sound(sound, place, () => s.Over);
+                        _stage.Sound(sound, place, () => s.Over ? (Vec3?)null : s.At);
                     }
                 }
                 Shots.Add(s);
@@ -870,6 +881,15 @@ namespace Eldenheim.Fx
 
         /// <summary>(One that does no harm, as a moon on its way, keeps no one from what comes of it.)</summary>
         public static bool Hurts(int attack) => Spells.Hurts(attack);
+
+        /// <summary>Fire Serpent's first three turns, up out of the hand before it goes at them (by the table's own it hardly left the hand's height).</summary>
+        private static readonly Dictionary<int, float> Climb = new Dictionary<int, float>
+        {
+            { 210780000, 10f }, { 210780001, 60f }, { 210780002, 45f }, { 210780050, 10f }, { 210780051, 60f }, { 210780052, 45f },
+        };
+
+        /// <summary>Knight's Lightning Spear's further spears: each strikes by itself, at what the first was thrown at.</summary>
+        private static readonly HashSet<int> Further = new HashSet<int> { 210690005, 210690055 };
 
         /// <summary>How long till it lets go of the next of its own (the first too: Ancient Dragons' Lightning Strike's drop one each in their 0.3 seconds, after 0.15 to 0.25).</summary>
         private float Every(Row b) => Math.Max(0.02f, b.F32(0xB0) + (b.F32(0xB4) - b.F32(0xB0)) * (float)_random.NextDouble());
@@ -1175,7 +1195,7 @@ namespace Eldenheim.Fx
             {
                 way = Level(way, s.Way);
             }
-            Fire(id, at, Aimed(id, b, at, way, s.Mark?.Invoke() ?? Along(s)), s, last: last);
+            Fire(id, at, Aimed(id, b, at, way, s.Mark?.Invoke() ?? (Further.Contains(id) ? s.Goal : Along(s))), s, last: last);
         }
 
         private static Quat Level(Quat way, Vec3 other)

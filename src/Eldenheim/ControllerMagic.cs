@@ -494,7 +494,12 @@ namespace Eldenheim
                 List<(Vector3 At, Quaternion Turn)> where = on ? w.Value.Where() : null;
                 for (int i = w.Value.Looks.Count; where != null && i < where.Count; i++)
                 {
-                    w.Value.Looks.Add(_caster.Play(w.Value.Effect, V(where[i].At), Q(where[i].Turn)));
+                    EffectPlayer look = _caster.Play(w.Value.Effect, V(where[i].At), Q(where[i].Turn));
+                    if (look != null && w.Key.Item2 > 0 && w.Value.Effect != DeadlySin)
+                    {
+                        look.Heard = BuffHums;
+                    }
+                    w.Value.Looks.Add(look);
                 }
                 for (int i = 0; i < w.Value.Looks.Count; i++)
                 {
@@ -535,6 +540,10 @@ namespace Eldenheim
         private bool OnSpin(int n) => Spinning && Sim.Act.F >= OnScepter[n].From && Sim.Act.F < OnScepter[n].To;
 
         /// <summary>A lasting effect's look: how it starts, and what stays (along the blade for an enchantment, else at its point).</summary>
+        /// <summary>How long a buff on the body is heard (s): not over and over, two seconds of it, for the minute or two it lasts. Fire's Deadly Sin's burning is.</summary>
+        private const float BuffHums = 3f;
+        private const int DeadlySin = 525413;
+
         private void WearLook(Character on, int id, Func<bool> lasts)
         {
             if (!Spells.Lasting.TryGetValue(id, out Row e) || !Spells.Looks.TryGetValue(e.I32(0x170), out Row look))
@@ -1108,7 +1117,7 @@ namespace Eldenheim
             }
         }
 
-        void IStage.Sound(int id, Vec3 at, Func<bool> over) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), Settings.SpellVolume.Value / 100f, over);
+        void IStage.Sound(int id, Vec3 at, Func<Vec3?> on) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), Settings.SpellVolume.Value / 100f, on == null ? (Func<Vector3?>)null : () => on() is Vec3 there ? V(there) : (Vector3?)null);
 
         /// <summary>(RumbleCamParam's strengths aren't read: how much each jolts is a guess.)</summary>
         void IStage.Shake(int id) => GameCamera.instance?.AddShake(transform.position, 25f, id <= 60 ? 0.4f : id == 65 ? 0.7f : id == 66 ? 1f : 1.4f, false);

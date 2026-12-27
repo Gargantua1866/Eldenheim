@@ -511,6 +511,50 @@ List<Drawn> Seen(EffectPlayer look)
     look.Draw(new Camera { At = new Vec3(0f, 1f, -10f), Turn = Quat.Identity }, drawn);
     return drawn;
 }
+// A sound stops with its part of the effect, not when the last spark is out.
+foreach (int id in new[] { 525000, 525030, 525560, 525661 })
+{
+    var look = new EffectPlayer(Kept(id), Kept, 1);
+    for (int i = 0; i < 12; i++)
+    {
+        look.Update(1f / 60f);
+    }
+    int sound = look.Sounds.Select(s => s.Key).DefaultIfEmpty(-1).First();
+    bool sang = look.Sings(sound) != null;
+    look.Stop();
+    look.Update(1f / 60f);
+    look.Update(1f / 60f);
+    Check(sang && look.Sings(sound) == null, $"effect {id}'s sound {sound}: {(sang ? "goes on after it" : "ends before it")}");
+}
+// Honed Bolt's bolt comes down on someone right before the caster too.
+foreach (float far in new[] { 0.8f, 1.2f, 3f, 10f })
+{
+    float off = float.MaxValue;
+    Whole(6930, 3, new Vec3(0f, 1f, far), true, (p, c) => off = Math.Min(off, c.Shots.Where(b => b.Id == 10693001).Select(b => Math.Abs(b.At.Z - far)).DefaultIfEmpty(off).Min()));
+    Check(off < 0.3f, $"Honed Bolt comes down {off:0.0} m off one {far} m away");
+}
+// Knight's Lightning Spear: the one thrown and the four that follow it all strike.
+foreach (float far in new[] { 2f, 3f, 8f, 15f })
+{
+    Field f = Whole(2006900, 3, new Vec3(0f, 1f, far), true).Field;
+    Check(f.Struck.TryGetValue(210690006, out int first) && first == 1 && f.Struck.TryGetValue(210690005, out int more) && more == 4, $"Knight's Lightning Spear at {far} m: {string.Join(" ", f.Struck.Select(s => $"{s.Key}x{s.Value}"))}");
+}
+// Fire Serpent rises before it goes at them, and strikes.
+float rose = 0f;
+Field serpent = Whole(2007800, 3, new Vec3(0f, 1f, 9f), true, (p, c) => rose = Math.Max(rose, c.Shots.Select(b => b.At.Y).DefaultIfEmpty(0f).Max())).Field;
+Check(rose > 3.5f && rose < 6f && serpent.Dealt > 0, $"Fire Serpent rises {rose:0.0} m, deals {serpent.Dealt}");
+// Rain of Fire's flames lie along their fall.
+var drops = new EffectPlayer(Kept(542023), Kept, 1) { Turn = Quat.Look(new Vec3(0f, -1f, 0.001f), Vec3.UnitZ) };
+for (int i = 0; i < 12; i++)
+{
+    drops.At += new Vec3(0f, -40f / 60f, 0f);
+    drops.Update(1f / 60f);
+}
+List<Drawn> flames = Seen(drops).Where(d => d.Look.Kind == Kind.Layers).ToList();
+float Long(Drawn d) => new[] { d.X, d.Y }.OrderBy(v => v.Length()).Select(v => Math.Abs(v.NormalizeOrZero().Y)).Last();
+Check(flames.Count > 3 && flames.Count(d => Long(d) > 0.8f) > flames.Count * 0.8f, $"Rain of Fire's flames: {flames.Count(d => Long(d) > 0.8f)} of {flames.Count} upright");
+// Dragonbolt of Florissax is an aura, Electrocharge a body's buff: both last.
+Check(Spells.Lasting[21691000].U16(0x13E) != Spells.Lasting[21692000].U16(0x13E), "Florissax and Electrocharge share a slot");
 // A blade of glintstone let go breaks into sparks, and those end.
 foreach (int id in new[] { 523742, 523762, 523892 })
 {
@@ -714,7 +758,7 @@ internal sealed class Field : IStage
 
     public readonly List<int> Heard = new List<int>();
 
-    public void Sound(int id, Vec3 at, Func<bool> over = null) => Heard.Add(id);
+    public void Sound(int id, Vec3 at, Func<Vec3?> on = null) => Heard.Add(id);
 
     public void Shake(int id)
     {

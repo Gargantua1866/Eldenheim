@@ -171,6 +171,8 @@ Shader "Eldenheim/Fx"
         }
         // (Putrescence, Caster.PutridDark: a dark purple.)
         rgb += dark > 0.8 && dark < 0.95 ? float3(0.024, 0.007, 0.036) : 0;
+        // The black flame (Caster.BlackDark): so many times more than opaque, its pictures' soft edges were cut out hard, black confetti by day. Seen through, as fire is.
+        a = dark > 0.95 && dark < 0.995 ? 1.05 * a / (a + 1.5) : a;
         // What glows is laid over a dim world in the game: by Valheim's day its dark parts would be black spots, so those let through what is behind (unless it is to be dark).
         a *= _Glows ? lerp(max(dark, 0.1), 1, smoothstep(0, 0.25, Most(rgb))) : 1;
         return float4(rgb, saturate(a));

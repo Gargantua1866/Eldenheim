@@ -469,12 +469,13 @@ namespace Eldenheim.Fx
                 d.Alpha *= p.Fading < 0f ? 1f : Math.Max(0f, 1f - p.Fading / look.TrailFade);
                 // (A dark one that takes light, about the glowing ones of a swing, is air stirred: the game shows no more than a shimmer there, where it was a grey ribbon.)
                 d.Alpha *= look.Lit ? Math.Min(1f, 1.2f * color.X) : 1f;
+                (d.Light, d.Alpha) = _effect.Id == LegSwirls ? (4f * d.Light, 5f * d.Alpha) : (d.Light, d.Alpha);
                 // (All but the very middle of a bolt is taken off, and the game's bloom makes up for it: by day that was a hair, Death Lightning's gold not to be seen.)
                 d.Fade = Dark > 1f && look.Blend != 5 ? Math.Max(0.7f * d.Fade, 1f - 3f * (1f - d.Fade)) : d.Fade;
                 into.Add(d);
                 return;
             }
-            Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, attached ? n.Turn * p.Way : p.Way, camera);
+            Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, _effect.Id == FireRain ? Turn * Vec3.UnitZ : attached ? n.Turn * p.Way : p.Way, camera);
             (float x, float y, float z) = look.Angle < 0 ? (0f, 0f, 0f) : (P(look.Angle) + p.Angles.X, P(look.Angle + 1) + p.Angles.Y, P(look.Angle + 2) + p.Angles.Z);
             Quat turn = look.Kind == Kind.Model ? Turned(x, y, z) : Quat.Euler(x, y, z);
             Vec3 Axis(Vec3 v, float size)
@@ -580,6 +581,11 @@ namespace Eldenheim.Fx
             Vec3 way = Attached(n) ? n.Turn * p.Way : p.Way, v = way * p.Speed - Vec3.UnitY * p.Faller;
             return p.Faller == 0f || v.LengthSquared() < 1e-8f ? way : v.Normalize();
         }
+
+        /// <summary>Rain of Fire's drops: their flames lie along the way they fall (along the way they were sent, across it, the rain was sideways).</summary>
+        private const int FireRain = 542023;
+        /// <summary>The gold that winds about the legs as Wrath of Gold and Wrath from Afar are cast: hardly to be seen by Valheim's day.</summary>
+        private const int LegSwirls = 525315;
 
         /// <summary>A flat particle's: its Z points away from who should see it.</summary>
         private static Quat Facing(int mode, Vec3 to, Quat node, Vec3 way, Camera camera)

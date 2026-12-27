@@ -88,14 +88,14 @@ namespace Eldenheim
         // (Volume: a share, its setting's when queued.)
         private readonly List<(float At, int Tree, float Volume, float Keep, System.Func<bool> Over)> _due = new List<(float, int, float, float, System.Func<bool>)>();
         // A skill's effect sounds, due at their times: (when, tree, seconds kept, where; null: on the body).
-        private readonly List<(float At, int Tree, float Keep, Vector3? Where, float Gain, System.Func<bool> Over)> _effects = new List<(float, int, float, Vector3?, float, System.Func<bool>)>();
+        private readonly List<(float At, int Tree, float Keep, Vector3? Where, float Gain, System.Func<Vector3?> On)> _effects = new List<(float, int, float, Vector3?, float, System.Func<Vector3?>)>();
 
         /// <summary>
         /// One of a skill's effect sounds (tools: bake_sounds.EFFECT_SOUNDS, clip "s<id>"), after a delay,
         /// cut with a fade after keep seconds (several are long loops the game stops with their effect).
-        /// At a point, or on the body. Every client plays its own. One marked as a loop (a spell's) goes on until `over`.
+        /// At a point, or on the body. Every client plays its own. One marked as a loop (a spell's), or a long one, goes on until `on` says null, there.
         /// </summary>
-        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null, float gain = 1f, System.Func<bool> over = null)
+        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null, float gain = 1f, System.Func<Vector3?> on = null)
         {
             // A negative id is a character sound (bake_sounds.EFFECT_CHARACTER_SOUNDS, clip "c<id>").
             if (who == null || !Load() || !Clips.TryGetValue(id >= 0 ? "s" + id : "c" + -id, out var events))
@@ -107,7 +107,7 @@ namespace Eldenheim
             {
                 if (tree >= 0 && tree < _trees.Length)
                 {
-                    s._effects.Add((Time.time + delay + t, tree, keep, at, gain, over));
+                    s._effects.Add((Time.time + delay + t, tree, keep, at, gain, on));
                     foreach (int media in _trees[tree].All())
                     {
                         s.Clip(media + ".ogg");
@@ -295,11 +295,11 @@ namespace Eldenheim
                 foreach (Recording sound in _trees[e.Tree].Pick())
                 {
                     AudioClip clip = Clip(sound.Media + ".ogg");
-                    if (clip != null && !Twice(sound.Media, e.Where ?? transform.position))
+                    if (clip != null && (sound.Loops && e.On != null || !Twice(sound.Media, e.Where ?? transform.position)))
                     {
                         AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * e.Gain * Settings.SkillVolume.Value / 100f,
-                            Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where, sound.Loops ? e.Over : null);
-                        if (!sound.Loops || e.Over == null)
+                            Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where, sound, e.On);
+                        if (source != null && (e.On == null || !Held(sound, clip)))
                         {
                             source.gameObject.AddComponent<FadeOut>().Begin(source, Mathf.Min(e.Keep, clip.length / Mathf.Max(0.05f, source.pitch)));
                         }
@@ -349,19 +349,43 @@ namespace Eldenheim
             if (clip != null)
             {
                 AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * volume,
-                    Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), null, sound.Loops ? over : null);
-                if (clip.length > keep && !(sound.Loops && over != null))
+                    Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), null, sound, over == null ? (System.Func<Vector3?>)null : () => over() || this == null ? (Vector3?)null : transform.position + Vector3.up * 1.2f);
+                if (source != null && clip.length > keep && (over == null || !Held(sound, clip)))
                 {
                     source.gameObject.AddComponent<FadeOut>().Begin(source, keep);
                 }
             }
         }
 
-        private AudioSource Emit(AudioClip clip, float volume, float pitch, Vector3? at = null, System.Func<bool> over = null)
+        /// <summary>Null: one that sounds already goes on for this too.</summary>
+        private AudioSource Emit(AudioClip clip, float volume, float pitch, Vector3? at = null, Recording sound = null, System.Func<Vector3?> on = null)
         {
+            Vector3 place = at ?? transform.position + Vector3.up * 1.2f;
+            bool held = on != null && Held(sound, clip);
+            if (held && sound.Loops && Loop.Joins(sound.Media, Mathf.Clamp01(volume), place, on))
+            {
+                return null;
+            }
             var host = new GameObject("eldenheim-sound");
-            host.transform.position = at ?? transform.position + Vector3.up * 1.2f;
+            host.transform.position = place;
             AudioSource source = host.AddComponent<AudioSource>();
+            Place(source, clip);
+            source.volume = Mathf.Clamp01(volume);
+            source.pitch = pitch;
+            source.Play();
+            if (!held)
+            {
+                Destroy(host, clip.length / Mathf.Max(0.05f, source.pitch) + 0.2f);
+            }
+            else
+            {
+                host.AddComponent<Loop>().Begin(source, sound, on);
+            }
+            return source;
+        }
+
+        private static void Place(AudioSource source, AudioClip clip)
+        {
             source.clip = clip;
             source.spatialBlend = 1f;
             source.rolloffMode = AudioRolloffMode.Linear;
@@ -371,46 +395,119 @@ namespace Eldenheim
             source.bypassReverbZones = true;
             source.reverbZoneMix = 0f;
             source.outputAudioMixerGroup = SfxGroup();
-            source.volume = Mathf.Clamp01(volume);
-            source.pitch = pitch;
-            source.Play();
-            if (over == null)
-            {
-                Destroy(host, clip.length / Mathf.Max(0.05f, source.pitch) + 0.2f);
-            }
-            else
-            {
-                host.AddComponent<Loop>().Begin(source, over);
-            }
-            return source;
         }
 
-        /// <summary>Goes on until what it belongs to is over (a minute at most), then fades.</summary>
+        /// <summary>A recording longer than this (the holy chimes' 8 s, the lightning's 7) also stops with what it belongs to; the shorter ring out.</summary>
+        private const float Long = 4.5f;
+
+        /// <summary>Whether this one stops with what it belongs to.</summary>
+        private static bool Held(Recording sound, AudioClip clip) => sound.Loops || clip.length > Long;
+
+        /// <summary>
+        /// Goes on until all it belongs to is over, heard from where that is, then fades. One recording near one place is one sound, as loud as the loudest that asks for
+        /// it: three fires at once, or a spell's hand and its shot, were the same roar two and three times over.
+        /// </summary>
         private sealed class Loop : MonoBehaviour
         {
-            private AudioSource _source;
-            private System.Func<bool> _over;
-            private float _till, _volume, _since;
-            private int _frames;
-
-            public void Begin(AudioSource source, System.Func<bool> over)
+            private sealed class Claim
             {
-                (_source, _over, _volume, _till) = (source, over, source.volume, Time.time + 60f);
-                source.loop = true;
+                public System.Func<Vector3?> On;
+                public float Volume, Since;
+                public int Frames;
+            }
+
+            private static readonly List<Loop> All = new List<Loop>();
+            private const float Most = 180f, Near = 8f;
+
+            private readonly List<Claim> _claims = new List<Claim>();
+            private AudioSource[] _voices;
+            private int _media, _voice;
+            private bool _loops;
+            private float _till, _volume, _pitch, _fades, _next, _least, _mix = 1f;
+
+            /// <summary>One that is on already near there takes this up; false: none.</summary>
+            public static bool Joins(int media, float volume, Vector3 at, System.Func<Vector3?> on)
+            {
+                All.RemoveAll(l => l == null);
+                Loop same = All.Find(l => l._loops && l._media == media && l._claims.Count > 0 && Vector3.Distance(l.transform.position, at) < Near);
+                same?._claims.Add(new Claim { On = on, Volume = volume });
+                return same != null;
+            }
+
+            public void Begin(AudioSource source, Recording sound, System.Func<Vector3?> on)
+            {
+                (_voices, _media, _loops, _volume, _pitch, _till) = (new[] { source, null }, sound.Media, sound.Loops, source.volume, source.pitch, Time.time + Most);
+                _fades = _loops ? 0.35f : 1.5f;
+                _least = Time.time + (_loops ? 0f : 1.5f);  // (what is said to last a moment only still begins)
+                _claims.Add(new Claim { On = on, Volume = source.volume });
+                source.loop = _loops;
+                _next = Time.time + 0.6f * source.clip.length / Mathf.Max(0.05f, _pitch);
+                All.Add(this);
             }
 
             private void Update()
             {
                 // (Over for a moment only, between a spell's wind-up and its cast, isn't over; nor is it by one slow frame.)
-                (_since, _frames) = _over != null && _over() ? (_since + Time.deltaTime, _frames + 1) : (0f, 0);
-                if (_over != null && (_since > 0.1f && _frames > 2 || Time.time > _till))
+                float most = 0f;
+                for (int i = _claims.Count - 1; i >= 0; i--)
                 {
-                    _over = null;
+                    Claim c = _claims[i];
+                    Vector3? at = c.On();
+                    (c.Since, c.Frames) = at == null ? (c.Since + Time.deltaTime, c.Frames + 1) : (0f, 0);
+                    if (c.Since > 0.1f && c.Frames > 2 && Time.time > _least || Time.time > _till)
+                    {
+                        _claims.RemoveAt(i);
+                    }
+                    else if (c.Volume > most)
+                    {
+                        most = c.Volume;
+                        transform.position = at ?? transform.position;
+                    }
                 }
-                if (_over == null && (_source.volume -= _volume * Time.deltaTime / 0.35f) <= 0f)
+                _volume = _claims.Count > 0 ? Mathf.MoveTowards(_volume, most, Time.deltaTime / 0.35f) : _volume - _start * Time.deltaTime / _fades;
+                _start = _claims.Count > 0 ? _volume : _start;
+                if (_volume <= 0f || !_loops && !_voices[0].isPlaying)
                 {
                     Destroy(gameObject);
+                    return;
                 }
+                Vary();
+                _voices[_voice].volume = _volume * Mathf.Sin(_mix * Mathf.PI / 2f);
+                if (_voices[1 - _voice] != null)
+                {
+                    _voices[1 - _voice].volume = _volume * Mathf.Cos(_mix * Mathf.PI / 2f);
+                }
+            }
+
+            private float _start;
+
+            /// <summary>Never the same stretch twice running: from one to another of it, each its own length and a little higher or lower. (Two seconds of fire over and over are heard as that.)</summary>
+            private void Vary()
+            {
+                AudioClip clip = _voices[0].clip;
+                if (!_loops || clip.length < 1.5f)
+                {
+                    return;
+                }
+                _mix = Mathf.Min(1f, _mix + Time.deltaTime * _pitch / (0.15f * clip.length));
+                if (Time.time < _next)
+                {
+                    return;
+                }
+                _voice = 1 - _voice;
+                _mix = 0f;
+                if (_voices[_voice] == null)
+                {
+                    _voices[_voice] = gameObject.AddComponent<AudioSource>();
+                    Place(_voices[_voice], clip);
+                }
+                AudioSource voice = _voices[_voice];
+                voice.loop = true;
+                voice.volume = 0f;
+                voice.pitch = _pitch * Random.Range(0.96f, 1.04f);
+                voice.time = Random.Range(0f, 0.35f) * clip.length;
+                voice.Play();
+                _next = Time.time + Random.Range(0.3f, 0.45f) * clip.length / Mathf.Max(0.05f, _pitch);
             }
         }
 

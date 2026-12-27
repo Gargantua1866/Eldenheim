@@ -97,6 +97,20 @@ namespace Eldenheim.Fx
         /// <summary>The one that has taken its place, or its place's, or itself.</summary>
         public EffectPlayer Last => Heir == null ? this : Heir.Last;
 
+        /// <summary>How long at most it is heard.</summary>
+        public float Heard = float.MaxValue;
+        private readonly Dictionary<int, Live> _sings = new Dictionary<int, Live>();
+
+        /// <summary>
+        /// Where the part of it is that this sound is of, or of what has taken its place; null: that part is over. (The game stops a sound with its part: kept till the
+        /// last spark was gone, the Two Fingers' chimes rang on for eight seconds.)
+        /// </summary>
+        public Vec3? Sings(int sound)
+        {
+            EffectPlayer p = Last;
+            return p.Ends || p._time > p.Heard || p._begun && !(p._sings.TryGetValue(sound, out Live n) && !n.Ended) ? (Vec3?)null : p._sings.TryGetValue(sound, out Live on) ? on.At : p.At;
+        }
+
         /// <summary>Nothing is left to see, nor to come.</summary>
         public bool Over => _begun && (_left <= 0f || Idle(_root));
 
@@ -423,6 +437,7 @@ namespace Eldenheim.Fx
             if (n[Sound]?.Type == 75)
             {
                 Sounds.Add(new KeyValuePair<int, Vec3>(n[Sound].A[0], n.At));
+                _sings[n[Sound].A[0]] = n;
             }
             if (n.Of.Type == Fxr.Node.Emitter || n.Nodes.Count > 0)  // (on again, in another state)
             {
