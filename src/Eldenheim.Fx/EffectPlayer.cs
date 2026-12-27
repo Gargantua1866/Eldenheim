@@ -513,7 +513,7 @@ namespace Eldenheim.Fx
                     break;
                 case 3:
                     n.BaseAt = parentAt + parentTurn * n.EmitAt;
-                    n.BaseTurn = Quat.Identity;
+                    n.BaseTurn = _effect.Id == FireRain ? parentTurn * n.EmitTurn : Quat.Identity;
                     break;
                 case 4:
                     n.BaseAt = At;

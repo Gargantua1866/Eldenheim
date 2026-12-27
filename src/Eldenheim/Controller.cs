@@ -3460,9 +3460,9 @@ namespace Eldenheim
             {
                 return;
             }
-            if (Casting)
+            if (Casting && !SimPlayer.IsFailedCast(Sim.Act.Id))
             {
-                // As in Valheim's own attacks, a staff's too: neither comes back meanwhile.
+                // As in Valheim's own attacks, a staff's too: neither comes back meanwhile. (A cast that fails pays nothing: Eitr goes on.)
                 EitrRegenTimer(_vp) = Mathf.Max(EitrRegenTimer(_vp), 0.05f);
             }
             bool waiting = Sim.Buffer == Req.Light || Sim.Buffer == Req.Heavy || Sim.Buffer == Req.Left;

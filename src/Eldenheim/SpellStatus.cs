@@ -414,14 +414,16 @@ namespace Eldenheim
         internal static bool Burns(Character who) => who != null && who.IsPlayer() && Sins.Any(id => who.GetSEMan().HaveStatusEffect(Hash(id)));
 
         /// <summary>Of Valheim's, by how their names begin: what trinkets give, and what harms. (The cold and the freezing are the weather's.)</summary>
-        private static readonly string[] Regressed = { "Trinket", "AdrenalineRush", "Burning", "Poison", "Spirit", "Frost", "Lightning", "Tared", "Wet", "Smoked", "Slimed", "Puke", "Harpooned", "Immobilized" };
+        private static readonly string[] Regressed = { "Trinket", "AdrenalineRush", "Burning", "Poison", "Spirit", "Frost", "Lightning", "Tared", "Wet", "Smoked", "Slimed", "Puke", "Harpooned", "Immobilized", "Potion_" };
+        /// <summary>...and on anyone, enemies too: the Staff of Protection's and the fuling shaman's barriers, and Northern Vengeance's sphere.</summary>
+        private static readonly string[] Barriers = { "Staff_shield", "GoblinShaman_shield", "Staff_FrostOrbs" };
 
-        /// <summary>Law of Regression: all that Eldenheim's spells and skills have put on a player goes, what trinkets have, and what harms; of an enemy what helps it. Not food, rest or meads.</summary>
+        /// <summary>Law of Regression: all that Eldenheim's spells and skills have put on a player goes, what trinkets have, and what harms; meads, and magic barriers; of an enemy what helps it, barriers too. Not food or rest.</summary>
         private void Regress()
         {
             foreach (StatusEffect se in m_character.GetSEMan().GetStatusEffects())
             {
-                if (se is SpellStatus s ? s != this && (m_character.IsPlayer() || !s.Foe && !s._sick) : m_character.IsPlayer() && Array.Exists(Regressed, n => se.name.StartsWith(n)))
+                if (se is SpellStatus s ? s != this && (m_character.IsPlayer() || !s.Foe && !s._sick) : Array.Exists(Barriers, n => se.name.StartsWith(n)) || m_character.IsPlayer() && Array.Exists(Regressed, n => se.name.StartsWith(n)))
                 {
                     se.m_ttl = 0.01f;
                 }

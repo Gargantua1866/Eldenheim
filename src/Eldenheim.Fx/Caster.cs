@@ -111,7 +111,12 @@ namespace Eldenheim.Fx
         /// </summary>
         internal const int Thorns = 210665000;
         internal static readonly Dictionary<int, float> AsOne = new Dictionary<int, float> { { Thorns, 1f }, { 210620000, 1f }, { 210670001, 0.4f }, { 44200, 1f }, { 44205, 1f } };
-        public bool ThroughBodies => Of.Bit(0x98, 0);
+        /// <summary>
+        /// Pest Threads' and Pest-Thread Spears' (tapped, held): each ends on whom it meets, and strikes by itself. By the table a volley went on through whom it met and struck
+        /// once all together: of 30 threads six or seven were felt, and one of two spears.
+        /// </summary>
+        internal static readonly HashSet<int> Pests = new HashSet<int> { 72000, 210721000, 210721050 };
+        public bool ThroughBodies => Of.Bit(0x98, 0) && !Pests.Contains(Attack);
     }
 
     /// <summary>
@@ -511,8 +516,8 @@ namespace Eldenheim.Fx
         /// <summary>Pest Threads' attack, and how wide each is (m): as thin as the game's (0.1), most went past a body no wider than Valheim's.</summary>
         private const int Threads = 72000;
         private const float ThreadsWide = 0.3f;
-        /// <summary>Drawn so much thicker: Pest Threads, that were hairs, and Golden Arcs.</summary>
-        private static readonly Dictionary<int, float> Thicker = new Dictionary<int, float> { { 7200, 2.5f }, { 2007700, 1.6f } };
+        /// <summary>Drawn so much thicker: Pest Threads and Pest-Thread Spears, that were hairs, and Golden Arcs.</summary>
+        private static readonly Dictionary<int, float> Thicker = new Dictionary<int, float> { { 7200, 2.5f }, { 2007210, 3f }, { 2007700, 1.6f } };
 
         /// <summary>...but not Knight's Lightning Spear's further spears while they wait: they outshone the one thrown.</summary>
         private static readonly HashSet<int> Waiting = new HashSet<int> { 541111, 541112, 541116, 541117 };
@@ -770,8 +775,8 @@ namespace Eldenheim.Fx
             {
                 way = Level(Quat.Look(Home - at, Vec3.UnitY), way * Vec3.UnitZ) * Quat.Euler(0f, -b.I16(0x84), 0f);
             }
-            // (Each volley of the Crucible's thorns strikes by itself, its own spikes as one. So do Pest Threads' six of five: they all come at once, and of the 30 two were felt.)
-            shared = b.I32(0) == Flying.Thorns || b.I32(0) == Threads ? new Dictionary<object, float>() : parent?.Shared ?? shared ?? new Dictionary<object, float>();
+            // (Each volley of the Crucible's thorns strikes by itself, its own spikes as one.)
+            shared = b.I32(0) == Flying.Thorns ? new Dictionary<object, float>() : parent?.Shared ?? shared ?? new Dictionary<object, float>();
             // (Watchful Spirit goes on for ten seconds: with the one it was cast at gone, for others.)
             mark = parent == null ? mark : parent.Spell == WatchfulSpirit && parent.Mark?.Invoke() == null ? null : parent.Mark;
             goal = parent != null ? parent.Goal : goal == Vec3.Zero ? at + way * Vec3.UnitZ * 30f : goal;
@@ -835,11 +840,11 @@ namespace Eldenheim.Fx
                 }
                 float up = rises + i * b.I16(0x88) + Roll(b.F32(0xA8));
                 Quat aside = way * Quat.Euler(0f, b.I16(0x84) + i * b.I16(0x86) + Roll(b.F32(0xA4)), 0f), angles = Quat.Euler(-up, 0f, 0f);
-                float life = b.F32(0x10) + b.F32(0xD0) * (float)_random.NextDouble(), wide = b.F32(0x54);
+                float life = b.F32(0x10) + b.F32(0xD0) * (float)_random.NextDouble() + (b.I32(0) == Threads ? 0.5f : 0f), wide = b.F32(0x54);
                 var s = new Flying
                 {
                     Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Returns(b) && !Has(b.I32(0x68)) ? 10f : id == VortexFire ? VortexBurns : Math.Max(life, 0.01f),
-                    Radius = b.I32(0) == Threads ? ThreadsWide : b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = !Further.Contains(id) && (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
+                    Radius = b.I32(0) == Threads ? ThreadsWide : b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = !Further.Contains(id) && !Flying.Pests.Contains(b.I32(0)) && (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
                     From = parent?.From ?? at, Way = parent?.Way ?? (aimed == Vec3.Zero ? way * Vec3.UnitZ : aimed), Aside = mark != null && Eager.Contains(id) ? Vec3.Zero : new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                     Mark = mark, Goal = goal,
                 };
@@ -1095,7 +1100,7 @@ namespace Eldenheim.Fx
                 aim += s.Aside + Vec3.UnitY * b.F32(0xA0);
                 if (aim.Distance(s.At) > Math.Max(b.F32(0x24), 0.05f))
                 {
-                    Quat turned = Toward(s.Turn, aim - s.At, (Eager.Contains(s.Id) ? 220f : b.I16(0x82)) * dt);
+                    Quat turned = Toward(s.Turn, aim - s.At, (Eager.Contains(s.Id) ? 220f : Flying.Pests.Contains(s.Attack) ? b.I16(0x82) * (1f + 2f * s.Age) : b.I16(0x82)) * dt);  // (threads turn ever harder: at one speed they went round whoever stood close)
                     if (b.I16(0xD4) == 0)  // (it only ever turns level)
                     {
                         Vec3 level = turned * Vec3.UnitZ, had = s.Turn * Vec3.UnitZ;

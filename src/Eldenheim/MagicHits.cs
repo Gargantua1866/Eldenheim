@@ -98,9 +98,9 @@ namespace Eldenheim
 
         /// <summary>
         /// Against Elden Ring's own numbers, by play: Aspects of the Crucible: Bloom, Zamor Ice Storm, Howl of Shabriri (24 touches of all about, 528 to
-        /// each, twice Frenzied Burst's one).
+        /// each, twice Frenzied Burst's one), Pest Threads (all 30 strike, 450 in all to one, where six or seven did).
         /// </summary>
-        private static readonly Dictionary<int, float> Much = new Dictionary<int, float> { { 2006660, 1.1f }, { 4410, 0.75f }, { 7330, 0.45f } };
+        private static readonly Dictionary<int, float> Much = new Dictionary<int, float> { { 2006660, 1.1f }, { 4410, 0.75f }, { 7330, 0.45f }, { 7200, 0.25f } };
 
         /// <summary>An attack's damage: physical, magic, fire, lightning, holy.</summary>
         internal static float[] Does(Row attack) => new float[] { attack.U16(0x50), attack.U16(0x52), attack.U16(0x54), attack.U16(0x56), attack.U16(0x188) };
@@ -307,10 +307,28 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>A staff's or a shaman's shot, not an arrow (a fire arrow's still is one), a bolt or a stone.</summary>
-        private static bool IsMagic(Projectile p) =>
-            p.m_skill != Skills.SkillType.Bows && p.m_skill != Skills.SkillType.Crossbows && !p.name.Contains("arrow") && !p.name.Contains("bolt")
-            && p.m_damage.m_fire + p.m_damage.m_frost + p.m_damage.m_lightning + p.m_damage.m_poison + p.m_damage.m_spirit + p.m_damage.m_damage > p.m_damage.GetTotalPhysicalDamage();
+        /// <summary>
+        /// A staff's, a shaman's or a witch's shot, not an arrow (a fire arrow's still is one), a crossbow's bolt or a stone. (Hexen's is a "lightningbolt"; the Charred
+        /// Warlock's fireball and the Fallen Valkyrie's harm by what they burst into.)
+        /// </summary>
+        private static bool IsMagic(Projectile p)
+        {
+            if (p.m_skill == Skills.SkillType.ElementalMagic || p.m_skill == Skills.SkillType.BloodMagic || p.name.Contains("lightning"))
+            {
+                return true;
+            }
+            if (p.m_skill == Skills.SkillType.Bows || p.m_skill == Skills.SkillType.Crossbows || p.name.Contains("arrow"))
+            {
+                return false;
+            }
+            HitData.DamageTypes d = p.m_damage;
+            if (d.GetTotalDamage() <= 0f && p.m_spawnOnHit != null && p.m_spawnOnHit.GetComponent<Aoe>() is Aoe burst && burst != null)
+            {
+                d = burst.m_damage;
+            }
+            float magic = d.m_fire + d.m_frost + d.m_lightning + d.m_poison + d.m_spirit + d.m_damage;
+            return magic > 0f && magic >= d.GetTotalPhysicalDamage();
+        }
 
         // ---- effects ----
 

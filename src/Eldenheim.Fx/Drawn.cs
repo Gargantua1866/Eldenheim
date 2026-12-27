@@ -389,7 +389,7 @@ namespace Eldenheim.Fx
             if (look.Kind == Kind.Light)
             {
                 d.Color = a.P[0].At4(n.Age, n.Id, _external) * all;
-                d.Light = Q(3, 1f) * Flicker(a, n) * _left;
+                d.Light = Q(3, 1f) * Flicker(a, n) * _left * (_effect.Id == StarlightsStar ? 1.41f : 1f);
                 d.Radius = a.P[2].At(n.Age, n.Id, _external);
                 into.Add(d);
                 return;
@@ -477,7 +477,7 @@ namespace Eldenheim.Fx
                 into.Add(d);
                 return;
             }
-            Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, _effect.Id == FireRain ? Turn * Vec3.UnitZ : attached ? n.Turn * p.Way : p.Way, camera);
+            Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, attached ? n.Turn * p.Way : p.Way, camera);
             (float x, float y, float z) = look.Angle < 0 ? (0f, 0f, 0f) : (P(look.Angle) + p.Angles.X, P(look.Angle + 1) + p.Angles.Y, P(look.Angle + 2) + p.Angles.Z);
             if ((_effect.Id == Crystals || _effect.Id == ChargedCrystals) && look.Model == CrystalShard)
             {
@@ -492,12 +492,6 @@ namespace Eldenheim.Fx
             d.X = Axis(new Vec3(1f, 0f, 0f), width);
             d.Y = Axis(Vec3.UnitY, height);
             d.Z = Axis(Vec3.UnitZ, depth);
-            if (_effect.Id == FireRain && look.Kind != Kind.Model)
-            {
-                // (And drawn out along it, three times: as square as the table has them, they didn't look to fall at all.)
-                Vec3 fall = Turn * Vec3.UnitZ;
-                (d.X, d.Y) = (d.X + fall * (2f * d.X.Dot(fall)), d.Y + fall * (2f * d.Y.Dot(fall)));
-            }
             if (look.Offset >= 0)
             {
                 d.At += d.X * P(look.Offset) + d.Y * P(look.Offset + 1) + d.Z * P(look.Offset + 2);
@@ -594,8 +588,13 @@ namespace Eldenheim.Fx
             return p.Faller == 0f || v.LengthSquared() < 1e-8f ? way : v.Normalize();
         }
 
-        /// <summary>Rain of Fire's drops: their flames lie along the way they fall (along the way they were sent, across it, the rain was sideways).</summary>
+        /// <summary>
+        /// Rain of Fire's drops: their flames are let go the way each falls. Their node, that takes its place alone from what it hangs on and not its turn, let them go
+        /// along the world's Z, level, at 13 to 35 m/s: the drops fell, and their flames flew sideways.
+        /// </summary>
         private const int FireRain = 542023;
+        /// <summary>Starlight's star: its light on what is about the caster comes out a third stronger so (FxDraw.Lights takes the strong ones down).</summary>
+        private const int StarlightsStar = 523502;
         /// <summary>Rock Sling's rock: the air stirred about it is what is behind it, without it, and cut a crescent out of it.</summary>
         private const int SlungRock = 530132;
         /// <summary>Shattering Crystal's first crystals: each lies along its flight (they stuck out every way).</summary>

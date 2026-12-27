@@ -584,12 +584,24 @@ foreach (int id in new[] { 4080, 2006210 })
         Check(!locked || up > 15f && up < 45f && top > 2f, $"{Spells.Get(id).Name}, locked on: {up:0} degrees up, {top:0.0} m at its highest");
     }
 }
-// Pest Threads' volleys strike each by itself.
-foreach (float far in new[] { 4f, 8f, 12f })
+// Every one of Pest Threads' thirty and both of Pest-Thread Spears strike whom they are cast at, once each, near and far.
+foreach (float far in new[] { 1.4f, 2.4f, 4f, 8f, 12f, 15f })
 {
-    int struck = Whole(7200, 3, new Vec3(0f, 1f, far), true).Field.Struck.Values.Sum();
-    Check(struck >= 6, $"Pest Threads at {far} m: {struck} felt");
+    foreach ((int id, int hold, int all) in new[] { (7200, 3, 30), (2007210, 3, 2), (2007210, 120, 2) })
+    {
+        int struck = Whole(id, hold, new Vec3(0f, 0.6f, far), true).Field.Struck.Values.Sum();
+        Check(struck == all, $"{Spells.Get(id).Name}, held {hold}, at {far} m: {struck} of {all} strike");
+    }
 }
+// Starlight's light, as FxDraw.Lights makes it, is a third stronger than the table's 5.9 or so.
+var star = new EffectPlayer(Kept(523502), Kept, 1);
+for (int i = 0; i < 180; i++)
+{
+    star.Update(1f / 60f);
+}
+Drawn shines = Seen(star).First(d => d.Look.Kind == Kind.Light);
+double Lit(double light) => 1.0 - Math.Exp(-0.06 * Math.Max(shines.Color.X, Math.Max(shines.Color.Y, shines.Color.Z)) * light);
+Check(Lit(shines.Light) / Lit(5.94) is double more3 && more3 > 1.25 && more3 < 1.42, $"Starlight's light is {Lit(shines.Light) / Lit(5.94):0.00} of what it was");
 // Rock Sling's rocks turn to whom they are for by and by, and keep the look they rose with.
 {
     var last = new Dictionary<EffectPlayer, Quat>();
@@ -740,7 +752,7 @@ foreach (float far in new[] { 2f, 3f, 8f, 15f })
 float rose = 0f;
 Field serpent = Whole(2007800, 3, new Vec3(0f, 1f, 9f), true, (p, c) => rose = Math.Max(rose, c.Shots.Select(b => b.At.Y).DefaultIfEmpty(0f).Max())).Field;
 Check(rose > 3.5f && rose < 6f && serpent.Dealt > 0, $"Fire Serpent rises {rose:0.0} m, deals {serpent.Dealt}");
-// Rain of Fire's flames lie along their fall.
+// Rain of Fire's flames fall with their drops, and lie along that. (Turned and drawn out but let go along the world's Z, they flew sideways.)
 var drops = new EffectPlayer(Kept(542023), Kept, 1) { Turn = Quat.Look(new Vec3(0f, -1f, 0.001f), Vec3.UnitZ) };
 for (int i = 0; i < 12; i++)
 {
@@ -750,7 +762,12 @@ for (int i = 0; i < 12; i++)
 List<Drawn> flames = Seen(drops).Where(d => d.Look.Kind == Kind.Layers).ToList();
 float Long(Drawn d) => new[] { d.X, d.Y }.OrderBy(v => v.Length()).Select(v => Math.Abs(v.NormalizeOrZero().Y)).Last();
 Check(flames.Count > 3 && flames.Count(d => Long(d) > 0.8f) > flames.Count * 0.8f, $"Rain of Fire's flames: {flames.Count(d => Long(d) > 0.8f)} of {flames.Count} upright");
-Check(flames.All(d => Math.Abs(d.X.Y) + Math.Abs(d.Y.Y) > 2f * Math.Min(d.X.Length(), d.Y.Length())), "Rain of Fire's flames aren't drawn out along their fall");
+Vec3 Middle(EffectPlayer e) => Seen(e).Where(d => d.Look.Kind == Kind.Layers).Select(d => d.At).Aggregate(Vec3.Zero, (a, b) => a + b) * (1f / Seen(e).Count(d => d.Look.Kind == Kind.Layers));
+drops.Stop();
+Vec3 middle = Middle(drops);
+drops.Update(0.05f);
+Vec3 fell = (Middle(drops) - middle) * 20f;
+Check(fell.Y < -8f && Math.Abs(fell.X) + Math.Abs(fell.Z) < 2f, $"Rain of Fire's flames go {fell} m/s by themselves");
 // Dragonbolt of Florissax is an aura, Electrocharge a body's buff: both last.
 Check(Spells.Lasting[21691000].U16(0x13E) != Spells.Lasting[21692000].U16(0x13E), "Florissax and Electrocharge share a slot");
 // A blade of glintstone let go breaks into sparks, and those end.

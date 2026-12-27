@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace Eldenheim
 {
-    /// <summary>Two more of Valheim's button hints in the screen's corner, while it shows a weapon's: changing spells, and the weapon skill.</summary>
+    /// <summary>Valheim's button hints in the screen's corner, while it shows a weapon's: also changing spells, and the weapon skill; and the button that dodges.</summary>
     internal static class ButtonHints
     {
         private static KeyHints _on;
@@ -36,7 +36,42 @@ namespace Eldenheim
             Set(_skill, active && c.Sim.Skill >= 0 && (c.Right != null || c.Left != null), "Weapon skill", Button("Skill", true), Button("Skill", false));
             string key = Button("SpellSwitch", false);
             Set(_spell, active && c.HoldsCatalyst && c.Equipped.Length > 1, "Switch spell", PadSpell(), key.Length > 0 ? key : Button("NextSpell", false));
+            Dodge(active);
             Set(_first, active && c.HoldsCatalyst && c.Equipped.Length > 0, "First spell", Button("HeavyAttack", true), Button("HeavyAttack", false));
+        }
+
+        private static bool _dodge;
+
+        /// <summary>Valheim's "Dodge": its block and jump together, or, while Eldenheim moves the character, the one button that does it.</summary>
+        private static void Dodge(bool ours)
+        {
+            if (!ours && !_dodge)
+            {
+                return;
+            }
+            string pad = Button("Dodge", true), key = Button("Dodge", false);
+            if (_on.m_dodgeKey != null)
+            {
+                if (ours)
+                {
+                    Say(_on.m_dodgeKey, $"{Localization.instance.Localize("$settings_dodge")} <mspace=0.6em> {pad}</mspace>");
+                }
+                else
+                {
+                    _on.SetGamePadBindings();
+                }
+                _on.m_dodgeKey.gameObject.SetActive(!ours || pad.Length > 0);
+            }
+            // The keyboard's: "key_bkg" + "plus" + "key_bkg (2)", the last alone.
+            Transform hint = _on.m_primaryAttackKB.transform.parent.Find("Dodge");
+            if (hint != null && hint.Find("key_bkg (2)") is Transform last && last != null)
+            {
+                hint.Find("key_bkg")?.gameObject.SetActive(!ours);
+                hint.Find("plus")?.gameObject.SetActive(!ours);
+                Say(last.GetComponentInChildren<TMP_Text>(true), ours ? key : Localization.instance.Localize("$KEY_Jump"));
+                hint.gameObject.SetActive(!ours || key.Length > 0);
+            }
+            _dodge = ours;
         }
 
         /// <summary>A hint of each kind, a copy of the bow's (one text; one text and one key), after the secondary attack's.</summary>
