@@ -191,7 +191,7 @@ namespace Eldenheim
             new[] { "LockOn", "<Keyboard>/capsLock", "<Gamepad>/rightStickPress", "Lock on to an enemy. With no enemy to lock on to, it recentres the camera if NoLockOnRecentre is off." },
             new[] { "TwoHandModifier", "Valheim:Use", "Valheim:JoyUse", "Hold this and press light attack to two-hand the right weapon, or guard to two-hand the left one. Hold it while equipping an item to put the item in the left hand. " +
                                                                        "On a gamepad, hold it for a moment before equipping. A quick tap equips to the right hand." },
-            new[] { "SpellSwitch", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "With a staff or a seal in hand: tap for the next spell, or hold to go back to the first, like up on the D-pad in Elden Ring. On a gamepad, see SpellSwitching." },
+            new[] { "SpellSwitch", "<Keyboard>/q", "<Gamepad>/dpad/up", "With a staff or a seal in hand: tap for the next spell, or hold to go back to the first, like up on the D-pad in Elden Ring. On a gamepad, see SpellSwitching." },
             new[] { "FirstSpell", "", "", "With a staff or a seal in hand: back to the first spell at once. Holding SpellSwitch does the same. On a gamepad, see SpellSwitching." },
             new[] { "NextSpell", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right", "With a staff or a seal in hand: the next spell. Hold it to go on. On a gamepad, see SpellSwitching." },
             new[] { "PreviousSpell", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left", "With a staff or a seal in hand: the previous spell. Hold it to go on. On a gamepad, see SpellSwitching." },
