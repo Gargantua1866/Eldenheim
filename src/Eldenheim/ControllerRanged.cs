@@ -127,7 +127,7 @@ namespace Eldenheim
         }
 
         private ItemDrop.ItemData AmmoOn(ItemDrop.ItemData weapon) =>
-            Combat.AmmoFor(_vp, weapon, Sim != null && Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && Combat.NextAmmo(Sim, weapon));
+            Combat.AmmoFor(_vp, weapon, Sim != null && Sim.State == StateKind.Act && SimPlayer.IsRangedAct(Sim.Act.Id) && Sim.AltAmmo);
 
         /// <summary>The share of a draw by which its own clip has the hand on the string.</summary>
         internal const float DrawNocked = 0.35f;
@@ -347,8 +347,7 @@ namespace Eldenheim
             {
                 foreach (Hit hit in id.Def().Hits)
                 {
-                    // (Warfare's rain has a sound of its own.)
-                    if (!Sim.Lobs && was < hit.From && Sim.Act.F >= hit.From)
+                    if (was < hit.From && Sim.Act.F >= hit.From)
                     {
                         ErSounds.PlayEffect(_vp, GreatbowRelease, 0f, 2.5f, null, SkillFx.IgonGain);
                     }
@@ -370,8 +369,8 @@ namespace Eldenheim
         // --- Costs ------------------------------------------------------------------------
 
         /// <summary>A shot's stamina: a bow's by its kind (Combat.ShotStamina), a crossbow's (weaponClass -1) Valheim's own.</summary>
-        internal void PayShot(ItemDrop.ItemData weapon, int weaponClass, float? own = null) =>
-            UseAttack($"shot ({weapon.m_shared.m_name})", own ?? (weaponClass >= 0 ? Combat.ShotStamina(_vp, weapon, weaponClass) : WeaponStamina(weapon)));
+        internal void PayShot(ItemDrop.ItemData weapon, int weaponClass) =>
+            UseAttack($"shot ({weapon.m_shared.m_name})", weaponClass >= 0 ? Combat.ShotStamina(_vp, weapon, weaponClass) : WeaponStamina(weapon));
 
         /// <summary>A bow's draw, a shot or a reload without an arrow for it: Valheim's message, and nothing starts.</summary>
         private bool HasAmmo(ActionId id)
@@ -395,8 +394,7 @@ namespace Eldenheim
 
         private void AimInput(ref Input inp)
         {
-            LooksDown = inp.Guard.Held && Echo.Charging && Sim.Lobs;
-            AimingIn = inp.Guard.Held && !LooksDown && Sim.AimsWithGuard() && Sim.State != StateKind.Dead && !Sim.Sprinting;
+            AimingIn = inp.Guard.Held && Sim.AimsWithGuard() && Sim.State != StateKind.Dead && !Sim.Sprinting;
             _lightHeld = inp.Light.Held;
             _heavyHeld = inp.Heavy.Held;
             if (inp.Heavy.Held && Right == null && Echo.Recalls)
@@ -408,7 +406,7 @@ namespace Eldenheim
             {
                 // Warfare's code sees the string let go first (FeedAim, a step later): the arrow flew before it had made it a perfect one.
                 // (It lets go by itself too, out of stamina.)
-                (_aimHeavy ? ref inp.Heavy : ref inp.Light).Held = !_aimLoosed;
+                inp.Light.Held = !_aimLoosed;
             }
         }
 
@@ -424,31 +422,16 @@ namespace Eldenheim
         private bool _lightHeld, _heavyHeld, _aimLoosed, _aimHeavy;
         internal bool HeavyHeld => _heavyHeld;
         private float _aimT;
-        private Attack _rain;
         private float? _aimDrawn;
 
         /// <summary>Warfare's code is running for the bow in hand (as Valheim sees it, not in an attack).</summary>
         public bool AimFeeds { get; private set; }
-
-        /// <summary>Warfare's Multi-Shot is being drawn.</summary>
-        internal bool Fanning => Active && Sim != null && Sim.Fans;
-
-        /// <summary>The guard button held while Warfare's greatbow charges its rain: its view from above.</summary>
-        public bool LooksDown { get; private set; }
 
         /// <summary>What Warfare slows the walk to while its charge or sight is on (a share).</summary>
         private float _aimSlow = 1f;
 
         /// <summary>The guard button takes aim with Warfare's crossbow in hand, and its bolt is in.</summary>
         public bool Sighting => AimingIn && Echo.Sights(_vp.GetCurrentWeapon()) && (_vp.GetCurrentWeapon() == Right ? Sim.LoadedRight : Sim.LoadedLeft);
-
-        /// <summary>The fan or rain a bow's heavy was let go for, once.</summary>
-        internal Attack TakeRain()
-        {
-            Attack rain = _rain;
-            _rain = null;
-            return rain;
-        }
 
         /// <summary>Before Player.PlayerAttackInput's patches.</summary>
         internal void FeedAim(float dt)
@@ -463,42 +446,32 @@ namespace Eldenheim
             if (Sim != null)
             {
                 Sim.DrawPace = Echo.DrawPace(_vp);
-                Sim.Lobs &= draws || SimPlayer.IsShot(kind);
-                Sim.Fans &= draws || SimPlayer.IsShot(kind);
             }
             if (_aimT <= 0f)
             {
                 _aimLoosed = false;
-                _aimHeavy = draws && Sim.AltAmmo;
-                if (!draws || !(_aimHeavy ? Echo.Charges(bow) : Echo.SweetSpot(bow)))
+                _aimHeavy = false;
+                // (Not the heavy button's: Warfare's own bow heavies are left out, it shoots the next kind of arrow.)
+                if (!draws || Sim.AltAmmo || !Echo.SweetSpot(bow))
                 {
                     return;
                 }
-                _rain = null;
-                Sim.Fans = _aimHeavy && Echo.Fans(bow);
-                Sim.Lobs = _aimHeavy && !Sim.Fans;
             }
-            else if (!draws && !(SimPlayer.IsShot(kind) && (!_aimLoosed || Echo.Charging)))
+            else if (!draws && !(SimPlayer.IsShot(kind) && !_aimLoosed))
             {
                 // Shot, or broken off (a dodge, a blow): the string goes slack.
                 _aimT = 0f;
                 _aimDrawn = null;
-                if (Echo.Charging)
-                {
-                    Echo.CancelCharge(_vp);
-                }
                 return;
             }
-            // (A fan's reach and damage grow with the charge: that goes on till the draw, which is never cut short, is done.)
-            bool held = draws && !_aimLoosed && (_aimT <= 0f || (_aimHeavy ? _rain == null && (_heavyHeld || Sim.Fans && SimPlayer.IsDraw(kind)) : _lightHeld));
+            bool held = draws && !_aimLoosed && (_aimT <= 0f || _lightHeld);
             AimFeeds = true;
-            AttackHold(_vp) = held && !_aimHeavy;
-            SecondaryHold(_vp) = held && _aimHeavy;
+            AttackHold(_vp) = held;
             // (Nothing drawn on the first step, nor once it has been let go: each is seen once.)
-            DrawTime(_vp) = _aimLoosed || _aimHeavy ? 0f : _aimT;
+            DrawTime(_vp) = _aimLoosed ? 0f : _aimT;
             _aimLoosed |= !held;
             _aimT += dt;
-            Echo.Released = () => _rain = Combat.Borne(_vp, bow, bow.m_shared.m_secondaryAttack);
+            Echo.Released = () => { };
         }
 
         /// <summary>In place of Player.PlayerAttackInput itself.</summary>
@@ -521,14 +494,10 @@ namespace Eldenheim
             else
             {
                 _aimSlow = WarfarePace();
-                _aimDrawn = Fanning && Echo.Charging ? Echo.Charge : DrawTime(_vp) > 0f ? _vp.GetAttackDrawPercentage() : _aimDrawn;
+                _aimDrawn = DrawTime(_vp) > 0f ? _vp.GetAttackDrawPercentage() : _aimDrawn;
                 AimFeeds = AttackHold(_vp) = SecondaryHold(_vp) = false;
                 DrawTime(_vp) = 0f;
                 Echo.Released = null;
-                if (Sim.Fans)
-                {
-                    _steps?.PlainWalk();
-                }
                 if (_stabs)
                 {
                     Sim.ChargeShare = Echo.Charge;
@@ -601,7 +570,7 @@ namespace Eldenheim
             float off = Mathf.Clamp(SimMath.AngleDiff(camYaw, SimMath.YawOf(Space.ToSim(aim) - Sim.Pos)), -0.35f, 0.35f);
             _shotOff = Sim.ShotYaw.HasValue ? Mathf.Lerp(off, _shotOff, Mathf.Exp(-Consts.DT / 0.06f)) : off;
             Sim.ShotYaw = camYaw + _shotOff;
-            if (!air && (Sim.Lobs || ShootsUp(Sim.Act.Id.Skill)))
+            if (!air && ShootsUp(Sim.Act.Id.Skill))
             {
                 // Its clip shoots up already.
                 return 0f;
@@ -793,7 +762,7 @@ namespace Eldenheim
                 return SimPlayer.IsBow(air.Moveset.Weapon) ? By(air.F, air.Def.From) : 0f;
             }
             ActionId id = p.Act.Id;
-            if (p.State != StateKind.Act || !SimPlayer.Aims(id) || p.Lobs || ShootsUp(id.Skill))
+            if (p.State != StateKind.Act || !SimPlayer.Aims(id) || ShootsUp(id.Skill))
             {
                 return 0f;
             }

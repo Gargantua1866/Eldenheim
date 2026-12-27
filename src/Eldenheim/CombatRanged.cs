@@ -72,10 +72,6 @@ namespace Eldenheim
             return InOrder(Echo.Quiver(vp)).Concat(InOrder(vp.GetInventory())).ToList();
         }
 
-        /// <summary>The heavy button's arrows are the next kind: not with a bow whose heavy is a shot of its own (Warfare's), but for a skill's.</summary>
-        public static bool NextAmmo(SimPlayer p, ItemDrop.ItemData weapon) =>
-            p != null && p.AltAmmo && (p.State == StateKind.Act && p.Act.Id.Skill >= 0 || !Echo.Charges(weapon));
-
         /// <summary>The arrows (bolts) the weapon shoots now: the chosen ones, else the inventory's first. next: the kind after those, in the inventory's order.</summary>
         public static ItemDrop.ItemData AmmoFor(VPlayer vp, ItemDrop.ItemData weapon, bool next)
         {
@@ -222,14 +218,12 @@ namespace Eldenheim
             {
                 p.SetLoaded(left, false);
             }
-            ItemDrop.ItemData ammo = AmmoFor(vp, weapon, NextAmmo(p, weapon));
+            ItemDrop.ItemData ammo = AmmoFor(vp, weapon, p.AltAmmo);
             ShotSkill s = SkillShot(skill);
-            // (Warfare's bows' heavy: an arrow it makes a fan of, or a greatbow's, up, and a rain of them where it aimed.)
-            Attack rain = SkillName(p) == null && p.State == StateKind.Act && SimPlayer.IsShot(p.Act.Id.Kind) ? c.TakeRain() : null;
-            Attack attack = rain ?? Borne(vp, weapon, weapon.m_shared.m_attack);
+            Attack attack = Borne(vp, weapon, weapon.m_shared.m_attack);
             if (index == 0 && ammo != null)
             {
-                StartEcho(vp, weapon, attack, rain != null);
+                StartEcho(vp, weapon, attack, false);
             }
             int arrows = ammo != null ? TakeAmmo(vp, attack, ammo, spread ? SpreadAmmo : s.Ammo) : 0;
             if (arrows == 0)
@@ -311,7 +305,7 @@ namespace Eldenheim
             }
             if (index == 0)
             {
-                c.PayShot(weapon, crossbow ? -1 : weaponClass, rain?.m_attackStamina);
+                c.PayShot(weapon, crossbow ? -1 : weaponClass);
             }
             var shot = new Arrow
             {
@@ -329,23 +323,6 @@ namespace Eldenheim
                     SkillFx.FlareBurst(at);
                     Blast(vp, blast, null, at, FlareRadius, FlareShare, Element.Fire);
                 };
-            }
-            if (rain != null)
-            {
-                Vector3 ahead = Vector3.ProjectOnPlane(dir, Vector3.up).normalized;
-                shot.Speed = shot.Gravity = 1f;
-                if (Echo.Fans(weapon))
-                {
-                    // (Warfare adds the others as this one leaves, plain ones: so is this.)
-                    shot.Style = flare ? ArrowFlare : 0;
-                    shot.Great = false;
-                    Fire(vp, shot, from, dir);
-                    log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} fan x{damage * rain.m_damageMultiplier:0.00}");
-                    return;
-                }
-                Fire(vp, shot, from, Quaternion.AngleAxis(rain.m_launchAngle, Vector3.Cross(Vector3.up, ahead)) * ahead);
-                log.Add($"shot: {weapon.m_shared.m_name} {ammo.m_shared.m_name} rain");
-                return;
             }
             if (skill != null && SkillShoots(vp, p, skill, shot, from, dir, arrows, log))
             {

@@ -215,15 +215,6 @@ namespace Eldenheim.Anim
         }
 
         /// <summary>rig.rs playing(): the clip, frame and looping the state shows.</summary>
-        private static readonly int RainSkill = System.Array.FindIndex(ErData.Skills, s => s.Name == "Rain of Arrows");
-        private static readonly int FanSkill = System.Array.FindIndex(ErData.Skills, s => s.Name == "Fan Shot");
-
-        /// <summary>The bow skill's shot whose clip a shot of Warfare's plays; null: its own. (Crouched, a fan is shot as any arrow.)</summary>
-        private static ActionDef WarfareShot(SimPlayer p, ActionId id) => p.Lobs ? SkillShot(RainSkill, id) : p.Fans && !SimPlayer.IsLowRanged(id) ? SkillShot(FanSkill, id) : null;
-
-        private static ActionDef SkillShot(int skill, ActionId id) =>
-            skill >= 0 && SimPlayer.IsBow(id.A) && ErData.Action(ActionId.SkillAction(id.A, skill, AttackKind.SkillLight)) is ActionDef def && def.Hits.Length > 0 ? def : null;
-
         private bool RestClip(SimPlayer p, float dt, out string name, out float frame, out bool looped)
         {
             name = null;
@@ -370,14 +361,6 @@ namespace Eldenheim.Anim
                     }
                     // As fast as the sim will: faster inside the game's speed windows, a reload slower (at its clip's own speed, it jumped back each tick).
                     frame = p.Act.F + ahead * p.Act.Id.Def().SpeedAt(p.Act.F) * SimPlayer.RangedRate(p, p.Act);
-                    if (WarfareShot(p, p.Act.Id) is ActionDef shot)
-                    {
-                        // Held just before it lets go.
-                        float looses = shot.Hits[0].From;
-                        name = shot.Source;
-                        frame = SimPlayer.IsShot(p.Act.Id.Kind) ? Mathf.Max(looses + frame - (p.Act.Id.Def().FirstHit?.From ?? 0f), looses - 1f)
-                            : SimPlayer.IsHold(p.Act.Id.Kind) ? looses - 1f : Mathf.Min(frame / p.Act.Id.Def().Total, 1f) * (looses - 1f);
-                    }
                     return;
             }
             looped = true;

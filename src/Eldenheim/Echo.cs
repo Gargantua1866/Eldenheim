@@ -58,8 +58,6 @@ namespace Eldenheim
                 (Plugin.TypeNamed("TherzieLibrary.BowBendTW"), "UpdateArrow", nameof(OwnArrow), null),
                 (Plugin.TypeNamed("TherzieLibrary.Scythes.GripKeys"), "Pose", nameof(OwnGrip), null),
                 (Plugin.TypeNamed("Warfare.BowGripShiftTW"), "Pose", nameof(OwnHold), null),
-                (Plugin.TypeNamed("Warfare.BowMultishotAim+Player_Update_MultishotAim"), "Postfix", nameof(FanAims), nameof(FanAimed)),
-                (typeof(ZSyncAnimation), "SetTrigger", nameof(FanStarts), null),
             })
             {
                 if (type == null)
@@ -102,32 +100,6 @@ namespace Eldenheim
 
         /// <summary>For its Multi-Shot, Warfare shifts the bow in the hand and bends the body to the aim, over its own clips.</summary>
         private static bool OwnHold(MonoBehaviour __instance) => !Posed(__instance.GetComponentInParent<VPlayer>());
-
-        /// <summary>Its clip of drawing a Multi-Shot stands still: the legs are Valheim's own walk (Steps), which it would stop.</summary>
-        private static bool FanStarts(string name) => !(name == "BowMultishotStart_TW" && Controller.Local != null && Controller.Local.Fanning);
-
-        private static readonly AccessTools.FieldRef<Character, Vector3> LookDir = AccessTools.FieldRefAccess<Character, Vector3>("m_lookDir");
-        private static readonly AccessTools.FieldRef<Humanoid, ItemDrop.ItemData> AmmoItem = AccessTools.FieldRefAccess<Humanoid, ItemDrop.ItemData>("m_ammoItem");
-
-        /// <summary>The lines Warfare draws for a Multi-Shot go where Eldenheim shoots it (the crosshair's or the lock-on's point), with the arrows it takes.</summary>
-        private static void FanAims(VPlayer __0, out (Vector3 Look, ItemDrop.ItemData Ammo)? __state)
-        {
-            __state = null;
-            if (__0 == VPlayer.m_localPlayer && Controller.Local is Controller c && c.Fanning)
-            {
-                __state = (LookDir(__0), AmmoItem(__0));
-                AmmoItem(__0) = Combat.AmmoFor(__0, __0.GetCurrentWeapon(), false);
-                LookDir(__0) = Combat.ShotWay(__0, Combat.ShotOrigin(__0, c.ShotFrom(true)), Combat.ShotAim(__0));
-            }
-        }
-
-        private static void FanAimed(VPlayer __0, (Vector3 Look, ItemDrop.ItemData Ammo)? __state)
-        {
-            if (__state.HasValue)
-            {
-                (LookDir(__0), AmmoItem(__0)) = __state.Value;
-            }
-        }
 
         /// <summary>The weapon whose area special is going off.</summary>
         public static ItemDrop.ItemData AreaOf;
@@ -272,19 +244,12 @@ namespace Eldenheim
         /// <summary>The worn quiver's arrows, or null.</summary>
         public static Inventory Quiver(Humanoid h) => Ask("Warfare.QuiverPouch", "QuiverOf", typeof(Humanoid), h) as Inventory;
 
-        /// <summary>A bow whose heavy charges a shot of Warfare's own: a fan of arrows (Fans), or a greatbow's rain of them.</summary>
-        public static bool Charges(ItemDrop.ItemData bow) =>
-            Settings.WarfareBowHeavies.Value && Controller.IsBow(bow) && Ask("TherzieLibrary.ChargeThrow", "Get", typeof(ItemDrop.ItemData), bow) != null;
-
-        /// <summary>That shot is a fan of arrows (its Multi-Shot).</summary>
-        public static bool Fans(ItemDrop.ItemData bow) => Ask("Warfare.BowMultishot", "Get", typeof(ItemDrop.ItemData), bow) != null;
-
         /// <summary>A greatbow whose light, let go as its long draw ends, is a perfect shot.</summary>
         public static bool SweetSpot(ItemDrop.ItemData bow) => Ask("Warfare.GreatbowSweetSpot", "Get", typeof(ItemDrop.ItemData), bow) != null;
 
         private static FieldInfo _charging;
 
-        /// <summary>Warfare charges a held secondary (the bows' fan, the greatbows' rain).</summary>
+        /// <summary>Warfare charges a held secondary.</summary>
         public static bool Charging
         {
             get

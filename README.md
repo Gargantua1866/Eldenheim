@@ -312,7 +312,7 @@ staff's or seal's school are locked until your character has had it in the inven
 
 ### Bows and crossbows
 
-- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory (with Therzie's Warfare, most bows have their own heavy attack instead: a fan of arrows, or a rain of them with greatbows).
+- **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory, also with Therzie's Warfare's bows.
 - **Aiming and moving:** hold guard to aim over the shoulder, or to block as in Valheim with `BowBlock` on (F1 → 6b - Ranged Weapon). Scroll while aiming to change the zoom. You walk at Valheim's speed while you draw, aim, shoot and reload. With `BowWalkSpeed` off, you walk slowly instead. With Greatbow you can't move while you draw or shoot.
 - **Damage:** the Bows skill raises damage instead of draw speed, so damage over time stays near Valheim's. Bow skills do the same damage with every kind of bow, based on Valheim's own shot.
 - **Adrenaline:** a plain shot that hits earns 1.4 with Light Bow, 2 with Bow and 4.4 with Greatbow. Slower bows earn more per shot, so all three earn about the same over time. Skill shots earn none, even when they stagger.
@@ -537,8 +537,8 @@ Therzie's Warfare 2.0's features work on Eldenheim's attacks too. These include 
 a hit, such as the crystal weapons' shatter. The boss weapons' meteor, green fire, root storm and poison cloud
 come with fully charged heavies.
 
-Two settings in F1 → 6b - Ranged Weapon affect Warfare ranged weapon behavior. `WarfareBowHeavies` off: heavy attack with Warfare's bows shoots
-your next kind of arrow. With `WarfareThrowing` off, Eldenheim turns off while you hold a javelin or throwing axe, and
+Warfare's own secondary attacks for bows are left out: heavy attack shoots your next kind of arrow, as with any other bow.
+With `WarfareThrowing` off (F1 → 6b - Ranged Weapon), Eldenheim turns off while you hold a javelin or throwing axe, and
 you fight with Warfare's own attacks.
 
 Valheim's own on-hit powers work on Eldenheim's hits too, as on vanilla's: the
