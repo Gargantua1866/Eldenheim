@@ -420,8 +420,10 @@ namespace Eldenheim.Fx
             float width = 0f, height = 0f, depth = 0f;
             if (look.Size >= 0)
             {
-                width = P(look.Size) * p.Scale.X;
-                height = look.Uniform ? width : P(look.Size + 1) * p.Scale.Y;
+                // (The splinters and sparks a blade of glintstone breaks into: with the game's bloom blots of light, without it dust not to be seen by day.)
+                float more = _since > 0f && (look.Texture == 31411 || look.Texture == 43011) ? 2.2f : 1f;
+                width = P(look.Size) * p.Scale.X * more;
+                height = look.Uniform ? width : P(look.Size + 1) * p.Scale.Y * more;
                 depth = look.Uniform || look.Kind != Kind.Model && look.Kind != Kind.Distortion ? width : P(look.Size + 2) * p.Scale.Z;
                 float off = look.Offset < 0 ? 0f : Math.Abs(P(look.Offset) * width) + Math.Abs(P(look.Offset + 1) * height) + Math.Abs(P(look.Offset + 2) * depth);
                 if (look.Kind != Kind.Model && camera.Misses(to, 0.71f * Math.Max(Math.Abs(width), Math.Abs(height)) + off))
@@ -456,12 +458,19 @@ namespace Eldenheim.Fx
             {
                 (d.Trail, d.Age, d.Width) = (Smooth(p), p.Age, P(2) * p.EmitWidth * p.Scale.X);
                 (d.FadeIn, d.FadeOut) = (P(4) / 100f, P(5) / 100f);
+                // (One that has come to rest fades to where that is: over the time it has been there, it ended as if cut off.)
+                for (int k = d.Trail.Count - 1; d.FadeOut > 0f && k > 1 && d.Trail[k].At.Distance(d.Trail[k - 1].At) < 0.001f; k--)
+                {
+                    d.Trail.RemoveAt(k);
+                }
                 int rows = Math.Max(1, look.Frames / look.Columns), row = (int)(P(look.Frame) + P(look.Frame + 1)) % Math.Max(1, look.Frames) / look.Columns;
                 // shortcut: a trail's frames are taken as rows; none of the spells' has several to a row
                 d.Uv1 = new Vec4(p.Scroll[0], row / (float)rows, a.A[10] != 0 ? P(12) : 0f, 1f / rows);
                 d.Alpha *= p.Fading < 0f ? 1f : Math.Max(0f, 1f - p.Fading / look.TrailFade);
                 // (A dark one that takes light, about the glowing ones of a swing, is air stirred: the game shows no more than a shimmer there, where it was a grey ribbon.)
                 d.Alpha *= look.Lit ? Math.Min(1f, 1.2f * color.X) : 1f;
+                // (All but the very middle of a bolt is taken off, and the game's bloom makes up for it: by day that was a hair, Death Lightning's gold not to be seen.)
+                d.Fade = Dark > 1f && look.Blend != 5 ? Math.Max(0.7f * d.Fade, 1f - 3f * (1f - d.Fade)) : d.Fade;
                 into.Add(d);
                 return;
             }
@@ -671,13 +680,21 @@ namespace Eldenheim.Fx
         private void Extend(Live n, Particle p, Drawing look, float dt)
         {
             Fxr.Action a = look.Action;
-            float u = p.Trail.Count == 0 ? 0f : p.Trail[p.Trail.Count - 1].U + a.P[12].At(p.Age, p.Id, _external) * dt / Tick;
+            float on = a.P[12].At(p.Age, p.Id, _external) * dt / Tick;
+            Vec3 at = Attached(n) ? n.At + n.Turn * p.At : p.At;
+            if (look.Frames > 1 && p.Trail.Count > 0)
+            {
+                // A bolt down from the sky in two frames shows its picture, four times as long as wide, no longer than that: drawn out over
+                // the 15 m, the lightning was straight lines. (By how the game's bend.)
+                on = Math.Max(on, at.Distance(p.Trail[p.Trail.Count - 1].At) / Math.Max(4f * a.P[2].At(p.Age, p.Id, _external) * p.EmitWidth * p.Scale.X, 0.1f));
+            }
+            float u = p.Trail.Count == 0 ? 0f : p.Trail[p.Trail.Count - 1].U + on;
             Vec3 side = look.Orientation == 1 ? n.Turn * Vec3.UnitZ : look.Orientation == 2 || look.Orientation == 4 ? Vec3.UnitY
                 : look.Orientation == 3 ? new Vec3(1f, 0f, 0f) : look.Orientation == 5 ? new Vec3(1f, 1f, 1f).Normalize() : Vec3.Zero;
             p.Trail.RemoveAll(t => p.Age - t.Born > look.TrailLife);
             var now = new TrailPoint
             {
-                At = Attached(n) ? n.At + n.Turn * p.At : p.At, Side = side, Born = p.Age, U = u,
+                At = at, Side = side, Born = p.Age, U = u,
             };
             // The newest goes along with the particle until it is far enough from the one before.
             if (p.Trail.Count > 1 && p.Age - p.Trail[p.Trail.Count - 2].Born < look.TrailStep)

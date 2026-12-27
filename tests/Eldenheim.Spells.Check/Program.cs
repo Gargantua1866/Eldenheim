@@ -371,6 +371,47 @@ foreach (int id in Spells.Ordered.SelectMany(s => Enumerable.Range(0, 256).Selec
 {
     Check(!Stays(id) || Caster.Endless.Contains(id), $"effect {id} never ends");
 }
+List<Drawn> Seen(EffectPlayer look)
+{
+    var drawn = new List<Drawn>();
+    look.Draw(new Camera { At = new Vec3(0f, 1f, -10f), Turn = Quat.Identity }, drawn);
+    return drawn;
+}
+// A blade of glintstone let go breaks into sparks, and those end.
+foreach (int id in new[] { 523742, 523762, 523892 })
+{
+    var look = new EffectPlayer(Kept(id), Kept, 1);
+    for (int i = 0; i < 60; i++)
+    {
+        look.Update(1f / 60f);
+    }
+    bool before = Seen(look).Any(d => d.Look.Texture == 43011), after = false;
+    look.Stop();
+    for (int i = 0; i < 180 && !look.Over; i++)
+    {
+        look.Update(1f / 60f);
+        after |= Seen(look).Any(d => d.Look.Texture == 43011);
+    }
+    Check(!before && after && look.Over, $"effect {id}: splinters before it breaks {before}, as it breaks {after}, over {look.Over}");
+}
+// Lightning strikes from the sky, not from under the ground, and Death Lightning's blasts are on it.
+foreach (int id in new[] { 525532, 525562, 525573, 525672 })
+{
+    var look = new EffectPlayer(Kept(id), Kept, 1);
+    float under = 0f, over = 0f;
+    for (int i = 0; i < 12; i++)
+    {
+        look.Update(1f / 60f);
+        foreach (TrailPoint t in Seen(look).Where(d => d.Look.Kind == Kind.Trail).SelectMany(d => d.Trail))
+        {
+            (under, over) = (Math.Min(under, t.At.Y), Math.Max(over, t.At.Y));
+        }
+    }
+    Check(under > -3f && over > 10f, $"effect {id}: its bolts go from {over:0.0} to {under:0.0} m");
+}
+float blasts = 0f;
+Whole(5040, 3, new Vec3(0f, 1f, 8f), true, (p, c) => blasts = Math.Max(blasts, c.Shots.Where(b => b.Id == 10504001 || b.Id == 10504004).Select(b => b.At.Y).DefaultIfEmpty(0f).Max()));
+Check(blasts < 0.3f, $"Death Lightning's blasts are {blasts:0.0} m up");
 int most = 0, azur = 0;
 var never = new List<string>();
 foreach (Spell s in Spells.Ordered.Where(s => shown.Length == 0 || shown.Contains(s.Id)))

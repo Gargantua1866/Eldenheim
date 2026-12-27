@@ -533,6 +533,9 @@ namespace Eldenheim
             return m;
         }
 
+        /// <summary>Pictures of a handful of sparks: from as far as they are seen, their smaller copies were all but empty, and a blade of glintstone broke into nothing.</summary>
+        private static readonly HashSet<string> Sparks = new HashSet<string> { "s31411_a", "s31421_a" };
+
         private Texture2D Picture(int number) => number <= 0 ? Texture2D.whiteTexture : Picture($"s{number:D5}_a");
 
         private Texture2D Picture(string name, Texture2D missing = null)
@@ -544,6 +547,10 @@ namespace Eldenheim
                 if (t == null && missing == null)
                 {
                     Debug.LogWarning("Eldenheim: the effects' picture " + name + " is missing");
+                }
+                if (t != null && Sparks.Contains(name))
+                {
+                    t.mipMapBias = -2f;
                 }
                 t = t ?? missing ?? Texture2D.whiteTexture;
                 _pictures[name] = t;

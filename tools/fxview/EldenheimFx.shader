@@ -28,6 +28,7 @@ Shader "Eldenheim/Fx"
     #define BLUR 7
     #define MOST 0.7  // brighter than this nothing gets: Valheim's exposure would burn it white (by eye)
     #define COVERS 1  // how much of what is behind it the brightest light hides (by eye)
+    #define HOT 5  // how many times brighter lightning is (by eye, in Valheim's day)
     #define GLOW 7  // how bright the models' glow is, by eye for Valheim's day (the game's own sum isn't known)
 
     sampler2D _Tex1, _Tex2, _Tex3, _Normal, _FxScreen;
@@ -38,6 +39,7 @@ Shader "Eldenheim/Fx"
     float4 _FxLightAt[8], _FxLightColor[8];
     float _FxBloom;  // how much glow there is about what is bright
     float4 _FxHalo;  // the glow round it: colour, strength (below 0: none, and it hides that of others)
+    static float3 Hot = 0;  // lightning's own colour, for the glow round it: its middle is white
 
     struct Corner
     {
@@ -51,7 +53,7 @@ Shader "Eldenheim/Fx"
         float4 color2 : TEXCOORD4;
         float4 color3 : TEXCOORD5;
         float4 much : TEXCOORD6;    // light, opacity, texture alpha to take off, opacity below which nothing is drawn
-        float4 soft : TEXCOORD7;    // metres nearer than it is, metres to fade over (0: none), how much of the next frame, how dark it may be
+        float4 soft : TEXCOORD7;    // metres nearer than it is, metres to fade over (0: none), how much of the next frame, how dark it may be (2: lightning, white-hot)
     };
 
     struct Point
@@ -147,6 +149,18 @@ Shader "Eldenheim/Fx"
         if (_Kind == DISTORTION || _Kind == BLUR)
         {
             return float4(rgb, saturate(a));
+        }
+        if (dark > 1.5)
+        {
+            // What is brighter than can be shown goes white, as the game's lightning does in the middle.
+            // (Red by way of orange: straight to white it was pink.)
+            dark = 0;
+            if (_Adds)
+            {
+                rgb *= HOT;
+                Hot = Tame(rgb) * saturate(a);
+                rgb += 0.45 * max(Most(rgb) - 1.4, 0) * lerp(1, float3(1, 0.75, 0.4), saturate((rgb.r - rgb.b) / max(Most(rgb), 1e-3)));
+            }
         }
         rgb = Tame(rgb);
         if (_Adds)
@@ -281,7 +295,7 @@ Shader "Eldenheim/Fx"
         Both o;
         o.color = c;
         // The game's own halo where the effect has one, and a glow about all that is bright, as its bloom makes.
-        float3 glow = c.rgb * (_Lit || _Kind == DISTORTION || _Kind == BLUR ? 0 : _FxBloom * smoothstep(0.15, 0.7, Most(c.rgb))) + c.rgb * _FxHalo.rgb * max(_FxHalo.w, 0);
+        float3 glow = (c.rgb + (Most(Hot) > 0 ? 2 * Hot - c.rgb : 0)) * (_Lit || _Kind == DISTORTION || _Kind == BLUR ? 0 : _FxBloom * smoothstep(0.15, 0.7, Most(c.rgb))) + c.rgb * _FxHalo.rgb * max(_FxHalo.w, 0);
         o.halo = _Src == 2 ? 1 : float4(glow, c.a);  // (2: it multiplies)
         return o;
     }

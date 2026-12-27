@@ -459,6 +459,12 @@ namespace Eldenheim.Fx
         /// <summary>Spells whose effects are dark by design. The others only glow.</summary>
         private static readonly HashSet<int> Darks = new HashSet<int> { 6210, 6230, 6240, 6250, 6260, 6270, 4650, 6530, 6500, 4610, 4620, 5000, 5001, 5020, 7530, 7210, 2007200, 6520, 4660, 4670, 4600 };
 
+        /// <summary>
+        /// Spells of lightning: white-hot in the middle and brighter all round. By Valheim's day their bolts were thin lines of one colour, and what ran
+        /// over the ground from them was hardly seen.
+        /// </summary>
+        private static readonly HashSet<int> Bolts = new HashSet<int> { 6900, 2006900, 6910, 6920, 6921, 6930, 6940, 6941, 6950, 2006910, 2006920, 2007010, 5040 };
+
         /// <summary>Starts an effect of a spell's there; whoever asked moves and stops it. Null: there is none of that number.</summary>
         public EffectPlayer Play(int effect, Vec3 at, Quat turn, int spell = 0)
         {
@@ -467,7 +473,7 @@ namespace Eldenheim.Fx
             {
                 return null;
             }
-            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : 0f };
+            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : Bolts.Contains(spell) ? 2f : 0f };
             p.Update(0f);  // (it begins here, however far a shot goes in its first step: Placidusax's beam is what a shot leaves behind)
             Playing.Add(p);
             return p;
@@ -680,10 +686,10 @@ namespace Eldenheim.Fx
                 switch (b.Bits(0x9A, 3, 3))
                 {
                     case 1:
-                        // Somewhere round it (in a circle this wide across: a guess).
+                        // Somewhere on the ground round it (in a circle this wide across: a guess). Death Lightning's come from the raised hand, 2 m up.
                         double round = _random.NextDouble() * 2.0 * Math.PI, far = Math.Sqrt(_random.NextDouble()) * b.F32(0xC4) * 0.5;
                         place += new Vec3((float)(Math.Cos(round) * far), 0f, (float)(Math.Sin(round) * far));
-                        place.Y = Math.Max(place.Y, _stage.Ground(place + Vec3.UnitY * 3f));
+                        place.Y = _stage.Ground(place + Vec3.UnitY * 3f);
                         break;
                     case 2:
                         // On from what was hit: a little above the ground, to come down on it again (how high is a guess, by how far claws and waves run).

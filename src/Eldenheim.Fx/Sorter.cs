@@ -39,7 +39,9 @@ namespace Eldenheim.Fx
                 {
                     see += Sees(d.Look) ? 1 : 0;
                     // The farthest first (in millimetres); of two as far the later one.
-                    long near = (long)((1e5f - Math.Max(-1e5f, Math.Min(1e5f, d.Order))) * 1000.0);
+                    // (Lightning's own dark, which takes light away, before what glows in the same place: Death Lightning's gold was all behind its black.)
+                    float far = d.Order + (d.Dark > 1f && d.Look.Blend == 5 ? 2f * Step : 0f);
+                    long near = (long)((1e5f - Math.Max(-1e5f, Math.Min(1e5f, far))) * 1000.0);
                     _keys[count++] = (Solid(d.Look) ? 0L : 2L) << 60 | near << 24 | (uint)(all.Count - 1 - i);
                     into.Add(0);
                 }
