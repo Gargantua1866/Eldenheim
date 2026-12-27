@@ -141,11 +141,13 @@ namespace Eldenheim
             }
         }
 
+        /// <summary>How many places on the open page's first entry stands, once gone round; kept as the page is shown again (Valheim forgets it).</summary>
+        private static int _turned;
         private static readonly System.Action<RadialBase> Lay = AccessTools.MethodDelegate<System.Action<RadialBase>>(AccessTools.Method(typeof(RadialBase), "SetRadialLayout"));
 
         /// <summary>
-        /// Back past a long page's first entry (Back, at the top) comes its last: Valheim stops there. The entries are laid anew,
-        /// so that the last stands just before the first; on past it is the first again.
+        /// Back past a long page's first entry (Back, at the top) comes its last, and on past the last the first: Valheim stops there.
+        /// The entries are laid anew, so that the last stands just before the first. (A page of one round is a ring already.)
         /// </summary>
         private static void GoRound(RadialBase __instance, RadialArray<RadialMenuElement> ___m_elements, int ___m_nrOfLayers, int ___m_inputDirection,
                                     ref int ___m_closestPoint, ref int ___m_previousClosestPoint, ref int ___m_currentLayer, ref bool ___m_cursorLocked, ref bool ___m_reFade)
@@ -154,24 +156,12 @@ namespace Eldenheim
             {
                 return;
             }
-            int per = __instance.MaxElementsPerLayer, last = ___m_elements.MaxIndex, from = __instance.StartOffset;
-            int Turn(int n) => (n % per + per) % per;
-            int at = Turn(___m_closestPoint + from), index;
-            if (___m_inputDirection < 0 && ___m_currentLayer == 0 && ___m_closestPoint > ___m_previousClosestPoint)
-            {
-                index = last - Turn(from - 1 - at);
-                __instance.StartOffset = Turn(from - 1 - last);
-            }
-            else if (___m_inputDirection > 0 && ___m_closestPoint + per * (___m_currentLayer + (___m_closestPoint < ___m_previousClosestPoint ? 1 : 0)) > last
-                     && (from != 0 || Turn(last + 1) == 0))
-            {
-                __instance.StartOffset = Turn(last + from + 1);
-                index = Turn(at - __instance.StartOffset);
-            }
-            else
+            int per = __instance.MaxElementsPerLayer;
+            if (!Eldenheim.Sim.Wheel.Round(___m_inputDirection, per, ___m_elements.MaxIndex, ___m_currentLayer, ___m_previousClosestPoint, ___m_closestPoint, ref _turned, out int index))
             {
                 return;
             }
+            __instance.StartOffset = _turned;
             Lay(__instance);
             ___m_currentLayer = index / per;
             ___m_previousClosestPoint = ___m_closestPoint = index % per;
@@ -212,8 +202,37 @@ namespace Eldenheim
             {
                 ToggleStar(__instance);
             }
+            if (__instance.CurrentConfig is SpellGroupConfig && (ZInput.GetButtonDown(SortKey) || ZInput.GetButtonDown(SortPad)))
+            {
+                Sort(__instance);
+            }
             Drag(__instance);
             Hint(__instance);
+        }
+
+        // --- The spells listed by what they cost. (Their own order, numbers and all, stays.)
+
+        /// <summary>Valheim's walk key (C) and its inventory button (Y): neither does anything while the wheel is open.</summary>
+        private const string SortKey = "ToggleWalk", SortPad = "JoyInventory";
+        /// <summary>0: as ever, 1: the cheapest first, -1: the dearest first.</summary>
+        private static int _byCost;
+
+        private static readonly AccessTools.FieldRef<RadialBase, RadialArray<RadialMenuElement>> ElementsOf =
+            AccessTools.FieldRefAccess<RadialBase, RadialArray<RadialMenuElement>>("m_elements");
+
+        /// <summary>The next way to list them, from the front: a long page's first round, at the place pointed at.</summary>
+        private static void Sort(RadialBase radial)
+        {
+            _byCost = _byCost == 0 ? 1 : _byCost == 1 ? -1 : 0;
+            _front = Favorites(Settings.FavoriteSpells);
+            RadialArray<RadialMenuElement> all = ElementsOf(radial);
+            int per = radial.MaxElementsPerLayer;
+            if (all.Count > per)
+            {
+                radial.StartItemIndex = radial.Selected == null ? 1 : Mathf.Max(1, (all.IndexOf(radial.Selected) + _turned) % per);
+                _turned = 0;
+            }
+            radial.Refresh();
         }
 
         // --- The spells' order: a carried one dragged onto another takes its place.
@@ -306,7 +325,9 @@ namespace Eldenheim
             {
                 string Key(string name) => Localization.instance.GetBoundKeyString(name, true);
                 text += "\n" + Hints(ZInput.IsGamepadActive() ? $"<mspace=0.6em>{Key("JoyUse")}</mspace> + <mspace=0.6em>{Key("JoyRadialInteract")}</mspace>" : $"{Key("Use")} + Left click", "Set as spell #1")
-                    + "\n" + Hints("Drag an equipped spell", "Reorder");
+                    + "\n" + Hints("Drag an equipped spell", "Reorder")
+                    + "\n" + Hints(ZInput.IsGamepadActive() ? $"<mspace=0.6em>{Key(SortPad)}</mspace>" : Key(SortKey),
+                        $"Sort by Eitr cost ({(_byCost == 0 ? "off" : _byCost > 0 ? "lowest first" : "highest first")})");
             }
             if (_hint.text != text)
             {
@@ -800,6 +821,8 @@ namespace Eldenheim
             {
                 radial.StartItemIndex = start + 1;
             }
+            _turned = radial.IsRefresh ? _turned : 0;
+            radial.StartOffset = _turned;
             radial.ConstructRadial(list);
         }
 
@@ -984,7 +1007,7 @@ namespace Eldenheim
 
         /// <summary>
         /// The spells to carry: those starred and not carried, those carried, in their order, then all the staff or the seal in hand casts
-        /// (every one without either), in Elden Ring's.
+        /// (every one without either), in Elden Ring's; or by cost (Sort).
         /// Picking one takes it up or puts it away, with the Use key held it becomes the first; one dragged onto another takes its place. The page stays open.
         /// </summary>
         internal class SpellGroupConfig : ItemGroupConfig, IRadialConfig
@@ -1028,9 +1051,10 @@ namespace Eldenheim
                 }
                 List<string> names = ctl.Equipped.Concat(Eldenheim.Sim.Spells.Ordered.Where(s => Suits(s) && !ctl.Equipped.Contains(s))).Select(s => s.Name).ToList();
                 int At(string name) => System.Array.FindIndex(ctl.Equipped, s => s.Name == name) is int at && at >= 0 ? at : int.MaxValue;
-                foreach (string name in Starred(radial, Settings.FavoriteSpells, names).OrderBy(n => At(n) < int.MaxValue ? 1 : _front.Contains(n) ? 0 : 2).ThenBy(At))
+                Eldenheim.Sim.Spell Named(string name) => System.Array.Find(Eldenheim.Sim.Spells.Ordered, s => s.Name == name);
+                foreach (string name in Eldenheim.Sim.Wheel.Order(Starred(radial, Settings.FavoriteSpells, names), At, _front.Contains, n => ctl.Cost(Named(n)), _byCost))
                 {
-                    Eldenheim.Sim.Spell spell = System.Array.Find(Eldenheim.Sim.Spells.Ordered, s => s.Name == name);
+                    Eldenheim.Sim.Spell spell = Named(name);
                     ItemElement el = Entry(held, spell.Name, spell.Name, "", Controller.Picture(spell.Id), false, () =>
                     {
                         if (_grabbed != null && _grabbed != spell)

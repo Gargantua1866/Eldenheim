@@ -196,6 +196,39 @@ foreach (int hold in new[] { 1, 300 })
     }
     Console.WriteLine($"Thorns on a troll's size, {(hold == 1 ? "tapped" : "held")}: {string.Join(" ", dealt)}");
 }
+// The wheel's list: carried c and f (a favorite too), favorites e, f and a; by default as ever, by cost the favorites first, ties as by default.
+{
+    var costs = new Dictionary<char, int> { ['a'] = 9, ['b'] = 5, ['c'] = 7, ['d'] = 5, ['e'] = 3, ['f'] = 9, ['g'] = 1 };
+    string Listed(int way) => string.Concat(Wheel.Order("eafcbdg", s => s == 'c' ? 0 : s == 'f' ? 1 : int.MaxValue, "eaf".Contains, s => costs[s], way));
+    Check(Listed(0) == "eacfbdg" && Listed(1) == "eafgbdc" && Listed(-1) == "afecbdg", $"the wheel lists {Listed(0)}, by cost {Listed(1)} and {Listed(-1)}");
+}
+// Round and round a long page, a place at a time (the rounds counted as Valheim does): every entry in turn, the first after the last and the last before the first.
+foreach (int per in new[] { 8, 12 })
+{
+    for (int count = per + 1; count <= 4 * per + 1; count++)
+    {
+        foreach (int way in new[] { 1, -1 })
+        {
+            int offset = 0, slot = 0, layer = 0, point = 0;
+            for (int i = 1; i <= 3 * count; i++)
+            {
+                int was = point;
+                slot = (slot + way + per) % per;
+                point = ((slot - offset) % per + per) % per;
+                if (Wheel.Round(way, per, count - 1, layer, was, point, ref offset, out int index))
+                {
+                    (layer, point) = (index / per, index % per);
+                }
+                else
+                {
+                    layer += way > 0 && point < was ? 1 : way < 0 && point > was ? -1 : 0;
+                }
+                int now = point + per * layer, due = ((i * way) % count + count) % count;
+                Check(now == due && (now + offset) % per == slot, $"a page of {count}, {per} a round: entry {now} after {i} steps {way}, not {due}");
+            }
+        }
+    }
+}
 // The Rune Arc of a boss beaten (Eldenheim.BossEitr), with its sounds.
 var fxrs = new Dictionary<int, Fxr>();
 string soundNames = System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(args[0], "spells", "player_sounds.bin")));
