@@ -43,7 +43,7 @@ namespace Eldenheim
         private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002;
 
         internal const int Unseen = 1467000, Dark = 1653001;
-        /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite: Valheim's frost.</summary>
+        /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite, and all spells': Valheim's frost.</summary>
         internal const int Blight = 1502000, Chill = 1442000;
         private const float MistLasts = 10f, BlightEach = 30f;
         /// <summary>How many hits Law of Causality waits for.</summary>
@@ -166,10 +166,6 @@ namespace Eldenheim
         {
             _next = _rows.Select(r => r.F32(0xC)).ToArray();
             bool frost = _rows[0].I32(0x1A8) > 0 || Id == Blight;
-            if (frost && Id != Blight && Id != Chill && ObjectDB.instance.GetStatusEffect(SEMan.s_statusEffectFrost) is StatusEffect cold && cold != null)
-            {
-                m_startEffects = cold.m_startEffects;  // Valheim's look and sound of it, for all to see
-            }
             base.Setup(character);
             if (!character.IsPlayer() && !frost && !Magic.BuildUps.Take(3).Any(at => _rows[0].I32(at) > 0))
             {
@@ -369,8 +365,8 @@ namespace Eldenheim
             else if (Foe)
             {
                 float harm = (share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level) * (Sickens(r) ? Worse : 1f);
-                // Frostbite is frost, a heal on the undead spirit, and a share of the health that no bar brings is the black flame's burn: as resisted as Valheim's.
-                _due += r.I32(0x1A8) > 0 ? Through(m_character, new HitData.DamageTypes { m_frost = harm }) : Id == 474 || Id == 475 ? Through(m_character, new HitData.DamageTypes { m_spirit = harm })
+                // A heal on the undead spirit, and a share of the health that no bar brings is the black flame's burn: as resisted as Valheim's.
+                _due += Id == 474 || Id == 475 ? Through(m_character, new HitData.DamageTypes { m_spirit = harm })
                     : share > 0f && !Magic.BuildUps.Any(at => r.I32(at) > 0) ? Through(m_character, new HitData.DamageTypes { m_fire = harm }) : harm;
             }
             else if (share > 0f || points > 0f)

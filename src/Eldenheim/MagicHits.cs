@@ -12,7 +12,7 @@ namespace Eldenheim
     /// What spells do to whom they meet. A spell's strength is Elden Ring's own numbers against Glintstone Pebble's (152), times
     /// what the catalyst does with that one, times the caster's skill as Valheim reckons a weapon's: shared between Intelligence,
     /// Faith and Arcane as the spell asks for them. Magic and holy damage are Valheim's untyped damage, told apart by the hit's
-    /// skill (Intelligence: magic, Faith: holy).
+    /// skill (Intelligence: magic, Faith: holy); a spell that brings frostbite does Valheim's frost instead of magic.
     /// </summary>
     internal static partial class Magic
     {
@@ -27,6 +27,8 @@ namespace Eldenheim
             public short Tier, Level;
             /// <summary>What its first use to anyone earns: a fireball's 1, or for each further turn of one held on an ice shard's 0.2.</summary>
             public float Earns;
+            /// <summary>It brings frostbite: its magic damage is Valheim's frost, and whom it hits has Valheim's frost at once.</summary>
+            public bool Frost;
             /// <summary>Whom its freezing mist has frozen: once each.</summary>
             public readonly HashSet<Character> Frozen = new HashSet<Character>();
         }
@@ -43,17 +45,19 @@ namespace Eldenheim
                 Spell = spell, Power = with != null ? with.GetDamage().m_damage : 16f, Tier = (short)(with?.m_shared.m_toolTier ?? 0), Level = (short)(with?.m_quality ?? 1),
                 Skills = new[] { (Intelligence, mind / all), (Faith, faith / all), (Arcane, arcane / all) }.Where(s => s.Item2 > 0f).ToArray(),
             };
+            c.Frost = Spells.Brings(spell).Any(b => (b.Value & 1) != 0 && BuildsUp(b.Key, out int kind, out _) > 0f && kind == Frostbite);
             c.Factor = c.Skills.Sum(s => s.Share * by.GetSkillFactor(s.Skill));
             return c;
         }
 
+        /// <summary>What a cast teaches, in equal parts to each skill the spell asks for (its damage goes by how much of each).</summary>
         private static void Earn(VPlayer by, Cast cast)
         {
-            foreach ((Skills.SkillType skill, float share) in cast.Skills)
+            foreach ((Skills.SkillType skill, _) in cast.Skills)
             {
                 if (cast.Earns > 0f)
                 {
-                    by.RaiseSkill(skill, cast.Earns * share);
+                    by.RaiseSkill(skill, cast.Earns / cast.Skills.Length);
                 }
             }
             cast.Earns = 0f;
@@ -152,7 +156,8 @@ namespace Eldenheim
                 default: hit.m_damage.m_blunt = body; break;
             }
             // Holy: a third more against what Valheim's spirit damage hurts (the undead).
-            hit.m_damage.m_damage = (does[1] + does[4]) * factor;
+            hit.m_damage.m_damage = ((cast.Frost ? 0f : does[1]) + does[4]) * factor;
+            hit.m_damage.m_frost = cast.Frost ? does[1] * factor : 0f;
             hit.m_damage.m_spirit = does[4] * 0.35f * factor;
             hit.m_damage.m_fire = does[2] * factor;
             hit.m_damage.m_lightning = does[3] * factor;
@@ -272,8 +277,14 @@ namespace Eldenheim
             float lasts = e.F32(8);
             if (BuildsUp(id, out int kind, out int full) is float builds && builds > 0f)
             {
-                if (foe && kind == Frostbite && SpellStatus.Through(on, new HitData.DamageTypes { m_frost = 1f }) <= 0f)
+                if (kind == Frostbite)
                 {
+                    // No build-up: Valheim's frost at once (none on those immune to it: SpellStatus.Mist).
+                    if (foe)
+                    {
+                        on.GetSEMan().AddStatusEffect(SpellStatus.Hash(SpellStatus.Chill), true, cast.Spell.Id, Strength(cast, foe));
+                        Earn(by, cast);
+                    }
                     return;
                 }
                 Fill(by, on, full, kind, builds, foe, cast);
