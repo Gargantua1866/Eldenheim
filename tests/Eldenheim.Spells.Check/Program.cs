@@ -648,6 +648,17 @@ foreach ((int id, int hits) in new[] { (4380, 1), (4390, 1), (2004310, 3), (4220
 var rain = new List<Vec3>();
 Whole(4210, 3, new Vec3(4f, 1f, 14f), true, (p, c) => rain.AddRange(c.Shots.Where(b => b.Id == 10421006).Select(b => b.At)));
 Check(rain.Count > 20 && rain.All(v => v.Distance(new Vec3(4f, 0f, 14f)) < 8f), $"Founding Rain of Stars: {rain.Count} stars, {rain.Select(v => v.Distance(new Vec3(4f, 0f, 14f))).DefaultIfEmpty(0f).Max():0.0} m off at most");
+// Twelve give Eitr for good, each once: a fight in parts by one of its names, a boss beaten again not again. All of them, with what one begins with: 75.
+{
+    var kills = new Dictionary<string, float> { ["$enemy_eikthyr"] = 3f, ["$enemy_frozenking"] = 2f, ["$enemy_goblinbrute_hildircombined"] = 1f, ["$enemy_goblin_hildir"] = 1f, ["$enemy_goblinbrute_hildir"] = 1f, ["$enemy_troll"] = 9f };
+    Check(BossCredit.Beaten(n => kills.TryGetValue(n, out float k) ? k : 0f) == 2, "Eikthyr three times, and Zil and Thungr, aren't two bosses");
+    Check(BossCredit.Names.Distinct().Count() == 12 && 15 + 5 * BossCredit.Beaten(_ => 1f) == 75 && BossCredit.Counts("$enemy_charred_melee_Dyrnwyn"), "the bosses that give Eitr");
+    // The defaults of before, 20 and 10, go; a value that is someone's own stays, the old numbers too once they are chosen again.
+    string[] File(string standard, string value) => new[] { "[6 - Combat (server)]", "", "## Eitr = all of it.", "# Setting type: Single", "# Default value: 7", "Other = 20", "", "# Setting type: Single", "# Default value: " + standard, "StartingEitr = " + value };
+    Check(SettingsFile.AtOldDefault(File("20", "20"), "StartingEitr", 20f) && !SettingsFile.AtOldDefault(File("20", "35"), "StartingEitr", 20f)
+        && !SettingsFile.AtOldDefault(File("15", "20"), "StartingEitr", 20f) && !SettingsFile.AtOldDefault(File("20", "20"), "Other", 20f) && !SettingsFile.AtOldDefault(new string[0], "StartingEitr", 20f), "a settings file's old defaults");
+    Check(Spells.Get(6420).Name == "Urgent Heal" && Spells.Carried("4000,4070,6000,6420", 12).Length == 4, "the first spells");
+}
 // What goes round is the stretch the recording says, and it meets its own beginning without a step (a click).
 {
     float[] all = Enumerable.Range(0, 48000).Select(i => (float)Math.Sin(i * 0.013) * 0.5f).ToArray();

@@ -1,23 +1,17 @@
 using System;
 using System.Collections;
-using System.Linq;
+using Eldenheim.Sim;
 using HarmonyLib;
 using UnityEngine;
 
 namespace Eldenheim
 {
     /// <summary>
-    /// Each of Valheim's bosses gives Eitr for good the first time a character beats it, with the light and sound of a Rune Arc used, in blue.
+    /// Each of Valheim's bosses, Hildir's minibosses and Lord Reto (Sim's BossCredit) gives Eitr for good the first time a character beats it, with the light and sound of a Rune Arc used, in blue.
     /// (Told by the kills Valheim saves with the character: its achievement for the boss is given at the same moment, but never with mods installed.)
     /// </summary>
     internal sealed class BossEitr : MonoBehaviour
     {
-        /// <summary>Those with an achievement, by the names their kills are counted under.</summary>
-        private static readonly string[] Bosses =
-        {
-            "$enemy_eikthyr", "$enemy_gdking", "$enemy_bonemass", "$enemy_dragon", "$enemy_goblinking", "$enemy_seekerqueen", "$enemy_fader", "$enemy_frozenking_p3",
-        };
-
         // The arc in the raised hand, its burst, and the light that flows into the body.
         private const int Raised = 304573, Burst = 304570, Flows = 304571, UseSound = 304570, BurstSound = 806975, FlowSound = 806976;
         /// <summary>Seconds from the boss's death to the arc, and from there to its burst (frames 5 to 69 of the animation).</summary>
@@ -44,14 +38,14 @@ namespace Eldenheim
 
         /// <summary>What the bosses this character has beaten give, but for those about to be shown.</summary>
         public static float Gained => Game.instance?.GetPlayerProfile() is PlayerProfile p
-            ? Mathf.Max(0, Bosses.Count(b => Kills(p, b) > 0f) + (_here != null ? _here._tried - _here._due : 0)) * Settings.EitrPerBoss.Value : 0f;
+            ? Mathf.Max(0, BossCredit.Beaten(b => Kills(p, b)) + (_here != null ? _here._tried - _here._due : 0)) * Settings.EitrPerBoss.Value : 0f;
 
         private static float Kills(PlayerProfile p, string enemy) => p.m_playerStats[0].m_enemyStats[0].TryGetValue(enemy, out float n) ? n : 0f;
 
         /// <summary>Whoever is near a boss as it dies has fought it, whatever ended it. (Valheim credits only those with a blow of their own landed on it. Its owner tells the others.)</summary>
         private static void Falls(Character __instance, ZNetView ___m_nview)
         {
-            if (!Settings.On || Array.IndexOf(Bosses, __instance.m_name) < 0 || ___m_nview == null || !___m_nview.IsOwner())
+            if (!Settings.On || !BossCredit.Counts(__instance.m_name) || ___m_nview == null || !___m_nview.IsOwner())
             {
                 return;
             }
@@ -69,7 +63,7 @@ namespace Eldenheim
 
         private static void Killed(PlayerProfile __instance, string name, float amount)
         {
-            if (!Settings.On || Settings.EitrPerBoss.Value <= 0f || Array.IndexOf(Bosses, name) < 0 || Kills(__instance, name) > amount || Game.instance == null || __instance != Game.instance.GetPlayerProfile())
+            if (!Settings.On || Settings.EitrPerBoss.Value <= 0f || !BossCredit.Counts(name) || Kills(__instance, name) > amount || Game.instance == null || __instance != Game.instance.GetPlayerProfile())
             {
                 return;
             }

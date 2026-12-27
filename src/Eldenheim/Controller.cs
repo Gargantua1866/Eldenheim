@@ -2599,6 +2599,8 @@ namespace Eldenheim
 
         /// <summary>Game.m_staminaRegenRate is the setting's now, not the world's.</summary>
         private static bool _regenSet;
+        /// <summary>What this player's own Eitr rate has been multiplied by (Settings.EitrRegenScale).</summary>
+        private float _eitrScale = 1f;
 
         private void Update()
         {
@@ -2623,6 +2625,13 @@ namespace Eldenheim
             // Here, not in Awake: every player's character has a Controller, and the local player is known only after spawning.
             Local = this;
             HookBeforeCloth();
+            float eitrScale = Settings.On ? Settings.EitrRegenScale.Value : 1f;
+            if (_eitrScale != eitrScale)
+            {
+                // (Valheim multiplies this by all else: gear, meads, rest.)
+                _vp.m_eiterRegen *= eitrScale / _eitrScale;
+                _eitrScale = eitrScale;
+            }
             if (!Settings.On)
             {
                 Hands.Release(_vp);

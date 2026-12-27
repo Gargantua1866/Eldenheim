@@ -1372,7 +1372,7 @@ namespace Eldenheim
 
         private const string SpellMark = "eldenheim.spell", SpellsMark = "eldenheim.spells";
         /// <summary>What a character starts with, an Astrologer's and a Prophet's: Glintstone Pebble, Glintstone Arc, Catch Flame, Heal.</summary>
-        private const string FirstSpells = "4000,4070,6000,6421";
+        private const string FirstSpells = "4000,4070,6000,6420";
         private Spell[] _equipped, _equippedOf;
         private int _equippedIn, _equippedKnown, _picked;
         private float _switchHeld, _switchNext;
