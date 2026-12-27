@@ -557,6 +557,7 @@ These sounds come from Elden Ring:
 - the Stamp's stomp and the effects of most weapon skills paid in full (the
   storms, Vacuum Slice, Gravitas, Waves of Darkness, Phantom Slash, Palm
   Blast, Ground Slam, Loretta's Slash, the buffs);
+- all the spells (`SpellVolumePercent`);
 - the bow and crossbow skills' shots, from draw to release.
 
 The first three are the recordings that the matching Elden Ring animation plays on its first
