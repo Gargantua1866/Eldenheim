@@ -239,7 +239,7 @@ namespace Eldenheim
                 case Look.PoisonBurst: SkillFx.Visual("vfx_blob_attack", at); break;
                 case Look.Bloom: SkillFx.Bloom(at, 3.4f); break;
                 case Look.IgonLands: ErSounds.PlayEffect(_vp, SkillFx.IgonHit, 0f, 2.5f, at, SkillFx.IgonGain); break;
-                case Look.Glintblades: Phalanx.Make(transform, 3, 1f, () => strike); break;
+                case Look.Glintblades: Phalanx.Make(transform, 3, 1f, () => strike, _vp); break;
                 case Look.Moonlight:
                     Shot.Cut(at, way, strike, 26f, 8f, SkillFx.MoonlightCut, false, SkillFx.FrostTrail);
                     SoftFlash.Make(at + transform.forward * 0.7f, new Vector2(3f, 0.2f), new Color(1.2f, 1.9f, 3f, 0.7f), 0.2f);

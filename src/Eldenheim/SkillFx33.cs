@@ -1855,6 +1855,8 @@ namespace Eldenheim
         private readonly List<(Transform Look, Vector3 Place, System.Func<Collider, Vector3, bool> Strike)> _blades =
             new List<(Transform, Vector3, System.Func<Collider, Vector3, bool>)>();
         private float _end, _armed, _scale;
+        /// <summary>Whose sounds the blades make: a spell's (a skill has its own); null: none.</summary>
+        private Character _heard;
         /// <summary>They last this long, each looking this far from itself. ESTIMATED.</summary>
         private const float Life = 60f, Reach = 7f;
         private static readonly int Walls = LayerMask.GetMask("terrain", "static_solid", "piece", "Default", "Default_small");
@@ -1869,7 +1871,7 @@ namespace Eldenheim
         }
 
         /// <summary>Cast again, the new blades take the old ones' place, a spell's too: never more than one arch.</summary>
-        public static void Make(Transform owner, int count, float scale, System.Func<System.Func<Collider, Vector3, bool>> strike)
+        public static void Make(Transform owner, int count, float scale, System.Func<System.Func<Collider, Vector3, bool>> strike, Character heard = null)
         {
             End(owner);
             owner.GetComponent<Controller>()?.PutAwayBlades();
@@ -1877,6 +1879,7 @@ namespace Eldenheim
             Phalanx p = go.AddComponent<Phalanx>();
             p._owner = owner;
             p._scale = scale;
+            p._heard = heard;
             p._end = Time.time + Life;
             p._armed = Time.time + 0.5f;
             for (int i = 0; i < count; i++)
@@ -1891,6 +1894,7 @@ namespace Eldenheim
                 // (Its blow made as it is cast: by the time it flies the skill is long over, perhaps its weapon put away.)
                 p._blades.Add((look.transform, new Vector3(x * 0.6f * scale, -0.45f * scale * outer, 0f), strike()));
             }
+            Shot.Heard(heard, 523042, owner.position + Vector3.up * 2f);
             p.Update();
         }
 
@@ -1911,6 +1915,7 @@ namespace Eldenheim
                 if (Blocked(at))
                 {
                     Controller.SpellLook.Make(_scale > 1.5f ? 523055 : 523045, at, b.Look.rotation, 1f);
+                    Shot.Heard(_heard, 522003, at);
                     Destroy(b.Look.gameObject);
                     _blades.RemoveAt(i);
                     continue;
@@ -1920,7 +1925,7 @@ namespace Eldenheim
                 {
                     _blades.RemoveAt(i);
                     Destroy(b.Look.gameObject);
-                    Shot.Glintblade(at, (target.GetCenterPoint() - at).normalized, _scale > 1.5f, Reach + 5f, b.Strike);
+                    Shot.Glintblade(at, (target.GetCenterPoint() - at).normalized, _scale > 1.5f, Reach + 5f, b.Strike, _heard);
                 }
             }
         }
@@ -2098,20 +2103,25 @@ namespace Eldenheim
         }
 
         /// <summary>A phalanx's blade off its place, as the spells' look (great: Greatblade Phalanx's), fast and straight.</summary>
-        public static void Glintblade(Vector3 at, Vector3 way, bool great, float range, System.Func<Collider, Vector3, bool> strike)
+        public static void Glintblade(Vector3 at, Vector3 way, bool great, float range, System.Func<Collider, Vector3, bool> strike, Character heard = null)
         {
             GameObject look = Controller.SpellLook.Make(great ? 523053 : 523043, at, Quaternion.LookRotation(way));
             if (look == null)
             {
                 return;
             }
+            Heard(heard, 523043, at);
             Shot s = Launch(look, at, way, 28f, range, great ? 0.8f : 0.4f, false, strike, null);
             s._onEnd = end =>
             {
                 Object.Destroy(look);
                 Controller.SpellLook.Make(great ? 523054 : 523044, end, Quaternion.LookRotation(way), 1f);
+                Heard(heard, 522003, end);
             };
         }
+
+        /// <summary>A sound of the effects', which their looks made here (SpellLook) don't play by themselves.</summary>
+        internal static void Heard(Character who, int id, Vector3 at) => ErSounds.PlayEffect(who, id, 0f, 8f, at);
 
         /// <summary>A look made elsewhere, launched as a shot.</summary>
         public static Shot Launch(GameObject look, Vector3 at, Vector3 dir, float speed, float range, float radius, bool pierce,

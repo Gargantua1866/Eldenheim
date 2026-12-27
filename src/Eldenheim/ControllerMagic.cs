@@ -474,7 +474,14 @@ namespace Eldenheim
             }
             Conceal(Active && lasting.Contains(UnseenBlade));
             bool vanishes = Casting && Sim.Casting == MiriamsVanishing;
-            Fade(vanishes && Sim.Invincible() ? -1f : lasting.Contains(SpellStatus.Unseen) ? 0f : 1f, vanishes || _seen < 0f ? 0.12f : 0.5f);
+            bool gone = vanishes && Sim.Invincible();
+            // (The game's own motion only has these where one goes: there again where one comes back.)
+            foreach ((int effect, int point) in _vanished && !gone ? Returns : new (int, int)[0])
+            {
+                At(point)?.ForEach(p => _caster.Play(effect, V(p.At), Q(p.Turn)));
+            }
+            _vanished = gone;
+            Fade(gone ? -1f : lasting.Contains(SpellStatus.Unseen) ? 0f : 1f, vanishes || _seen < 0f ? 0.12f : 0.5f);
             Shine(_seen < 0.5f ? 0 : lasting.FirstOrDefault(Sheens.ContainsKey));
             _gone.Clear();
             foreach (KeyValuePair<(Character, int), Worn> w in _worn)
@@ -556,7 +563,7 @@ namespace Eldenheim
         }
 
         /// <summary>A point's place, or each of those of that number (200's are all over the body, for what covers it).</summary>
-        private List<(Vector3, Quaternion)> At(int point)
+        private List<(Vector3 At, Quaternion Turn)> At(int point)
         {
             (Vector3, Quaternion) Ours(Vec3 at, Quat turn) => (V(at), new Quaternion(turn.X, turn.Y, turn.Z, turn.W));
             if (point < 10000 && Spells.Body.TryGetValue(point, out List<FxPoint> all) && all.Count > 1 && _retarget != null && _chooser?.Shown != null)
@@ -665,6 +672,9 @@ namespace Eldenheim
         // ---- Miriam's Vanishing, Unseen Form ----
 
         private const int MiriamsVanishing = 2004300;
+        /// <summary>Its sparks about the body and its light on the ground, and the points they are at.</summary>
+        private static readonly (int Effect, int Point)[] Returns = { (550002, 220), (550001, 900) };
+        private bool _vanished;
         private readonly Dictionary<Renderer, Material[]> _faded = new Dictionary<Renderer, Material[]>();
         private float _fadesAt, _seen = 1f;
         /// <summary>What Valheim changes on a body as it is dressed.</summary>
@@ -1152,7 +1162,6 @@ namespace Eldenheim
         }
 
         private readonly Queue<float> _bursts = new Queue<float>();
-        private const int OFlame = 6001;
 
         /// <summary>The clouds of Darkness, anyone's: where, how wide, and until when they are to be seen.</summary>
         private static readonly List<(Vector3 At, float Wide, float Until)> Clouds = new List<(Vector3, float, float)>();
@@ -1189,14 +1198,11 @@ namespace Eldenheim
                 case 10683000: case 10683050:
                     SkillFx.SpellClaw(V(shot.At), way, 0f, 0.8f, 4.5f);
                     break;
-                // Blasts too small, or harmless by themselves, for Burst: Catch Flame's; Flame, Fall Upon Them's; where a Lightning Spear struck;
-                // Noble Presence's; Black Flame Ritual's pillars; Bloodboon's pools; the bolt of Florissax on the caster.
-                case 10600001: case 10600006: case 10602002: case 10602052:
-                    if (Room())
-                    {
-                        SkillFx.SpellBursts(SkillFx.SpellKind.Fire, V(shot.At), 1f);
-                    }
+                // Valheim's own fireball blast (without its sound, Elden Ring's is heard): Giantsflame Take Thee's, and the Flame of the Fell God's end.
+                case 10610001: case 10610051: case 10611005:
+                    SkillFx.Copy("fx_fireball_staff_explosion", V(shot.At), false, null, "sfx");
                     break;
+                // Blasts too small, or harmless by themselves, for Burst: where a Lightning Spear struck; Noble Presence's; Black Flame Ritual's pillars; Bloodboon's pools; the bolt of Florissax on the caster.
                 case 10690001: case 10690054: case 210690007: case 210690060:
                     if (Room())
                     {
@@ -1233,6 +1239,11 @@ namespace Eldenheim
             return true;
         }
 
+        /// <summary>
+        /// Whose own flames are all there is to see: O, Flame!; Catch Flame; Flame Sling; Flame, Fall Upon Them; Whirl, O Flame!; Giantsflame Take Thee.
+        /// </summary>
+        private static readonly HashSet<int> Unadorned = new HashSet<int> { 6001, 6000, 6010, 6020, 6030, 6100 };
+
         void IStage.Burst(Flying shot, float radius)
         {
             float lasts = shot.Of.F32(0x10);
@@ -1246,7 +1257,7 @@ namespace Eldenheim
                 return;
             }
             int[] does = Spells.Attacks.TryGetValue(shot.Attack, out Row a) ? new int[] { a.U16(0x50), a.U16(0x52), a.U16(0x54), a.U16(0x56), a.U16(0x188) } : null;
-            if (does == null || does.Max() == 0 || (shot.For & 1) == 0 || shot.Spell == OFlame || !Room())  // (O, Flame!: its own flame is all there is to see)
+            if (does == null || does.Max() == 0 || (shot.For & 1) == 0 || Unadorned.Contains(shot.Spell) || !Room())
             {
                 return;
             }
