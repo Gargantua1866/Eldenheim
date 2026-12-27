@@ -287,9 +287,13 @@ button.
 | Lock on (with nothing to lock: recenter the camera if `NoLockOnRecentre` is off) | Caps Lock | R3 |
 | Weapon skill (press again for its next part) | Z | LT |
 | Radial wheel, where Valheim's layout has it on LT | Valheim's own | hold D-pad down |
+| Spells wheel: usual order / cheapest Eitr cost first / dearest first (the order you switch spells in stays) | Valheim's ToggleWalk (C) | Y |
 | Reverse backstep (not locked on): backstep, then immediately press a direction (S goes forward, A right, D left) | — | — |
 | Switch lock-on target | flick the mouse left/right | right stick left/right |
 | Two-hand right / left | hold Valheim's Use + Attack / Block | hold Valheim's Use (A; X in its alternative layouts) + RB / LB |
+
+Eldenheim's wheel pages go round: past the last entry comes the first again, and
+back from the first the last.
 
 F is Valheim's Use on some setups (and so the default two-hand modifier):
 rebind one of them if you want both. In Valheim's alternative gamepad
