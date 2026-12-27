@@ -31,7 +31,7 @@ namespace Eldenheim.Fx
         private readonly Func<int, Fxr> _load;
         private readonly Live _root;
         private readonly Func<int, float> _external;
-        private float _time, _ending;
+        private float _time, _ending, _since;
         private int _state;
         private uint _random;
         private bool _begun;
@@ -145,9 +145,17 @@ namespace Eldenheim.Fx
             _time += dt;
             foreach (Fxr.Condition c in _state < 0 || _state >= _effect.States.Length ? new Fxr.Condition[0] : _effect.States[_state].Conditions)
             {
-                if (c.True(_time, _external))
+                // (By the time in this state: a glintstone sword breaks up in its second, 0.2 s long, however long it was held.)
+                if (c.True(_time - _since, _external))
                 {
-                    _state = c.Target;
+                    if (c.Target != _state)
+                    {
+                        (_state, _since) = (c.Target, _time);
+                        if (_state >= 0)
+                        {
+                            Restate(_root, null);
+                        }
+                    }
                     break;
                 }
             }
@@ -225,8 +233,17 @@ namespace Eldenheim.Fx
             public float Next;
             public int Emissions;
             public Vec3 LastEmit;
-            public readonly List<Live> Nodes = new List<Live>();
-            public readonly List<Particle> Particles = new List<Particle>();
+            public List<Live> Nodes = new List<Live>();
+            public List<Particle> Particles = new List<Particle>();
+
+            /// <summary>What it has emitted so far, by itself, to live its time out as it was.</summary>
+            public Live Leave()
+            {
+                var old = (Live)MemberwiseClone();
+                old.Nodes = new List<Live>();
+                Particles = new List<Particle>();
+                return old;
+            }
 
             /// <summary>A setting of the config's: by its place among the actions, null where there is none.</summary>
             public Fxr.Action this[int slot] => Config != null && slot < Config.Length && Config[slot].Type != 0 ? Config[slot] : null;
@@ -287,6 +304,33 @@ namespace Eldenheim.Fx
             n.Nodes.ForEach(End);
         }
 
+        /// <summary>The effect's state has changed: nodes with another config in it start anew by that, where they are; those with none end.</summary>
+        private void Restate(Live n, Live parent)
+        {
+            Fxr.Action[] now = n.Of.Configs.Length > 0 ? n.Of.Config(_state) : null;
+            if (n.Begun && !n.Ended && now != n.Config)
+            {
+                if (now == null)
+                {
+                    End(n);
+                    return;
+                }
+                if (n.Particles.Count > 0 && parent != null)
+                {
+                    Live old = n.Leave();
+                    parent.Nodes.Add(old);
+                    End(old);
+                }
+                n.Begun = n.On = false;
+                n.Age = n.Next = 0f;
+                n.Emissions = 0;
+            }
+            foreach (Live child in n.Nodes.ToArray())
+            {
+                Restate(child, n);
+            }
+        }
+
         private void Step(Live n, float dt, Vec3 parentAt, Quat parentTurn)
         {
             if (!n.Begun)
@@ -296,6 +340,11 @@ namespace Eldenheim.Fx
             if (!n.On)
             {
                 n.Wait -= dt;
+                if (n.Ended)
+                {
+                    // (What was emitted in the state before lives on below one that ended before it was on again.)
+                    n.Nodes.ForEach(c => Step(c, dt, n.At, n.Turn));
+                }
                 if (n.Ended || n.Config == null && n.Of.Configs.Length > 0 || n.Wait > 0f)
                 {
                     return;
@@ -340,7 +389,6 @@ namespace Eldenheim.Fx
         private void Begin(Live n)
         {
             n.Begun = true;
-            // shortcut: a node keeps the config of the state it began in; restart it when an effect with several states is played
             n.Config = n.Of.Configs.Length > 0 ? n.Of.Config(Math.Max(_state, 0)) : null;
             n.Life = n[Attributes] == null ? -1f : n[Attributes].P[0].At(0f, n.Id, _external);
             n.Wait = n[Attributes]?.Type == 128 ? Fxr.Action.Float(n[Attributes].A, 0) : 0f;
@@ -353,8 +401,10 @@ namespace Eldenheim.Fx
             if (a != null && (a.Type == 35 || a.Type == 36))
             {
                 float Get(int i) => Fxr.Action.Float(a.A, i) + (a.Type == 36 ? Fxr.Action.Float(a.A, i + 6) * (2f * Random() - 1f) : 0f);
-                n.Offset = new Vec3(Get(0), Get(1), Get(2));
-                n.LocalTurn = Turned(Get(3), Get(4), Get(5));
+                n.Offset = new Vec3(-Get(0), Get(1), Get(2));
+                // (36's pitch goes the other way: the four lightning strikes' bolts, 15 m off at -90, come from the sky and not from under the ground,
+                // and the heals' strands rise. 35's is sure as well: the light and the splinters of the glintstone swords are where the blade is.)
+                n.LocalTurn = Turned(a.Type == 36 ? -Get(3) : Get(3), Get(4), Get(5));
             }
             n.BaseAt = parentAt + parentTurn * n.EmitAt;
             n.BaseTurn = parentTurn * n.EmitTurn;
@@ -369,7 +419,7 @@ namespace Eldenheim.Fx
             {
                 Sounds.Add(new KeyValuePair<int, Vec3>(n[Sound].A[0], n.At));
             }
-            if (n.Of.Type == Fxr.Node.Emitter)
+            if (n.Of.Type == Fxr.Node.Emitter || n.Nodes.Count > 0)  // (on again, in another state)
             {
                 return;
             }
@@ -427,7 +477,7 @@ namespace Eldenheim.Fx
             else if (kind == 15)
             {
                 Vec4 to = a.P[0].At4(n.Age, n.Id, _external);
-                n.Moved = n.LocalTurn * new Vec3(to.X, to.Y, to.Z);
+                n.Moved = n.LocalTurn * new Vec3(-to.X, to.Y, to.Z);
             }
             else if (kind == 34)
             {
@@ -477,11 +527,12 @@ namespace Eldenheim.Fx
         }
 
         /// <summary>
-        /// An effect's angles as a turn of ours: up and to the side they go the other way round, over to the side the same. (All 115 of its emitters that are
-        /// pitched and throw something ahead are pitched up so: what bursts out of the ground went into it, and Catch Flame's tongues went down and together.
-        /// Adula's Moonblade's waves lean as its swings do.)
+        /// An effect's angles as a turn of ours. Its X is the other way from ours, as the whole game's is (Caster.Ours), and it turns the other way round
+        /// about every axis, so of the three only the pitch changes sign. (What bursts out of the ground went into it, and Catch Flame's tongues went down;
+        /// Adula's Moonblade's waves lean as its swings do. With X left as it was the yaw had to change too, for Catch Flame's tongues to go apart, and that
+        /// held every lightning spear and glaive the wrong way round.)
         /// </summary>
-        private static Quat Turned(float x, float y, float z) => Quat.Euler(-x, -y, z);
+        private static Quat Turned(float x, float y, float z) => Quat.Euler(-x, y, z);
 
         /// <summary>A turn by this much from Z, to a random side.</summary>
         private Quat Aside(float degrees) => Aside(degrees, ref _random);
