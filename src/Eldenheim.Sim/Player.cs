@@ -810,6 +810,8 @@ namespace Eldenheim.Sim
 
             // (Eldenheim: a cast costs no stamina, but none comes back through all of it, as with Valheim's staffs.)
             regen &= !(State == StateKind.Act && IsCast(Act.Id));
+            // (Using the Starlight Shards holds nothing back.)
+            regen |= State == StateKind.Act && IsUse(Act.Id);
             Regenerating = regen;
             if (regen)
             {

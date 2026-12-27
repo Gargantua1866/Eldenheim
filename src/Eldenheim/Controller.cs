@@ -1343,7 +1343,7 @@ namespace Eldenheim
             }
             GameObject right = RightInstance(_vis), left = LeftInstance(_vis);
             bool twoLeft = p.Grip == Grip.TwoHandLeft;
-            // (The Starlight Shards are crushed in the right hand: what it holds is gone from it meanwhile, as in the game.)
+            // (The Starlight Shards are crushed in the right hand: what it holds is put away meanwhile.)
             bool uses = p.State == StateKind.Act && SimPlayer.IsUse(p.Act.Id);
             // A Smithscript weapon is gone from the hand that threw it, and reforms there a moment later.
             (bool thrownRight, bool thrownLeft) = Combat.ThrownHands(p);
@@ -1364,6 +1364,7 @@ namespace Eldenheim
                 Show(right, !twoLeft && !uses && !PutsAway(p, false) && SwapHiding() != SwapKind.NextWeapon && !gone);
             }
             SheatheIdleHand(p);
+            SheatheForUse(!uses ? null : !twoLeft ? Right : BowHeld(p) ? null : Left);
             bool twinChanged = TwinBlade(p, twoLeft ? left : right, thrownLeft);
             // Re-measure the blades whenever what sits on an attach point changed.
             bool slide = false;
@@ -1849,6 +1850,35 @@ namespace Eldenheim
             }
         }
 
+        private ItemDrop.ItemData _usedFor;
+        private GameObject _usedBack;
+        private Transform _usedBone;
+        private Matrix4x4 _usedLocal;
+
+        /// <summary>What the right hand holds, on the back while that hand uses an item (null: it doesn't), beside what a grip put there. Without a sound.</summary>
+        private void SheatheForUse(ItemDrop.ItemData held)
+        {
+            if (held == _usedFor)
+            {
+                return;
+            }
+            if (_usedBack != null)
+            {
+                Destroy(_usedBack);
+            }
+            (_usedFor, _usedBack, _usedBone) = (held, null, null);
+            if (held == null || held.m_dropPrefab == null || AttachBackItem == null || Hands.IsPair(held))
+            {
+                return;
+            }
+            _usedBack = AttachBackItem.Invoke(_vis, new object[] { held.m_dropPrefab.name.GetStableHashCode(), held.m_variant, held == Right, held.m_quality }) as GameObject;
+            if (_usedBack != null && held == Left && Hands.IsHandWeapon(Left))
+            {
+                FaceOut(_usedBack.transform);
+                Mirrored(_usedBack.transform, out _usedBone, out _usedLocal);
+            }
+        }
+
         /// <summary>
         /// Sheathed in power stance, both weapons hang on the same back point:
         /// the left one is mirrored across the spine so the two cross.
@@ -1858,6 +1888,10 @@ namespace Eldenheim
             if (_sheathMirrored && _sheathedBack != null)
             {
                 Hang(_sheathedBack.transform, _sheathBone, _sheathLocal);
+            }
+            if (_usedBone != null && _usedBack != null)
+            {
+                Hang(_usedBack.transform, _usedBone, _usedLocal);
             }
             GameObject right = _vis != null ? RightBack(_vis) : null, left = _vis != null ? LeftBack(_vis) : null;
             if (right == null || left == null || right.transform.parent != left.transform.parent)
@@ -2283,6 +2317,7 @@ namespace Eldenheim
 
         private void RestoreHandVisuals()
         {
+            SheatheForUse(null);
             if (_sheathedBack != null)
             {
                 Destroy(_sheathedBack);
@@ -3421,6 +3456,10 @@ namespace Eldenheim
         /// </summary>
         private void PauseRegen()
         {
+            if (Sim.State == StateKind.Act && SimPlayer.IsUse(Sim.Act.Id))
+            {
+                return;
+            }
             if (Casting)
             {
                 // As in Valheim's own attacks, a staff's too: neither comes back meanwhile.

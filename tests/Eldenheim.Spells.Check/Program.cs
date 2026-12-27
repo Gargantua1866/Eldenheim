@@ -176,6 +176,7 @@ Fxr Load(int id)
     for (; ticks < 60 * 10 && p.State == StateKind.Act; ticks++)
     {
         p.Step(new Input { Mv = new Vec2(0f, 1f) }, BlockLevel.Arena(), null, false);
+        Check(p.Regenerating, "stamina waits while the Starlight Shards are used");
         caster.Update(1f / 60f, p.State == StateKind.Act, p.Act.Id, p.Act.F, p.Casting);
     }
     Check(used == 70f && ticks > 2 * used && ticks < 60 * 5 && p.State == StateKind.Ground && p.Pos.Length() > 1f, $"the Starlight Shards: used at frame {used}, over after {ticks} ticks, {p.Pos.Length():0.0} m on");

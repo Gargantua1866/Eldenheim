@@ -63,10 +63,10 @@ namespace Eldenheim
             item.m_dropPrefab = Made;
             ItemDrop.ItemData.SharedData s = item.m_shared;
             s.m_name = Name;
-            s.m_description = "Crumbs of a fallen star, still faintly lit. Crush them in your hand, and Eitr comes back little by little: <color=orange>120</color> over a minute.";
+            s.m_description = "An ephemeral sliver that gives off a pale blue glow.\nWhat remains of a passing flash of starlight.\nUse to gradually recover Eitr.";
             s.m_itemType = ItemDrop.ItemData.ItemType.Consumable;
             s.m_maxStackSize = 20;
-            s.m_weight = 0f;  // (as many as one likes)
+            s.m_weight = 0.1f;
             s.m_value = 0;
             Dress(_dir);
             return Made;
@@ -80,7 +80,10 @@ namespace Eldenheim
             _dir = dir;
             if (Made != null && dir != null && SkillWheel.Load(Path.Combine(dir, "icons", Spells.Shards + ".png")) is Sprite icon && icon != null)
             {
-                Made.GetComponent<ItemDrop>().m_itemData.m_shared.m_icons = new[] { icon };
+                // (Closer than the game's, whose sliver fills three quarters of it.)
+                Rect all = icon.rect;
+                float cut = all.width * 0.11f;
+                Made.GetComponent<ItemDrop>().m_itemData.m_shared.m_icons = new[] { Sprite.Create(icon.texture, new Rect(cut, cut, all.width - 2f * cut, all.height - 2f * cut), new Vector2(0.5f, 0.5f)) };
             }
         }
 

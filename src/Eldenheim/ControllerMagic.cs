@@ -557,7 +557,8 @@ namespace Eldenheim
             }
             bool blade = e.U8(0x158) == 1;
             Row own = SpellStatus.Of(id)?.Stays ?? look;
-            int stays = own.I16(0x24);
+            // (The shards' own point is up the spine: at the neck of Valheim's shorter back, with the glow round the head.)
+            int stays = id == Spells.ShardsStatus ? Torso : own.I16(0x24);
             Put(on, id, own.I32(0), lasts, () => blade ? AlongBlade() : Spot(stays));
         }
 
@@ -783,6 +784,8 @@ namespace Eldenheim
         }
 
         private const int Torso = 905, StarlightsStar = 211;
+        /// <summary>What the Starlight Shards' glow sounds like, one faint high note: at its bank's level (-24 dB) it was not heard here.</summary>
+        private const int ShardsHum = 302222;
 
         private void BodyPoint(int id, FxPoint p, out Vec3 at, out Quat turn)
         {
@@ -1117,7 +1120,7 @@ namespace Eldenheim
             }
         }
 
-        void IStage.Sound(int id, Vec3 at, Func<Vec3?> on) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), 1f, on == null ? (Func<Vector3?>)null : () => on() is Vec3 there ? V(there) : (Vector3?)null, true);
+        void IStage.Sound(int id, Vec3 at, Func<Vec3?> on) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), id == ShardsHum ? 3f : 1f, on == null ? (Func<Vector3?>)null : () => on() is Vec3 there ? V(there) : (Vector3?)null, true);
 
         /// <summary>(RumbleCamParam's strengths aren't read: how much each jolts is a guess.)</summary>
         void IStage.Shake(int id) => GameCamera.instance?.AddShake(transform.position, 25f, id <= 60 ? 0.4f : id == 65 ? 0.7f : id == 66 ? 1f : 1.4f, false);
