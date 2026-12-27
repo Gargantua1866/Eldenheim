@@ -29,9 +29,13 @@ namespace Eldenheim.Sim
         /// <summary>The left hand's catalyst casts it.</summary>
         public bool CastsWithLeft => IsCast(Act.Id) && (Act.Id.B == 1 || Act.Id.B == 2 && Grip == Grip.TwoHandLeft);
 
-        /// <summary>Whether the button casts, with what is held as it is.</summary>
+        /// <summary>Whether the button casts, with what is held as it is. (With no spells equipped it strikes with the staff or the seal.)</summary>
         private bool Casts(Req req)
         {
+            if (Spell == 0 && FirstSpell == 0)
+            {
+                return false;
+            }
             switch (Grip)
             {
                 case Grip.OneHand: return req == Req.Left ? CastsLeft : (req == Req.Light || req == Req.Heavy) && CastsRight;

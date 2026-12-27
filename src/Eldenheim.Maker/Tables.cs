@@ -82,6 +82,8 @@ namespace Eldenheim.Maker
             ("Pulley Crossbow", 43050000),
             ("Spread Crossbow", 43510000),
             ("Hand Ballista", 44000000),
+            ("Staff", 33130000),
+            ("Seal", 34000000),
             ("Shield", 30000000),
         };
 
@@ -388,6 +390,8 @@ namespace Eldenheim.Maker
             ["Pulley Crossbow"] = ((0.0, -0.5), (0.0, 0.5)),
             ["Spread Crossbow"] = ((0.0, -0.5), (0.0, 0.5)),
             ["Hand Ballista"] = ((0.0, -0.5), (0.0, 0.5)),
+            ["Staff"] = ((0.0, 0.1), (0.0, 0.78)),
+            ["Seal"] = ((0.0, -0.03), (0.0, 0.12)),
             ["Shield"] = ((-0.28, 0.0), (0.28, 0.0)),
         };
 

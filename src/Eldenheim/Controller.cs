@@ -592,8 +592,8 @@ namespace Eldenheim
         private static string ClassOf(ItemDrop.ItemData item, bool twoHanded, bool dual) =>
             // Valheim files torches under clubs; ER has its own torch moveset.
             item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch ? "Torch"
-            // (Held as a straight sword is; its buttons cast.)
-            : Catalysts.Of(item) != null ? "Longsword"
+            // (Struck with only while there is no spell to cast: Player.Casts.)
+            : Catalysts.Of(item) is Catalysts.Kind kind ? kind.Staff ? "Staff" : "Seal"
             : MovesetKey(item, twoHanded, dual) is string key
                 ? (Settings.PerWeaponMovesets.Value && Settings.ItemChoice(item, Settings.ItemMoveset) is string own && Settings.ClassesFor(key).Contains(own)
                     && ManagerRules.MovesetAllowed(key, own)
@@ -2315,6 +2315,9 @@ namespace Eldenheim
             _lastGrip = (Grip)255;
         }
 
+        /// <summary>A seal strikes as the fist round it.</summary>
+        private static bool IsSeal(ItemDrop.ItemData item) => Catalysts.Of(item)?.Staff == false;
+
         /// <summary>Where each blade is in the world now (after the last pose), for the item sweep.</summary>
         private void TrackBlades()
         {
@@ -2328,7 +2331,7 @@ namespace Eldenheim
             bool skinnedPair = Hands.IsPair(Right) && !_skinnedBlades;
             // What the right hand holds: two-handing the left armament brings it over.
             ItemDrop.ItemData inRight = Sim.Grip == Grip.TwoHandLeft ? Left : Right;
-            if (inRight == null || skinnedPair)
+            if (inRight == null || skinnedPair || IsSeal(inRight))
             {
                 TrackFist(_rightBlade, "RightHand", "RightHandMiddle1");
             }
@@ -2356,6 +2359,10 @@ namespace Eldenheim
                 {
                     _leftBlade.Instance = null;
                 }
+                TrackFist(_leftBlade, "LeftHand", "LeftHandMiddle1");
+            }
+            else if (Sim.Grip == Grip.OneHand && IsSeal(Left))
+            {
                 TrackFist(_leftBlade, "LeftHand", "LeftHandMiddle1");
             }
             else if (Sim.Grip != Grip.OneHand)
@@ -5232,7 +5239,7 @@ namespace Eldenheim
             // Bare fists (and the hand-to-hand arts) have no handle to grip.
             // (Not in Spinning Strikes: the clip's own free left arm, not one dragged round to the handle as the spear whirls.)
             bool bow = BowHeld(p);
-            bool gripping = !bow && !SimPlayer.IsCrossbow(p.Weapon) && !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon) && skillNow != "Spinning Strikes"
+            bool gripping = !bow && !SimPlayer.IsCrossbow(p.Weapon) && !Hands.IsPair(Right) && !p.SwapState.HasValue && !Handless(p.Weapon) && !IsSeal(p.Grip == Grip.TwoHandLeft ? Left : Right) && skillNow != "Spinning Strikes"
                             && SkillFx.Floats(p) == SkillFx.Floating.None
                             && (p.Grip != Grip.OneHand || Chooser.GuardsTwoHanded(p));
             // Through a jump (take-off, the air, falls and the landing; not jump

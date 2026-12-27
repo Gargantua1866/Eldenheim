@@ -980,6 +980,9 @@ namespace Eldenheim
             // A kick is Valheim's own (the unarmed heavy): its damage, push and stagger, not Elden Ring's motion value.
             Attack kick = _kicking && thrown == null ? weapon.m_shared.m_secondaryAttack : null;
             float motion = kick != null ? kick.m_damageMultiplier : thrown?.Motion ?? MotionScale(p, hit);
+            // Struck with, not its skill: its damage is a spell's, and Elden Ring's staffs and seals strike a quarter as hard as its swords do (25 to 110).
+            bool struckWith = Catalysts.Of(weapon) != null && !(p.State == StateKind.Act && SimPlayer.IsSkill(p.Act.Id));
+            motion *= struckWith ? 0.25f : 1f;
             float factor = vp.GetRandomSkillFactor(skill) * motion * Settings.DamageScale.Value * BoostNow();
             if (swing && _hitThisWindow.Count > 1 && Shared(attack) && Shared(echo))
             {
@@ -1129,7 +1132,10 @@ namespace Eldenheim
                     Echo.Run(echo, "OnAttackTrigger", Wear);
                 }
             }
-            vp.RaiseSkill(skill, (attack?.m_raiseSkillAmount ?? 1f) * (character != null ? 1.5f : 1f));
+            if (!struckWith)
+            {
+                vp.RaiseSkill(skill, (attack?.m_raiseSkillAmount ?? 1f) * (character != null ? 1.5f : 1f));
+            }
             vp.AddNoise(attack?.m_attackHitNoise ?? 30f);
             if (character != null && Settings.HitStop.Value)
             {

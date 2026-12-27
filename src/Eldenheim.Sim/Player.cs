@@ -412,6 +412,9 @@ namespace Eldenheim.Sim
         public bool GuardsWithRight() => Grip == Grip.OneHand && Weapon != ErData.FIST &&
             (IsRanged(Weapon) ? RangedGuards && RangedAlone() : EmptyHandGuards && Left == ErData.FIST || PairedOnLight && Left == Weapon && !CastsLeft);
 
+        /// <summary>A staff and a seal have no heavy attack in Elden Ring: the button's is their light one.</summary>
+        private bool LightOnly() => !Casts(Req.Heavy) && !IsRanged(Moveset().Weapon) && !Moveset().Has(AttackKind.Heavy1) && Moveset().Has(AttackKind.Light1);
+
         private ActionId? PickLeft(AttackKind[] paired, AttackKind[] single)
         {
             if (Paired())
@@ -862,7 +865,7 @@ namespace Eldenheim.Sim
                 }
                 if (heavyPressed && attacksHeard)
                 {
-                    Buffer = Req.Heavy;
+                    Buffer = LightOnly() ? Req.Light : Req.Heavy;
                 }
                 if (inp.Guard.Pressed && LeftButtonDoes() == LeftButton.Attack && attacksHeard)
                 {
@@ -1729,6 +1732,8 @@ namespace Eldenheim.Sim
                     return;
                 }
             }
+            // (A staff and a seal have the one jump attack, a heavy one.)
+            heavy |= !paired && moveset.Air(false) == null;
             AirAttackDef def = paired ? moveset.AirPaired() : moveset.Air(heavy);
             if (def == null || CanAffordAir != null && !CanAffordAir(moveset, def))
             {

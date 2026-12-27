@@ -168,6 +168,9 @@ WEAPONS = [
     ("Pulley Crossbow", 43050000),
     ("Spread Crossbow", 43510000),
     ("Hand Ballista", 44000000),
+    # What a staff and a seal strike with (Eldenheim: with no spell to cast).
+    ("Staff", 33130000),
+    ("Seal", 34000000),
     ("Shield", 30000000),
 ]
 
@@ -523,6 +526,9 @@ BLADES = {
     "Grave Scythe": ((0.0, 0.7), (0.5, 1.5)),
     # Nothing of theirs strikes; the line is where the bow is (ESTIMATES).
     **{name: ((0.0, -0.5), (0.0, 0.5)) for name in ("Light Bow", "Bow", "Greatbow", "Arbalest", "Pulley Crossbow", "Spread Crossbow", "Hand Ballista")},
+    "Staff": ((0.0, 0.1), (0.0, 0.78)),
+    # (Struck with the fist round it.)
+    "Seal": ((0.0, -0.03), (0.0, 0.12)),
     "Shield": ((-0.28, 0.0), (0.28, 0.0)),
 }
 
