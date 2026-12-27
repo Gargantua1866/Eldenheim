@@ -1198,8 +1198,8 @@ namespace Eldenheim
                 case 10683000: case 10683050:
                     SkillFx.SpellClaw(V(shot.At), way, 0f, 0.8f, 4.5f);
                     break;
-                // Valheim's own fireball blast (without its sound, Elden Ring's is heard): Giantsflame Take Thee's, and the Flame of the Fell God's end.
-                case 10610001: case 10610051: case 10611005:
+                // Valheim's own fireball blast (without its sound, Elden Ring's is heard): Giantsflame Take Thee's, the Flame of the Fell God's end, and Messmer's Orb's last.
+                case 10610001: case 10610051: case 10611005: case 210782001: case 210782051:
                     SkillFx.Copy("fx_fireball_staff_explosion", V(shot.At), false, null, "sfx");
                     break;
                 // Blasts too small, or harmless by themselves, for Burst: where a Lightning Spear struck; Noble Presence's; Black Flame Ritual's pillars; Bloodboon's pools; the bolt of Florissax on the caster.
