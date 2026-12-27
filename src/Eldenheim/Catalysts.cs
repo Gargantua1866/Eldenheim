@@ -123,6 +123,25 @@ namespace Eldenheim
         /// <summary>What kind of catalyst an item is, or null.</summary>
         public static Kind Of(ItemDrop.ItemData item) => item != null && ByName.TryGetValue(item.m_shared.m_name, out Kind k) ? k : null;
 
+        // ---- schools of spells locked till their catalyst is had (Settings.LockSpellSchools) ----
+
+        /// <summary>How many of the catalysts this character has ever had in the inventory, by the list of things it knows that Valheim saves with it; -1: nothing is locked.</summary>
+        public static int Known(Player p) => Settings.LockSpellSchools.Value ? All.Count(k => p.IsKnownMaterial(k.Name)) : -1;
+
+        /// <summary>Whether its school's catalyst (one of them, of a spell of two schools) has yet to be had. Never what Elden Ring's classes begin with, nor what no catalyst makes stronger.</summary>
+        public static bool Locked(Spell s, Player p)
+        {
+            if (!Settings.LockSpellSchools.Value || Array.IndexOf(Spells.OfClasses, s.Id) >= 0)
+            {
+                return false;
+            }
+            Kind[] of = Opens(s);
+            return of.Length > 0 && !of.Any(k => p.IsKnownMaterial(k.Name));
+        }
+
+        /// <summary>The catalysts that make it stronger.</summary>
+        public static Kind[] Opens(Spell s) => All.Where(k => k.Boosts(s)).ToArray();
+
         /// <summary>Its points, effect and model as Elden Ring has them, or null without its data.</summary>
         public static Catalyst Points(Kind k) => Array.Find(Spells.Catalysts, c => c.Id == k.Id);
 
@@ -175,6 +194,14 @@ namespace Eldenheim
                 __instance.m_items.Add(k.Made);
                 items[k.Prefab] = k.Made;
             }
+            if (Shards.Make(items, _shelf) is GameObject shards)
+            {
+                __instance.m_items.Add(shards);
+            }
+            else
+            {
+                Plugin.Report("Starlight Shards: Valheim has no Crystal to make them from: there are none");
+            }
             foreach (Kind k in All)
             {
                 string[] missing = k.Of.Where(o => !items.ContainsKey(o.Item)).Select(o => o.Item).ToArray();
@@ -202,7 +229,7 @@ namespace Eldenheim
             {
                 AddItems(ObjectDB.instance);
             }
-            __instance.m_prefabs.AddRange(All.Select(k => k.Made).Where(m => m != null && !__instance.m_prefabs.Contains(m)));
+            __instance.m_prefabs.AddRange(All.Select(k => k.Made).Append(Shards.Made).Where(m => m != null && !__instance.m_prefabs.Contains(m)));
         }
 
         /// <summary>A copy of the club, without its looks and with a staff's or a seal's own values.</summary>
@@ -276,6 +303,7 @@ namespace Eldenheim
             {
                 Dress(k);
             }
+            Shards.Dress();
             Magic.Icons(Icon(33130000), Icon(34000000), Icon(34510000));
         }
 

@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using Eldenheim.Sim;
+using HarmonyLib;
+using UnityEngine;
+using SimPlayer = Eldenheim.Sim.Player;
+using VPlayer = global::Player;
+
+namespace Eldenheim
+{
+    /// <summary>
+    /// Elden Ring's Starlight Shards as a Valheim item: used up, they bring Eitr back little by little (2 a second for a minute, by the game's own row).
+    /// Found in the world's chests and dropped by bosses, not made. Their use, its sounds and lights are the game's (Sim's Spells.Uses).
+    /// </summary>
+    internal static class Shards
+    {
+        private const string Prefab = "EldenheimStarlightShards";
+        internal const string Name = "Starlight Shards";
+        /// <summary>How many of the world's chests have some, and at most how many.</summary>
+        private const float InChests = 0.3f;
+        private const int Most = 3;
+        /// <summary>As far as a boss's health bar is seen (as BossEitr's).</summary>
+        private const float Near = 100f;
+        /// <summary>Pressed in the middle of something else, it is begun if that ends within so long (s).</summary>
+        private const float Waits = 0.5f;
+
+        public static GameObject Made { get; private set; }
+        private static ItemDrop.ItemData _using;
+        private static float _until;
+        private static bool _begun;
+
+        public static void Apply(Harmony h)
+        {
+            void Patch(Type type, string method, string before, string after)
+            {
+                try
+                {
+                    h.Patch(AccessTools.Method(type, method), before == null ? null : new HarmonyMethod(typeof(Shards), before), after == null ? null : new HarmonyMethod(typeof(Shards), after));
+                }
+                catch (Exception e)
+                {
+                    Plugin.Report($"patch: Starlight Shards ({type.Name}.{method}) failed: {e.Message}");
+                }
+            }
+            Patch(typeof(VPlayer), "ConsumeItem", nameof(Use), null);
+            Patch(typeof(Container), "AddDefaultItems", null, nameof(Fill));
+            Patch(typeof(CharacterDrop), "GenerateDropList", null, nameof(Drop));
+        }
+
+        // ---- the item ----
+
+        /// <summary>With the catalysts, before Valheim lists its items: its Crystal, with values of its own.</summary>
+        public static GameObject Make(Dictionary<string, GameObject> items, Transform shelf)
+        {
+            if (Made != null || !items.TryGetValue("Crystal", out GameObject like))
+            {
+                return Made;
+            }
+            Made = UnityEngine.Object.Instantiate(like, shelf);
+            Made.name = Prefab;
+            ItemDrop.ItemData item = Made.GetComponent<ItemDrop>().m_itemData;
+            item.m_dropPrefab = Made;
+            ItemDrop.ItemData.SharedData s = item.m_shared;
+            s.m_name = Name;
+            s.m_description = "Crumbs of a fallen star, still faintly lit. Crush them in your hand, and Eitr comes back little by little: <color=orange>120</color> over a minute.";
+            s.m_itemType = ItemDrop.ItemData.ItemType.Consumable;
+            s.m_maxStackSize = 20;
+            s.m_weight = 0f;  // (as many as one likes)
+            s.m_value = 0;
+            return Made;
+        }
+
+        /// <summary>The data is there: the game's own picture.</summary>
+        public static void Dress()
+        {
+            if (Made != null && Controller.Picture(Spells.Shards) is Sprite icon && icon != null)
+            {
+                Made.GetComponent<ItemDrop>().m_itemData.m_shared.m_icons = new[] { icon };
+            }
+        }
+
+        // ---- used ----
+
+        private static bool Use(VPlayer __instance, Inventory inventory, ItemDrop.ItemData item, bool checkWorldLevel, ref bool __result)
+        {
+            if (item.m_shared.m_name != Name)
+            {
+                return true;
+            }
+            __result = false;
+            if (!__instance.CanConsumeItem(item, checkWorldLevel))
+            {
+                return false;
+            }
+            if (!Spells.Lasting.ContainsKey(Spells.ShardsStatus))
+            {
+                __instance.Message(MessageHud.MessageType.Center, "Starlight Shards need Eldenheim's Elden Ring data");
+            }
+            else if (Controller.For(__instance) is Controller c && c.Active)
+            {
+                if (!_begun)
+                {
+                    (_using, _until) = (item, Time.time + Waits);
+                }
+            }
+            else
+            {
+                // Valheim's own body (Eldenheim off, swimming, a hammer in hand): at once, with its way of eating.
+                Spend(__instance, inventory, item);
+                __result = true;
+            }
+            return false;
+        }
+
+        /// <summary>After each step of the local player: begins what was asked, and at the motion's own moment the shards are spent. Cut off before it, they are kept.</summary>
+        public static void Tick(VPlayer p, SimPlayer sim)
+        {
+            if (_using == null)
+            {
+                return;
+            }
+            if (!_begun)
+            {
+                _begun = sim.UseShards();
+                _using = _begun || Time.time < _until ? _using : null;
+                return;
+            }
+            bool on = sim.State == StateKind.Act && SimPlayer.IsUse(sim.Act.Id);
+            if (on && sim.Act.F < Array.Find(Spells.Cast(sim.Act.Id).Events, e => e.Type == Spells.UsedUp).From)
+            {
+                return;
+            }
+            if (on)
+            {
+                // (Moved to another slot meanwhile, or put with others: any of them.)
+                Inventory inventory = p.GetInventory();
+                ItemDrop.ItemData item = inventory.ContainsItem(_using) ? _using : inventory.GetItem(Name);
+                if (item != null)
+                {
+                    Spend(p, inventory, item);
+                }
+            }
+            (_using, _begun) = (null, false);
+        }
+
+        private static void Spend(VPlayer p, Inventory inventory, ItemDrop.ItemData item)
+        {
+            inventory.RemoveOneItem(item);
+            p.GetSEMan().AddStatusEffect(SpellStatus.Hash(Spells.ShardsStatus), true, Spells.Shards, 1f);
+        }
+
+        // ---- found ----
+
+        /// <summary>A chest of the world's (one that is built has nothing of its own) as it gets what is in it.</summary>
+        private static void Fill(Container __instance, Inventory ___m_inventory)
+        {
+            if (Settings.Enabled.Value && Made != null && __instance.m_defaultItems.m_drops.Count > 0 && UnityEngine.Random.value < InChests)
+            {
+                ___m_inventory.AddItem(Made, UnityEngine.Random.Range(1, Most + 1));
+            }
+        }
+
+        /// <summary>One for each player near a boss or one of Hildir's as it dies. (Zil and Thungr as one leave Zil behind to be fought: he has them. The Frozen King drops only as his last self falls.)</summary>
+        private static void Drop(Character ___m_character, List<KeyValuePair<GameObject, int>> __result)
+        {
+            if (!Settings.Enabled.Value || Made == null || ___m_character == null || ___m_character.name.StartsWith("GoblinBruteBros") || !___m_character.IsBoss() && !___m_character.name.Contains("_Hildir"))
+            {
+                return;
+            }
+            int near = VPlayer.GetAllPlayers().FindAll(p => Vector3.Distance(p.transform.position, ___m_character.transform.position) < Near).Count;
+            if (near > 0)
+            {
+                __result.Add(new KeyValuePair<GameObject, int>(Made, near));
+            }
+        }
+    }
+}

@@ -52,6 +52,7 @@ namespace Eldenheim
         public static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> BossRewardKey;
         /// <summary>For the spells carried; below 0: no limit.</summary>
         public static ConfigEntry<int> MemorySlots;
+        public static ConfigEntry<bool> LockSpellSchools;
         public static ConfigEntry<SpellSwitching> SpellSwitch;
         public static ConfigEntry<float> PoiseScale;
         public static ConfigEntry<bool> SwingTrails;
@@ -688,6 +689,8 @@ namespace Eldenheim
             EitrPerBoss = Bind(c, COMBAT, "EitrPerBoss", 10f, Combat("Eitr added to StartingEitr for each boss, the first time your character beats it. Everyone near the boss when it dies gets it. Bosses beaten earlier count too."));
             MemorySlots = Bind(c, COMBAT, "MemorySlots", 12, Combat("How many memory slots you have for the spells you carry. Most spells take one slot, some take two or three. " +
                 "12 is the most Elden Ring gives. 0: you carry no spells. -1: no limit."));
+            LockSpellSchools = Bind(c, COMBAT, "LockSpellSchools", false, Combat("On: the spells a staff or seal strengthens are locked until your character has had that staff or seal in the inventory. " +
+                "For example, Bestial Incantations need the Clawmark Seal. They then stay unlocked, even without it. Never locked: spells no staff or seal strengthens, and those Elden Ring's classes start with."));
             AdrenalineCostScale = Bind(c, COMBAT, "AdrenalineCostScale", 1f,
                 Combat("Multiplies the adrenaline cost of weapon skills. At 1, a skill costs as much adrenaline as it costs FP in Elden Ring. 0 makes skills free.", new AcceptableValueRange<float>(0f, 2f)), balance);
             AdrenalineCostScale.SettingChanged += (_, __) =>

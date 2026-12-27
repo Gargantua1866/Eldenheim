@@ -1042,8 +1042,9 @@ namespace Eldenheim
                         Magic.Cast cast = by == null ? null : Magic.Begin(by, s, new[] { ctl.Left, ctl.Right }.FirstOrDefault(i => Catalysts.Of(i)?.Casts(s) == true));
                         string numbers = by == null ? "" : SpellStatus.Numbers(s, Magic.Strength(cast, false), Magic.Coats(cast));
                         el.m_data.m_equipped = at >= 0;
-                        Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : s.Name;
-                        SetDescription(el, $"Eitr Cost: <color=orange>{ctl.Cost(s)}{(s.FpMore > 0 ? $" ( {ctl.Cost(s, true)} )" : "")}</color>\n" +
+                        Catalysts.Kind[] opens = by != null && Catalysts.Locked(s, by) ? Catalysts.Opens(s) : null;
+                        Labels[el.m_data] = at >= 0 ? $"{at + 1}. {s.Name}" : opens != null ? $"{s.Name} (locked)" : s.Name;
+                        SetDescription(el, (opens != null ? $"<color=orange>Locked</color> until you have had this: {string.Join(" or ", opens.Select(k => k.Name))}\n" : "") + $"Eitr Cost: <color=orange>{ctl.Cost(s)}{(s.FpMore > 0 ? $" ( {ctl.Cost(s, true)} )" : "")}</color>\n" +
                             $"Memory Slots: <color=orange>{s.Slots}</color> ({ctl.SlotsSay})\n" + (s.U8(0x62) == Magic.Stonedigger ? "Can mine Valheim's rocks and ore.\n" : "")
                             // (The numbers first: the box cuts a long text short.)
                             + (numbers.Length > 0 ? $"\n{numbers}\n" : "") + $"\n{s.Text}");
@@ -1066,6 +1067,11 @@ namespace Eldenheim
                                 ctl.Place(_grabbed, to);
                                 Say();
                             }
+                            return true;
+                        }
+                        if (Player.m_localPlayer is Player me && Catalysts.Locked(spell, me))
+                        {
+                            me.Message(MessageHud.MessageType.Center, $"Locked: needs the {string.Join(" or ", Catalysts.Opens(spell).Select(k => k.Name))}");
                             return true;
                         }
                         bool room = ZInput.GetButton("Use") || ZInput.GetButton("JoyUse") ? ctl.Place(spell, 0) : ctl.Equip(spell);

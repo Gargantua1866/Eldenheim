@@ -164,6 +164,28 @@ Fxr Load(int id)
     string file = Path.Combine(args[0], "spells", "effects", $"f{id:D9}.fxr");
     return File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
 }
+// The Starlight Shards: crushed on the walk, with their two lights, used up once, then the ground again; not begun in the middle of something. 2 Eitr a second for a minute.
+{
+    var p = new Player(new Vec3(0f, 0f, 0f)) { CastPace = 1.2f };
+    var field = new Field { By = p, Target = new Vec3(0f, 1f, 8f) };
+    var lights = new HashSet<int>();
+    var caster = new Caster(field, id => { lights.Add(id); return Load(id); }, 1);
+    Check(p.UseShards() && !p.UseShards(), "the Starlight Shards aren't used, or twice at once");
+    float used = Array.Find(Spells.Cast(p.Act.Id).Events, e => e.Type == Spells.UsedUp).From;
+    int ticks = 0;
+    for (; ticks < 60 * 10 && p.State == StateKind.Act; ticks++)
+    {
+        p.Step(new Input { Mv = new Vec2(0f, 1f) }, BlockLevel.Arena(), null, false);
+        caster.Update(1f / 60f, p.State == StateKind.Act, p.Act.Id, p.Act.F, p.Casting);
+    }
+    Check(used == 70f && ticks > 2 * used && ticks < 60 * 5 && p.State == StateKind.Ground && p.Pos.Length() > 1f, $"the Starlight Shards: used at frame {used}, over after {ticks} ticks, {p.Pos.Length():0.0} m on");
+    Check(lights.IsSupersetOf(new[] { 302220, 302221 }) && Load(302220) != null && Load(302221) != null && Load(302222) != null && field.Paid == 0 && field.Brought.Count == 0, $"the Starlight Shards' lights: {string.Join(" ", lights)}; paid {field.Paid}, brought {string.Join(" ", field.Brought)}");
+    Row brings = Spells.Lasting[Spells.ShardsStatus];
+    Check(brings.F32(8) == 60f && brings.F32(0xC) == 1f && brings.I32(0xA8) == -2 && Spells.Looks[brings.I32(0x170)].I32(0) == 302222, "what the Starlight Shards bring");
+    Check(!Spells.Ordered.Any(s => s.Id == Spells.Shards) && File.Exists(Path.Combine(args[0], "spells", "icons", Spells.Shards + ".png")), "the Starlight Shards are a spell, or have no picture");
+    Check(Spells.Lasting.Where(e => e.Value.I32(0xA8) < 0).Select(e => e.Key).SequenceEqual(new[] { Spells.ShardsStatus }), "a spell gives Eitr back too");
+    Check(string.Join(", ", Spells.OfClasses.Select(id => Spells.Get(id).Name)) == "Glintstone Pebble, Glintstone Arc, Heal, Catch Flame, Urgent Heal, Assassin's Approach, Magic Glintblade", "the classes' spells");
+}
 // A coat comes over the weapon in the other hand, a shield's over the left one's.
 foreach ((int id, int coat, bool shield) in new[] { (4460, 1446000, false), (4490, 1449000, false), (6770, 1677000, false), (4470, 1447000, true), (6740, 1674000, true) })
 {

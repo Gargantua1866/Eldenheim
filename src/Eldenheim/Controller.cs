@@ -1343,6 +1343,8 @@ namespace Eldenheim
             }
             GameObject right = RightInstance(_vis), left = LeftInstance(_vis);
             bool twoLeft = p.Grip == Grip.TwoHandLeft;
+            // (The Starlight Shards are crushed in the right hand: what it holds is gone from it meanwhile, as in the game.)
+            bool uses = p.State == StateKind.Act && SimPlayer.IsUse(p.Act.Id);
             // A Smithscript weapon is gone from the hand that threw it, and reforms there a moment later.
             (bool thrownRight, bool thrownLeft) = Combat.ThrownHands(p);
             if (left != null && _retarget.LeftAttach != null && _retarget.RightAttach != null)
@@ -1352,14 +1354,14 @@ namespace Eldenheim
                 {
                     left.transform.SetParent(want, false);
                 }
-                bool show = (p.Grip == Grip.OneHand && !PutsAway(p, true) || twoLeft) && SwapHiding() != SwapKind.NextLeft && !(twoLeft ? thrownRight : thrownLeft);
+                bool show = (p.Grip == Grip.OneHand && !PutsAway(p, true) || twoLeft) && !(uses && twoLeft && !BowHeld(p)) && SwapHiding() != SwapKind.NextLeft && !(twoLeft ? thrownRight : thrownLeft);
                 Show(left, show);
             }
             if (right != null)
             {
                 // A pair with a mesh for each hand loses only the thrown one (below).
                 bool gone = _pairHands != null && _pairHands.Length > 0 ? thrownRight && thrownLeft : thrownRight;
-                Show(right, !twoLeft && !PutsAway(p, false) && SwapHiding() != SwapKind.NextWeapon && !gone);
+                Show(right, !twoLeft && !uses && !PutsAway(p, false) && SwapHiding() != SwapKind.NextWeapon && !gone);
             }
             SheatheIdleHand(p);
             bool twinChanged = TwinBlade(p, twoLeft ? left : right, thrownLeft);
@@ -3343,6 +3345,7 @@ namespace Eldenheim
                 _quietSheathUntil = Time.time + 0.3f;
             }
             Sim.Step(inp, _level, target, InCombat());
+            Shards.Tick(_vp, Sim);
             if (_skillFromLeft && !(Sim.State == StateKind.Act && SimPlayer.IsSkill(Sim.Act.Id)) && Sim.Buffer != Req.Skill)
             {
                 _skillFromLeft = Sim.SkillFromLeft = false;

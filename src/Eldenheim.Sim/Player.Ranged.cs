@@ -98,7 +98,7 @@ namespace Eldenheim.Sim
             if (IsCast(a.Id))
             {
                 // (Not one held on: its turns are its own.)
-                return a.Id.C != Held ? p.CastPace : 1f;
+                return a.Id.C != Held && !IsUse(a.Id) ? p.CastPace : 1f;
             }
             if (!IsRangedAct(a.Id))
             {

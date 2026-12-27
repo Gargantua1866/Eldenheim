@@ -42,6 +42,9 @@ namespace Eldenheim.Maker
         /// <summary>The effects of the Carian Regal Scepter's skill (Eldenheim.SkillFx draws them), and of a Rune Arc used (Eldenheim.BossEitr); its sound.</summary>
         private static readonly int[] SkillEffects = { 450410, 450411, 450412, 304570, 304571, 304573 };
         private const int RuneArc = 304570;
+        /// <summary>The Starlight Shards (EquipParamGoods; Eldenheim.Shards' item): using them is a cast of a motion of its own (Sim's Spells.Uses), in one animation, and what it brings.</summary>
+        private const int Shards = 1290, ShardsMotion = 254, ShardsAnimation = 50520, ShardsStatus = 501290, GoodsUsed = 65;
+        private static readonly int[] ShardsEffects = { 302220, 302221 };
 
         /// <summary>What a cast's animation says that the mod acts on, besides what ActionDef holds.</summary>
         private static readonly int[] Kept = { 64, 66, 67, 96, 110, 112, 114, 115, 118, 119, 120, 121, 122, 123, 138, 139, 145, 193, 320, 795 };
@@ -84,6 +87,7 @@ namespace Eldenheim.Maker
             {
                 casts.AddRange(Make(src, actions, 255, hand, 0, "a00", id));
             }
+            casts.AddRange(Make(src, actions, ShardsMotion, 0, 0, "a00", ShardsAnimation));
 
             var tables = new Tables5(src);
             var effects = new HashSet<int>();
@@ -110,6 +114,8 @@ namespace Eldenheim.Maker
             }
             effects.UnionWith(Catalysts.Select(c => src.Weapons[c].I32(WeaponEffect)));
             effects.UnionWith(SkillEffects);
+            effects.UnionWith(ShardsEffects);
+            tables.Need("SpEffectParam", ShardsStatus);
             sounds.Add(RuneArc);
             tables.Follow(effects, sounds);
             effects.RemoveWhere(id => id <= 0);
@@ -168,7 +174,8 @@ namespace Eldenheim.Maker
             }
             progress(0.1);
 
-            var icons = spells.Select(id => (id.ToString(), (int)goods[id].U16(GoodsIcon), false)).Concat(Catalysts.Select(c => (c.ToString(), (int)src.Weapons[c].U16(WeaponIcon), false))).ToList();
+            var icons = spells.Select(id => (id.ToString(), (int)goods[id].U16(GoodsIcon), false)).Concat(Catalysts.Select(c => (c.ToString(), (int)src.Weapons[c].U16(WeaponIcon), false)))
+                .Append((Shards.ToString(), (int)goods[Shards].U16(GoodsIcon), false)).ToList();
             Directory.CreateDirectory(Path.Combine(directory, "icons"));
             IconFiles.Save(Path.Combine(directory, "icons"), archives, icons, p => progress(0.1 + 0.2 * p));
             var clips = casts.Select(c => (c.File, c.Id)).Distinct().ToList();
@@ -220,7 +227,7 @@ namespace Eldenheim.Maker
             yield return new Cast
             {
                 Key = new[] { (byte)CastTag, (byte)motion, (byte)hand, (byte)part }, File = file, Id = id, Def = d,
-                Events = anim.Events.Where(e => e.Type == 0 ? KeptFlags.Contains(e.S32(0)) : e.Type == MayFollow ? e.Params.I16(0) == Follow : Kept.Contains(e.Type)).OrderBy(e => e.Start).ToArray(),
+                Events = anim.Events.Where(e => e.Type == 0 ? KeptFlags.Contains(e.S32(0)) : e.Type == MayFollow ? e.Params.I16(0) == Follow : Kept.Contains(e.Type) || e.Type == GoodsUsed && motion == ShardsMotion).OrderBy(e => e.Start).ToArray(),
             };
         }
 

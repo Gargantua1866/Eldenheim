@@ -456,6 +456,10 @@ namespace Eldenheim
                     DamageText.instance?.ShowText(HitData.DamageModifier.Normal, m_character.GetTopPoint(), price, true);
                 }
             }
+            if (r.I32(0xA8) < 0 && m_character is VPlayer gains)
+            {
+                gains.AddEitr(-r.I32(0xA8));  // (the Starlight Shards')
+            }
             if (r.F32(0xA4) + r.I32(0xA8) > 0f && m_character is VPlayer p)
             {
                 p.UseEitr(Mathf.Min(p.GetEitr(), p.GetMaxEitr() * r.F32(0xA4) / 100f + r.I32(0xA8)));

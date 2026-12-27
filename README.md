@@ -241,6 +241,10 @@ A roar on the left hand's weapon works together with a buff on the right's.
   attack, and the Smithscript Spear, Axe and Hammer on their heavies. The
   weapon reforms in your hand. Throws go where the camera looks, or at the
   target when locked on.
+- **Starlight Shards:** use them like food or a mead to get 120 Eitr back over
+  a minute. They can't be crafted. Some of the world's chests hold 1 to 3, and
+  bosses and Hildir's minibosses drop one for each player nearby. Chests
+  you have already come across don't get any.
 
 Crouching makes you a smaller target: attacks that pass over your head miss (in Valheim
 your hitbox stays at full height). You can crouch or roll under 1 m gaps. Where there is
@@ -265,7 +269,10 @@ More settings under F1 → 2 - Controls:
 
 And under 6 - Combat (server), `WeaponKnockbackScale` scales how far hits push what
 they strike (1 = Valheim's weapon knockback, 0 = none), and `FeintIframes` makes feints
-invincible for their first 7 frames (on by default). Under 7 - Stamina & Movement (server),
+invincible for their first 7 frames (on by default). `LockSpellSchools` (off by default)
+locks the spells a staff or seal strengthens until your character has had that staff or
+seal in the inventory; spells that none strengthens and those Elden Ring's classes start
+with are never locked. Under 7 - Stamina & Movement (server),
 `WeaponPenalties` lets the weapons and shields in your hands slow you down, but not
 armour. Under 8 - Visuals, `SkillName` sets where the skill's name is shown: above the
 hotbar, beside the Forsaken power, under the food icons, or off.

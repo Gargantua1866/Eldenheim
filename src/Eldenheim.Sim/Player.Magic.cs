@@ -21,8 +21,10 @@ namespace Eldenheim.Sim
 
         public static bool IsCast(ActionId id) => id.Tag == ActionTag.Cast;
         public static bool IsFailedCast(ActionId id) => IsCast(id) && id.A == Spells.CantCast;
+        /// <summary>The Starlight Shards being used.</summary>
+        public static bool IsUse(ActionId id) => IsCast(id) && id.A == Spells.Uses;
         /// <summary>Attacks and spells: what is aimed.</summary>
-        private static bool Strikes(ActionId id) => id.IsAttack || IsCast(id);
+        private static bool Strikes(ActionId id) => id.IsAttack || IsCast(id) && !IsUse(id);
 
         /// <summary>The left hand's catalyst casts it.</summary>
         public bool CastsWithLeft => IsCast(Act.Id) && (Act.Id.B == 1 || Act.Id.B == 2 && Grip == Grip.TwoHandLeft);
@@ -86,6 +88,19 @@ namespace Eldenheim.Sim
             Crouching = low;
             Casting = id;
             _castWith = req;
+            return true;
+        }
+
+        /// <summary>Begins to use the Starlight Shards. False: not now, it is doing something else (or there is no such motion).</summary>
+        public bool UseShards()
+        {
+            ActionId use = Spells.CastId(Spells.Uses, 0, 0);
+            if (State != StateKind.Ground || SwapBusy() || ErData.Action(use) == null)
+            {
+                return false;
+            }
+            Start(use);
+            Casting = Spells.Shards;
             return true;
         }
 

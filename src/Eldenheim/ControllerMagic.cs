@@ -199,7 +199,7 @@ namespace Eldenheim
                 {
                     _castStart++;
                 }
-                if (!on && !Remote)
+                if (!on && !Remote && !SimPlayer.IsUse(act))
                 {
                     _vp.AddNoise(30f);
                 }
@@ -212,7 +212,7 @@ namespace Eldenheim
                 _cast = null;
             }
             bool casts = Casting && !SimPlayer.IsFailedCast(act);
-            if (casts && !Remote)
+            if (casts && !Remote && !SimPlayer.IsUse(act))
             {
                 Now();
             }
@@ -355,7 +355,7 @@ namespace Eldenheim
             {
                 if (_preparing == null)
                 {
-                    Spell[] order = Equipped;
+                    Spell[] order = _vp.GetInventory().HaveItem(Shards.Name) ? Equipped.Append(Spells.Get(Spells.Shards)).ToArray() : Equipped;
                     int at = Math.Max(0, Array.FindIndex(order, s => s.Id == _picked));
                     Spell next = order.Select((s, i) => (Of: s, Far: i == 0 ? 0 : Math.Min((i - at + order.Length) % order.Length, (at - i + order.Length) % order.Length)))
                         .Where(s => !Prepared.Contains(s.Of.Id) && (s.Far <= 3 || Prepared.Count < most)).OrderBy(s => s.Far).Select(s => s.Of).FirstOrDefault();
@@ -1382,7 +1382,7 @@ namespace Eldenheim
         /// <summary>What a character starts with, an Astrologer's and a Prophet's: Glintstone Pebble, Glintstone Arc, Catch Flame, Heal.</summary>
         private const string FirstSpells = "4000,4070,6000,6421";
         private Spell[] _equipped, _equippedOf;
-        private int _equippedIn, _picked;
+        private int _equippedIn, _equippedKnown, _picked;
         private float _switchHeld, _switchNext;
 
         /// <summary>The spells the character carries, in the order gone through (kept with the character).</summary>
@@ -1390,16 +1390,22 @@ namespace Eldenheim
         {
             get
             {
-                int room = Settings.MemorySlots.Value;
-                if (_equipped == null || _equippedOf != Spells.Ordered || _equippedIn != room)
+                int room = Settings.MemorySlots.Value, known = Catalysts.Known(_vp);
+                if (_equipped == null || _equippedOf != Spells.Ordered || _equippedIn != room || _equippedKnown != known)
                 {
                     _equippedOf = Spells.Ordered;
                     _equippedIn = room;
-                    _equipped = Spells.Carried(_vp.m_customData.TryGetValue(SpellsMark, out string kept) ? kept : FirstSpells, room);
+                    _equippedKnown = known;
+                    // (Those of a locked school wait in the list.)
+                    _equipped = Spells.Carried(string.Join(",", Kept.Where(id => !Locked(id))), room);
                 }
                 return _equipped;
             }
         }
+
+        private string[] Kept => (_vp.m_customData.TryGetValue(SpellsMark, out string kept) ? kept : FirstSpells).Split(',');
+
+        private bool Locked(string id) => int.TryParse(id, out int n) && Spells.Get(n) is Spell s && Catalysts.Locked(s, _vp);
 
         private int SlotsUsed => Equipped.Sum(s => s.Slots);
 
@@ -1409,6 +1415,10 @@ namespace Eldenheim
         internal bool Equip(Spell spell)
         {
             bool had = Equipped.Contains(spell);
+            if (!had && Catalysts.Locked(spell, _vp))
+            {
+                return false;
+            }
             if (!had && Settings.MemorySlots.Value >= 0 && SlotsUsed + spell.Slots > Settings.MemorySlots.Value)
             {
                 return false;
@@ -1433,7 +1443,7 @@ namespace Eldenheim
         private void Carry(IEnumerable<Spell> order)
         {
             _equipped = order.ToArray();
-            _vp.m_customData[SpellsMark] = string.Join(",", _equipped.Select(s => s.Id));
+            _vp.m_customData[SpellsMark] = string.Join(",", _equipped.Select(s => s.Id.ToString()).Concat(Kept.Where(Locked)));
         }
 
         /// <summary>The spell the character had picked when it was last played.</summary>

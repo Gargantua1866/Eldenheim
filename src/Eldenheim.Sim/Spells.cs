@@ -17,6 +17,17 @@ namespace Eldenheim.Sim
             return (T)this;
         }
 
+        /// <summary>One that is in no table, of these values.</summary>
+        internal T Make<T>(params (int At, int Value)[] values) where T : Row
+        {
+            _d = new byte[256];
+            foreach ((int at, int value) in values)
+            {
+                BitConverter.GetBytes(value).CopyTo(_d, at);
+            }
+            return (T)this;
+        }
+
         public int I32(int at) => BitConverter.ToInt32(_d, at);
         public float F32(int at) => BitConverter.ToSingle(_d, at);
         public int I16(int at) => BitConverter.ToInt16(_d, at);
@@ -135,6 +146,11 @@ namespace Eldenheim.Sim
         private static readonly int[] Needless = { 6480, 6490, 4480, 6780, 6850, 6971, 6970, 7300 };
         /// <summary>The motion of the casts that fail.</summary>
         public const byte CantCast = 255;
+        /// <summary>The Starlight Shards, an item: using them goes as a spell that has this motion, no price and no shot, and is in no list of spells. What they bring (an effect), and the motion's event at which they are used up.</summary>
+        public const int Shards = 1290, ShardsStatus = 501290, UsedUp = 65;
+        public const byte Uses = 254;
+        /// <summary>What Elden Ring's classes begin with: the Astrologer's Glintstone Pebble and Arc, the Prophet's Heal and Catch Flame, the Confessor's Urgent Heal and Assassin's Approach, the Prisoner's Magic Glintblade.</summary>
+        public static readonly int[] OfClasses = { 4000, 4070, 6421, 6000, 6420, 6510, 4390 };
 
         public static readonly Dictionary<int, Spell> All = new Dictionary<int, Spell>();
         /// <summary>In the game's own order.</summary>
@@ -272,6 +288,7 @@ namespace Eldenheim.Sim
                     All[s.Id] = s.Read<Spell>(r);
                 }
                 Ordered = All.Values.Where(s => !Needless.Contains(s.Id)).OrderBy(s => !s.Sorcery).ThenBy(s => s.Order).ThenBy(s => s.Id).ToArray();
+                All[Shards] = new Spell { Id = Shards, Name = "Starlight Shards", Line = "Eitr comes back little by little." }.Make<Spell>((0x29, Uses), (0x34, 302220), (0x38, 302221));
                 foreach (Dictionary<int, Row> table in new[] { Bullets, Attacks, Lasting, Looks, Behaviours })
                 {
                     table.Clear();
@@ -284,6 +301,10 @@ namespace Eldenheim.Sim
                 foreach (ActionId id in ErData.ReadCasts(r, data))
                 {
                     CastInfo c = Casts[id.Key] = ReadCast(r, id.Def().Total);
+                    foreach (CastEvent e in c.Events.Where(e => id.A == Uses && e.Type == 114))
+                    {
+                        e.Params[13] = 0;  // (the item's own effects, as a spell's are told of)
+                    }
                     for (int i = 0; id.B == 2 && i < c.Bones.Length; i++)
                     {
                         // (Not one that stays on the ground.)
