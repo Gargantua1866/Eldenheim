@@ -168,6 +168,8 @@ namespace Eldenheim.Fx
                             break;
                     }
                 }
+                // (What the file has goes along the picture's height. Taken for its width, every bump of a stone or a staff was lit from a quarter turn beside the light.)
+                Tangent[v] = Quat.Cross(Tangent[v], Normal[v]).NormalizeOrZero();
             }
         }
 

@@ -40,6 +40,7 @@ namespace Eldenheim
             After(typeof(ObjectDB), "GetStatusEffect", nameof(Status));
             After(typeof(Character), "RPC_Damage", null, nameof(Struck), nameof(StruckOver));
             After(typeof(Character), "AddFrostDamage", null, nameof(Freezes));
+            After(typeof(SEMan), "AddStatusEffect", null, nameof(Chills), of: new[] { typeof(StatusEffect), typeof(bool), typeof(int), typeof(float), typeof(short) });
             After(typeof(HitData), "ApplyModifier", nameof(Scaled), of: new[] { typeof(float) });
             After(typeof(HitData), "ApplyResistance", nameof(Resisted));
             After(typeof(Character), "AddStaggerDamage", null, nameof(Staggers));

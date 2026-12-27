@@ -319,14 +319,14 @@ namespace Eldenheim.Fx
                     {
                         r.Player.Draw(r.Node, r.Node.Particles[i], r.Look, r.All, camera, Drawn);
                     }
-                    for (int i = first; r.Player.Blue > 0f && i < Drawn.Count; i++)
+                    for (int i = first; (r.Player.Blue > 0f || r.Player.Thick != 1f) && i < Drawn.Count; i++)
                     {
                         // shortcut: not a line's end nor a layer's own colour (the Rune Arc has none); needed for an effect that does.
                         Drawn d = Drawn[i];
                         // (As bright as the gold, what is thin and half clear was lost in Valheim, by day even its glow. The light it casts, brighter, turned the day's ground white behind it.)
                         bool trail = d.Look.Kind == Kind.Trail, thin = trail || !d.Look.Lit && Math.Min(d.X.Length(), d.Y.Length()) < 0.2f;
                         float blue = d.Look.Lit ? 4f : d.Look.Kind == Kind.Light ? 1.5f : trail ? 2f * r.Player.Blue : r.Player.Blue, thick = thin ? r.Player.Thick : 1f;
-                        d.Color = new Vec4(d.Color.Z * 0.12f * blue, d.Color.Y * 0.45f * blue, d.Color.X * blue, d.Color.W);
+                        d.Color = r.Player.Blue <= 0f ? d.Color : new Vec4(d.Color.Z * 0.12f * blue, d.Color.Y * 0.45f * blue, d.Color.X * blue, d.Color.W);
                         (d.X, d.Y, d.Width, d.Alpha) = (d.X * thick, d.Y * thick, d.Width * thick, d.Alpha * (thick * thick));
                         Drawn[i] = d;
                     }
@@ -395,7 +395,7 @@ namespace Eldenheim.Fx
                 return;
             }
             float seen = Seen(a.B, to.Length());
-            if (seen <= 0f)
+            if (seen <= 0f || _effect.Id == SlungRock && look.Kind == Kind.Distortion)
             {
                 return;
             }
@@ -435,6 +435,8 @@ namespace Eldenheim.Fx
             Vec4 color = look.Kind == Kind.Line ? P4(3) * P4(4) * P4(9)
                 : P4(look.Color).Clamp01() * p.EmitColor * (look.Kind == Kind.Distortion || look.Kind == Kind.Blur ? Vec4.All(1f) : P4(look.Color + 2));
             d.Color = color * all;
+            // (Carian Greatsword's blade has no colour of its own in the table: that of Carian Piercer's, which does, else it was white.)
+            d.Color = look.Model == Greatsword ? new Vec4(Math.Min(d.Color.X, 0.37f * d.Color.Z), Math.Min(d.Color.Y, 0.58f * d.Color.Z), d.Color.Z, d.Color.W) : d.Color;
             d.Color.W *= seen;
             if (d.Color.W * d.Alpha < 0.002f && look.Blend != 1 && look.Blend != 3 && look.Kind != Kind.Trail)
             {
@@ -477,6 +479,10 @@ namespace Eldenheim.Fx
             }
             Quat facing = look.Kind == Kind.Model ? ModelFacing(look.Orientation, to, going, n, p, camera) : Facing(look.Orientation, to, attached ? n.Turn : p.NodeTurn, _effect.Id == FireRain ? Turn * Vec3.UnitZ : attached ? n.Turn * p.Way : p.Way, camera);
             (float x, float y, float z) = look.Angle < 0 ? (0f, 0f, 0f) : (P(look.Angle) + p.Angles.X, P(look.Angle + 1) + p.Angles.Y, P(look.Angle + 2) + p.Angles.Z);
+            if ((_effect.Id == Crystals || _effect.Id == ChargedCrystals) && look.Model == CrystalShard)
+            {
+                (facing, x, y) = (Turn, 0f, 0f);
+            }
             Quat turn = look.Kind == Kind.Model ? Turned(x, y, z) : Quat.Euler(x, y, z);
             Vec3 Axis(Vec3 v, float size)
             {
@@ -486,6 +492,12 @@ namespace Eldenheim.Fx
             d.X = Axis(new Vec3(1f, 0f, 0f), width);
             d.Y = Axis(Vec3.UnitY, height);
             d.Z = Axis(Vec3.UnitZ, depth);
+            if (_effect.Id == FireRain && look.Kind != Kind.Model)
+            {
+                // (And drawn out along it, three times: as square as the table has them, they didn't look to fall at all.)
+                Vec3 fall = Turn * Vec3.UnitZ;
+                (d.X, d.Y) = (d.X + fall * (2f * d.X.Dot(fall)), d.Y + fall * (2f * d.Y.Dot(fall)));
+            }
             if (look.Offset >= 0)
             {
                 d.At += d.X * P(look.Offset) + d.Y * P(look.Offset + 1) + d.Z * P(look.Offset + 2);
@@ -584,8 +596,13 @@ namespace Eldenheim.Fx
 
         /// <summary>Rain of Fire's drops: their flames lie along the way they fall (along the way they were sent, across it, the rain was sideways).</summary>
         private const int FireRain = 542023;
+        /// <summary>Rock Sling's rock: the air stirred about it is what is behind it, without it, and cut a crescent out of it.</summary>
+        private const int SlungRock = 530132;
+        /// <summary>Shattering Crystal's first crystals: each lies along its flight (they stuck out every way).</summary>
+        private const int Crystals = 523197, ChargedCrystals = 523192, CrystalShard = 84016;
         /// <summary>The gold that winds about the legs as Wrath of Gold and Wrath from Afar are cast: hardly to be seen by Valheim's day.</summary>
         private const int LegSwirls = 525315;
+        private const int Greatsword = 88301;
 
         /// <summary>A flat particle's: its Z points away from who should see it.</summary>
         private static Quat Facing(int mode, Vec3 to, Quat node, Vec3 way, Camera camera)

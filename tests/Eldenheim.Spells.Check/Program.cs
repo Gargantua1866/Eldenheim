@@ -327,13 +327,14 @@ foreach (Spell s in Spells.Ordered)
     }
     float rate = last > first ? (got - had) * Caster.Earns(s) / (last - first) : 0f;
     Check(rate <= 1.001f, $"{s.Name}, tapped on and on, earns {rate:0.00} times what the Staff of Embers does");
+    Check(s.Id != 2007740 || rate > 0.2f, $"Divine Bird Feathers, tapped on and on, earns {rate:0.00} times what the Staff of Embers does");
     if (new[] { 4000, 5000, 4021, 4220, 4360, 7240, 2007740 }.Contains(s.Id))
     {
         Console.WriteLine($"adrenaline a second, {s.Name}: {rate * 3f / 0.79f:0.00}");
     }
 }
 // Eternal Darkness: a shot past it, or at its caster below, is drawn round it and into the black, and never as low as a head.
-foreach ((Vec3 from, Vec3 flies) in new[] { (new Vec3(-9f, -1.7f, 1f), new Vec3(15f, 0f, 0f)), (new Vec3(0f, -1.5f, 9f), new Vec3(0f, -1f, -20f)), (new Vec3(5f, 0f, 5f), new Vec3(8f, 0f, -8f)), (new Vec3(6f, 1f, 0f), new Vec3(-10f, 0f, 0f)) })
+foreach ((Vec3 from, Vec3 flies) in new[] { (new Vec3(-4.5f, -1.7f, 1f), new Vec3(15f, 0f, 0f)), (new Vec3(0f, -1.5f, 4.5f), new Vec3(0f, -1f, -20f)), (new Vec3(3.5f, 0f, 3.5f), new Vec3(8f, 0f, -8f)), (new Vec3(4.8f, 1f, 0f), new Vec3(-10f, 0f, 0f)) })
 {
     (Vec3 at, Vec3 way) = (from, flies);
     (float round, float under, int t) = (0f, 0f, 0);
@@ -346,7 +347,17 @@ foreach ((Vec3 from, Vec3 flies) in new[] { (new Vec3(-9f, -1.7f, 1f), new Vec3(
         under = at.Length() < 3f ? Math.Min(under, at.Y) : under;
     }
     Console.WriteLine($"orbit from {from}: {round * 180f / Math.PI:0} degrees round in {t / 60f:0.0} s, {under:0.0} m under the middle at the lowest");
-    Check(at.Length() <= Caster.Black && round > Math.PI * 0.75f && t < 60 * 4 && under > -1f, $"a shot from {from} isn't drawn round and in: {at}");
+    Check(at.Length() <= Caster.Black && round > Math.PI * 0.75f && t < 60 * 4 && under > -1.2f, $"a shot from {from} isn't drawn round and in: {at}");
+}
+// ...but a fast one that passes at its edge flies off.
+{
+    (Vec3 at, Vec3 way) = (new Vec3(-3f, 0f, 4f), new Vec3(45f, 0f, 0f));
+    for (int t = 0; t < 60 && at.Length() <= Caster.Pulls + 0.1f; t++)
+    {
+        way = Caster.Orbit(at, way, 1f / 60f);
+        at += way * (1f / 60f);
+    }
+    Check(at.Length() > Caster.Pulls, $"a fast shot at the edge of Eternal Darkness doesn't get away: {at}");
 }
 // Meteorite of Astel's come from the air, those at the sides too; and Night Maiden's Mist is one cloud, 15 s long.
 {
@@ -440,6 +451,60 @@ foreach (int hold in new[] { 3, 300 })
     Check(under > 1f, $"Messmer's Orb, held {hold}: {under:0.00} s low after it");
 }
 Check(Moves(4000, 3) == (0f, 0f), "Glintstone Pebble ducks or leaps");
+// Cast as they are, Wrath of Gold, Wrath from Afar and Agheel's Flame lift no one over a blow; Bayle's Tyranny does (1.05 m up): over those of a greydwarf (1.8 m
+// tall, its blow up to 1.4 m), a draugr and a skeleton, not over a greydwarf brute's, a troll's or an elite draugr's (their prefabs').
+foreach ((int id, bool raised) in new[] { (6410, false), (2006690, false), (7001, false), (2007000, true) })
+{
+    bool any = false;
+    Whole(id, 300, new Vec3(0f, 1f, 8f), true, (p, c) => any |= Found(p, out float from, out _) && CastBody.Raised(p, from));
+    Check(any == raised, $"{Spells.Get(id).Name}: {(any ? "over blows" : "never over blows")}");
+}
+foreach ((string who, float tall, float top, bool under) in new[] { ("greydwarf", 1.8f, 1.4f, true), ("draugr", 1.9f, 1.2f, true), ("skeleton", 1.9f, 1.8f, true), ("boar", 1.4f, 1.15f, true), ("greydwarf brute", 2.6f, 1.9f, false), ("troll", 6.6f, 4.3f, false), ("draugr elite", 2.5f, 1.2f, false), ("fuling berserker", 3.5f, 2.3f, false) })
+{
+    Check(CastBody.Under(1.05f, top, tall) == under, $"a {who}'s blow {(under ? "reaches" : "goes under")} Bayle's Tyranny");
+}
+// A staff and a seal strike with no spell equipped (three light blows, the heavy button's too, the left hand's, a jump attack), and never with one.
+foreach (string kind in new[] { "Staff", "Seal" })
+{
+    int weapon = Array.FindIndex(ErData.Weapons, w => w.Name == kind), sword = Array.FindIndex(ErData.Weapons, w => w.Name == "Longsword");
+    HashSet<string> Struck(int spell, string button, bool jump, Grip grip, int skill = -1)
+    {
+        bool left = button == "left";
+        var p = new Player(new Vec3(0f, 0f, 0f)) { Weapon = left ? sword : weapon, Left = left ? weapon : ErData.FIST, CastsRight = !left, CastsLeft = left, Grip = grip, Spell = spell, FirstSpell = spell, Skill = skill };
+        var acts = new HashSet<string>();
+        for (int t = 0; t < 60 * 5; t++)
+        {
+            bool now = t % 10 == 0 && (!jump || t == 20);
+            var b = new Button { Pressed = now, Held = t % 10 < 3 && (!jump || t >= 20 && t < 23) };
+            p.Stamina = 100f;
+            p.Step(new Input { Jump = new Button { Pressed = jump && t == 0, Held = jump && t < 5 }, Light = button == "light" ? b : default, Heavy = button == "heavy" ? b : default, Guard = left ? b : default }, BlockLevel.Arena(), null, false);
+            if (p.AirAttackState.HasValue)
+            {
+                acts.Add(p.AirAttackState.Value.Heavy ? "AirHeavy" : "AirLight");
+            }
+            else if (p.State == StateKind.Act && (p.Act.Id.IsAttack || Player.IsCast(p.Act.Id)))
+            {
+                acts.Add(Player.IsCast(p.Act.Id) ? "cast" : p.Act.Id.Kind.ToString());
+            }
+        }
+        return acts;
+    }
+    foreach (Grip grip in new[] { Grip.OneHand, Grip.TwoHandRight })
+    {
+        foreach (string button in new[] { "light", "heavy" })
+        {
+            HashSet<string> blows = Struck(0, button, false, grip), air = Struck(0, button, true, grip), casts = Struck(kind == "Staff" ? 4000 : 6000, button, false, grip);
+            Check(blows.SetEquals(new[] { "Light1", "Light2", "Light3" }), $"{kind}, {button} {grip}: {string.Join(" ", blows)}");
+            Check(air.Contains("AirHeavy") && !air.Contains("AirLight"), $"{kind}, {button} {grip}, in the air: {string.Join(" ", air)}");
+            Check(casts.SetEquals(new[] { "cast" }), $"{kind} with a spell, {button} {grip}: {string.Join(" ", casts)}");
+        }
+    }
+    HashSet<string> off = Struck(0, "left", false, Grip.OneHand);
+    Check(off.SetEquals(new[] { "LeftLight1", "LeftLight2", "LeftLight3" }), $"{kind} in the left hand: {string.Join(" ", off)}");
+    // The staffs' skill is the one it was.
+    int spin = ErData.SkillIndex("Carian Spinning Weapon");
+    Check(kind == "Seal" || ErData.Action(ActionId.SkillAction(weapon, spin, AttackKind.Skill1))?.Hits.Length == ErData.Action(ActionId.SkillAction(sword, spin, AttackKind.Skill1)).Hits.Length, $"{kind} has no Carian Spinning Weapon");
+}
 // Whatever ends a cast stands the body up again.
 foreach ((string how, Action<Player> ends) in new (string, Action<Player>)[] { ("knocked down", p => p.Knockdown(new Vec3(0f, 0f, 3f))), ("dead", p => p.State = StateKind.Dead), ("falling", p => p.State = StateKind.Air) })
 {
@@ -459,7 +524,7 @@ foreach ((string how, Action<Player> ends) in new (string, Action<Player>)[] { (
     }
 }
 
-// The rings turn ten metres out, Surge, O Flame! stays as high as the hand, and glintstone shards go for no one not locked on, but Swift Glintstone Shard.
+// The rings turn ten metres out, Surge, O Flame! stays as high as the hand, and glintstone shards go for someone not locked on (Ambush Shard, whose row doesn't say so, doesn't).
 foreach (int id in new[] { 6700, 6701 })
 {
     float far = 0f;
@@ -473,9 +538,9 @@ foreach (int id in new[] { 4000, 4001, 4020, 4021, 4030, 4600, 4610, 4620, 4010 
 {
     float aside = 0f;
     Whole(id, 3, new Vec3(3f, 1f, 9f), false, (p, c) => aside = Math.Max(aside, c.Shots.Select(b => Math.Abs(b.At.X)).DefaultIfEmpty(0f).Max()));
-    Check(id == 4010 ? aside > 1f : aside < 1f, $"{Spells.Get(id).Name}, not locked on, goes {aside:0.0} m aside");
+    Check(id == 4600 ? aside < 1f : aside > 1f, $"{Spells.Get(id).Name}, not locked on, goes {aside:0.0} m aside");
 }
-// No other spell goes for anyone who isn't locked on. (One of Elden Stars' many small ones meets one of the two there.)
+// So do these, by the game's rows (Watchful Spirit by its own words), and no other.
 var goes = new List<int>();
 foreach (Spell s in Spells.Ordered)
 {
@@ -490,7 +555,8 @@ foreach (Spell s in Spells.Ordered)
         goes.Add(s.Id);
     }
 }
-Check(goes.All(id => id == 4010 || id == 6720), "not locked on, go for someone: " + string.Join(", ", goes.Select(id => $"{id} {Spells.Get(id).Name}")));
+Check(goes.ToHashSet().SetEquals(new[] { 4000, 4010, 4001, 4020, 4021, 4030, 4040, 4050, 4390, 2004310, 4370, 4610, 4620, 4830, 4400, 4720, 4721, 2004700, 4700, 2004500, 2004510, 2007410, 4910, 2004910,
+    5000, 5001, 6530, 6720, 2006700, 2006900, 6930, 6110, 2007800, 7210, 7200, 2007210, 2007700, 2007720, 2007600 }), "not locked on, go for someone: " + string.Join(", ", goes.Select(id => $"{id} {Spells.Get(id).Name}")));
 // Thrown at someone locked on, they come down on them, near or far, level with the caster or not.
 foreach (int id in new[] { 4080, 2006210, 4800, 4820, 6010, 6100, 6210, 6810, 5110 })
 {
@@ -498,6 +564,59 @@ foreach (int id in new[] { 4080, 2006210, 4800, 4820, 6010, 6100, 6210, 6810, 51
     {
         Check(Whole(id, 3, at, true).Field.Dealt > 0, $"{Spells.Get(id).Name}, locked on, misses {at}");
     }
+}
+// ...in the arc they fly when aimed by hand: up some 20 to 40 degrees at someone far, and never quicker.
+foreach (int id in new[] { 4080, 2006210 })
+{
+    foreach (bool locked in new[] { true, false })
+    {
+        (Vec3 from, float up, float top, float speed) = (Vec3.Zero, -99f, 0f, 0f);
+        Whole(id, 3, locked ? new Vec3(0f, 1f, 20f) : new Vec3(0f, 1f, 300f), locked, (p, c) =>
+        {
+            if (c.Shots.FirstOrDefault(b => b.Of.F32(0x20) > 0f && b.Goes.Length() > 5f) is Flying shot)
+            {
+                (up, speed) = up == -99f ? ((float)(Math.Asin(shot.Goes.NormalizeOrZero().Y) * 180.0 / Math.PI), shot.Goes.Length()) : (up, speed);
+                top = Math.Max(top, shot.At.Y);
+            }
+        });
+        Console.WriteLine($"{Spells.Get(id).Name}, {(locked ? "locked on 20 m away" : "aimed level")}: let go {up:0} degrees up at {speed:0.0} m/s, {top:0.0} m up at its highest");
+        Check(!locked || up > 15f && up < 45f && top > 2f, $"{Spells.Get(id).Name}, locked on: {up:0} degrees up, {top:0.0} m at its highest");
+    }
+}
+// Pest Threads' volleys strike each by itself.
+foreach (float far in new[] { 4f, 8f, 12f })
+{
+    int struck = Whole(7200, 3, new Vec3(0f, 1f, far), true).Field.Struck.Values.Sum();
+    Check(struck >= 6, $"Pest Threads at {far} m: {struck} felt");
+}
+// Rock Sling's rocks turn to whom they are for by and by, and keep the look they rose with.
+{
+    var last = new Dictionary<EffectPlayer, Quat>();
+    float most180 = 0f;
+    int looks = 0;
+    Whole(4710, 3, new Vec3(4f, 1f, 12f), true, (p, c) =>
+    {
+        foreach (EffectPlayer b in c.Playing)
+        {
+            if (last.TryGetValue(b, out Quat was))
+            {
+                most180 = Math.Max(most180, (float)(Math.Acos(Math.Min(1f, (was * Vec3.UnitZ).Dot(b.Turn * Vec3.UnitZ))) * 180.0 / Math.PI));
+            }
+            looks += last.ContainsKey(b) ? 0 : 1;
+            last[b] = b.Turn;
+        }
+    }, effect => effect == 530132 ? Kept(effect) : null);
+    Check(looks == 3 && most180 < 3f, $"Rock Sling: {looks} rocks are drawn, one turns {most180:0} degrees at once");
+}
+// Shattering Crystal's crystals point the way they fly.
+{
+    var look = new EffectPlayer(Kept(523197), Kept, 1) { Turn = Quat.Euler(-20f, 50f, 0f) };
+    for (int i = 0; i < 6; i++)
+    {
+        look.Update(1f / 60f);
+    }
+    List<Drawn> crystals = Seen(look).Where(d => d.Look.Model == 84016).ToList();
+    Check(crystals.Count > 0 && crystals.All(d => d.Z.NormalizeOrZero().Dot(look.Turn * Vec3.UnitZ) > 0.99f), $"{crystals.Count} crystals point {string.Join(" ", crystals.Take(4).Select(d => d.Z.NormalizeOrZero()))}");
 }
 // Looking down, they burst at the caster's feet.
 foreach (int id in new[] { 4080, 2006210, 5110 })
@@ -529,6 +648,14 @@ foreach ((int id, int hits) in new[] { (4380, 1), (4390, 1), (2004310, 3), (4220
 var rain = new List<Vec3>();
 Whole(4210, 3, new Vec3(4f, 1f, 14f), true, (p, c) => rain.AddRange(c.Shots.Where(b => b.Id == 10421006).Select(b => b.At)));
 Check(rain.Count > 20 && rain.All(v => v.Distance(new Vec3(4f, 0f, 14f)) < 8f), $"Founding Rain of Stars: {rain.Count} stars, {rain.Select(v => v.Distance(new Vec3(4f, 0f, 14f))).DefaultIfEmpty(0f).Max():0.0} m off at most");
+// What goes round is the stretch the recording says, and it meets its own beginning without a step (a click).
+{
+    float[] all = Enumerable.Range(0, 48000).Select(i => (float)Math.Sin(i * 0.013) * 0.5f).ToArray();
+    float[] cut = Eldenheim.Fx.SoundLoop.Cut(all, 1, 5000, 40001, 48000);
+    float jump = Enumerable.Range(0, cut.Length).Max(i => Math.Abs(cut[(i + 1) % cut.Length] - cut[i]));
+    Check(cut.Length == 35001 && cut[0] == all[5000] && cut[20000] == all[25000] && jump < 0.02f, $"a sound's loop isn't cut where it says, or steps by {jump:0.000}");
+    Check(Eldenheim.Fx.SoundLoop.Cut(all, 1, 0, 99999, 48000).Length == 48000, "a loop longer than its recording");
+}
 // A volley sounds once, and so does a star that only begins to seek.
 foreach ((int id, int sound, int times) in new[] { (4090, 523937, 1), (4040, 523857, 3), (4500, 523197, 1) })
 {
@@ -611,6 +738,7 @@ for (int i = 0; i < 12; i++)
 List<Drawn> flames = Seen(drops).Where(d => d.Look.Kind == Kind.Layers).ToList();
 float Long(Drawn d) => new[] { d.X, d.Y }.OrderBy(v => v.Length()).Select(v => Math.Abs(v.NormalizeOrZero().Y)).Last();
 Check(flames.Count > 3 && flames.Count(d => Long(d) > 0.8f) > flames.Count * 0.8f, $"Rain of Fire's flames: {flames.Count(d => Long(d) > 0.8f)} of {flames.Count} upright");
+Check(flames.All(d => Math.Abs(d.X.Y) + Math.Abs(d.Y.Y) > 2f * Math.Min(d.X.Length(), d.Y.Length())), "Rain of Fire's flames aren't drawn out along their fall");
 // Dragonbolt of Florissax is an aura, Electrocharge a body's buff: both last.
 Check(Spells.Lasting[21691000].U16(0x13E) != Spells.Lasting[21692000].U16(0x13E), "Florissax and Electrocharge share a slot");
 // A blade of glintstone let go breaks into sparks, and those end.

@@ -497,8 +497,10 @@ namespace Eldenheim
             // (The Crucible's thorns: their picture is plain white, the colour a number of the material's.)
             // Maliketh's blade is the other way round: all but black, with a glow of its own; that is made up for what the black takes from it (Draw multiplies by it).
             glows.W *= made?.Plain is Vec3 dark ? made.Fall > 0f ? 0.13f / Math.Max(0.45f * dark.X, 1e-4f) : 0.02f : 1f;
-            // (The fingers of Cherishing Fingers, twice as pale as the game's stones, burnt out to white in Valheim's sun.)
-            float power = look.Model == 88981 ? 0.6f : made?.Power ?? 1f;
+            // (The fingers of Cherishing Fingers, twice as pale as the game's stones, burnt out to white in Valheim's sun. Rock Sling's and Gurranq's rocks, all but black beside Valheim's, mirrored its blue sky.)
+            bool rock = look.Model >= 84005 && look.Model <= 84008;
+            float power = look.Model == 88981 ? 0.6f : rock ? 1.7f : made?.Power ?? 1f;
+            m.SetInt("_Bump", rock ? 0 : m.GetInt("_Bump"));  // (only how smooth it is, on a solid one)
             m.SetVector(Plain, made?.Plain is Vec3 plain ? new Vector4(plain.X * 0.45f, plain.Y * 0.45f, plain.Z * 0.45f, 1f) : new Vector4(power, power, power, 1f));
             m.SetVector("_FxGlow", V(glows));
             if (look.Model == Moon)
@@ -652,8 +654,9 @@ namespace Eldenheim
             }
             var hue = new Color(tint.X, tint.Y, tint.Z);
             // (The game's wood is dark, made for its own light; its metal's picture is what it reflects.)
+            // (The Prince of Death's root is a pale one too, its grain lost in the light.)
             // (The Great Beyond's and the Maternal Staff's fingers are pale: as bright as the wood they burnt out to white in Valheim's sun.)
-            float light = Array.Exists(f.Parts, p => p.Material.EndsWith("_finger") || p.Material.EndsWith("_leather")) ? 0.85f : f.Parts[0].Material.EndsWith("_metal") ? 0.9f : 1.4f;
+            float light = Array.Exists(f.Parts, p => p.Material.EndsWith("_finger") || p.Material.EndsWith("_leather")) ? 0.85f : f.Parts[0].Material.EndsWith("_metal") ? 0.9f : Path.GetFileName(model) == "wp_a_1327" ? 1f : 1.4f;
             // (Azur's is crystal nearly all over: as bright as a stone set in wood it was a lamp.)
             float shine = Path.GetFileName(model) == "wp_a_1340" ? 0.18f : 1f;
             return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? 1f : 0f)), Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * shine) });

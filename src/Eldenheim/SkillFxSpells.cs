@@ -74,7 +74,7 @@ namespace Eldenheim
         public static void SpellBursts(SpellKind of, Vector3 at, float radius, float sphere = 1f)
         {
             Vector3 ground = Combat.GroundAt(at + Vector3.up) + Vector3.up * 0.05f;
-            bool low = at.y - ground.y < 1.5f;
+            bool low = at.y - ground.y < 1.2f;
             void Bolt(Color colour)
             {
                 GameObject bolt = Copy("fx_himminafl_aoe", low ? ground : at, false, null, "sfx_shockwave (1)", low ? "" : "poff_ring");
@@ -93,7 +93,7 @@ namespace Eldenheim
                     FlameBurst(at, Vector3.up, 0.16f, true);
                     break;
                 case SpellKind.Frenzy:
-                    Explosion(at, radius, FrenzyYellow, new Color(0.5f, 0.32f, 0.05f, 0.35f), false);
+                    Explosion(at, radius, FrenzyYellow, new Color(0.5f, 0.32f, 0.05f, 0.35f), false, 0f);
                     break;
                 case SpellKind.Magic:
                     if (radius >= 2f)
@@ -110,9 +110,12 @@ namespace Eldenheim
                     StarBurst(at, radius * 0.4f, NightViolet);
                     break;
                 case SpellKind.Gravity:
-                    GroundRing.Make(ground + Vector3.up * RingLift, radius, Purple, 0f, 0.8f, true, motes: true);
-                    Explosion(at, radius * 0.8f, Gravity, new Color(0.12f, 0.08f, 0.18f, 0.35f), false);
-                    Dust(ground, radius, 30);
+                    if (low)
+                    {
+                        GroundRing.Make(ground + Vector3.up * RingLift, radius, Purple, 0f, 0.8f, true, motes: true);
+                    }
+                    Explosion(at, radius * 0.8f, Gravity, new Color(0.12f, 0.08f, 0.18f, 0.35f), false, sphere);
+                    Dust(low ? ground : at, radius, 30);
                     if (low)
                     {
                         Visual("vfx_RockDestroyed", ground);
@@ -154,7 +157,7 @@ namespace Eldenheim
                     break;
                 case SpellKind.Blow:
                     WindShell.Make(at, radius, new Color(1.25f, 1.2f, 1.1f, 0.7f), 18, 0.35f);
-                    Dust(ground, radius, 40);
+                    Dust(low ? ground : at, radius, 40);
                     if (low)
                     {
                         Visual("vfx_RockDestroyed", ground);

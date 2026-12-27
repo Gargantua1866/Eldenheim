@@ -790,19 +790,21 @@ namespace Eldenheim
         private float _pitch, _age, _next;
         private GameObject[] _light;
 
-        public static void Make(System.Func<Vector3> from, Transform body, float pitch)
+        public static AzurBeam Make(System.Func<Vector3> from, Transform body, float pitch)
         {
             var b = new GameObject("EldenheimBeam").AddComponent<AzurBeam>();
             (b._from, b._body, b._pitch) = (from, body, pitch);
             b.transform.SetPositionAndRotation(from(), Way(body, pitch));
             b._light = new[] { 526251, 526254 }.Select(e => Controller.SpellLook.Make(e, b.transform.position, b.transform.rotation, Lasts)).Where(l => l != null).ToArray();
             Destroy(b.gameObject, Lasts + Combat.BeamLength / BoltSpeed);
+            return b;
         }
 
         /// <summary>The way the body faces, tipped up this much (degrees).</summary>
         public static Quaternion Way(Transform body, float pitch) => Quaternion.AngleAxis(-pitch, body.right) * Quaternion.LookRotation(body.forward);
 
-        private void LateUpdate()
+        /// <summary>Called once the body is posed: by itself, it was as often at the hand of Valheim's own pose, aside of the sword and behind it.</summary>
+        public void Follow()
         {
             if (_body != null)
             {
@@ -825,6 +827,10 @@ namespace Eldenheim
             foreach ((Transform bolt, float born) in _bolts.Where(b => b.Look != null))
             {
                 bolt.SetPositionAndRotation(transform.position + transform.forward * ((_age - born) * BoltSpeed), transform.rotation);
+            }
+            foreach (Controller.SpellLook look in _light.Where(l => l != null).Concat(_bolts.Where(b => b.Look != null).Select(b => b.Look.gameObject)).Select(o => o.GetComponent<Controller.SpellLook>()))
+            {
+                look.Follow();
             }
         }
     }

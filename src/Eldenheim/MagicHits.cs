@@ -74,7 +74,8 @@ namespace Eldenheim
             if (attack != null && foe)
             {
                 // (Freezing Mist has no damage in the game, only a build-up no creature stays in it long enough for: some each second, a guess.)
-                Hit(by, cast, cast.Spell.Id == FreezingMist ? new[] { 0f, 25f, 0f, 0f, 0f } : cast.Spell.Id == CrucibleBloom ? Does(attack).Select(d => d * 1.1f).ToArray() : Does(attack), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10));
+                float much = Much.TryGetValue(cast.Spell.Id, out float m) ? m : 1f;
+                Hit(by, cast, cast.Spell.Id == FreezingMist ? new[] { 0f, 25f, 0f, 0f, 0f } : Does(attack).Select(d => d * much).ToArray(), attack.U8(0x75), attack.F32(0x84), attack.U8(0x72), go, who, on, at, way, attack.F32(0x10));
             }
             if (who == null)
             {
@@ -93,7 +94,13 @@ namespace Eldenheim
             }
         }
 
-        private const int FreezingMist = 4420, CrucibleBloom = 2006660, CrucibleHorns = 7510;
+        private const int FreezingMist = 4420, CrucibleHorns = 7510, Flies = 7210;
+
+        /// <summary>
+        /// Against Elden Ring's own numbers, by play: Aspects of the Crucible: Bloom, Zamor Ice Storm, Howl of Shabriri (24 touches of all about, 528 to
+        /// each, twice Frenzied Burst's one).
+        /// </summary>
+        private static readonly Dictionary<int, float> Much = new Dictionary<int, float> { { 2006660, 1.1f }, { 4410, 0.75f }, { 7330, 0.45f } };
 
         /// <summary>An attack's damage: physical, magic, fire, lightning, holy.</summary>
         internal static float[] Does(Row attack) => new float[] { attack.U16(0x50), attack.U16(0x52), attack.U16(0x54), attack.U16(0x56), attack.U16(0x188) };
@@ -129,7 +136,7 @@ namespace Eldenheim
             {
                 m_toolTier = cast.Tier, m_itemLevel = cast.Level, m_skill = does[1] > 0f || does[4] <= 0f && cast.Spell.Sorcery ? Intelligence : Faith,
                 m_skillLevel = cast.Skills.Sum(s => s.Share * by.GetSkillLevel(s.Skill)), m_point = at, m_dir = way, m_hitCollider = on,
-                m_pushForce = push * Settings.WeaponKnockbackScale.Value,
+                m_pushForce = push * Settings.SpellKnockbackScale.Value,
                 m_staggerMultiplier = Mathf.Clamp(poise / 6f, 0.25f, 4f) * Settings.PoiseScale.Value, m_backstabBonus = 1f,
                 m_dodgeable = true, m_blockable = true, m_ranged = true, m_hitType = HitData.HitType.PlayerHit,
             };
@@ -196,7 +203,10 @@ namespace Eldenheim
             Earn(by, cast);
         }
 
-        private const int Litany = 6750, DeathLightning = 5040;
+        internal const int Litany = 6750;
+        /// <summary>And what the clouds its strikes leave behind bring: death blight, as Fia's Mist's.</summary>
+        internal const int DeathLightning = 5040;
+        private const int DeathCloud = 1504001;
         /// <summary>Rejection, Wrath of Gold, Wrath from Afar: what they are for is to throw everyone far off.</summary>
         private static readonly int[] Throws = { 6400, 6410, 2006690 };
 
@@ -322,6 +332,7 @@ namespace Eldenheim
             {
                 return;
             }
+            id = id == DeathCloud ? SpellStatus.Blight : id;
             if (id == SpellStatus.Blight || id == SpellStatus.Chill)
             {
                 // Valheim's spirit damage for a while after the last touch, and its frost at the first, once a cast: no build-up.
@@ -413,6 +424,8 @@ namespace Eldenheim
             public int Times;
         }
 
+        /// <summary>Swarm of Flies: a third less blood than in the game.</summary>
+        internal const float FliesFill = 0.67f;
         private static readonly Dictionary<(Character, int), Meter> Meters = new Dictionary<(Character, int), Meter>();
 
         /// <summary>
@@ -422,6 +435,7 @@ namespace Eldenheim
         private static void Fill(VPlayer by, Character on, int id, int kind, float much, bool foe, Cast cast)
         {
             float full = Combat.Boss(on) ? BossBar : Bar;
+            much *= cast.Spell.Id == Flies ? FliesFill : 1f;
             if (foe && kind < Bleeding)
             {
                 // Valheim's poison, at once: as long of it as this is of a full bar (SpellStatus.Poison).
@@ -495,7 +509,10 @@ namespace Eldenheim
         }
 
         /// <summary>A spell's frost lasts as long as the spell says (SpellStatus.Mist), not by its damage: Valheim's goes up to 50 seconds.</summary>
-        private static bool Freezes() => !_bySpell;
+        private static bool Freezes(Character __instance) => !_bySpell && !SpellStatus.Burns(__instance);
+
+        /// <summary>No cold, freezing, frost or wet for one Fire's Deadly Sin burns on.</summary>
+        private static bool Chills(StatusEffect statusEffect, Character ___m_character) => !SpellStatus.IsCold(statusEffect) || !SpellStatus.Burns(___m_character);
 
         /// <summary>(Valheim leaves untyped damage out of what it scales: difficulty, a staggered enemy's double.)</summary>
         private static void Scaled(HitData __instance, float multiplier)

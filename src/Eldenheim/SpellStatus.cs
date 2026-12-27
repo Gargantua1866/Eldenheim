@@ -48,7 +48,10 @@ namespace Eldenheim
         internal const int Unseen = 1467000, Dark = 1653001;
         /// <summary>Fia's Mist's death blight, which kills only players in the game: here Valheim's spirit damage over time. Freezing Mist's frostbite, and all spells': Valheim's frost.</summary>
         internal const int Blight = 1502000, Chill = 1442000;
-        private const float MistLasts = 10f, BlightEach = 30f;
+        private const int FiasMist = 5020;
+        private const float MistLasts = 10f, CloudLasts = 4f, BlightEach = 30f;
+        /// <summary>Fire's Deadly Sin, and held longer.</summary>
+        private static readonly int[] Sins = { 1790000, 1790010 };
         /// <summary>How many hits Law of Causality waits for.</summary>
         private const int Blows = 5;
         /// <summary>Frozen Armament: a moment of Valheim's frost with each blow, as Frostner's, not Elden Ring's build-up.</summary>
@@ -287,8 +290,8 @@ namespace Eldenheim
             {
                 return;
             }
-            float lasts = Id == Chill && Spells.Get(_spell) is Spell cold ? cold.Frost : MistLasts;
-            if (Id == Blight || se.GetRemaningTime() < lasts)
+            float lasts = Id == Chill && Spells.Get(_spell) is Spell cold ? cold.Frost : _spell == Magic.DeathLightning ? CloudLasts : MistLasts;
+            if (se.GetRemaningTime() < lasts)
             {
                 se.m_ttl = lasts;
                 se.ResetTime();
@@ -296,7 +299,7 @@ namespace Eldenheim
             if (se is SE_Burning spirit && spirit != null)
             {
                 float each = Mathf.Max(SpiritEach(spirit), BlightEach * spirit.m_damageInterval / 152f * _level * Settings.SpellDamageScale.Value * through * (Combat.Boss(m_character) ? 0.5f : 1f));
-                (SpiritEach(spirit), SpiritLeft(spirit)) = (each, each * MistLasts / spirit.m_damageInterval);
+                (SpiritEach(spirit), SpiritLeft(spirit)) = (each, each * se.GetRemaningTime() / spirit.m_damageInterval);
             }
         }
 
@@ -321,6 +324,10 @@ namespace Eldenheim
                 if (Id == Regresses || Id == RegressesToo)
                 {
                     Regress();
+                }
+                if (Sins.Contains(Id))
+                {
+                    m_character.GetSEMan().GetStatusEffects().Where(IsCold).ToList().ForEach(se => se.m_ttl = 0.01f);
                 }
             }
             for (int i = 0; i < _rows.Length; i++)
@@ -399,14 +406,24 @@ namespace Eldenheim
         private static readonly AccessTools.FieldRef<StaticTarget, bool> BaitKnown = AccessTools.FieldRefAccess<StaticTarget, bool>("m_haveCenter");
         private static readonly AccessTools.FieldRef<MonsterAI, StaticTarget> Static = AccessTools.FieldRefAccess<MonsterAI, StaticTarget>("m_targetStatic");
 
-        /// <summary>Law of Regression: all that Eldenheim's spells and skills have put on a player goes, and what helps an enemy. Not Valheim's own: food, rest, meads.</summary>
+        private static readonly int[] Colds = { SEMan.s_statusEffectCold, SEMan.s_statusEffectFreezing, SEMan.s_statusEffectFrost, SEMan.s_statusEffectWet };
+
+        internal static bool IsCold(StatusEffect se) => se != null && Array.IndexOf(Colds, se.NameHash()) >= 0;
+
+        /// <summary>Whether Fire's Deadly Sin burns on them.</summary>
+        internal static bool Burns(Character who) => who != null && who.IsPlayer() && Sins.Any(id => who.GetSEMan().HaveStatusEffect(Hash(id)));
+
+        /// <summary>Of Valheim's, by how their names begin: what trinkets give, and what harms. (The cold and the freezing are the weather's.)</summary>
+        private static readonly string[] Regressed = { "Trinket", "AdrenalineRush", "Burning", "Poison", "Spirit", "Frost", "Lightning", "Tared", "Wet", "Smoked", "Slimed", "Puke", "Harpooned", "Immobilized" };
+
+        /// <summary>Law of Regression: all that Eldenheim's spells and skills have put on a player goes, what trinkets have, and what harms; of an enemy what helps it. Not food, rest or meads.</summary>
         private void Regress()
         {
             foreach (StatusEffect se in m_character.GetSEMan().GetStatusEffects())
             {
-                if (se is SpellStatus s && s != this && (m_character.IsPlayer() || !s.Foe && !s._sick))
+                if (se is SpellStatus s ? s != this && (m_character.IsPlayer() || !s.Foe && !s._sick) : m_character.IsPlayer() && Array.Exists(Regressed, n => se.name.StartsWith(n)))
                 {
-                    s.m_ttl = 0.01f;
+                    se.m_ttl = 0.01f;
                 }
             }
             if (m_character is VPlayer p)
@@ -447,9 +464,11 @@ namespace Eldenheim
                 {
                     return;
                 }
-                float each = Once(r) ? 0f : r.F32(0xC), ahead = Mathf.Min(PaysFor, m_ttl - _clock);
+                // (One of less than a second is kept for a whole one, for its look: Flame, Cleanse Me's fifth of a second hurt all that time, and twice.)
+                bool brief = _rows[0].F32(8) < 1f;
+                float each = Once(r) ? 0f : r.F32(0xC), ahead = brief ? _rows[0].F32(8) : Mathf.Min(PaysFor, m_ttl - _clock);
                 float price = Mathf.Min((share + points / (Briars.Contains(Id) ? 1000f : 1450f)) * max * (each > 0f ? Mathf.Max(1f, Mathf.Round(ahead / each)) : 1f), m_character.GetHealth() - 1f);
-                _paid = each > 0f ? _clock + ahead - each / 2f : 0f;
+                _paid = each <= 0f ? 0f : brief ? float.MaxValue : _clock + ahead - each / 2f;
                 m_character.UseHealth(price);
                 if (price > 0.05f)
                 {
@@ -601,6 +620,10 @@ namespace Eldenheim
             var lines = new Dictionary<string, int>();
             void Add(string line, int on) => lines[line] = on | (lines.TryGetValue(line, out int had) ? had : 0);
             var brings = Spells.Brings(spell).Where(b => b.Key != 474 && b.Key != 475).Select(b => (Of: Of(b.Key), On: b.Value)).ToList();
+            if (spell.Id == Magic.Litany || spell.Id == FiasMist)
+            {
+                lines["<color=orange>Damage:</color> purely spirit: it harms the undead and the few others Valheim's spirit damage does, and no one else."] = 1;
+            }
             foreach (int on in new[] { 4, 2 })
             {
                 // At once, all that reaches someone together.

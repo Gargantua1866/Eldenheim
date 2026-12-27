@@ -359,7 +359,7 @@ namespace Eldenheim
                         System.Func<Vector3> from = () => held && hand != null ? hand.TransformPoint(blade) : body.position + Vector3.up * 1.3f;
                         // Up or down as aimed (at the locked target, else the way the owner looks), as Combat strikes it.
                         float pitch = Mathf.Asin(Mathf.Clamp(AimFrom(from(), aim).y, -1f, 1f)) * Mathf.Rad2Deg;
-                        AzurBeam.Make(from, _body, pitch);
+                        _beam = AzurBeam.Make(from, _body, pitch);
                     }
                     else
                     {
@@ -483,8 +483,14 @@ namespace Eldenheim
         /// <summary>(As Lightning Slash's.)</summary>
         private const float IceBoltFrame = RaiseBolt;
 
+        private AzurBeam _beam;
+
         public void LateUpdate33()
         {
+            if (_beam != null)
+            {
+                _beam.Follow();
+            }
             PoseSkeletons();
             FlapWings();
             Swirl();
