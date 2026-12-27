@@ -124,7 +124,7 @@ namespace Eldenheim
             }
             bool horns = cast.Spell.Id == CrucibleHorns;
             push = horns ? 0f : push;  // (straight up: below)
-            float factor = cast.Power / Pebble * cast.Skills.Sum(s => s.Share * by.GetRandomSkillFactor(s.Skill)) * Settings.DamageScale.Value;
+            float factor = cast.Power / Pebble * cast.Skills.Sum(s => s.Share * by.GetRandomSkillFactor(s.Skill)) * Settings.DamageScale.Value * Settings.SpellDamageScale.Value;
             var hit = new HitData
             {
                 m_toolTier = cast.Tier, m_itemLevel = cast.Level, m_skill = does[1] > 0f || does[4] <= 0f && cast.Spell.Sorcery ? Intelligence : Faith,
@@ -377,7 +377,7 @@ namespace Eldenheim
         internal static float Strength(Cast cast, bool foe) => foe ? Mathf.Max(2f, cast.Power * Mathf.Lerp(0.4f, 1f, cast.Factor) * Settings.DamageScale.Value) : Mathf.Lerp(0.6f, 1f, cast.Factor);
 
         /// <summary>What a coat of 1 adds to a plain blow: as a spell's own damage, by the catalyst it was cast with and the caster's skill.</summary>
-        internal static float Coats(Cast cast) => cast.Power / Pebble * Mathf.Lerp(0.4f, 1f, cast.Factor);
+        internal static float Coats(Cast cast) => cast.Power / Pebble * Mathf.Lerp(0.4f, 1f, cast.Factor) * Settings.SpellDamageScale.Value;
 
         // Poison, rot, bleeding, frostbite, madness. (Death blight kills only players in the game: not here.)
         internal static readonly int[] BuildUps = { 0xCC, 0xD0, 0xD4, 0x1A8, 0x33C };

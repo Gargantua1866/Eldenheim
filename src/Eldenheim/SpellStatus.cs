@@ -241,7 +241,7 @@ namespace Eldenheim
         private void Poison(float share)
         {
             Row r = _rows[0];
-            float each = (r.F32(0x9C) / 100f * m_character.GetMaxHealth() * (Combat.Boss(m_character) ? 0.1f : 1f) + r.I32(0xA0) / 152f * _level) * Worse / Mathf.Max(r.F32(0xC), 0.1f);
+            float each = (r.F32(0x9C) / 100f * m_character.GetMaxHealth() * (Combat.Boss(m_character) ? 0.1f : 1f) + r.I32(0xA0) / 152f * _level) * Worse * Settings.SpellDamageScale.Value / Mathf.Max(r.F32(0xC), 0.1f);
             var hit = new HitData();
             hit.m_damage.m_poison = each;
             hit.ApplyResistance(m_character.GetDamageModifiers(), out _);
@@ -295,7 +295,7 @@ namespace Eldenheim
             }
             if (se is SE_Burning spirit && spirit != null)
             {
-                float each = Mathf.Max(SpiritEach(spirit), BlightEach * spirit.m_damageInterval / 152f * _level * through * (Combat.Boss(m_character) ? 0.5f : 1f));
+                float each = Mathf.Max(SpiritEach(spirit), BlightEach * spirit.m_damageInterval / 152f * _level * Settings.SpellDamageScale.Value * through * (Combat.Boss(m_character) ? 0.5f : 1f));
                 (SpiritEach(spirit), SpiritLeft(spirit)) = (each, each * MistLasts / spirit.m_damageInterval);
             }
         }
@@ -435,7 +435,7 @@ namespace Eldenheim
             }
             else if (Foe)
             {
-                float harm = (share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level) * (Sickens(r) ? Worse : 1f);
+                float harm = (share * max * (Combat.Boss(m_character) ? 0.1f : 1f) + points / 152f * _level) * (Sickens(r) ? Worse : 1f) * Settings.SpellDamageScale.Value;
                 // A heal on the undead spirit, and a share of the health that no bar brings is the black flame's burn: as resisted as Valheim's.
                 _due += Id == 474 || Id == 475 ? Through(m_character, new HitData.DamageTypes { m_spirit = harm })
                     : share > 0f && !Magic.BuildUps.Any(at => r.I32(at) > 0) ? Through(m_character, new HitData.DamageTypes { m_fire = harm }) : harm;

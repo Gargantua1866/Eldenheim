@@ -47,7 +47,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> AutoTarget;
         public static ConfigEntry<bool> LockOnDot;
         public static ConfigEntry<float> DamageScale;
-        public static ConfigEntry<float> SkillDamageScale;
+        public static ConfigEntry<float> SkillDamageScale, SpellDamageScale;
         public static ConfigEntry<float> StartingEitr, EitrPerBoss;
         public static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> BossRewardKey;
         /// <summary>For the spells carried; below 0: no limit.</summary>
@@ -680,12 +680,14 @@ namespace Eldenheim
             ConfigDescription Combat(string text, AcceptableValueBase range = null) =>
                 new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = combat-- });
             DamageScale = Bind(c, COMBAT, "DamageScale", 1f, Combat("Multiplies the damage of every Eldenheim attack. At 1, a first light attack does the weapon's normal damage."), balance);
+            SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
+                "poison clouds and bleeding. Normal attacks don't change, not even those a skill has buffed or the jump attacks out of Raptor of the Mists."), balance);
+            SpellDamageScale = Bind(c, COMBAT, "SpellDamageScale", 1f, Combat("Multiplies the damage of sorceries and incantations only, on top of DamageScale; SkillDamageScale doesn't change them. This includes " +
+                "their explosions, poison, bleeding and burning, and the damage a spell adds to your weapon. The health a spell costs you and what it heals don't change."));
             StartingEitr = Bind(c, COMBAT, "StartingEitr", 20f, Combat("Eitr everyone has without eating for it, for casting spells."));
             EitrPerBoss = Bind(c, COMBAT, "EitrPerBoss", 10f, Combat("Eitr added to StartingEitr for each boss, the first time your character beats it. Everyone near the boss when it dies gets it. Bosses beaten earlier count too."));
             MemorySlots = Bind(c, COMBAT, "MemorySlots", 12, Combat("How many memory slots you have for the spells you carry. Most spells take one slot, some take two or three. " +
                 "12 is the most Elden Ring gives. 0: you carry no spells. -1: no limit."));
-            SkillDamageScale = Bind(c, COMBAT, "SkillDamageScale", 1f, Combat("Multiplies the damage of weapon skills only, on top of DamageScale. This includes a skill's projectiles, explosions, " +
-                "poison clouds and bleeding. Normal attacks don't change, not even those a skill has buffed or the jump attacks out of Raptor of the Mists."), balance);
             AdrenalineCostScale = Bind(c, COMBAT, "AdrenalineCostScale", 1f,
                 Combat("Multiplies the adrenaline cost of weapon skills. At 1, a skill costs as much adrenaline as it costs FP in Elden Ring. 0 makes skills free.", new AcceptableValueRange<float>(0f, 2f)), balance);
             AdrenalineCostScale.SettingChanged += (_, __) =>
