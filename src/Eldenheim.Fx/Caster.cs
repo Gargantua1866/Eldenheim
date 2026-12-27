@@ -125,7 +125,14 @@ namespace Eldenheim.Fx
         /// <summary>The host's own: goes with each shot.</summary>
         public object By;
 
-        private const int RoilingMagma = 10482001, SwiftShard = 10401000;
+        private const int RoilingMagma = 10482001, SwiftShard = 10401000, SurgeOFlame = 10622000, BirdFeathers = 2007740;
+        /// <summary>How far out Discus of Light and Triple Rings of Light go before they turn (by the game's rows 30 and 16 m, both too far here).</summary>
+        private static readonly Dictionary<int, float> Turns = new Dictionary<int, float> { { 10670000, 10f }, { 10670100, 10f } };
+        /// <summary>
+        /// The glintstone shards, which go for no one that isn't locked on (by the game's rows they seek by themselves): Glintstone Pebble, Great Glintstone
+        /// Shard, Cometshard, Comet, Shard Spiral, Ambush Shard, Night Shard and Night Comet. Swift Glintstone Shard still does.
+        /// </summary>
+        private static readonly HashSet<int> Straight = new HashSet<int> { 4000, 4001, 4020, 4021, 4030, 4600, 4610, 4620 };
 
         private readonly IStage _stage;
         private readonly Func<int, Fxr> _load;
@@ -406,12 +413,15 @@ namespace Eldenheim.Fx
                 at.Y = _stage.Ground(at);
                 level = true;
             }
-            // (One told to last no longer than a moment is not to be cut short by its event's end.)
+            // (One told to last no longer than a moment is not to be cut short by its event's end, unless it has no end of its own.)
             _running.Add(new Running
             {
-                Event = e, Effect = effect, Dummy = dummy, Slot = slot, Follows = follows, Ends = e.To - e.From > 3f, Look = Play(effect, at, level ? _stage.Facing : turn, _spell.Id),
+                Event = e, Effect = effect, Dummy = dummy, Slot = slot, Follows = follows, Ends = e.To - e.From > 3f || Endless.Contains(effect), Look = Play(effect, at, level ? _stage.Facing : turn, _spell.Id),
             });
         }
+
+        /// <summary>Effects that some cast starts for a moment and that never end by themselves: Carian Greatsword's and Adula's Moonblade's first light stayed where it was cast.</summary>
+        public static readonly HashSet<int> Endless = new HashSet<int> { 523740, 523890, 523753, 523260, 528130, 528141 };
 
         private bool Where(int dummy, out Vec3 at, out Quat turn)
         {
@@ -852,7 +862,7 @@ namespace Eldenheim.Fx
                 }
                 Finish(s, true, wall ? normal : Vec3.Zero);
             }
-            else if (s.Age >= s.Life)
+            else if (s.Age >= s.Life || Turns.TryGetValue(s.Id, out float far) && s.Far >= far)
             {
                 Finish(s, false, Vec3.Zero);
             }
@@ -920,7 +930,9 @@ namespace Eldenheim.Fx
             s.Far += within * dt;
             if (follow == 4)
             {
-                s.At.Y = _stage.Ground(s.At + Vec3.UnitY * 1.5f) + 0.05f;
+                // (Surge, O Flame!'s goes on from the hand as it was aimed: along the ground, all but its first step came from the feet.)
+                float ground = _stage.Ground(s.At + Vec3.UnitY * 1.5f) + 0.05f;
+                s.At.Y = s.Id == SurgeOFlame ? Math.Max(s.At.Y, ground) : ground;
             }
             else if (gravity != 0f && speed > 0.5f && s.Of.I16(0x82) <= 0)
             {
@@ -938,7 +950,7 @@ namespace Eldenheim.Fx
             {
                 return locked;
             }
-            if ((s.Of.Bit(0x9C, 4) || Blades.Contains(s.Id)) && s.Age >= s.Looks)
+            if ((s.Of.Bit(0x9C, 4) && !Straight.Contains(s.Spell) || Blades.Contains(s.Id)) && s.Age >= s.Looks)
             {
                 s.Looks = s.Age + 0.1f;
                 s.Prey = _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f, s.From, s.Way);
