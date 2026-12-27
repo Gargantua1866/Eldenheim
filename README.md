@@ -185,6 +185,130 @@ A hard hit still hurts, but you can't be knocked down whatever `KnockdownPercent
 **Weapon buffs:** one at a time on each weapon: a new one replaces the old.
 A roar on the left hand's weapon works together with a buff on the right's.
 
+### Spells
+
+All of Elden Ring's 205 spells: 83 sorceries and 122 incantations, with its animations, effects and
+sounds, made from your own copy of the game. Staffs cast sorceries and seals cast
+incantations.
+
+- **Casting:** light attack casts the spell you have picked, and heavy attack the first of
+  the spells you carry. With the staff or seal in the left hand, guard casts instead of light attack.
+  Hold the button for the spells that can be charged or held on in Elden Ring. With no spell equipped,
+  you strike with the staff or seal itself.
+- **Choosing spells:** pick the spells you carry on the radial wheel's **Spells** page. You start
+  with Glintstone Pebble, Glintstone Arc, Catch Flame and Urgent Heal. There are 12 memory slots (`MemorySlots`),
+  and most spells take one. On the page, middle click stars a favorite, Use + click makes a spell your
+  first, dragging an equipped spell reorders it, and Valheim's walk key (C; Y on a gamepad) sorts by Eitr cost.
+- **Changing spells:** tap Q for the next spell and hold it for the first, or use the left and right arrow keys. On a
+  gamepad, hold Use and press right or left on the D-pad, or up as Q. `SpellSwitching` (F1 → 2 - Controls) has two other ways.
+- **Eitr:** a spell costs as much Eitr as it costs FP in Elden Ring. You have 15 without
+  eating for it (`StartingEitr`) and 5 more for each boss you beat for the first time (`EitrPerBoss`). Hildir's three
+  minibosses and Lord Reto count, and so do bosses you beat before.
+  **Starlight Shards** give 120 back over a minute. They come from chests and bosses.
+- **Damage** comes from the staff's or seal's Spell Scaling, which rises as you upgrade it, and from three new
+  skills: **Intelligence**, **Faith** and **Arcane**. Casting raises the ones the spell asks for in Elden Ring.
+- **Weapon and shield spells:** to put one on the weapon in your right hand, cast it with a staff or seal in
+  your left. Scholar's Shield and Immutable Shield are cast from the right hand onto a shield in the left.
+- **Against magic:** Thops's Barrier turns enemies' magic shots back, and Eternal Darkness draws them in. Law of
+  Regression removes spell effects, poison, burning and other harmful effects, trinket effects, meads and magic barriers.
+  It breaks enemies' barriers too, such as a Fuling shaman's. Food and Rested stay.
+- **Settings** (F1): `SpellDamageScale`, `SpellKnockbackScale`, `MemorySlots`, `StartingEitr`, `EitrPerBoss` and
+  `LockSpellSchools` under 6 - Combat (server), `EitrRegenScale` under 7 - Stamina & Movement (server), and
+  `SpellVolumePercent` under 9 - Sound.
+
+The number after each spell is its Eitr cost. Spells you hold on with cost more as they go on.
+
+| Sorceries | | | |
+|---|---|---|---|
+| Glintstone Pebble (7) | Swift Glintstone Shard (5) | Great Glintstone Shard (12) | Glintstone Cometshard (17) |
+| Comet (24) | Shard Spiral (14) | Glintstone Stars (12) | Star Shower (23) |
+| Glintstone Arc (9) | Crystal Barrage (14) | Crystal Burst (14) | Cannon of Haima (38) |
+| Gavel of Haima (22) | Shatter Earth (10) | Rock Blaster (22) | Scholar's Armament (25) |
+| Scholar's Shield (30) | Starlight (9) | Terra Magica (20) | Thops's Barrier (7) |
+| Comet Azur (40, 3 slots) | Stars of Ruin (32) | Founding Rain of Stars (27, 2 slots) | Magic Glintblade (12) |
+| Glintblade Trio (19) | Glintblade Phalanx (18) | Carian Phalanx (24) | Greatblade Phalanx (30) |
+| Magic Downpour (18) | Loretta's Greatbow (24) | Loretta's Mastery (39) | Rennala's Full Moon (47, 2 slots) |
+| Ranni's Dark Moon (57, 2 slots) | Rellana's Twin Moons (47, 2 slots) | Carian Slicer (4) | Carian Greatsword (12) |
+| Carian Piercer (17) | Adula's Moonblade (22) | Carian Retaliation (8) | Miriam's Vanishing (9) |
+| Ambush Shard (13) | Night Shard (7) | Night Comet (21) | Night Maiden's Mist (20) |
+| Unseen Blade (13) | Unseen Form (20) | Eternal Darkness (25) | Magma Shot (16) |
+| Roiling Magma (28) | Gelmir's Fury (16) | Rykard's Rancor (23, 2 slots) | Glintstone Icecrag (12) |
+| Freezing Mist (20) | Frozen Armament (20) | Zamor Ice Storm (17) | Shattering Crystal (21) |
+| Crystal Torrent (20) | Crystal Release (34) | Gravity Well (12) | Collapsing Stars (18) |
+| Gravitational Missile (18) | Rock Sling (18) | Blades of Stone (18, 2 slots) | Meteorite (30) |
+| Meteorite of Astel (60, 2 slots) | Glintstone Nail (10) | Glintstone Nails (23) | Fleeting Microcosm (26) |
+| Cherishing Fingers (20) | Oracle Bubbles (12) | Great Oracular Bubble (16) | Briars of Sin (6) |
+| Briars of Punishment (9) | Mantle of Thorns (9) | Impenetrable Thorns (15) | Rancorcall (12) |
+| Ancient Death Rancor (21) | Rings of Spectral Light (14) | Explosive Ghostflame (29) | Fia's Mist (25) |
+| Tibia's Summons (17) | Mass of Putrescence (41) | Vortex of Putrescence (29, 2 slots) |  |
+
+| Incantations | | | |
+|---|---|---|---|
+| Urgent Heal (16) | Heal (32) | Great Heal (45) | Lord's Heal (55) |
+| Cure Poison (7) | Lord's Aid (12) | Magic Fortification (20) | Flame Fortification (20) |
+| Lightning Fortification (20) | Rejection (9) | Shadow Bait (15) | Darkness (24) |
+| Assassin's Approach (15) | Golden Vow (47) | Barrier of Gold (30) | Golden Lightning Fortification (30) |
+| Protection of the Erdtree (30) | Wrath of Gold (40) | Wrath from Afar (18) | Heal from Afar (45) |
+| Erdtree Heal (65) | Blessing's Boon (30) | Blessing of the Erdtree (60) | Minor Erdtree (30, 2 slots) |
+| Aspects of the Crucible: Breath (28) | Aspects of the Crucible: Tail (20) | Aspects of the Crucible: Horns (18) | Aspects of the Crucible: Thorns (14) |
+| Aspects of the Crucible: Bloom (23) | Land of Shadow (40) | Elden Stars (41, 2 slots) | Black Blade (26, 2 slots) |
+| Discus of Light (3) | Triple Rings of Light (23) | Radagon's Rings of Light (21) | Multilayered Ring of Light (23) |
+| Litany of Proper Death (17) | Order's Blade (22) | Immutable Shield (15) | Law of Causality (22) |
+| Law of Regression (55) | Light of Miquella (48, 2 slots) | Lightning Spear (18) | Knight's Lightning Spear (29) |
+| Lightning Strike (19) | Honed Bolt (12) | Ancient Dragons' Lightning Spear (25) | Ancient Dragons' Lightning Strike (36) |
+| Lansseax's Glaive (22) | Fortissax's Lightning Spear (35) | Frozen Lightning Spear (29) | Death Lightning (28, 2 slots) |
+| Electrify Armament (27) | Electrocharge (26) | Dragonbolt of Florissax (35) | Catch Flame (10) |
+| O, Flame! (16) | Flame Sling (11) | Giantsflame Take Thee (30, 2 slots) | Flame, Fall Upon Them (16) |
+| Flame of the Fell God (34, 2 slots) | Surge, O Flame! (1) | Whirl, O Flame! (19) | Burn, O Flame! (26) |
+| Flame, Cleanse Me (14) | Flame, Protect Me (30) | Flame, Grant Me Strength (28) | Fire's Deadly Sin (26) |
+| Fire Serpent (11) | Rain of Fire (27) | Messmer's Orb (31, 2 slots) | Black Flame (18) |
+| Scouring Black Flame (21) | Black Flame Ritual (30) | Black Flame Blade (15) | Black Flame's Protection (30) |
+| Noble Presence (20) | Beast Claw (10) | Gurranq's Beast Claw (21) | Bestial Sling (7) |
+| Stone of Gurranq (15) | Bestial Vitality (18) | Roar of Rugalea (17) | Swarm of Flies (14) |
+| Bloodflame Talons (12) | Furious Blade of Ansbach (18) | Bloodboon (13) | Bloodflame Blade (20) |
+| Poison Mist (18) | Poison Armament (15) | Pest Threads (19) | Pest-Thread Spears (28) |
+| Scarlet Aeonia (48, 3 slots) | Rotten Butterflies (48) | The Flame of Frenzy (16) | Unendurable Frenzy (22) |
+| Midra's Flame of Frenzy (22, 2 slots) | Frenzied Burst (24) | Howl of Shabriri (21) | Dragonfire (28) |
+| Agheel's Flame (36) | Magma Breath (30) | Theodorix's Magma (45) | Glintstone Breath (28) |
+| Smarag's Glintstone Breath (36) | Rotten Breath (36) | Ekzykes's Decay (48) | Dragonice (36) |
+| Borealis's Mist (48) | Ghostflame Breath (36) | Placidusax's Ruin (62, 3 slots) | Dragonclaw (24) |
+| Dragonmaw (34) | Greyoll's Roar (50, 2 slots) | Bayle's Tyranny (46, 2 slots) | Bayle's Flame Lightning (43, 2 slots) |
+| Golden Arcs (12) | Giant Golden Arc (24) | Spira (10, 2 slots) | Watchful Spirit (12) |
+| Divine Bird Feathers (3) | Divine Beast Tornado (24) |  |  |
+
+**Staffs and seals:** craft them at the station listed. Each can be upgraded to level 4. A bonus works
+while the staff or seal is in either hand, whichever hand casts. With `LockSpellSchools` on, the spells of a
+staff's or seal's school are locked until your character has had it in the inventory.
+
+| Staff or seal | Made at | Materials | Bonus |
+|---|---|---|---|
+| Astrologer's Staff | Workbench | 10 Wood, 4 Flint, 8 Resin, 2 Leather Scraps | — |
+| Digger's Staff | Forge | 10 Corewood, 4 Bronze, 5 Thistle, 8 Bone Fragments | Stonedigger Sorceries +20% damage |
+| Staff of the Guilty | Forge | 10 Corewood, 4 Bronze, 2 Surtling Core, 10 Greydwarf Eye | Thorn Sorceries +20% damage |
+| Prince of Death's Staff | Forge | 10 Ancient Bark, 10 Iron, 4 Withered Bone, 4 Guck | Death Sorceries +10% damage |
+| Staff of Loss | Forge | 10 Ancient Bark, 8 Iron, 2 Chain, 6 Ooze | Night Sorceries +30% damage |
+| Crystal Staff | Forge | 10 Finewood, 15 Silver, 4 Crystal, 5 Freeze Gland | Crystalian Sorceries +10% damage |
+| Carian Glintstone Staff | Forge | 10 Finewood, 12 Silver, 2 Crystal, 8 Obsidian | Carian Sword Sorceries +15% damage |
+| Maternal Staff | Forge | 10 Finewood, 12 Black Metal, 6 Linen Thread, 5 Tar | Finger Sorceries +15% damage |
+| Carian Glintblade Staff | Forge | 10 Finewood, 15 Black Metal, 8 Linen Thread, 5 Needle | Glintblade Sorceries +15% damage |
+| Carian Regal Scepter | Galdr table | 15 Yggdrasil Wood, 12 Refined Eitr, 8 Soft Tissue, 1 Black Core | Full Moon Sorceries +10% damage |
+| Staff of the Great Beyond | Galdr table | 15 Yggdrasil Wood, 16 Refined Eitr, 4 Blood Clot, 2 Black Core | casts both sorceries and incantations |
+| Meteorite Staff | Galdr table | 15 Ashwood, 10 Flametal, 12 Refined Eitr, 1 Iolite | Gravity Sorceries +30% damage |
+| Gelmir Glintstone Staff | Galdr table | 15 Ashwood, 8 Flametal, 12 Refined Eitr, 8 Sulfur | Magma Sorceries +15% damage |
+| Lusat's Glintstone Staff | Galdr table | 15 Timberwood, 10 Bloodgold, 5 Nornathread, 1 Frostfire Essence | highest Spell Scaling; sorceries cost 50% more Eitr |
+| Azur's Glintstone Staff | Galdr table | 15 Timberwood, 8 Bloodgold, 5 Nornathread, 1 Thunderblood Essence | all spells 20% faster; sorceries cost 20% more Eitr |
+| Finger Seal | Workbench | 8 Resin, 4 Leather Scraps, 2 Flint, 5 Dandelion | — |
+| Clawmark Seal | Forge | 8 Bone Fragments, 4 Bronze, 5 Thistle, 2 Surtling Core | Bestial Incantations +10% damage |
+| Dryleaf Seal | Forge | 4 Bronze, 2 Ancient Seed, 2 Troll Hide, 5 Dandelion | Ring of Light Incantations +15% damage |
+| Spiraltree Seal | Forge | 8 Ancient Bark, 8 Iron, 4 Withered Bone, 4 Bloodbag | Spiral Incantations +20% damage |
+| Gravel Stone Seal | Forge | 12 Silver, 4 Wolf Fang, 10 Obsidian, 4 Freeze Gland | Dragon Cult Incantations +15% damage |
+| Dragon Communion Seal | Forge | 10 Silver, 1 Drake Trophy, 4 Fenris Hair, 5 Freeze Gland | Dragon Communion Incantations +15% damage |
+| Godslayer's Seal | Forge | 12 Black Metal, 2 Lox Pelt, 5 Tar, 4 Needle | Godslayer Incantations +10% damage |
+| Frenzied Flame Seal | Galdr table | 12 Refined Eitr, 8 Soft Tissue, 10 Black Marble, 1 Black Core | Frenzied Flame Incantations +20% damage |
+| Fire Knight's Seal | Galdr table | 8 Flametal, 10 Charred Bone, 5 Sulfur, 1 Bloodstone | Messmer's Flame Incantations +15% damage |
+| Giant's Seal | Galdr table | 8 Bloodgold, 4 Moose Hide, 5 Nornathread, 1 Thunderblood Essence | Giants' Flame Incantations +20% damage |
+| Golden Order Seal | Galdr table | 12 Bloodgold, 4 Moose Sinew, 5 Nornathread, 1 Frostfire Essence | Golden Order Incantations +10% damage |
+
 ### Bows and crossbows
 
 - **Shooting:** press light attack to draw, hold it to keep aiming, let go to shoot. A tap shoots as soon as the draw is done. Every shot is a full draw. Heavy attack shoots the next kind of arrow or bolt in your inventory (with Therzie's Warfare, most bows have their own heavy attack instead: a fan of arrows, or a rain of them with greatbows).
@@ -293,6 +417,8 @@ button.
 | Walk (toggle) | Valheim's ToggleWalk | — |
 | Lock on (with nothing to lock: recenter the camera if `NoLockOnRecentre` is off) | Caps Lock | R3 |
 | Weapon skill (press again for its next part) | Z | LT |
+| Next spell (tap), first spell (hold), with a staff or seal in hand | Q | hold Valheim's Use + D-pad up |
+| Next / previous spell | Right / left arrow | hold Valheim's Use + D-pad right / left |
 | Radial wheel, where Valheim's layout has it on LT | Valheim's own | hold D-pad down |
 | Spells wheel: usual order / cheapest Eitr cost first / dearest first (the order you switch spells in stays) | Valheim's ToggleWalk (C) | Y |
 | Reverse backstep (not locked on): backstep, then immediately press a direction (S goes forward, A right, D left) | — | — |
