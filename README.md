@@ -7,17 +7,12 @@ sandbox's simulation to attack, move, dodge, jump, guard, and take hits,
 all with Elden Ring's frame data and animations. Ranged weapons have been added
 separately.
 
-Eldenheim adds two new radial wheel pages with support for favoriting
+Eldenheim adds three new radial wheel pages with support for favoriting
 by pressing middle-click:
 
 - **Eldenheim** for swapping movesets
 - **Weapon Skill** for swapping skills
-
-This is available in the config menu too.
-
-**On a gamepad, the radial wheel has moved to D-pad down (hold it)**, so that
-weapon skills can use the left trigger. This is for Valheim's alternative
-layouts, which have the wheel on the left trigger; see [Controls](#controls).
+- **Spells** for equipping spells
 
 <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="150" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="150" alt="Scrolling through the weapon skill wheel">
 
@@ -187,36 +182,9 @@ A roar on the left hand's weapon works together with a buff on the right's.
 
 ### Spells
 
-All of Elden Ring's 205 spells: 83 sorceries and 122 incantations, with its animations, effects and
-sounds, made from your own copy of the game. Staffs cast sorceries and seals cast
-incantations.
-
-- **Casting:** light attack casts the spell you have picked, and heavy attack the first of
-  the spells you carry. With the staff or seal in the left hand, guard casts instead of light attack.
-  Hold the button for the spells that can be charged or held on in Elden Ring. With no spell equipped,
-  you strike with the staff or seal itself.
-- **Choosing spells:** pick the spells you carry on the radial wheel's **Spells** page. You start
-  with Glintstone Pebble, Glintstone Arc, Catch Flame and Urgent Heal. There are 12 memory slots (`MemorySlots`),
-  and most spells take one. On the page, middle click stars a favorite, Use + click makes a spell your
-  first, dragging an equipped spell reorders it, and Valheim's walk key (C; Y on a gamepad) sorts by Eitr cost.
-- **Changing spells:** tap Q for the next spell and hold it for the first, or use the left and right arrow keys. On a
-  gamepad, hold Use and press right or left on the D-pad, or up as Q. `SpellSwitching` (F1 → 2 - Controls) has two other ways.
-- **Eitr:** a spell costs as much Eitr as it costs FP in Elden Ring. You have 15 without
-  eating for it (`StartingEitr`) and 5 more for each boss you beat for the first time (`EitrPerBoss`). Hildir's three
-  minibosses and Lord Reto count, and so do bosses you beat before.
-  **Starlight Shards** give 120 back over a minute. They come from chests and bosses.
-- **Damage** comes from the staff's or seal's Spell Scaling, which rises as you upgrade it, and from three new
-  skills: **Intelligence**, **Faith** and **Arcane**. Casting raises the ones the spell asks for in Elden Ring.
-- **Weapon and shield spells:** to put one on the weapon in your right hand, cast it with a staff or seal in
-  your left. Scholar's Shield and Immutable Shield are cast from the right hand onto a shield in the left.
-- **Against magic:** Thops's Barrier turns enemies' magic shots back, and Eternal Darkness draws them in. Law of
-  Regression removes spell effects, poison, burning and other harmful effects, trinket effects, meads and magic barriers.
-  It breaks enemies' barriers too, such as a Fuling shaman's. Food and Rested stay.
-- **Settings** (F1): `SpellDamageScale`, `SpellKnockbackScale`, `MemorySlots`, `StartingEitr`, `EitrPerBoss` and
-  `LockSpellSchools` under 6 - Combat (server), `EitrRegenScale` under 7 - Stamina & Movement (server), and
-  `SpellVolumePercent` under 9 - Sound.
-
-The number after each spell is its Eitr cost. Spells you hold on with cost more as they go on.
+Eldenheim adds 205 of Elden Ring's spells: 83 sorceries, cast with a staff, and 122
+incantations, cast with a seal. Choose the ones you carry on the radial wheel's **Spells** page. Light attack
+casts the selected spell and heavy attack the first one. The number after each spell is its Eitr cost.
 
 | Sorceries | | | |
 |---|---|---|---|
@@ -275,6 +243,31 @@ The number after each spell is its Eitr cost. Spells you hold on with cost more 
 | Dragonmaw (34) | Greyoll's Roar (50, 2 slots) | Bayle's Tyranny (46, 2 slots) | Bayle's Flame Lightning (43, 2 slots) |
 | Golden Arcs (12) | Giant Golden Arc (24) | Spira (10, 2 slots) | Watchful Spirit (12) |
 | Divine Bird Feathers (3) | Divine Beast Tornado (24) |  |  |
+
+- **Choosing spells:** you start with Glintstone Pebble, Glintstone Arc, Catch Flame and Urgent Heal. There are
+  12 memory slots (`MemorySlots`), and a spell takes one unless the table says more. On the Spells page, middle click stars a
+  favorite, Use + click makes a spell your first, dragging an equipped spell reorders it, and Valheim's walk key
+  (C; Y on a gamepad) sorts by Eitr cost.
+- **Changing spells:** tap Q for the next spell and hold it for the first, or use the left and right arrow keys. On a
+  gamepad, hold Use and press right or left on the D-pad, or up as Q. `SpellSwitching` (F1 → 2 - Controls) has two other ways.
+- **Casting:** with the staff or seal in the left hand, guard casts instead of light attack.
+  Hold the button for the spells that can be charged or held on in Elden Ring. With no spell equipped,
+  you strike with the staff or seal itself.
+- **Weapon and shield spells:** to put one on the weapon in your right hand, cast it with a staff or seal in
+  your left. Scholar's Shield and Immutable Shield are cast from the right hand onto a shield in the left.
+- **Eitr:** a spell costs as much Eitr as it costs FP in Elden Ring, and spells you hold on with cost more as they
+  go on. You have 15 without eating for it (`StartingEitr`) and 5 more for each boss you beat for the first
+  time (`EitrPerBoss`). Hildir's three minibosses and Lord Reto count, and so do bosses you beat before.
+  **Starlight Shards** give 120 back over a minute. They come from chests and bosses.
+- **Damage** comes from the staff's or seal's Spell Scaling, which rises as you upgrade it, and from three new
+  skills: **Intelligence**, **Faith** and **Arcane**. Casting raises the ones the spell asks for in Elden Ring.
+- **Against magic:** Thops's Barrier turns enemies' magic shots back, and Eternal Darkness draws them in. Law of
+  Regression removes spell effects, poison, burning and other harmful effects, trinket effects, meads and magic barriers.
+  It breaks enemies' barriers too, such as a Fuling shaman's. Food and Rested stay.
+- **Settings** (F1): `SpellDamageScale`, `SpellKnockbackScale`, `MemorySlots`, `StartingEitr`, `EitrPerBoss` and
+  `LockSpellSchools` under 6 - Combat (server), `EitrRegenScale` under 7 - Stamina & Movement (server), and
+  `SpellVolumePercent` under 9 - Sound.
+- **From your own game:** the spells' animations, effects and sounds are made from your copy of Elden Ring.
 
 **Staffs and seals:** craft them at the station listed. Each can be upgraded to level 4. A bonus works
 while the staff or seal is in either hand, whichever hand casts. With `LockSpellSchools` on, the spells of a
@@ -425,15 +418,17 @@ button.
 | Switch lock-on target | flick the mouse left/right | right stick left/right |
 | Two-hand right / left | hold Valheim's Use + Attack / Block | hold Valheim's Use (A; X in its alternative layouts) + RB / LB |
 
+**The radial wheel is rebound to holding D-pad down**, so that
+weapon skills can use the left trigger. This is for Valheim's alternative
+layouts, which have the wheel on the left trigger. A tap still sits; change the button
+with `RadialWheelButton` in F1 → 4 - Gamepad.
+
 Eldenheim's wheel pages go round: past the last entry comes the first again, and
 back from the first the last.
 
 F is Valheim's Use on some setups (and so the default two-hand modifier):
 rebind one of them if you want both. In Valheim's alternative gamepad
-layouts LT is the radial wheel and, tapped, sheathing. So that skills can use
-LT, the wheel moves to holding D-pad down (a tap still sits; change it with
-`RadialWheelButton` in F1 → 4 - Gamepad) and LT no longer sheathes while
-Eldenheim plays. `SkillsFree` (F1 → Debug) makes skills cost nothing, for
+layouts a tap of LT sheathes; it doesn't while Eldenheim plays. `SkillsFree` (F1 → Debug) makes skills cost nothing, for
 testing, and `NoDamageRoll` turns off Valheim's random roll on each blow (±15%
 round its skill's factor), so damage buffs compare hit for hit.
 
