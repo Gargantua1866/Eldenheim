@@ -44,8 +44,9 @@ namespace Eldenheim
                 }
             }
             Patch(typeof(VPlayer), "ConsumeItem", nameof(Use), null);
-            Patch(typeof(Container), "AddDefaultItems", null, nameof(Fill));
-            Patch(typeof(CharacterDrop), "GenerateDropList", null, nameof(Drop));
+            Patch(typeof(Container), "AddDefaultItems", nameof(NotTwiceIn), nameof(Fill));
+            Patch(typeof(CharacterDrop), "GenerateDropList", nameof(NotTwiceOf), nameof(Drop));
+            Patch(typeof(ZNetScene), "Awake", null, nameof(List));
         }
 
         // ---- the item ----
@@ -159,6 +160,49 @@ namespace Eldenheim
 
         // ---- found ----
 
+        /// <summary>
+        /// Puts them in the loot tables of the chests and bosses that have them, for what reads those (VNEI). They are not drawn from there: Fill and Drop keep to
+        /// 1 to 3 a chest and one a player nearby, take nothing from a chest's other loot, and reach the chests that a location brings with a table of its own.
+        /// </summary>
+        [HarmonyPriority(Priority.Last)]  // (after the mods that add creatures and chests)
+        private static void List(Dictionary<int, GameObject> ___m_namedPrefabs)
+        {
+            if (Made == null || !Settings.Enabled.Value)
+            {
+                return;
+            }
+            int chests = 0, bosses = 0;
+            foreach (GameObject prefab in ___m_namedPrefabs.Values)
+            {
+                if (prefab == null)
+                {
+                    continue;
+                }
+                if (prefab.TryGetComponent(out Container chest) && chest.m_defaultItems.m_drops.Count > 0)
+                {
+                    DropTable table = chest.m_defaultItems;
+                    NotTwiceIn(chest);
+                    float all = 0f;
+                    table.m_drops.ForEach(d => all += d.m_weight);
+                    // (A table says how likely each of its draws is: such that InChests of the chests come to have some.)
+                    float draws = Mathf.Max(1f, (table.m_dropMin + table.m_dropMax) / 2f), each = 1f - Mathf.Pow(1f - Mathf.Min(0.9f, InChests / Mathf.Max(0.01f, table.m_dropChance)), 1f / draws);
+                    table.m_drops.Add(new DropTable.DropData { m_item = Made, m_stackMin = 1, m_stackMax = Most, m_weight = Mathf.Max(all, 0.01f) * each / (1f - each), m_dontScale = true });
+                    chests++;
+                }
+                if (prefab.TryGetComponent(out CharacterDrop drops) && Gives(prefab.GetComponent<Character>()))
+                {
+                    NotTwiceOf(drops);
+                    drops.m_drops.Add(new CharacterDrop.Drop { m_prefab = Made, m_onePerPlayer = true, m_levelMultiplier = false, m_dontScale = true });
+                    bosses++;
+                }
+            }
+            Plugin.Report($"Starlight Shards: in the loot tables of {chests} chests and {bosses} bosses");
+        }
+
+        private static void NotTwiceIn(Container __instance) => __instance.m_defaultItems.m_drops.RemoveAll(d => Made != null && d.m_item == Made);
+
+        private static void NotTwiceOf(CharacterDrop __instance) => __instance.m_drops.RemoveAll(d => Made != null && d.m_prefab == Made);
+
         /// <summary>A chest of the world's (one that is built has nothing of its own) as it gets what is in it.</summary>
         private static void Fill(Container __instance, Inventory ___m_inventory)
         {
@@ -168,10 +212,13 @@ namespace Eldenheim
             }
         }
 
-        /// <summary>One for each player near a boss or one of Hildir's as it dies. (Zil and Thungr as one leave Zil behind to be fought: he has them. The Frozen King drops only as his last self falls.)</summary>
+        /// <summary>A boss, or one of Hildir's. (Zil and Thungr as one leave Zil behind to be fought: he has them. The Frozen King drops only as his last self falls.)</summary>
+        private static bool Gives(Character c) => c != null && !c.name.StartsWith("GoblinBruteBros") && (c.IsBoss() || c.name.Contains("_Hildir"));
+
+        /// <summary>One for each player near as it dies.</summary>
         private static void Drop(Character ___m_character, List<KeyValuePair<GameObject, int>> __result)
         {
-            if (!Settings.Enabled.Value || Made == null || ___m_character == null || ___m_character.name.StartsWith("GoblinBruteBros") || !___m_character.IsBoss() && !___m_character.name.Contains("_Hildir"))
+            if (!Settings.Enabled.Value || Made == null || !Gives(___m_character))
             {
                 return;
             }
