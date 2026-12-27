@@ -14,9 +14,7 @@ by pressing middle-click:
 - **Weapon Skill** for swapping skills
 - **Spells** for equipping spells
 
-<img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="150" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="150" alt="Scrolling through the weapon skill wheel">
-
-<img src="docs/wheel-spells.gif" width="150" alt="Scrolling through the spell wheel">
+<img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="150" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="150" alt="Scrolling through the weapon skill wheel"> <img src="docs/wheel-spells.gif" width="150" alt="Scrolling through the spell wheel">
 
 Showcase video
 
@@ -258,22 +256,22 @@ casts the selected spell, and heavy attack casts the first one.
   you strike with the staff or seal itself.
 - **Weapon and shield spells:** to put one on the weapon in your right hand, cast it with a staff or seal in
   your left. Scholar's Shield and Immutable Shield are cast from the right hand onto a shield in the left.
-- **Eitr:** a spell costs as much Eitr as it costs FP in Elden Ring, and spells you hold on with cost more as they
-  go on. You have 15 base Eitr without food (`StartingEitr`) and gain 5 for each boss you beat for the first
+- **Eitr:** spells cost as much Eitr as FP in Elden Ring. The number after each spell is the cost.
+  You have 15 base Eitr without food (`StartingEitr`) and gain 5 for each boss you beat for the first
   time (`EitrPerBoss`). Hildir's three minibosses and Lord Reto count, and so do bosses you beat before.
-  **Starlight Shards** give 120 back over a minute. Loot from chests and bosses and are uncraftable.
-- **Damage** comes from the staff's or seal's Spell Scaling, which rises as you upgrade it, and from three new
+- **Starlight Shards** regenerate 120 Eitr over a minute. Loot them from chests and bosses only. Uncraftable.
+- **Damage:** comes from the staff's or seal's Spell Scaling, which rises as you upgrade it, and from three new
   skills: **Intelligence**, **Faith** and **Arcane**. Casting earns XP for the ones the spell requires in Elden Ring.
-- **Elemental/Status Damage** Magic damage has been added for spells that do it in Elden Ring. Magical enemies resist it (like Shamans and Hexens).
+- **Elemental/Status Damage:** Magic damage has been added for spells that do it in Elden Ring. Magical enemies resist it (like Shamans and Hexens).
   Spirit damage replaces Holy damage and Deathblight buildup. Poison damage replaces Scarlet Rot.
   Spells with Frostbite buildup apply the Frost status effect. Fire damage inflicts Burning status effect. 
   Blood Loss and Madness do %MaxHP damage like Elden Ring.
-- **Hyperamor** comes with spells that have it in Elden Ring.
+- **Hyperarmor** comes with spells that have it in Elden Ring.
 - **Magic vs. magic:** Thops's Barrier repels enemies' magic, and Eternal Darkness draws it in. Carian Retaliation
   absorbs projectiles and gives you glintblades. 
 - Law of Regression removes spell effects, poison, burning and other harmful effects, trinket effects, meads and magic barriers.
   It breaks enemies' barriers too, such as a Fuling shaman's. Food and Rested stay.
-- **Mining with spells** Stonedigger sorceries Shatter Earth and Rock Blaster can mine rocks and ore appropriate to their staff's biome tier.
+- **Mining with spells:** Stonedigger sorceries Shatter Earth and Rock Blaster can mine rocks and ore appropriate to the staff's biome tier.
 - **Settings** (F1): `SpellDamageScale`, `SpellKnockbackScale`, `MemorySlots`, `StartingEitr`, `EitrPerBoss` and
   `LockSpellSchools` under 6 - Combat (server), `EitrRegenScale` under 7 - Stamina & Movement (server), and
   `SpellVolumePercent` under 9 - Sound.
