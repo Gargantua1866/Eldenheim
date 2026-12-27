@@ -225,6 +225,26 @@ namespace Eldenheim.Maker
 
         // ---- WEM ----
 
+        private static Dictionary<string, (int At, int Size)> Chunks(Blob d)
+        {
+            var chunks = new Dictionary<string, (int At, int Size)>();
+            for (long at = 12; at + 8 <= d.U32(4) + 8L; at += 8 + d.U32(at + 4))
+            {
+                chunks[d.Ascii(at, 4)] = ((int)at + 8, d.I32(at + 4));
+            }
+            return chunks;
+        }
+
+        /// <summary>The stretch the game plays over and over, in samples (To: the first after it): what comes before is heard once, what comes after never. All of it where the recording doesn't say.</summary>
+        public static (int From, int To) Loop(Blob d)
+        {
+            Dictionary<string, (int At, int Size)> chunks = Chunks(d);
+            int samples = d.I32(chunks["fmt "].At + 0x18);
+            // (Its end is written two short of the first sample after: one over a whole recording of n ends at n - 2.)
+            return chunks.TryGetValue("smpl", out var s) && s.Size >= 52 && d.I32(s.At + 28) > 0 && d.I32(s.At + 44) < d.I32(s.At + 48)
+                ? (d.I32(s.At + 44), Math.Min(samples, d.I32(s.At + 48) + 2)) : (0, samples);
+        }
+
         /// <summary>The recording as an Ogg Vorbis file; InvalidDataException where it can't be.</summary>
         public static byte[] ToOgg(Blob d)
         {
@@ -232,11 +252,7 @@ namespace Eldenheim.Maker
             {
                 throw new InvalidDataException("not a little-endian RIFF WAVE");
             }
-            var chunks = new Dictionary<string, (int At, int Size)>();
-            for (long at = 12; at + 8 <= d.U32(4) + 8L; at += 8 + d.U32(at + 4))
-            {
-                chunks[d.Ascii(at, 4)] = ((int)at + 8, d.I32(at + 4));
-            }
+            Dictionary<string, (int At, int Size)> chunks = Chunks(d);
             if (!chunks.TryGetValue("fmt ", out var fmt) || !chunks.TryGetValue("data", out var data) || d.U16(fmt.At) != 0xFFFF || chunks.ContainsKey("vorb") || fmt.Size != 0x42)
             {
                 throw new InvalidDataException("not Wwise 2019 Vorbis");

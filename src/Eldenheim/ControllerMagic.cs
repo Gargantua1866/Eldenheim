@@ -126,7 +126,9 @@ namespace Eldenheim
                 return go;
             }
 
-            private void LateUpdate() => (_look.At, _look.Turn) = (V(transform.position), Q(transform.rotation));
+            private void LateUpdate() => Follow();
+
+            public void Follow() => (_look.At, _look.Turn) = (V(transform.position), Q(transform.rotation));
 
             private void OnDestroy() => _look?.Stop();
         }
@@ -194,7 +196,7 @@ namespace Eldenheim
                 bool lands = act.C == SimPlayer.QuickLand && _castAct.C >= SimPlayer.QuickUp && _castAct.C < SimPlayer.QuickFall && frame >= _castFrame;
                 // (On from another part of the same cast: from its wind-up, or to one that only comes after another. 10, 20, 30: a cast of their own.)
                 bool parts = _castFrame >= 0f && act.A == _castAct.A && act.B == _castAct.B && (act.C % 10 != 0 || (_castAct.C == SimPlayer.Launch || _castAct.C == SimPlayer.Low) && act.C == _castAct.C + SimPlayer.Fire);
-                ErSounds.PlayAll(_vp, act.Def().Source, frame, on || lands ? _castFrame : -1f, Settings.SpellVolume.Value / 100f, 8f, () => Casting && Sim.Act.Id == act ? Sim.Act.F : -1f, parts);
+                ErSounds.PlayAll(_vp, act.Def().Source, frame, on || lands ? _castFrame : -1f, 1f, 8f, () => Casting && Sim.Act.Id == act ? Sim.Act.F : -1f, parts, true);
                 if (!on)
                 {
                     _castStart++;
@@ -376,12 +378,8 @@ namespace Eldenheim
         /// <summary>Glintblades stay where it is Valheim that takes over: at a swim, or with a hammer in hand.</summary>
         private void EndCasting(bool forGood = false)
         {
-            _caster?.Clear(!forGood);
-            // (What lasts goes on when Eldenheim is back, without its beginning again.)
-            foreach (Worn w in _worn.Values)
-            {
-                w.Looks.Clear();
-            }
+            // (What lasts goes on as it was: begun anew, a buff was heard again each time a hammer was taken in hand.)
+            _caster?.Clear(!forGood, forGood ? null : _worn.Values.SelectMany(w => w.Looks));
             _swings.Clear();
             _castFrame = -1f;
             Conceal(false);
@@ -495,12 +493,7 @@ namespace Eldenheim
                 List<(Vector3 At, Quaternion Turn)> where = on ? w.Value.Where() : null;
                 for (int i = w.Value.Looks.Count; where != null && i < where.Count; i++)
                 {
-                    EffectPlayer look = _caster.Play(w.Value.Effect, V(where[i].At), Q(where[i].Turn));
-                    if (look != null && w.Key.Item2 > 0 && w.Value.Effect != DeadlySin)
-                    {
-                        look.Heard = BuffHums;
-                    }
-                    w.Value.Looks.Add(look);
+                    w.Value.Looks.Add(_caster.Play(w.Value.Effect, V(where[i].At), Q(where[i].Turn), Charges.ContainsKey(w.Key.Item2) ? Electrocharge : 0));
                 }
                 for (int i = 0; i < w.Value.Looks.Count; i++)
                 {
@@ -540,10 +533,6 @@ namespace Eldenheim
 
         private bool OnSpin(int n) => Spinning && Sim.Act.F >= OnScepter[n].From && Sim.Act.F < OnScepter[n].To;
 
-        /// <summary>How long a buff on the body is heard (s): not over and over, two seconds of it, for the minute or two it lasts. Fire's Deadly Sin's burning is.</summary>
-        private const float BuffHums = 3f;
-        private const int DeadlySin = 525413;
-
         /// <summary>A lasting effect's look: how it starts, and what stays (along the blade for an enchantment, else at its point).</summary>
         private void WearLook(Character on, int id, Func<bool> lasts)
         {
@@ -560,7 +549,7 @@ namespace Eldenheim
             }
             if (look.I32(4) > 0 || look.I32(0xC) > 0)
             {
-                ErSounds.PlayEffect(_vp, look.I32(0xC) > 0 ? look.I32(0xC) : look.I32(4), 0f, 3f, on.GetCenterPoint(), Settings.SpellVolume.Value / 100f);
+                ErSounds.PlayEffect(_vp, look.I32(0xC) > 0 ? look.I32(0xC) : look.I32(4), 0f, 3f, on.GetCenterPoint(), 1f, () => on != null && lasts() ? on.GetCenterPoint() : (Vector3?)null, true);
             }
             if (id == SpellStatus.Blast)
             {
@@ -793,7 +782,7 @@ namespace Eldenheim
             return true;
         }
 
-        private const int Torso = 905;
+        private const int Torso = 905, StarlightsStar = 211;
 
         private void BodyPoint(int id, FxPoint p, out Vec3 at, out Quat turn)
         {
@@ -813,7 +802,8 @@ namespace Eldenheim
                     bone += turned * from + Vec3.UnitY * _castLift;
                     turned *= way;
                 }
-                // (Else one that only a cast moves, and no cast is on: it rests at the feet. Starlight's star is 2.1 m over it.)
+                // (Else one that only a cast moves, and no cast is on: it rests at the feet. Starlight's star is 2.1 m over it, and half a metre more here.)
+                bone.Y += id == StarlightsStar ? 0.5f : 0f;
             }
             if (id == Torso && _retarget.ByName.TryGetValue("Neck", out Transform neck) && _retarget.Hips != null)
             {
@@ -1127,7 +1117,7 @@ namespace Eldenheim
             }
         }
 
-        void IStage.Sound(int id, Vec3 at, Func<Vec3?> on) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), Settings.SpellVolume.Value / 100f, on == null ? (Func<Vector3?>)null : () => on() is Vec3 there ? V(there) : (Vector3?)null);
+        void IStage.Sound(int id, Vec3 at, Func<Vec3?> on) => ErSounds.PlayEffect(_vp, id, 0f, 8f, V(at), 1f, on == null ? (Func<Vector3?>)null : () => on() is Vec3 there ? V(there) : (Vector3?)null, true);
 
         /// <summary>(RumbleCamParam's strengths aren't read: how much each jolts is a guess.)</summary>
         void IStage.Shake(int id) => GameCamera.instance?.AddShake(transform.position, 25f, id <= 60 ? 0.4f : id == 65 ? 0.7f : id == 66 ? 1f : 1.4f, false);
@@ -1162,6 +1152,7 @@ namespace Eldenheim
         }
 
         private const float Burns = 60f;
+        private const int Electrocharge = 2006920;
         internal const float KindleReach = 3f, ChargeReach = 3f, ChargeEvery = 2f;
         private float _kindles, _charges;
         private readonly Dictionary<Character, float> _lit = new Dictionary<Character, float>();
@@ -1191,7 +1182,7 @@ namespace Eldenheim
                 return;
             }
             _charges = Time.time + ChargeEvery;
-            _caster.Play(Charges[on].Ring, V(_vp.GetCenterPoint()), Q(transform.rotation));
+            _caster.Play(Charges[on].Ring, V(_vp.GetCenterPoint()), Q(transform.rotation), Electrocharge);
             if (!Remote && Magic.Auras.TryGetValue(on, out Magic.Cast cast))
             {
                 Magic.Around(_vp, cast, new[] { 0f, 0f, 0f, Charges[on].Does, 0f }, 1, 5f, 1, ChargeReach, Suits);
@@ -1314,17 +1305,18 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Whose own flames are all there is to see: O, Flame!; Catch Flame; Flame Sling; Flame, Fall Upon Them; Whirl, O Flame!; Giantsflame Take Thee; Burn, O Flame! (the spheres round its pillars were all one saw, and what lagged); and Death Lightning's own bolts.
+        /// Whose own flames are all there is to see: O, Flame!; Catch Flame; Flame Sling; Flame, Fall Upon Them; Whirl, O Flame!; Giantsflame Take Thee; Burn, O Flame! (the spheres round its pillars were all one saw, and what lagged); Rykard's Rancor; and Death Lightning's own bolts.
         /// </summary>
-        private static readonly HashSet<int> Unadorned = new HashSet<int> { 6001, 6000, 6010, 6020, 6030, 6100, 6120, 5040 };
+        private static readonly HashSet<int> Unadorned = new HashSet<int> { 6001, 6000, 6010, 6020, 6030, 6100, 6120, 4830, 5040 };
         private const int Regression = 6730;
 
         /// <summary>
-        /// Whose blasts are Valheim's explosion and Elden Ring's own effect: Roiling Magma, Rykard's Rancor. And how much is seen of the sphere of light
-        /// round some others': none for Gavel of Haima, Great Oracular Bubble, Briars of Sin, Mass and Vortex of Putrescence, a little for Explosive Ghostflame.
+        /// Whose blasts are Valheim's explosion and Elden Ring's own effect: Roiling Magma. And those whose blasts have no sphere of light round them: Cannon and Gavel of
+        /// Haima, Great Oracular Bubble, Briars of Sin, Mass and Vortex of Putrescence, Explosive Ghostflame, Rellana's Twin Moons, Gravitational Missile, Fire's Deadly Sin,
+        /// Bloodflame Talons. (Nor has any of madness: SkillFx.)
         /// </summary>
-        private static readonly HashSet<int> Explodes = new HashSet<int> { 4820, 4830 };
-        private static readonly Dictionary<int, float> Sphere = new Dictionary<int, float> { { 4120, 0f }, { 5110, 0f }, { 4900, 0f }, { 2006200, 0f }, { 2006210, 0f }, { 5010, 0.35f } };
+        private static readonly HashSet<int> Explodes = new HashSet<int> { 4820 };
+        private static readonly HashSet<int> NoSphere = new HashSet<int> { 4080, 4120, 5110, 4900, 2006200, 2006210, 5010, 2004320, 2004710, 7900, 6300 };
 
         void IStage.Burst(Flying shot, float radius)
         {
@@ -1356,7 +1348,7 @@ namespace Eldenheim
             SkillFx.SpellKind burst = SkillFx.KindOf(shot.Spell, Array.IndexOf(does, does.Max()));
             if (radius > 0f)
             {
-                SkillFx.SpellBursts(burst, V(shot.At), radius, Sphere.TryGetValue(shot.Spell, out float seen) ? seen : 1f);
+                SkillFx.SpellBursts(burst, V(shot.At), radius, NoSphere.Contains(shot.Spell) ? 0f : 1f);
             }
             else
             {

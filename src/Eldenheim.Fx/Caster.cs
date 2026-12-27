@@ -133,8 +133,10 @@ namespace Eldenheim.Fx
         private const int RoilingMagma = 10482001, SwiftShard = 10401000, SurgeOFlame = 10622000, BirdFeathers = 2007740;
         /// <summary>How far out Discus of Light and Triple Rings of Light go before they turn (by the game's rows 30 and 16 m, both too far here).</summary>
         private static readonly Dictionary<int, float> Turns = new Dictionary<int, float> { { 10670000, 10f }, { 10670100, 10f } };
-        /// <summary>The one spell that goes for someone who isn't locked on (by the game's rows some forty do; the glintblades that wait look out by themselves).</summary>
-        private const int SwiftShardSpell = 4010;
+        /// <summary>Watchful Spirit: its shots find someone by themselves, though their row doesn't say so.</summary>
+        private const int WatchfulSpirit = 2007600;
+        /// <summary>Rock Sling: its rocks are the same ones from the ground to whom they strike, and turn to them by and by (three turned aside at once, then new ones in their place, they jumped as they were let go).</summary>
+        private const int RockSling = 4710;
         /// <summary>Those that can be aimed all the way up and down (by the game's rows 10 to 45 degrees): Glintstone Arc, Cannon of Haima, Mass of Putrescence, Great Oracular Bubble.</summary>
         private static readonly HashSet<int> Free = new HashSet<int> { 10407000, 10408000, 10408050, 210621000, 210621050, 10511000, 10511050 };
         /// <summary>Rykard's Rancor: it turns to whom it is for at once, and straight at them (by the game's rows it goes on, and up, for 3.5 m first, then for up to 3 m beside them).</summary>
@@ -301,10 +303,11 @@ namespace Eldenheim.Fx
         }
 
         /// <summary>All gone at once, or all but the glintblades that wait or are on their way.</summary>
-        public void Clear(bool butBlades = false)
+        public void Clear(bool butBlades = false, IEnumerable<EffectPlayer> but = null)
         {
             Shots.RemoveAll(s => !(butBlades && (Overhead(s) || Blades.Contains(s.Id))));
-            Playing.FindAll(p => !Shots.Exists(s => s.Look == p)).ForEach(p =>
+            var stay = new HashSet<EffectPlayer>(but ?? new EffectPlayer[0]);
+            Playing.FindAll(p => !stay.Contains(p) && !Shots.Exists(s => s.Look == p)).ForEach(p =>
             {
                 p.Stop();  // (what sounds on and on listens for that)
                 Playing.Remove(p);
@@ -429,8 +432,8 @@ namespace Eldenheim.Fx
 
         private float _paid = float.MinValue;
 
-        /// <summary>How much of what a second of Valheim's Staff of Embers earns (35 Eitr a shot) one of this spell's does: by what it costs, and never more.</summary>
-        public static float Earns(Spell spell) => Math.Min(1f, spell.Fp / 35f);
+        /// <summary>How much of what a second of Valheim's Staff of Embers earns (35 Eitr a shot) one of this spell's does: by what it costs, and never more. (Divine Bird Feathers' 3 are for each of ten feathers a second.)</summary>
+        public static float Earns(Spell spell) => spell.Id == BirdFeathers ? 0.27f : Math.Min(1f, spell.Fp / 35f);
 
         /// <summary>A part that shoots, and is paid for, again and again: how long goes by how long it is held.</summary>
         private bool Sprays(CastEvent e)
@@ -501,10 +504,15 @@ namespace Eldenheim.Fx
         private const float BlackDark = 0.98f;
 
         /// <summary>
-        /// Spells of lightning: white-hot in the middle and brighter all round. By Valheim's day their bolts were thin lines of one colour, and what ran
+        /// Spells of lightning, of madness, which looks much like it, and Golden Arcs and Spira: white-hot in the middle and brighter all round. By Valheim's day their bolts were thin lines of one colour, and what ran
         /// over the ground from them was hardly seen.
         /// </summary>
-        private static readonly HashSet<int> Bolts = new HashSet<int> { 6900, 2006900, 6910, 6920, 6921, 6930, 6940, 6941, 6950, 2006910, 2006920, 2007010, 5040 };
+        private static readonly HashSet<int> Bolts = new HashSet<int> { 6900, 2006900, 6910, 6920, 6921, 6930, 6940, 6941, 6950, 2006910, 2006920, 2007010, 5040, 7310, 7311, 7320, 7330, 2007300, 2007700, 2007720 };
+        /// <summary>Pest Threads' attack, and how wide each is (m): as thin as the game's (0.1), most went past a body no wider than Valheim's.</summary>
+        private const int Threads = 72000;
+        private const float ThreadsWide = 0.3f;
+        /// <summary>Drawn so much thicker: Pest Threads, that were hairs, and Golden Arcs.</summary>
+        private static readonly Dictionary<int, float> Thicker = new Dictionary<int, float> { { 7200, 2.5f }, { 2007700, 1.6f } };
 
         /// <summary>...but not Knight's Lightning Spear's further spears while they wait: they outshone the one thrown.</summary>
         private static readonly HashSet<int> Waiting = new HashSet<int> { 541111, 541112, 541116, 541117 };
@@ -517,7 +525,7 @@ namespace Eldenheim.Fx
             {
                 return null;
             }
-            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : BlackFlames.Contains(spell) ? BlackDark : Putrid.Contains(spell) ? PutridDark : Bolts.Contains(spell) && !Waiting.Contains(effect) ? 2f : 0f };
+            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : BlackFlames.Contains(spell) ? BlackDark : Putrid.Contains(spell) ? PutridDark : Bolts.Contains(spell) && !Waiting.Contains(effect) ? 2f : 0f, Thick = Thicker.TryGetValue(spell, out float thick) ? thick : 1f };
             p.Update(0f);  // (it begins here, however far a shot goes in its first step: Placidusax's beam is what a shot leaves behind)
             Playing.Add(p);
             return p;
@@ -651,7 +659,7 @@ namespace Eldenheim.Fx
         private static Quat Aimed(int id, Row b, Vec3 at, Quat ahead, Vec3 to) =>
             b.U8(0x91) > 0 ? Toward(ahead, to + Vec3.UnitY * b.F32(0xA0) - at, Free.Contains(id) ? 88f : b.U8(0x91)) : ahead;
 
-        /// <summary>A single shot thrown in an arc (no breath's and no cloud's).</summary>
+        /// <summary>A single shot thrown in an arc (no breath's and no cloud's). It doesn't turn to anyone on its way, whatever its row says: turned a little at each step, it lost its fall and went almost straight.</summary>
         private static bool Thrown(Row b) => b.U16(0x80) <= 1 && b.I16(0x84) == 0 && b.F32(0x1C) > 0f && b.F32(0x20) > 0f && b.F32(0x20) < 100f && b.F32(0x28) >= 10f && b.F32(0x10) > 1f;
 
         /// <summary>
@@ -762,9 +770,10 @@ namespace Eldenheim.Fx
             {
                 way = Level(Quat.Look(Home - at, Vec3.UnitY), way * Vec3.UnitZ) * Quat.Euler(0f, -b.I16(0x84), 0f);
             }
-            // (Each volley of the Crucible's thorns strikes by itself, its own spikes as one.)
-            shared = b.I32(0) == Flying.Thorns ? new Dictionary<object, float>() : parent?.Shared ?? shared ?? new Dictionary<object, float>();
-            mark = parent != null ? parent.Mark : mark;
+            // (Each volley of the Crucible's thorns strikes by itself, its own spikes as one. So do Pest Threads' six of five: they all come at once, and of the 30 two were felt.)
+            shared = b.I32(0) == Flying.Thorns || b.I32(0) == Threads ? new Dictionary<object, float>() : parent?.Shared ?? shared ?? new Dictionary<object, float>();
+            // (Watchful Spirit goes on for ten seconds: with the one it was cast at gone, for others.)
+            mark = parent == null ? mark : parent.Spell == WatchfulSpirit && parent.Mark?.Invoke() == null ? null : parent.Mark;
             goal = parent != null ? parent.Goal : goal == Vec3.Zero ? at + way * Vec3.UnitZ * 30f : goal;
             float rises = Climb.TryGetValue(id, out float climbs) ? climbs : b.I8(0x90);
             if (Math.Abs(rises) > 85f)
@@ -830,10 +839,14 @@ namespace Eldenheim.Fx
                 var s = new Flying
                 {
                     Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Returns(b) && !Has(b.I32(0x68)) ? 10f : id == VortexFire ? VortexBurns : Math.Max(life, 0.01f),
-                    Radius = b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = !Further.Contains(id) && (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
+                    Radius = b.I32(0) == Threads ? ThreadsWide : b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = !Further.Contains(id) && (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
                     From = parent?.From ?? at, Way = parent?.Way ?? (aimed == Vec3.Zero ? way * Vec3.UnitZ : aimed), Aside = mark != null && Eager.Contains(id) ? Vec3.Zero : new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                     Mark = mark, Goal = goal,
                 };
+                if (s.Spell == WatchfulSpirit)
+                {
+                    (s.From, s.Way) = (place, _stage.Facing * Vec3.UnitZ);
+                }
                 // (As fast as the one before went, if that says so, but only as this one may.)
                 s.Goes = s.Turn * new Vec3(0f, 0f, last && parent.Of.Bit(0xC3, 0) ? Math.Max(b.F32(0x38), Math.Min(b.F32(0x34), parent.Goes.Length())) : b.F32(0x28));
                 // (Not up as well: unseen, it dropped its bolts from 18 m, onto any roof between.)
@@ -847,7 +860,7 @@ namespace Eldenheim.Fx
                     s.Goes = s.Turn * new Vec3(0f, 0f, 28f);
                 }
                 Quat stands = Stands(b, s.Turn, way);
-                if (parent?.Look != null && (b.Bit(0x9C, 7) || GoesOn(id)))
+                if (parent?.Look != null && (b.Bit(0x9C, 7) || GoesOn(id) || s.Spell == RockSling && b.I32(4) == parent.Of.I32(4)))
                 {
                     s.Look = parent.Look;
                     parent.Look = null;
@@ -885,6 +898,8 @@ namespace Eldenheim.Fx
         /// <summary>Fire Serpent's first three turns, up out of the hand before it goes at them (by the table's own it hardly left the hand's height).</summary>
         private static readonly Dictionary<int, float> Climb = new Dictionary<int, float>
         {
+            // (And Vortex of Putrescence's, up before they fall: 0.7 m higher than by the table, and down at the same moment.)
+            { 210620001, 35f }, { 210620002, 5f }, { 210620003, -20f }, { 210620004, -45f },
             { 210780000, 10f }, { 210780001, 60f }, { 210780002, 45f }, { 210780050, 10f }, { 210780051, 60f }, { 210780052, 45f },
         };
 
@@ -915,16 +930,16 @@ namespace Eldenheim.Fx
         public static bool GoesOn(int id) => id == 10650002 || id == 10650052;
 
         /// <summary>How near Eternal Darkness draws magic in from (a guess, the game's table has no such number), and how wide its black is, where that ends.</summary>
-        public const float Pulls = 10f, Black = 0.9f;
+        public const float Pulls = 5f, Black = 0.9f;
 
-        /// <summary>The way of a shot that Eternal Darkness draws in, after a moment: round it, nearer and nearer (once about, from its edge to the black). Apart: from its middle.</summary>
+        /// <summary>The way of a shot that Eternal Darkness draws in, after a moment: round it, nearer and nearer (once about, from its edge to the black); the fast are only turned aside. Apart: from its middle.</summary>
         public static Vec3 Orbit(Vec3 apart, Vec3 goes, float dt)
         {
             float far = Math.Max(apart.Length(), 0.1f), speed = Math.Max(goes.Length(), 6f);
             Vec3 round = new Vec3(apart.Z, 0f, -apart.X).NormalizeOrZero();
             round = round.Dot(goes) < 0f ? -round : round;
             Vec3 want = (round - apart * (0.5f / far)).NormalizeOrZero(), way = goes.NormalizeOrZero();
-            return (way + (want - way) * (1f - (float)Math.Exp(-8f * speed / far * dt))).NormalizeOrZero() * speed;
+            return (way + (want - way) * (1f - (float)Math.Exp(-6f * Math.Min(speed, 15f) / far * dt))).NormalizeOrZero() * speed;
         }
 
         private const int TibiasSkeletons = 10503011;
@@ -993,7 +1008,7 @@ namespace Eldenheim.Fx
             float grow = b.F32(0x48), over = b.F32(0x4C);
             if (grow > 0f && over > 0f)
             {
-                s.Radius = b.F32(0x44) + (grow - b.F32(0x44)) * Math.Min(1f, s.Age / over);
+                s.Radius = s.Attack == Threads ? ThreadsWide : b.F32(0x44) + (grow - b.F32(0x44)) * Math.Min(1f, s.Age / over);
             }
             // What is solid stops it, unless it goes through; what slides along the ground stops at walls alone.
             bool wall = false;
@@ -1021,7 +1036,7 @@ namespace Eldenheim.Fx
             if (s.Look != null)
             {
                 s.Look.At = s.At;
-                s.Look.Turn = stands;
+                s.Look.Turn = s.Spell == RockSling ? Toward(s.Look.Turn, stands * Vec3.UnitZ, 150f * dt) : stands;
             }
             int often = b.I32(0xAC);
             // (Not as its own time is up as well: Stars of Ruin's twelve, each let go by one that lives for twice the time between two, were twenty-four.)
@@ -1074,7 +1089,7 @@ namespace Eldenheim.Fx
                 s.Turn = Level(Quat.Look(home, Vec3.UnitY), s.Way);
                 s.Life = home.Length() < 1f ? 0f : s.Life;
             }
-            Vec3? to = follow != 5 && s.Of.I16(0x82) > 0 && (s.Far >= b.F32(0x40) || Eager.Contains(s.Id)) && !s.Astray ? Homes(s) : null;
+            Vec3? to = follow != 5 && s.Of.I16(0x82) > 0 && !Thrown(b) && (s.Far >= b.F32(0x40) || Eager.Contains(s.Id)) && !s.Astray ? Homes(s) : null;
             if (to is Vec3 aim)
             {
                 aim += s.Aside + Vec3.UnitY * b.F32(0xA0);
@@ -1110,22 +1125,22 @@ namespace Eldenheim.Fx
                 float ground = _stage.Ground(s.At + Vec3.UnitY * 1.5f) + 0.05f;
                 s.At.Y = s.Id == SurgeOFlame ? Math.Max(s.At.Y, ground) : ground;
             }
-            else if (gravity != 0f && speed > 0.5f && s.Of.I16(0x82) <= 0)
+            else if (gravity != 0f && speed > 0.5f && (s.Of.I16(0x82) <= 0 || Thrown(b)))
             {
                 s.Turn = Quat.Look(s.Goes, Vec3.UnitY);
             }
         }
 
         /// <summary>
-        /// Who it turns to: the one locked on when it was cast, and no one else once that one is gone; with no one locked on, true seekers (stars,
-        /// rancor) go back to the line it was cast along, however they set out, and Swift Glintstone Shard finds someone ahead of the caster.
+        /// Who it turns to: the one locked on when it was cast, and no one else once that one is gone; with no one locked on, one whose row says so finds
+        /// someone ahead of the caster, and true seekers (stars, rancor) that find no one go back to the line they were cast along, however they set out.
         /// </summary>
         private Vec3? Homes(Flying s)
         {
-            if (s.Mark == null && s.Spell == SwiftShardSpell && s.Age >= s.Looks)
+            if (s.Mark == null && (s.Of.Bit(0x9C, 4) || s.Spell == WatchfulSpirit) && s.Age >= s.Looks)
             {
                 s.Looks = s.Age + 0.1f;
-                s.Mark = _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f, s.From, s.Way) is Vec3 found ? _stage.Keep(found) : null;
+                s.Mark = _stage.Nearest(s.At, s.Of.F32(0x104) > 0f ? s.Of.F32(0x104) : 25f, s.From, s.Way, s.Spell == WatchfulSpirit ? 90f : 30f) is Vec3 found ? _stage.Keep(found) : null;
             }
             return s.Mark != null ? s.Mark() : s.Of.I16(0x82) >= 100 && !Blades.Contains(s.Id) ? Along(s) : (Vec3?)null;
         }

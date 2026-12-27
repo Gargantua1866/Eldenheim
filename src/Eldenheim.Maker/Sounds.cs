@@ -14,7 +14,7 @@ namespace Eldenheim.Maker
 
         public byte Kind;
         public uint Media;
-        /// <summary>A recording's level (dB) and pitch (cents), each with the range of its random offset.</summary>
+        /// <summary>A recording's level (dB) and pitch (cents), each with the range of its random offset; then its low-pass and high-pass filters (Wwise's 0 to 100).</summary>
         public double[] Mix;
         public List<SoundTree> Children;
         /// <summary>A recording that goes on until it is told to stop.</summary>
@@ -46,7 +46,7 @@ namespace Eldenheim.Maker
             public Blob Body;
             public readonly List<uint> Children = new List<uint>();
             // As SoundTree.Mix, relative to the parent.
-            public readonly double[] Mix = new double[6];
+            public readonly double[] Mix = new double[8];
         }
 
         private readonly Dictionary<uint, Node> _nodes = new Dictionary<uint, Node>();
@@ -137,6 +137,10 @@ namespace Eldenheim.Maker
                 {
                     n.Mix[property == 0 ? 0 : 3] = b.F32(at + 1 + count + 4 * i);
                 }
+                if (property == 3 || property == 4)
+                {
+                    n.Mix[property + 3] = b.F32(at + 1 + count + 4 * i);
+                }
                 n.Loops |= property == 58 && b.U32(at + 1 + count + 4 * i) == 0;  // (how often: 0 without end)
             }
             at += 1 + 5 * count;
@@ -210,11 +214,11 @@ namespace Eldenheim.Maker
         /// <summary>A node's level and pitch with every ancestor's.</summary>
         private double[] MixOf(uint id)
         {
-            var mix = new double[6];
+            var mix = new double[8];
             var seen = new HashSet<uint>();
             for (; _nodes.TryGetValue(id, out Node n) && seen.Add(id); id = n.Parent)
             {
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < mix.Length; i++)
                 {
                     mix[i] += n.Mix[i];
                 }
@@ -350,9 +354,10 @@ namespace Eldenheim.Maker
                 }
             }
 
+            Blob? Wems(uint media) => banks.Where(b => b.Media.ContainsKey(media)).Select(b => (Blob?)b.Media[media]).FirstOrDefault();
             byte[] Convert(uint media)
             {
-                Blob? wem = banks.Where(b => b.Media.ContainsKey(media)).Select(b => (Blob?)b.Media[media]).FirstOrDefault();
+                Blob? wem = Wems(media);
                 try
                 {
                     return wem == null ? null : Wem.ToOgg(wem.Value);
@@ -377,9 +382,15 @@ namespace Eldenheim.Maker
                     if (t.Kind == SoundTree.Recording)
                     {
                         w.Write(t.Media);
-                        foreach (double v in t.Mix)
+                        foreach (double v in t.Mix.Take(loops && t.Loops ? 8 : 6))
                         {
                             w.Write((float)v);
+                        }
+                        if (loops && t.Loops)
+                        {
+                            (int from, int to) = Wem.Loop(Wems(t.Media).Value);
+                            w.Write(from);
+                            w.Write(to);
                         }
                         return;
                     }
@@ -387,7 +398,7 @@ namespace Eldenheim.Maker
                     t.Children.ForEach(Tree);
                 }
                 w.Write(Encoding.ASCII.GetBytes("ERSD"));
-                w.Write(loops ? 3 : 2);
+                w.Write(loops ? 4 : 2);
                 w.Write(trees.Count);
                 trees.ForEach(Tree);
                 w.Write(clips.Count);

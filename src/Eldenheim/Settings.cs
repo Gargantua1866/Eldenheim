@@ -69,7 +69,7 @@ namespace Eldenheim
         public static ConfigEntry<bool> ValheimIframes;
         public static ConfigEntry<bool> RemoveBlockForce;
         public static ConfigEntry<bool> SledgeAoeChargedOnly;
-        public static ConfigEntry<float> WeaponKnockbackScale;
+        public static ConfigEntry<float> WeaponKnockbackScale, SpellKnockbackScale;
         public static ConfigEntry<bool> ParrySound;
         public static ConfigEntry<int> ParryVolume;
         public static ConfigEntry<bool> IframeDebug;
@@ -720,17 +720,23 @@ namespace Eldenheim
                 }
             };
             WeaponKnockbackScale = Bind(c, COMBAT, "WeaponKnockbackScale", 1f,
-                Combat("Multiplies how far your hits push enemies. 1 is Valheim's knockback and 0 is none. " +
+                Combat("Multiplies how far your weapons' and weapon skills' hits push enemies. 1 is Valheim's knockback and 0 is none. " +
                        "Lower it if weapons such as maces push enemies too far away.", new AcceptableValueRange<float>(0f, 2f)));
+            SpellKnockbackScale = Bind(c, COMBAT, "SpellKnockbackScale", 1f,
+                Combat("Multiplies how far sorceries and incantations push enemies, such as Rejection and Wrath of Gold. 1 is Eldenheim's normal amount and 0 is none. " +
+                       "WeaponKnockbackScale doesn't change them.", new AcceptableValueRange<float>(0f, 2f)));
             // Kept to one decimal (the slider gives any value).
-            WeaponKnockbackScale.SettingChanged += (_, __) =>
+            foreach (ConfigEntry<float> knockback in new[] { WeaponKnockbackScale, SpellKnockbackScale })
             {
-                float tenth = (float)System.Math.Round(WeaponKnockbackScale.Value, 1);
-                if (WeaponKnockbackScale.Value != tenth)
+                knockback.SettingChanged += (_, __) =>
                 {
-                    WeaponKnockbackScale.Value = tenth;
-                }
-            };
+                    float tenth = (float)System.Math.Round(knockback.Value, 1);
+                    if (knockback.Value != tenth)
+                    {
+                        knockback.Value = tenth;
+                    }
+                };
+            }
             FeintIframes = Bind(c, COMBAT, "FeintIframes", true,
                 Combat("On: you are invincible for the first 7 frames (0.23 seconds) of a feint. Off (Elden Ring): feints have no invincibility. " +
                        "To feint, press Dodge while charging a heavy attack. Only some classes can."));
@@ -841,7 +847,7 @@ namespace Eldenheim
                 new ConfigDescription("How loud weapon skills are. At 100, their volume in Elden Ring, they stand out over Valheim's sounds. 0 turns them off. " +
                                       needsSounds, new AcceptableValueRange<int>(0, 100)));
             SpellVolume = Bind(c, SOUND, "SpellVolumePercent", 60,
-                new ConfigDescription("How loud sorceries and incantations are, next to weapon skills: 100 is as loud as those (SkillVolumePercent, which changes both), 0 turns them off. " +
+                new ConfigDescription("How loud sorceries and incantations are. 100 is their volume in Elden Ring and 0 turns them off. SkillVolumePercent doesn't change them. " +
                                       needsSounds, new AcceptableValueRange<int>(0, 100)));
 
             IframeDebug = Bind(c, DEBUG, "IframeDebug", false,

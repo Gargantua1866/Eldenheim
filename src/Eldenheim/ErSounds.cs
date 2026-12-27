@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Eldenheim.Fx;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -24,6 +26,9 @@ namespace Eldenheim
             public int Media;
             public float Db, DbFrom, DbTo, Cents, CentsFrom, CentsTo;
             public bool Loops;
+            // (One that loops: Wwise's filters, 0 to 100, and what of it goes round, in samples.)
+            public float LowPass, HighPass;
+            public int From, To;
         }
 
         private abstract class Tree
@@ -76,6 +81,9 @@ namespace Eldenheim
         private static readonly Dictionary<string, List<(float At, int Tree, float Until)>> Clips = new Dictionary<string, List<(float, int, float)>>();
         private static readonly Dictionary<int, HashSet<string>> Families = new Dictionary<int, HashSet<string>>();
         private static readonly Dictionary<string, AudioClip> Loaded = new Dictionary<string, AudioClip>();
+        // Of those that loop: what of each goes round, and that alone once it is read.
+        private static readonly Dictionary<string, (int From, int To)> Rounds = new Dictionary<string, (int, int)>();
+        private static readonly Dictionary<string, AudioClip> Looped = new Dictionary<string, AudioClip>();
         private static readonly HashSet<string> Pending = new HashSet<string>();
         // a000_019500 (and the other shields' breaks) play Play_c999999985 on
         // frame 0: this one recording, at -2 dB. The other reactions don't.
@@ -93,9 +101,9 @@ namespace Eldenheim
         /// <summary>
         /// One of a skill's effect sounds (tools: bake_sounds.EFFECT_SOUNDS, clip "s<id>"), after a delay,
         /// cut with a fade after keep seconds (several are long loops the game stops with their effect).
-        /// At a point, or on the body. Every client plays its own. One marked as a loop (a spell's), or a long one, goes on until `on` says null, there.
+        /// At a point, or on the body. Every client plays its own. spell: as loud as SpellVolumePercent says, not SkillVolumePercent. One marked as a loop (a spell's), or a long one, goes on until `on` says null, there.
         /// </summary>
-        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null, float gain = 1f, System.Func<Vector3?> on = null)
+        public static void PlayEffect(Character who, int id, float delay = 0f, float keep = 3f, Vector3? at = null, float gain = 1f, System.Func<Vector3?> on = null, bool spell = false)
         {
             // A negative id is a character sound (bake_sounds.EFFECT_CHARACTER_SOUNDS, clip "c<id>").
             if (who == null || !Load() || !Clips.TryGetValue(id >= 0 ? "s" + id : "c" + -id, out var events))
@@ -107,7 +115,7 @@ namespace Eldenheim
             {
                 if (tree >= 0 && tree < _trees.Length)
                 {
-                    s._effects.Add((Time.time + delay + t, tree, keep, at, gain, on));
+                    s._effects.Add((Time.time + delay + t, tree, keep, at, gain * Loud(spell), on));
                     foreach (int media in _trees[tree].All())
                     {
                         s.Clip(media + ".ogg");
@@ -115,6 +123,9 @@ namespace Eldenheim
                 }
             }
         }
+
+        /// <summary>Two volumes, each by itself.</summary>
+        private static float Loud(bool spell) => (spell ? Settings.SpellVolume : Settings.SkillVolume).Value / 100f;
 
         /// <summary>Plays the sounds only this clip's action family has (the guard counter's), as if the clip began <paramref name="late"/> seconds ago.</summary>
         public static void PlaySignature(Character who, string clip, float late = 0f)
@@ -152,7 +163,7 @@ namespace Eldenheim
         /// (called as the clip goes on: a bow skill's shot, which may be broken off). Any it can play start loading.
         /// A spell's: `now`, the clip's frame (below 0: over); `on`, it goes on from another part of the same cast.
         /// </summary>
-        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f, float keep = LongestShotSound, System.Func<float> now = null, bool on = false)
+        public static void PlayAll(Character who, string clip, float toFrame = float.MaxValue, float? since = null, float gain = 1f, float keep = LongestShotSound, System.Func<float> now = null, bool on = false, bool spell = false)
         {
             if (who == null || !Load() || !Clips.TryGetValue(clip, out var events))
             {
@@ -182,7 +193,7 @@ namespace Eldenheim
                             Sung sung = s._sung[tree] = new Sung { Over = over };
                             ends = () => sung.Over();
                         }
-                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Settings.SkillVolume.Value / 100f, since == null ? float.MaxValue : keep, ends));
+                        s._due.Add((Time.time + (since == null ? at : 0f), tree, gain * Loud(spell), since == null ? float.MaxValue : keep, ends));
                         Plugin.Trace($"skill sound: {clip} at {at * 30f:0}, {_trees[tree].All().Count(m => Loaded.ContainsKey(m + ".ogg"))} of {_trees[tree].All().Count()} recordings loaded");
                     }
                     foreach (int media in _trees[tree].All())
@@ -291,13 +302,18 @@ namespace Eldenheim
                     continue;
                 }
                 var e = _effects[i];
+                // (One that goes on waits for its recording: else a buff put on before it was read was silent for good.)
+                if (e.On != null && Time.time < e.At + 3f && _trees[e.Tree].All().Any(m => Clip(m + ".ogg") == null))
+                {
+                    continue;
+                }
                 _effects.RemoveAt(i);
                 foreach (Recording sound in _trees[e.Tree].Pick())
                 {
                     AudioClip clip = Clip(sound.Media + ".ogg");
                     if (clip != null && (sound.Loops && e.On != null || !Twice(sound.Media, e.Where ?? transform.position)))
                     {
-                        AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * e.Gain * Settings.SkillVolume.Value / 100f,
+                        AudioSource source = Emit(clip, Mathf.Pow(10f, Level(sound.Db, sound.DbFrom, sound.DbTo) / 20f) * e.Gain,
                             Mathf.Pow(2f, Level(sound.Cents, sound.CentsFrom, sound.CentsTo) / 1200f), e.Where, sound, e.On);
                         if (source != null && (e.On == null || !Held(sound, clip)))
                         {
@@ -362,6 +378,10 @@ namespace Eldenheim
         {
             Vector3 place = at ?? transform.position + Vector3.up * 1.2f;
             bool held = on != null && Held(sound, clip);
+            if (held && sound.Loops && Looped.TryGetValue(sound.Media + ".ogg", out AudioClip round))
+            {
+                clip = round;
+            }
             if (held && sound.Loops && Loop.Joins(sound.Media, Mathf.Clamp01(volume), place, on))
             {
                 return null;
@@ -372,6 +392,14 @@ namespace Eldenheim
             Place(source, clip);
             source.volume = Mathf.Clamp01(volume);
             source.pitch = pitch;
+            if (held && sound.LowPass > 0f)
+            {
+                host.AddComponent<AudioLowPassFilter>().cutoffFrequency = SoundLoop.LowPass(sound.LowPass);
+            }
+            if (held && sound.HighPass > 0f)
+            {
+                host.AddComponent<AudioHighPassFilter>().cutoffFrequency = SoundLoop.HighPass(sound.HighPass);
+            }
             source.Play();
             if (!held)
             {
@@ -417,13 +445,13 @@ namespace Eldenheim
             }
 
             private static readonly List<Loop> All = new List<Loop>();
-            private const float Most = 180f, Near = 8f;
+            private const float Most = 3600f, Near = 8f;
 
             private readonly List<Claim> _claims = new List<Claim>();
-            private AudioSource[] _voices;
-            private int _media, _voice;
+            private AudioSource _voice;
+            private int _media;
             private bool _loops;
-            private float _till, _volume, _pitch, _fades, _next, _least, _mix = 1f;
+            private float _till, _volume, _fades, _least, _start;
 
             /// <summary>One that is on already near there takes this up; false: none.</summary>
             public static bool Joins(int media, float volume, Vector3 at, System.Func<Vector3?> on)
@@ -436,12 +464,12 @@ namespace Eldenheim
 
             public void Begin(AudioSource source, Recording sound, System.Func<Vector3?> on)
             {
-                (_voices, _media, _loops, _volume, _pitch, _till) = (new[] { source, null }, sound.Media, sound.Loops, source.volume, source.pitch, Time.time + Most);
-                _fades = _loops ? 0.35f : 1.5f;
+                (_voice, _media, _loops, _volume, _till) = (source, sound.Media, sound.Loops, source.volume, Time.time + Most);
+                _fades = _loops ? 1f : 1.5f;  // (the banks' own: what loops comes in within 0.1 s and goes within one)
                 _least = Time.time + (_loops ? 0f : 1.5f);  // (what is said to last a moment only still begins)
                 _claims.Add(new Claim { On = on, Volume = source.volume });
                 source.loop = _loops;
-                _next = Time.time + 0.6f * source.clip.length / Mathf.Max(0.05f, _pitch);
+                source.volume = _volume = _loops ? 0f : _volume;
                 All.Add(this);
             }
 
@@ -464,50 +492,14 @@ namespace Eldenheim
                         transform.position = at ?? transform.position;
                     }
                 }
-                _volume = _claims.Count > 0 ? Mathf.MoveTowards(_volume, most, Time.deltaTime / 0.35f) : _volume - _start * Time.deltaTime / _fades;
+                _volume = _claims.Count > 0 ? Mathf.MoveTowards(_volume, most, Time.deltaTime / 0.1f) : _volume - _start * Time.deltaTime / _fades;
                 _start = _claims.Count > 0 ? _volume : _start;
-                if (_volume <= 0f || !_loops && !_voices[0].isPlaying)
+                if (_claims.Count == 0 && _volume <= 0f || !_loops && !_voice.isPlaying)
                 {
                     Destroy(gameObject);
                     return;
                 }
-                Vary();
-                _voices[_voice].volume = _volume * Mathf.Sin(_mix * Mathf.PI / 2f);
-                if (_voices[1 - _voice] != null)
-                {
-                    _voices[1 - _voice].volume = _volume * Mathf.Cos(_mix * Mathf.PI / 2f);
-                }
-            }
-
-            private float _start;
-
-            /// <summary>Never the same stretch twice running: from one to another of it, each its own length and a little higher or lower. (Two seconds of fire over and over are heard as that.)</summary>
-            private void Vary()
-            {
-                AudioClip clip = _voices[0].clip;
-                if (!_loops || clip.length < 1.5f)
-                {
-                    return;
-                }
-                _mix = Mathf.Min(1f, _mix + Time.deltaTime * _pitch / (0.15f * clip.length));
-                if (Time.time < _next)
-                {
-                    return;
-                }
-                _voice = 1 - _voice;
-                _mix = 0f;
-                if (_voices[_voice] == null)
-                {
-                    _voices[_voice] = gameObject.AddComponent<AudioSource>();
-                    Place(_voices[_voice], clip);
-                }
-                AudioSource voice = _voices[_voice];
-                voice.loop = true;
-                voice.volume = 0f;
-                voice.pitch = _pitch * Random.Range(0.96f, 1.04f);
-                voice.time = Random.Range(0f, 0.35f) * clip.length;
-                voice.Play();
-                _next = Time.time + Random.Range(0.3f, 0.45f) * clip.length / Mathf.Max(0.05f, _pitch);
+                _voice.volume = _volume;
             }
         }
 
@@ -550,18 +542,30 @@ namespace Eldenheim
             return null;
         }
 
+        // (By delegate: Unity's other overloads take spans, which this framework's compiler can't weigh.)
+        private static readonly System.Func<AudioClip, float[], int, bool> ReadSamples = AccessTools.MethodDelegate<System.Func<AudioClip, float[], int, bool>>(AccessTools.Method(typeof(AudioClip), "GetData", new[] { typeof(float[]), typeof(int) }));
+        private static readonly System.Func<AudioClip, float[], int, bool> WriteSamples = AccessTools.MethodDelegate<System.Func<AudioClip, float[], int, bool>>(AccessTools.Method(typeof(AudioClip), "SetData", new[] { typeof(float[]), typeof(int) }));
+
         private static IEnumerator Fetch(string file, string path)
         {
             using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(new System.Uri(path).AbsoluteUri, AudioType.OGGVORBIS))
             {
                 // (Those of the spells stay packed in memory: unpacked they are some 200 MB.)
-                ((DownloadHandlerAudioClip)request.downloadHandler).compressed = path.Contains("spells");
+                ((DownloadHandlerAudioClip)request.downloadHandler).compressed = path.Contains("spells") && !Rounds.ContainsKey(file);
                 yield return request.SendWebRequest();
                 if (request.result == UnityWebRequest.Result.Success)
                 {
                     AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
                     if (clip != null)
                     {
+                        if (Rounds.TryGetValue(file, out var round))
+                        {
+                            var all = new float[clip.samples * clip.channels];
+                            ReadSamples(clip, all, 0);
+                            float[] cut = SoundLoop.Cut(all, clip.channels, round.From, round.To, clip.frequency);
+                            Looped[file] = AudioClip.Create(file, cut.Length / clip.channels, clip.channels, clip.frequency, false);
+                            WriteSamples(Looped[file], cut, 0);
+                        }
                         Loaded[file] = clip;
                     }
                 }
@@ -631,11 +635,11 @@ namespace Eldenheim
         {
             using (var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8))
             {
-                // (3, the spells' file: each of a clip's also has the frame it is told to stop at.)
+                // (4, the spells' file: each of a clip's also has the frame it is told to stop at.)
                 uint version = new string(r.ReadChars(4)) == "ERSD" ? r.ReadUInt32() : 0;
-                if (version != 2 && version != 3)
+                if (version != 2 && version != 4)
                 {
-                    throw new InvalidDataException("not an ERSD v2 or v3 file");
+                    throw new InvalidDataException("not an ERSD v2 or v4 file");
                 }
                 var trees = new Tree[r.ReadUInt32()];
                 for (int i = 0; i < trees.Length; i++)
@@ -653,7 +657,7 @@ namespace Eldenheim
                     {
                         float at = r.ReadSingle() / 30f;
                         int tree = (int)r.ReadUInt32();
-                        list.Add((at, tree < 0 ? tree : tree + before, version == 3 ? r.ReadSingle() / 30f : float.MaxValue));
+                        list.Add((at, tree < 0 ? tree : tree + before, version == 4 ? r.ReadSingle() / 30f : float.MaxValue));
                     }
                     if (!Clips.ContainsKey(name))
                     {
@@ -669,16 +673,19 @@ namespace Eldenheim
             byte kind = r.ReadByte();
             if (kind == 0 || kind == 3)  // (3: one that loops, in the spells' file)
             {
-                return new Leaf
+                var sound = new Recording
                 {
-                    Sound = new Recording
-                    {
-                        Loops = kind == 3,
-                        Media = (int)r.ReadUInt32(),
-                        Db = r.ReadSingle(), DbFrom = r.ReadSingle(), DbTo = r.ReadSingle(),
-                        Cents = r.ReadSingle(), CentsFrom = r.ReadSingle(), CentsTo = r.ReadSingle(),
-                    },
+                    Loops = kind == 3,
+                    Media = (int)r.ReadUInt32(),
+                    Db = r.ReadSingle(), DbFrom = r.ReadSingle(), DbTo = r.ReadSingle(),
+                    Cents = r.ReadSingle(), CentsFrom = r.ReadSingle(), CentsTo = r.ReadSingle(),
                 };
+                if (sound.Loops)
+                {
+                    (sound.LowPass, sound.HighPass, sound.From, sound.To) = (r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32());
+                    Rounds[sound.Media + ".ogg"] = (sound.From, sound.To);
+                }
+                return new Leaf { Sound = sound };
             }
             var kids = new Tree[r.ReadUInt16()];
             for (int i = 0; i < kids.Length; i++)

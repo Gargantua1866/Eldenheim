@@ -97,8 +97,6 @@ namespace Eldenheim.Fx
         /// <summary>The one that has taken its place, or its place's, or itself.</summary>
         public EffectPlayer Last => Heir == null ? this : Heir.Last;
 
-        /// <summary>How long at most it is heard.</summary>
-        public float Heard = float.MaxValue;
         private readonly Dictionary<int, Live> _sings = new Dictionary<int, Live>();
 
         /// <summary>
@@ -108,7 +106,7 @@ namespace Eldenheim.Fx
         public Vec3? Sings(int sound)
         {
             EffectPlayer p = Last;
-            return p.Ends || p._time > p.Heard || p._begun && !(p._sings.TryGetValue(sound, out Live n) && !n.Ended) ? (Vec3?)null : p._sings.TryGetValue(sound, out Live on) ? on.At : p.At;
+            return p.Ends || p._begun && !(p._sings.TryGetValue(sound, out Live n) && !n.Ended) ? (Vec3?)null : p._sings.TryGetValue(sound, out Live on) ? on.At : p.At;
         }
 
         /// <summary>Nothing is left to see, nor to come.</summary>
