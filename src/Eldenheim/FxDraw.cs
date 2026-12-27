@@ -652,7 +652,8 @@ namespace Eldenheim
             }
             var hue = new Color(tint.X, tint.Y, tint.Z);
             // (The game's wood is dark, made for its own light; its metal's picture is what it reflects.)
-            float light = f.Parts[0].Material.EndsWith("_metal") ? 0.9f : 1.4f;
+            // (The Great Beyond's and the Maternal Staff's fingers are pale: as bright as the wood they burnt out to white in Valheim's sun.)
+            float light = Array.Exists(f.Parts, p => p.Material.EndsWith("_finger") || p.Material.EndsWith("_leather")) ? 0.85f : f.Parts[0].Material.EndsWith("_metal") ? 0.9f : 1.4f;
             // (Azur's is crystal nearly all over: as bright as a stone set in wood it was a lamp.)
             float shine = Path.GetFileName(model) == "wp_a_1340" ? 0.18f : 1f;
             return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? 1f : 0f)), Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * shine) });
