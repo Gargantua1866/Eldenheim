@@ -315,8 +315,8 @@ namespace Eldenheim
         /// is no hit at all where the attack runs: no sparks or hit sound, as a
         /// dodge's i-frames (Attack.DoMeleeAttack skips IsDodgeInvincible targets).
         /// </summary>
-        private static bool AttackHitPoint(GameObject go, Vector3 point) =>
-            !((object)go == (Player.m_localPlayer != null ? Player.m_localPlayer.gameObject : null) && Controller.Local is Controller ctl && ctl.PassesUnder(point));
+        private static bool AttackHitPoint(Attack __instance, Humanoid ___m_character, GameObject go, Vector3 point) =>
+            !((object)go == (Player.m_localPlayer != null ? Player.m_localPlayer.gameObject : null) && Controller.Local is Controller ctl && ctl.PassesUnder(point, ___m_character, __instance));
 
         private static bool UpdateMotion(Character __instance, float dt)
         {

@@ -4412,8 +4412,21 @@ namespace Eldenheim
 
         private bool Below(Vector3 point) => _retarget?.Hips != null && point.y < _retarget.Hips.position.y;
 
-        /// <summary>A blow at this point misses: below the hips of a body in the air, clear of the ground (Incoming's Jumped).</summary>
-        public bool PassesUnder(Vector3 point) => Active && !Remote && LegsClear() && Below(point);
+        /// <summary>A blow at this point misses: below the hips of a body in the air, clear of the ground (Incoming's Jumped), or under a caster a cast has raised.</summary>
+        public bool PassesUnder(Vector3 point, Character by, Attack attack) => Active && !Remote && (CastBody.Raised(Sim, _reachLow) ? UnderCast(point, by, attack) : LegsClear() && Below(point));
+
+        /// <summary>
+        /// By how high the attack really goes: Valheim's own height of it over the attacker's feet and how wide it is (the body it met is the standing one, and the raised).
+        /// shortcut: not how far it tilts up on the way, a few cm at arm's length; needed if a tall one's blow from below should come out higher.
+        /// </summary>
+        private bool UnderCast(Vector3 point, Character by, Attack attack)
+        {
+            float at = attack != null && by != null && string.IsNullOrEmpty(attack.m_attackOriginJoint) ? Mathf.Min(point.y, by.transform.position.y + attack.m_attackHeight) : point.y;
+            float top = at + (attack != null ? attack.m_attackRayWidth + attack.m_attackRayWidthCharExtra : 0f);
+            return CastBody.Under(_reachLow, top - transform.position.y, by != null ? by.GetHeight() * by.transform.lossyScale.y : 0f);
+        }
+
+        private static readonly AccessTools.FieldRef<Humanoid, Attack> CurrentAttack = AccessTools.FieldRefAccess<Humanoid, Attack>("m_currentAttack");
 
         /// <summary>IframeDebug: the window the current dodge has, and where in it the player is.</summary>
         public string IframeStatus()
@@ -4909,10 +4922,10 @@ namespace Eldenheim
             // the hips misses while the body is in the air, clear of the ground (the sim's JUMP_CLEARANCE).
             Transform hips = _retarget?.Hips;
             bool low = hit.m_point != Vector3.zero && Below(hit.m_point);
-            if (low && (SkillAirborne() || CastBody.Raised(Sim, _reachLow)))
+            if (low && SkillAirborne() || hit.m_point != Vector3.zero && CastBody.Raised(Sim, _reachLow) && UnderCast(hit.m_point, attacker, !hit.m_ranged && attacker is Humanoid h ? CurrentAttack(h) : null))
             {
                 // A leaping skill or cast high enough: the blow passes under the legs (the sim's own Jumped is for its own air).
-                Log.Add("Incoming below the hips of a leaping skill or cast: passes under");
+                Log.Add("Incoming under a leaping skill or raised cast: passes under");
                 return false;
             }
             // Spinning Strikes' spin turns arrows: held, and its start's from as the spin gets going (not its finishers).
