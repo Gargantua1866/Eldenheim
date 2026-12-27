@@ -79,8 +79,11 @@ foreach (Spell s in Spells.Ordered)
         Console.WriteLine($"{s.Id} {s.Name} ({(s.Sorcery ? "sorcery" : "incantation")}, FP {s.Fp}/{s.FpMore}, stamina {s.Stamina}/{s.StaminaMore}): tapped {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 0))}; held {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 400).Take(8))}; pressed on {string.Join(" ", Cast(s.Id, enchants ? 1 : 0, 0, 5))}");
     }
 }
-Check(Spells.Ordered.Length == 206, $"{Spells.Ordered.Length} spells");
-Check(Spells.Ordered.Select(s => s.Name).Distinct().Count() == 206 && !Spells.Ordered.Any(s => s.Name.Contains('|')), "each has a name of its own (the wheel's favourites are kept by name)");
+Check(Spells.Ordered.Length == 205, $"{Spells.Ordered.Length} spells");
+Check(Spells.Ordered.Select(s => s.Name).Distinct().Count() == 205 && !Spells.Ordered.Any(s => s.Name.Contains('|')), "each has a name of its own (the wheel's favourites are kept by name)");
+// Inescapable Frenzy is gone: a character that carried it has the others, in their order, and its memory slot free.
+Check(!Spells.Ordered.Any(s => s.Name == "Inescapable Frenzy") && Spells.Get(7300)?.Name == "Inescapable Frenzy", "Inescapable Frenzy is still there");
+Check(Spells.Carried("4000,7300,6421", 2).Select(s => s.Id).SequenceEqual(new[] { 4000, 6421 }) && Spells.Carried("7300", 12).Length == 0, "a list with a spell that is gone");
 Check(Cast(4080, 0, 0, 1, (_, _, _) => false)[0].Part == -1, "one that can't be cast is cast");
 int[] Parts(int id, int hold, int presses) => Cast(id, 0, hold, presses).Select(p => p.Part).ToArray();
 Check(Parts(4080, 0, 1).SequenceEqual(new[] { 0, 10, 11 }), "Cannon of Haima, tapped, isn't cut short");

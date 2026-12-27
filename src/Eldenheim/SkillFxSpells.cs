@@ -27,7 +27,7 @@ namespace Eldenheim
                 case 4900: case 4910: case 2004900: case 2004910: case 6300: case 6310: case 6320: case 2006300: case 7210: return SpellKind.Blood;
                 case 7030: case 7031: case 7200: case 7240: case 2007200: case 2007210: return SpellKind.Rot;
                 case 6210: case 6220: case 6230: case 6240: case 6250: case 6270: case 7530: return spell == 6220 ? SpellKind.Fire : SpellKind.BlackFlame;
-                case 7300: case 7310: case 7311: case 7320: case 7330: case 2007300: return SpellKind.Frenzy;
+                case 7310: case 7311: case 7320: case 7330: case 2007300: return SpellKind.Frenzy;
                 case 6941: case 6970: case 2006910: case 2007010: case 7050: return kind == 2 && spell != 2007010 ? SpellKind.Fire : SpellKind.RedLightning;
                 case 6921: return SpellKind.IceLightning;
                 case 4110: case 2007420: return SpellKind.Blow;

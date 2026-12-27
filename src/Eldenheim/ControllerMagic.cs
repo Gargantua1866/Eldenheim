@@ -1390,15 +1390,12 @@ namespace Eldenheim
         {
             get
             {
-                int room = Settings.MemorySlots.Value, used = 0;
+                int room = Settings.MemorySlots.Value;
                 if (_equipped == null || _equippedOf != Spells.Ordered || _equippedIn != room)
                 {
                     _equippedOf = Spells.Ordered;
                     _equippedIn = room;
-                    string ids = _vp.m_customData.TryGetValue(SpellsMark, out string kept) ? kept : FirstSpells;
-                    _equipped = ids.Split(',').Select(id => Array.Find(Spells.Ordered, s => s.Id.ToString() == id)).Where(s => s != null)
-                        // (Those there is no longer room for wait in the character's list.)
-                        .Where(s => (used += s.Slots) <= room || room < 0).ToArray();
+                    _equipped = Spells.Carried(_vp.m_customData.TryGetValue(SpellsMark, out string kept) ? kept : FirstSpells, room);
                 }
                 return _equipped;
             }

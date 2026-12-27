@@ -131,8 +131,8 @@ namespace Eldenheim.Sim
         /// <summary>Whether this is such a cast of the left (or the right) hand.</summary>
         public static bool PutsAway(ActionId cast, bool left) => cast.Tag == ActionTag.Cast && cast.B == (left ? 1 : 0) && PutAway.Contains(cast.A);
         /// <summary>Left out. Against holy damage, which no creature of Valheim deals: Divine Fortification, Lord's Divine Fortification. For what
-        /// Valheim lacks or has its own way: Lucidity, Order Healing, Bestial Constitution, Dragonbolt Blessing, Vyke's Dragonbolt.</summary>
-        private static readonly int[] Needless = { 6480, 6490, 4480, 6780, 6850, 6971, 6970 };
+        /// Valheim lacks or has its own way: Lucidity, Order Healing, Bestial Constitution, Dragonbolt Blessing, Vyke's Dragonbolt. As asked: Inescapable Frenzy.</summary>
+        private static readonly int[] Needless = { 6480, 6490, 4480, 6780, 6850, 6971, 6970, 7300 };
         /// <summary>The motion of the casts that fail.</summary>
         public const byte CantCast = 255;
 
@@ -144,6 +144,13 @@ namespace Eldenheim.Sim
         private static readonly Dictionary<int, CastInfo> Casts = new Dictionary<int, CastInfo>();
         public static readonly Dictionary<int, List<FxPoint>> Body = new Dictionary<int, List<FxPoint>>();
         public static Catalyst[] Catalysts = new Catalyst[0];
+
+        /// <summary>The spells of a character's list ("4000,6421") that there are and that this many memory slots have room for (below 0: any number); the others wait in the list.</summary>
+        public static Spell[] Carried(string ids, int room)
+        {
+            int used = 0;
+            return ids.Split(',').Select(id => Array.Find(Ordered, s => s.Id.ToString() == id)).Where(s => s != null).Where(s => (used += s.Slots) <= room || room < 0).ToArray();
+        }
 
         public static Spell Get(int id) => All.TryGetValue(id, out Spell s) ? s : null;
         public static CastInfo Cast(ActionId id) => Casts.TryGetValue(id.Key, out CastInfo c) ? c : null;
