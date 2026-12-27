@@ -303,7 +303,7 @@ namespace Eldenheim
             {
                 Dress(k);
             }
-            Shards.Dress();
+            Shards.Dress(_dir);
             Magic.Icons(Icon(33130000), Icon(34000000), Icon(34510000));
         }
 

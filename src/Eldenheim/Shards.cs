@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Eldenheim.Sim;
 using HarmonyLib;
 using UnityEngine;
@@ -67,13 +68,17 @@ namespace Eldenheim
             s.m_maxStackSize = 20;
             s.m_weight = 0f;  // (as many as one likes)
             s.m_value = 0;
+            Dress(_dir);
             return Made;
         }
 
-        /// <summary>The data is there: the game's own picture.</summary>
-        public static void Dress()
+        private static string _dir;
+
+        /// <summary>The data is there (before the item is, or after): the game's own picture.</summary>
+        public static void Dress(string dir)
         {
-            if (Made != null && Controller.Picture(Spells.Shards) is Sprite icon && icon != null)
+            _dir = dir;
+            if (Made != null && dir != null && SkillWheel.Load(Path.Combine(dir, "icons", Spells.Shards + ".png")) is Sprite icon && icon != null)
             {
                 Made.GetComponent<ItemDrop>().m_itemData.m_shared.m_icons = new[] { icon };
             }
