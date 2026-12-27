@@ -224,6 +224,12 @@ Check(new[] { "s523042", "s523043", "s522003" }.All(soundNames.Contains), "Caria
 }
 
 // What casts earn goes by the time they take (3.8 adrenaline a second, as Valheim's Staff of Embers).
+foreach (int id in new[] { 4360, 4361, 2004320 })
+{
+    CastInfo[] parts = Spells.CastsOf(Spells.Get(id).Motion).ToArray();
+    Check(parts.Any(p => p.Seen(0f) == 1f && p.Seen(75f) == 0f) && parts.Any(p => p.Seen(0f) == 0f && p.Seen(76f) == 1f), $"{Spells.Get(id).Name}: its caster doesn't go into the moon and come out of it");
+}
+
 var earned = new Dictionary<int, float>();
 foreach (Spell s in Spells.Ordered)
 {

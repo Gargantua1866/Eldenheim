@@ -84,6 +84,20 @@ namespace Eldenheim.Sim
         public string[] Bones = new string[0];
         /// <summary>For each frame, each bone's place (3) and turn (4), in the game's own axes.</summary>
         public float[][] Tracks = new float[0][];
+
+        /// <summary>How much of the caster is to be seen at a frame, 0 to 1 (event 193): in Rennala's, Ranni's and Rellana's moons none while they are held up.</summary>
+        public float Seen(float frame)
+        {
+            foreach (CastEvent e in Events)
+            {
+                if (e.Type == 193 && frame >= e.From && frame < e.To)
+                {
+                    float from = BitConverter.ToSingle(e.Params, 0), to = BitConverter.ToSingle(e.Params, 4);
+                    return from + (to - from) * Math.Min(1f, (frame - e.From) / (e.To - e.From));
+                }
+            }
+            return 1f;
+        }
     }
 
     /// <summary>A point on a body or a weapon that effects and bullets come from, from its bone (null: the ground under the body), in the game's own axes.</summary>

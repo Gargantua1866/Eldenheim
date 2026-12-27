@@ -486,6 +486,9 @@ namespace Eldenheim.Fx
 
         /// <summary>Spells whose effects are dark by design. The others only glow.</summary>
         private static readonly HashSet<int> Darks = new HashSet<int> { 6210, 6230, 6240, 6250, 6260, 6270, 4650, 6530, 6500, 4610, 4620, 5000, 5001, 5020, 7530, 7210, 2007200, 6520, 4660, 4670, 4600 };
+        /// <summary>Putrescence: dark as those, but purple where they are black (the shader knows it by this Dark).</summary>
+        private static readonly HashSet<int> Putrid = new HashSet<int> { 2006210, 2006200 };
+        private const float PutridDark = 0.9f;
 
         /// <summary>
         /// Spells of lightning: white-hot in the middle and brighter all round. By Valheim's day their bolts were thin lines of one colour, and what ran
@@ -501,7 +504,7 @@ namespace Eldenheim.Fx
             {
                 return null;
             }
-            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : Bolts.Contains(spell) ? 2f : 0f };
+            var p = new EffectPlayer(f, _load, _seed++ * 7919u + (uint)effect) { At = at, Turn = turn, Dark = Darks.Contains(spell) ? 1f : Putrid.Contains(spell) ? PutridDark : Bolts.Contains(spell) ? 2f : 0f };
             p.Update(0f);  // (it begins here, however far a shot goes in its first step: Placidusax's beam is what a shot leaves behind)
             Playing.Add(p);
             return p;
@@ -742,6 +745,10 @@ namespace Eldenheim.Fx
             {
                 way = Quat.Look(parent.Way, Vec3.UnitY) * Quat.Euler(0f, -b.I16(0x84), 0f);
             }
+            if (id == VortexFire)
+            {
+                way = Level(Quat.Look(Home - at, Vec3.UnitY), way * Vec3.UnitZ) * Quat.Euler(0f, -b.I16(0x84), 0f);
+            }
             // (Each volley of the Crucible's thorns strikes by itself, its own spikes as one.)
             shared = b.I32(0) == Flying.Thorns ? new Dictionary<object, float>() : parent?.Shared ?? shared ?? new Dictionary<object, float>();
             mark = parent != null ? parent.Mark : mark;
@@ -804,7 +811,7 @@ namespace Eldenheim.Fx
                 float life = b.F32(0x10) + b.F32(0xD0) * (float)_random.NextDouble(), wide = b.F32(0x54);
                 var s = new Flying
                 {
-                    Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Returns(b) && !Has(b.I32(0x68)) ? 10f : Math.Max(life, 0.01f),
+                    Id = id, Of = b, By = parent != null ? parent.By : By, Spell = parent?.Spell ?? _spell?.Id ?? 0, At = place, Turn = aside * angles, Base = aside, Index = i, Count = count, Life = b.F32(0x10) < 0f ? 60f : Returns(b) && !Has(b.I32(0x68)) ? 10f : id == VortexFire ? VortexBurns : Math.Max(life, 0.01f),
                     Radius = b.F32(0x44), Next = b.F32(0xBC) + Every(b), Now = _clock, Shared = shared, Met = (b.Bit(0x9B, 2) || Flying.AsOne.ContainsKey(b.I32(0))) && Hurts(b.I32(0)) ? shared : new Dictionary<object, float>(),
                     From = parent?.From ?? at, Way = parent?.Way ?? (aimed == Vec3.Zero ? way * Vec3.UnitZ : aimed), Aside = mark != null && Eager.Contains(id) ? Vec3.Zero : new Vec3(Roll(2f * wide), Roll(2f * wide), Roll(2f * wide)), Random = (float)_random.NextDouble(),
                     Mark = mark, Goal = goal,
@@ -878,6 +885,13 @@ namespace Eldenheim.Fx
         }
 
         private const int TibiasSkeletons = 10503011;
+
+        /// <summary>
+        /// Vortex of Putrescence's fires, from the ring it fell in to its caster: straight at them, and gaining as the table says of one beyond its reach
+        /// (it has none), for long enough to get there. (Taken as within it, for the table's 0.25 seconds, they stopped after a metre and a half.)
+        /// </summary>
+        private const int VortexFire = 210620011;
+        private const float VortexBurns = 0.36f;
 
         /// <summary>
         /// Rings of Spectral Light, once out at the caster's sides: from there they go the way of the cast. (By the table they turn the same way
@@ -1002,7 +1016,7 @@ namespace Eldenheim.Fx
         private void Move(Flying s, float dt, int follow)
         {
             Row b = s.Of;
-            bool near = b.F32(0x14) <= 0f || s.Far < b.F32(0x14), blade = Blades.Contains(s.Id);  // (one without a reach is always within it)
+            bool near = b.F32(0x14) <= 0f && s.Id != VortexFire || s.Far < b.F32(0x14), blade = Blades.Contains(s.Id);  // (one without a reach is always within it)
             float gravity = blade || s.Mark != null && Eager.Contains(s.Id) ? 0f : b.F32(near ? 0x1C : 0x20), gains = blade ? 0f : b.F32(near ? 0x2C : 0x30);
             if (s.Age >= b.F32(0x3C))
             {

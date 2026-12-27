@@ -59,8 +59,8 @@ namespace Eldenheim
             of == SpellKind.Holy ? HolyGold : of == SpellKind.Gravity ? Gravity : of == SpellKind.Night ? NightViolet : of == SpellKind.Death ? GhostPale : of == SpellKind.Frenzy ? FrenzyYellow
             : of == SpellKind.Rot ? new Color(2.4f, 0.7f, 0.5f, 1f) : GlintBlue;
 
-        /// <summary>A spell going off over this far.</summary>
-        public static void SpellBursts(SpellKind of, Vector3 at, float radius)
+        /// <summary>A spell going off over this far. sphere: how much is seen of the sphere of light round it, 0 none.</summary>
+        public static void SpellBursts(SpellKind of, Vector3 at, float radius, float sphere = 1f)
         {
             Vector3 ground = Combat.GroundAt(at + Vector3.up) + Vector3.up * 0.05f;
             bool low = at.y - ground.y < 1.5f;
@@ -87,12 +87,12 @@ namespace Eldenheim
                 case SpellKind.Magic:
                     if (radius >= 2f)
                     {
-                        Explosion(at, radius, GlintBlue, new Color(0.2f, 0.3f, 0.55f, 0.3f), false);
+                        Explosion(at, radius, GlintBlue, new Color(0.2f, 0.3f, 0.55f, 0.3f), false, sphere);
                     }
-                    MagicBurst(at, Mathf.Min(radius * 0.6f, 2.5f));
+                    MagicBurst(at, Mathf.Min(radius * 0.6f, 2.5f), sphere);
                     break;
                 case SpellKind.Death:
-                    Explosion(at, radius, GhostPale, new Color(0.1f, 0.12f, 0.16f, 0.45f), false);
+                    Explosion(at, radius, GhostPale, new Color(0.1f, 0.12f, 0.16f, 0.45f), false, sphere);
                     break;
                 case SpellKind.Night:
                     WindShell.Make(at, radius, NightViolet, 22, 0.4f);
@@ -132,7 +132,7 @@ namespace Eldenheim
                     FrostBurst(at, radius * 0.75f, 0.5f);
                     break;
                 case SpellKind.Blood:
-                    Explosion(at, radius, new Color(2.4f, 0.25f, 0.12f, 1f), new Color(0.2f, 0.01f, 0.01f, 0.5f), false);
+                    Explosion(at, radius, new Color(2.4f, 0.25f, 0.12f, 1f), new Color(0.2f, 0.01f, 0.01f, 0.5f), false, sphere);
                     Visual(Combat.BloodMist, at);
                     break;
                 case SpellKind.Rot:

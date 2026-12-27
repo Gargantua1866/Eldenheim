@@ -169,30 +169,6 @@ namespace Eldenheim
             _sweep.transform.SetPositionAndRotation(Vector3.Lerp(right.A, right.B, 0.65f), Quaternion.LookRotation(right.B - right.A));
         }
 
-        /// <summary>The comet loosed: a blinding flash, then a tunnel of light streaming round the beam.</summary>
-        private void Comet(System.Func<Vector3> at, float pitch)
-        {
-            Vector3 from = at();
-            StarBurst(from, 1.6f, CometCyan);
-            var go = new GameObject("EldenheimComet");
-            go.transform.SetPositionAndRotation(from, BeamPulse.Way(_body, pitch));
-            // (Round the beam, wherever the weapon takes it.)
-            go.AddComponent<BeamPulse>().Set(at, _body, pitch);
-            Object.Destroy(go, 2f);
-            Flash(go.transform, new Color(0.35f, 0.85f, 1f), 10f, 2.2f, 0.9f);
-            for (int k = 0; k < 22; k++)
-            {
-                Color c = CometCyan;
-                c.a = 0.7f - 0.02f * k;
-                WindShell.Ring(go.transform, Vector3.forward * (0.2f + k * 0.82f), 1f + 0.015f * k + Random.Range(-0.15f, 0.2f), c, 8, 1.05f, (k % 2 == 0 ? 1f : 1.35f) * -760f);
-            }
-            ParticleSystem stream = Puff(go.transform, "Stream", new Color(0.5f, 0.95f, 1f, 0.8f), 0.07f, 0.8f, 16f, 26f, 300, 1f, 1f);
-            // (Puff's rise; these go on ahead.)
-            stream.transform.localRotation = Quaternion.identity;
-            Streaks(stream, 4f, 0.08f);
-            Later(stream, 0f, 60, 0.8f, 180f);
-        }
-
         /// <summary>The flame brought down: a great wall of it rolling out wide ahead, from the ground to over the head, embers after it.</summary>
         private void FlameWave()
         {

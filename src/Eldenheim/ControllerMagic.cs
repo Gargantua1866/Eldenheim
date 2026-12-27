@@ -465,13 +465,14 @@ namespace Eldenheim
                     Put(_vp, key, c.Effect, () => Catalysts.Of(left ? Left : Right) == kind && HandShows(left), () => At(point));
                 }
             }
+            // (The three circles, the middle's, stand one before another: turned over, so that they face the caster.)
             for (int i = 0; i < OnScepter.Length; i++)
             {
                 int n = i;
                 if (OnSpin(n) && !_worn.ContainsKey((_vp, -10 - n)))
                 {
                     Put(_vp, -10 - n, OnScepter[n].Effect, () => OnSpin(n), () => _fx.Spun is (Vector3 tip, Vector3 middle, Quaternion turn)
-                        ? new List<(Vector3, Quaternion)> { (OnScepter[n].Tip ? tip : middle, turn) } : At(10000 + OnScepter[n].Point));
+                        ? new List<(Vector3, Quaternion)> { OnScepter[n].Tip ? (tip, turn) : (middle, turn * Quaternion.Euler(0f, 0f, 180f)) } : At(10000 + OnScepter[n].Point));
                 }
             }
             Conceal(Active && lasting.Contains(UnseenBlade));
@@ -483,7 +484,8 @@ namespace Eldenheim
                 At(point)?.ForEach(p => _caster.Play(effect, V(p.At), Q(p.Turn)));
             }
             _vanished = gone;
-            Fade(gone ? -1f : lasting.Contains(SpellStatus.Unseen) ? 0f : 1f, vanishes || _seen < 0f ? 0.12f : 0.5f);
+            float most = lasting.Contains(SpellStatus.Unseen) ? 0f : 1f, seen = gone ? 0f : Casting ? Spells.Cast(Sim.Act.Id)?.Seen(Sim.Act.F) ?? 1f : 1f;
+            Fade(Mathf.Min(most, seen * 2f - 1f), vanishes || seen < 1f || _seen < 0f ? 0.12f : 0.5f);
             Shine(_seen < 0.5f ? 0 : lasting.FirstOrDefault(Sheens.ContainsKey));
             _gone.Clear();
             foreach (KeyValuePair<(Character, int), Worn> w in _worn)
@@ -1197,7 +1199,7 @@ namespace Eldenheim
                     break;
                 // The magma that Magma Shot, Gelmir's Fury and Roiling Magma leave.
                 case 10480004: case 10480054: case 10481010: case 10482007: case 10482057:
-                    SkillFx.Magma(Combat.GroundAt(V(shot.At) + Vector3.up), shot.Of.F32(0x48) * 1.1f, shot.Life, true);
+                    SkillFx.Magma(Combat.GroundAt(V(shot.At) + Vector3.up), shot.Of.F32(0x48) * 1.1f, shot.Life);
                     break;
                 // The first of the bounds that Beast Claw's five and Gurranq's ten go on by.
                 case 10682000: case 10682050:
@@ -1252,6 +1254,13 @@ namespace Eldenheim
         /// </summary>
         private static readonly HashSet<int> Unadorned = new HashSet<int> { 6001, 6000, 6010, 6020, 6030, 6100 };
 
+        /// <summary>
+        /// Whose blasts are Valheim's explosion and Elden Ring's own effect: Roiling Magma, Rykard's Rancor. And how much is seen of the sphere of light
+        /// round some others': none for Gavel of Haima, Great Oracular Bubble, Briars of Sin, Mass and Vortex of Putrescence, a little for Explosive Ghostflame.
+        /// </summary>
+        private static readonly HashSet<int> Explodes = new HashSet<int> { 4820, 4830 };
+        private static readonly Dictionary<int, float> Sphere = new Dictionary<int, float> { { 4120, 0f }, { 5110, 0f }, { 4900, 0f }, { 2006200, 0f }, { 2006210, 0f }, { 5010, 0.35f } };
+
         void IStage.Burst(Flying shot, float radius)
         {
             float lasts = shot.Of.F32(0x10);
@@ -1269,10 +1278,15 @@ namespace Eldenheim
             {
                 return;
             }
+            if (radius > 0f && Explodes.Contains(shot.Spell))
+            {
+                SkillFx.Copy("fx_fireball_staff_explosion", V(shot.At), false, null, "sfx");
+                return;
+            }
             SkillFx.SpellKind burst = SkillFx.KindOf(shot.Spell, Array.IndexOf(does, does.Max()));
             if (radius > 0f)
             {
-                SkillFx.SpellBursts(burst, V(shot.At), radius);
+                SkillFx.SpellBursts(burst, V(shot.At), radius, Sphere.TryGetValue(shot.Spell, out float seen) ? seen : 1f);
             }
             else
             {

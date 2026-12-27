@@ -780,24 +780,23 @@ namespace Eldenheim
         }
     }
 
-    /// <summary>The Comet Azur beam: out of the weapon as it moves, opening to its width at once, then steady.</summary>
-    public class BeamPulse : MonoBehaviour
+    /// <summary>The spell Comet Azur's beam, out of a weapon (Night-and-Flame Stance): its light at the point, and the bolts that make the shaft, as often and as fast as the spell's.</summary>
+    public class AzurBeam : MonoBehaviour
     {
+        private const float Lasts = 1.1f, BoltEach = 0.2f, BoltSpeed = 50f;
+        private readonly System.Collections.Generic.List<(Transform Look, float Born)> _bolts = new System.Collections.Generic.List<(Transform, float)>();
         private System.Func<Vector3> _from;
         private Transform _body;
-        private float _pitch;
-        private Transform[] _shafts;
-        private Vector3[] _size;
-        private float _age;
+        private float _pitch, _age, _next;
+        private GameObject[] _light;
 
-        /// <summary>Goes with that point, the way the body faces (as Combat's beam strikes); the shafts open out.</summary>
-        public void Set(System.Func<Vector3> from, Transform body, float pitch, params Transform[] shafts)
+        public static void Make(System.Func<Vector3> from, Transform body, float pitch)
         {
-            _from = from;
-            _body = body;
-            _pitch = pitch;
-            _shafts = shafts;
-            _size = shafts.Select(s => s.localScale).ToArray();
+            var b = new GameObject("EldenheimBeam").AddComponent<AzurBeam>();
+            (b._from, b._body, b._pitch) = (from, body, pitch);
+            b.transform.SetPositionAndRotation(from(), Way(body, pitch));
+            b._light = new[] { 526251, 526254 }.Select(e => Controller.SpellLook.Make(e, b.transform.position, b.transform.rotation, Lasts)).Where(l => l != null).ToArray();
+            Destroy(b.gameObject, Lasts + Combat.BeamLength / BoltSpeed);
         }
 
         /// <summary>The way the body faces, tipped up this much (degrees).</summary>
@@ -810,10 +809,22 @@ namespace Eldenheim
                 transform.SetPositionAndRotation(_from(), Way(_body, _pitch));
             }
             _age += Time.deltaTime;
-            float w = Mathf.SmoothStep(0.15f, 1f, _age / 0.12f);
-            for (int i = 0; i < _shafts.Length; i++)
+            foreach (GameObject l in _light.Where(l => l != null))
             {
-                _shafts[i].localScale = new Vector3(_size[i].x * w, _size[i].y, _size[i].z * w);
+                l.transform.SetPositionAndRotation(transform.position, transform.rotation);
+            }
+            if (_age >= _next && _age < Lasts)
+            {
+                _next += BoltEach;
+                GameObject bolt = Controller.SpellLook.Make(526252, transform.position, transform.rotation, Combat.BeamLength / BoltSpeed);
+                if (bolt != null)
+                {
+                    _bolts.Add((bolt.transform, _age));
+                }
+            }
+            foreach ((Transform bolt, float born) in _bolts.Where(b => b.Look != null))
+            {
+                bolt.SetPositionAndRotation(transform.position + transform.forward * ((_age - born) * BoltSpeed), transform.rotation);
             }
         }
     }

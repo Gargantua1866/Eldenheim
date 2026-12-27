@@ -417,7 +417,8 @@ namespace Eldenheim
 
         private void Model(in Drawn d)
         {
-            Shaped model = ModelOf(d.Look);
+            // (89013 is a shell of light about Rellana's moons, all but unlit: solid, as its file has it, it was a black ball round them.)
+            Shaped model = d.Look.Model == 89013 ? null : ModelOf(d.Look);
             if (model == null)
             {
                 return;
@@ -467,6 +468,9 @@ namespace Eldenheim
             return true;
         }
 
+        /// <summary>The full moon of Rennala's, Ranni's and Rellana's spells.</summary>
+        private const int Moon = 89011;
+
         /// <summary>One part's material: the model's own pictures, else those of the game's material.</summary>
         private Material Surface(Drawing look, int part, Flver.Part of)
         {
@@ -493,9 +497,17 @@ namespace Eldenheim
             // (The Crucible's thorns: their picture is plain white, the colour a number of the material's.)
             // Maliketh's blade is the other way round: all but black, with a glow of its own; that is made up for what the black takes from it (Draw multiplies by it).
             glows.W *= made?.Plain is Vec3 dark ? made.Fall > 0f ? 0.13f / Math.Max(0.45f * dark.X, 1e-4f) : 0.02f : 1f;
-            float power = made?.Power ?? 1f;
+            // (The fingers of Cherishing Fingers, twice as pale as the game's stones, burnt out to white in Valheim's sun.)
+            float power = look.Model == 88981 ? 0.6f : made?.Power ?? 1f;
             m.SetVector(Plain, made?.Plain is Vec3 plain ? new Vector4(plain.X * 0.45f, plain.Y * 0.45f, plain.Z * 0.45f, 1f) : new Vector4(power, power, power, 1f));
             m.SetVector("_FxGlow", V(glows));
+            if (look.Model == Moon)
+            {
+                // It shines by itself: lit only by Valheim's sun, its dark side and all of it at night were black.
+                m.SetTexture("_Tex2", m.GetTexture("_Tex1"));
+                glows = new Vec4(1f, 1f, 1f, 0.5f);
+                m.SetFloat("_FxInside", 0f);
+            }
             m.SetFloat("_FxFall", made?.Fall ?? 0f);
             m.SetFloat("_FxCut", made?.Cut ?? 0f);
             m.SetVector("_FxHalo", new Vector4(halo.X * look.Halo.X, halo.Y * look.Halo.Y, halo.Z * look.Halo.Z, halo.W * look.Halo.W));

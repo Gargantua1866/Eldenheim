@@ -359,8 +359,7 @@ namespace Eldenheim
                         System.Func<Vector3> from = () => held && hand != null ? hand.TransformPoint(blade) : body.position + Vector3.up * 1.3f;
                         // Up or down as aimed (at the locked target, else the way the owner looks), as Combat strikes it.
                         float pitch = Mathf.Asin(Mathf.Clamp(AimFrom(from(), aim).y, -1f, 1f)) * Mathf.Rad2Deg;
-                        Comet(from, pitch);
-                        Beam(from, _body, pitch, Combat.BeamLength, 1.1f);
+                        AzurBeam.Make(from, _body, pitch);
                     }
                     else
                     {
@@ -568,9 +567,12 @@ namespace Eldenheim
         // --- Explosions, flames, lava --------------------------------------------------------------
 
         /// <summary>An explosion: a sphere of the fire's colour, a burst of flame and one of smoke.</summary>
-        public static void Explosion(Vector3 at, float radius, Color fire, Color smoke, bool loud = true)
+        public static void Explosion(Vector3 at, float radius, Color fire, Color smoke, bool loud = true, float sphere = 1f)
         {
-            RimSphere.Make(at, radius, new Color(fire.r, fire.g, fire.b, 0.5f));
+            if (sphere > 0f)
+            {
+                RimSphere.Make(at, radius, new Color(fire.r, fire.g, fire.b, 0.5f * sphere));
+            }
             var go = new GameObject("EldenheimExplosion");
             go.transform.position = at;
             foreach ((string name, Color c, float size, float speed) in new[] { ("Smoke", smoke, 1.1f, radius * 1.4f), ("Fire", fire, 0.7f, radius * 2.2f) })
@@ -684,79 +686,33 @@ namespace Eldenheim
             Flare.Make(fire, light, 0.5f + 0.35f * tall, 1.7f);
         }
 
-        /// <summary>The Comet Azur beam: a long shaft of blue-white light out of the chest, with a softer glow round it.</summary>
-        private static void Beam(System.Func<Vector3> at, Transform body, float pitch, float length, float life)
-        {
-            Vector3 from = at();
-            var go = new GameObject("EldenheimBeam");
-            go.transform.SetPositionAndRotation(from, BeamPulse.Way(body, pitch));
-            var shafts = new List<Transform>();
-            foreach ((float width, Color c) in new[] { (0.35f, new Color(2.2f, 2.6f, 3.2f, 0.9f)), (0.9f, new Color(0.25f, 0.6f, 1.3f, 0.2f)) })
-            {
-                GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Object.Destroy(shaft.GetComponent<Collider>());
-                shaft.transform.SetParent(go.transform, false);
-                // A cylinder runs along its y, 2 long: laid along z.
-                shaft.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                shaft.transform.localPosition = Vector3.forward * (length * 0.5f);
-                shaft.transform.localScale = new Vector3(width, length * 0.5f, width);
-                shafts.Add(shaft.transform);
-                MeshRenderer r = shaft.GetComponent<MeshRenderer>();
-                r.sharedMaterial = shaft.AddComponent<OwnedMaterial>().Material = Unlit(c, false);
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                if (width > 0.5f)
-                {
-                    continue;
-                }
-                // Its near end rounded off in a ball of light.
-                GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Object.Destroy(ball.GetComponent<Collider>());
-                ball.transform.SetParent(go.transform, false);
-                ball.transform.localScale = Vector3.one * (width * 1.35f);
-                shafts.Add(ball.transform);
-                MeshRenderer br = ball.GetComponent<MeshRenderer>();
-                br.sharedMaterial = r.sharedMaterial;
-                br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            go.AddComponent<BeamPulse>().Set(at, body, pitch, shafts.ToArray());
-            ParticleSystem motes = Particles(go.transform, "Motes", new Color(0.35f, 0.65f, 1f, 1f), 0.14f, 0.7f, 2.2f);
-            ParticleSystem.MainModule mm = motes.main;
-            mm.maxParticles = 1500;
-            ParticleSystem.ShapeModule shape = motes.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(0.8f, 0.8f, length);
-            shape.position = Vector3.forward * (length * 0.5f);
-            ParticleSystem.EmissionModule e = motes.emission;
-            e.rateOverTime = 900f;
-            Light light = new GameObject("Light").AddComponent<Light>();
-            light.transform.SetParent(go.transform, false);
-            light.transform.localPosition = Vector3.forward * 2f;
-            light.type = LightType.Point;
-            light.color = new Color(0.6f, 0.8f, 1f);
-            light.range = 10f;
-            light.intensity = 3f;
-            go.AddComponent<Fade>().Set(life);
-            Sound(from, 2f, "sfx_dragon_coldball_launch");
-        }
-
         /// <summary>Eruption's pool of lava: a splash of it, then a glowing pool smoking and spitting embers a few seconds.</summary>
         private static void LavaPool(Vector3 at)
         {
             // A small spout of it (Valheim's lava bomb burst was a house high): flame and embers thrown up.
             FlameBurst(at + Vector3.up * 0.2f, Vector3.up, 0.25f);
             Sound(at, 2f, "fx_fireball_staff_explosion");
-            Magma(at, Combat.PoolRadius33, Combat.PoolLast, false);
+            // The pools Magma Shot leaves, Elden Ring's own look in each, as many as cover what burns.
+            for (int k = 0; k < 4; k++)
+            {
+                Vector3 pool = Combat.GroundAt(at + (k == 0 ? Vector3.zero : Quaternion.Euler(0f, 120f * k, 0f) * Vector3.forward * (Combat.PoolRadius33 * 0.6f)) + Vector3.up);
+                Magma(pool, SpellPool, Combat.PoolLast);
+                Controller.SpellLook.Make(524505, pool, Quaternion.identity, Combat.PoolLast);
+            }
         }
 
-        /// <summary>The pool of it. Small: one of the many a sorcery throws about, plainer, and a light for each third alone.</summary>
-        internal static void Magma(Vector3 at, float radius, float lasts, bool small)
+        /// <summary>How wide Magma Shot's pool is.</summary>
+        private const float SpellPool = 1f;
+
+        /// <summary>A pool of it, one of several: smoke and a light for each third alone.</summary>
+        internal static void Magma(Vector3 at, float radius, float lasts)
         {
             var go = new GameObject("EldenheimLavaPool");
             go.transform.position = at + Vector3.up * 0.04f;
             // Valheim's own lava, a thick puddle of it over the ground's shape.
             GameObject puddle = new GameObject("Lava");
             puddle.transform.position = at;
-            puddle.AddComponent<MeshFilter>().sharedMesh = Puddle(at, radius, lasts, small);
+            puddle.AddComponent<MeshFilter>().sharedMesh = Puddle(at, radius, lasts);
             MeshRenderer r = puddle.AddComponent<MeshRenderer>();
             r.sharedMaterial = Lava();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -769,8 +725,8 @@ namespace Eldenheim
             ParticleSystem.MainModule main = embers.main;
             main.gravityModifier = 0.6f;
             ParticleSystem.EmissionModule e = embers.emission;
-            e.rateOverTime = small ? 8f : 40f;
-            if (small && ++_pools % 3 != 0)
+            e.rateOverTime = 8f;
+            if (++_pools % 3 != 0)
             {
                 go.AddComponent<Fade>().Set(lasts);
                 return;
@@ -797,10 +753,10 @@ namespace Eldenheim
         private static int _pools;
 
         /// <summary>A puddle about this wide: domed, its edge uneven and rounded off into the ground, lying on the ground's own shape.</summary>
-        private static Mesh Puddle(Vector3 at, float radius, float lasts, bool small)
+        private static Mesh Puddle(Vector3 at, float radius, float lasts)
         {
-            int rings = small ? 4 : 10, around = small ? 18 : 40;
-            float thick = small ? 0.09f : 0.16f;
+            const int rings = 4, around = 18;
+            const float thick = 0.09f;
             float seed = Random.Range(0f, 100f);
             var v = new List<Vector3>();
             var uv = new List<Vector2>();

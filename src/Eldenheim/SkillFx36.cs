@@ -214,12 +214,15 @@ namespace Eldenheim
         // --- Carian Sovereignty ---------------------------------------------------------------------
 
         /// <summary>Glintstone bursting off the great blade as it forms, and as it comes to its full size: rays all round, a flare across, sparkles.</summary>
-        private static void MagicBurst(Vector3 at, float size)
+        private static void MagicBurst(Vector3 at, float size, float sphere = 1f)
         {
             var go = new GameObject("EldenheimMagicBurst");
             go.transform.position = at;
             Object.Destroy(go, 2f);
-            RimSphere.Make(at, size, new Color(0.7f, 1.4f, 2.8f, 0.8f));
+            if (sphere > 0f)
+            {
+                RimSphere.Make(at, size, new Color(0.7f, 1.4f, 2.8f, 0.8f * sphere));
+            }
             Flash(go.transform, new Color(0.45f, 0.72f, 1f), size * 5f, 4.5f, 0.4f);
             int count = (int)(50 * size);
             ParticleSystem rays = PuffRound(go.transform, "Rays", new Color(0.6f, 0.85f, 1f, 0.9f), 0.1f, 0.4f, size * 3f, size * 8f, count, 0.1f);

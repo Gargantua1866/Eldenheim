@@ -530,7 +530,7 @@ namespace Eldenheim
                 _beams.RemoveAt(i);
                 _hitThisWindow.Clear();
                 // Where it is drawn by now: off the weapon's tip, the way the player faces.
-                Vector3 tip = w.Off != null && w.Off.Valid ? w.Off.B : vp.transform.position + Vector3.up * 1.3f, to = tip + BeamPulse.Way(vp.transform, w.Pitch) * Vector3.forward * BeamLength;
+                Vector3 tip = w.Off != null && w.Off.Valid ? w.Off.B : vp.transform.position + Vector3.up * 1.3f, to = tip + AzurBeam.Way(vp.transform, w.Pitch) * Vector3.forward * BeamLength;
                 int n = Physics.OverlapCapsuleNonAlloc(tip, to, 1f, _overlap, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
@@ -703,7 +703,7 @@ namespace Eldenheim
                 // (Locked on, at the target.)
                 Vector3 from = t.position + Vector3.up * 1.1f + t.forward * 0.3f;
                 // Up or down as aimed.
-                Controller.Show(Controller.Look.Moonlight, null, from, BeamPulse.Way(t, AimPitch(vp, from)) * Vector3.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f));
+                Controller.Show(Controller.Look.Moonlight, null, from, AzurBeam.Way(t, AimPitch(vp, from)) * Vector3.forward, ShotStrike(vp, p, item, new Hit { Mv = hit.Mv * MoonShare, GuardDamage = hit.GuardDamage * MoonShare, Stop = hit.Stop, Radius = hit.Radius }, 1f));
                 log.Add($"moonlight: a wave off {p.Act.Id} at frame {p.Act.F:0}");
             }
         }
