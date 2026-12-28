@@ -383,13 +383,13 @@ namespace Eldenheim.Fx
             var d = new Drawn
             {
                 Look = look, At = at, Order = to.Dot(ahead) + (n[Attributes] == null ? 0f : Fxr.Action.Float(n[Attributes].A, 3)),
-                Light = Q(0, 1f), Alpha = Q(1, 1f) * _left, Cut = Q(6, 0f) / 255f, Fade = look.Fade < 0 ? 0f : P(look.Fade) / 255f, Nearer = P(look.Depth), Dark = Dark,
+                Light = Q(0, 1f) * (OfSeal ? 1.33f : 1f), Alpha = Q(1, 1f) * _left, Cut = Q(6, 0f) / 255f, Fade = look.Fade < 0 ? 0f : P(look.Fade) / 255f, Nearer = P(look.Depth), Dark = Dark,
                 Color1 = Vec4.All(1f), Color2 = Vec4.All(1f), Color3 = Vec4.All(1f), Uv1 = new Vec4(0f, 0f, 1f, 1f),
             };
             if (look.Kind == Kind.Light)
             {
                 d.Color = a.P[0].At4(n.Age, n.Id, _external) * all;
-                d.Light = Q(3, 1f) * Flicker(a, n) * _left * (_effect.Id == StarlightsStar ? 1.41f : 1f);
+                d.Light = Q(3, 1f) * Flicker(a, n) * _left * (_effect.Id == StarlightsStar ? 1.41f : OfSeal ? 1.38f : 1f);  // (a light's strength levels off: FxDraw.Lights. A seal's is a third stronger so)
                 d.Radius = a.P[2].At(n.Age, n.Id, _external);
                 into.Add(d);
                 return;
@@ -595,6 +595,8 @@ namespace Eldenheim.Fx
         private const int FireRain = 542023;
         /// <summary>Starlight's star: its light on what is about the caster comes out a third stronger so (FxDraw.Lights takes the strong ones down).</summary>
         private const int StarlightsStar = 523502;
+        /// <summary>What is always on a seal in the hand (490000 to 490080), a third brighter here.</summary>
+        private bool OfSeal => _effect.Id / 100 == 4900;
         /// <summary>Rock Sling's rock: the air stirred about it is what is behind it, without it, and cut a crescent out of it.</summary>
         private const int SlungRock = 530132;
         /// <summary>Shattering Crystal's first crystals: each lies along its flight (they stuck out every way).</summary>

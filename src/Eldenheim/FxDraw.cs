@@ -4,6 +4,7 @@ using System.IO;
 using Eldenheim.Fx;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Spells = Eldenheim.Sim.Spells;
 using Vec3 = Eldenheim.Sim.Vec3;
 
 namespace Eldenheim
@@ -659,7 +660,9 @@ namespace Eldenheim
             float light = Array.Exists(f.Parts, p => p.Material.EndsWith("_finger") || p.Material.EndsWith("_leather")) ? 0.85f : f.Parts[0].Material.EndsWith("_metal") ? 0.9f : Path.GetFileName(model) == "wp_a_1327" ? 1f : 1.4f;
             // (Azur's is crystal nearly all over: as bright as a stone set in wood it was a lamp.)
             float shine = Path.GetFileName(model) == "wp_a_1340" ? 0.18f : 1f;
-            return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? 1f : 0f)), Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * shine) });
+            // (A seal glows a third more, as its effect does: Drawn.OfSeal.)
+            float glow = Array.Exists(Spells.Catalysts, c => !c.Staff && c.Model == Path.GetFileName(model)) ? 1.33f : 1f;
+            return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? glow : 0f)), Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * (shine * glow)) });
         }
 
         /// <summary>
