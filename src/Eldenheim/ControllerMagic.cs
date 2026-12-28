@@ -1337,10 +1337,10 @@ namespace Eldenheim
         /// <summary>
         /// Whose blasts are Valheim's explosion and Elden Ring's own effect: Roiling Magma. And those whose blasts have no sphere of light round them: Cannon and Gavel of
         /// Haima, Great Oracular Bubble, Briars of Sin, Mass and Vortex of Putrescence, Explosive Ghostflame, Rellana's Twin Moons, Gravitational Missile, Fire's Deadly Sin,
-        /// Bloodflame Talons. (Nor has any of madness: SkillFx.)
+        /// Bloodflame Talons, Shatter Earth, Rock Blaster. (Nor has any of madness: SkillFx.)
         /// </summary>
         private static readonly HashSet<int> Explodes = new HashSet<int> { 4820 };
-        private static readonly HashSet<int> NoSphere = new HashSet<int> { 4080, 4120, 5110, 4900, 2006200, 2006210, 5010, 2004320, 2004710, 7900, 6300 };
+        private static readonly HashSet<int> NoSphere = new HashSet<int> { 4080, 4120, 5110, 4900, 2006200, 2006210, 5010, 2004320, 2004710, 7900, 6300, 4100, 4110 };
 
         void IStage.Burst(Flying shot, float radius)
         {

@@ -156,7 +156,10 @@ namespace Eldenheim
                     RoarWave(at, Mathf.Min(radius, 6f));
                     break;
                 case SpellKind.Blow:
-                    WindShell.Make(at, radius, new Color(1.25f, 1.2f, 1.1f, 0.7f), 18, 0.35f);
+                    if (sphere > 0f)
+                    {
+                        WindShell.Make(at, radius, new Color(1.25f, 1.2f, 1.1f, 0.7f), 18, 0.35f);
+                    }
                     Dust(low ? ground : at, radius, 40);
                     if (low)
                     {
