@@ -186,6 +186,11 @@ namespace Eldenheim
                 hit.m_damage.m_spirit += hit.m_damage.m_lightning *= 0.5f;
             }
             by.GetSEMan().ModifyAttack(hit.m_skill, ref hit);
+            if (cast.Spell.U8(0x62) == Stonedigger && who.GetDamageModifiers().m_pickaxe is HitData.DamageModifier weak
+                && (weak == HitData.DamageModifier.SlightlyWeak || weak == HitData.DamageModifier.Weak || weak == HitData.DamageModifier.VeryWeak))
+            {
+                (hit.m_damage.m_pickaxe, hit.m_damage.m_damage) = (hit.m_damage.m_pickaxe + hit.m_damage.m_damage, 0f);  // (theirs is all magic: no more than its plain self otherwise)
+            }
             CombatLog.Dealt($"{cast.Spell.Name} → {go.name.Replace("(Clone)", "")}", hit.GetTotalDamage());
             who.Damage(hit);
             if (hit.m_damage.m_fire > 0f && SkillFx.KindOf(cast.Spell.Id, 2) == SkillFx.SpellKind.BlackFlame)
