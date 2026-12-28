@@ -880,6 +880,21 @@ foreach (var (name, of) in recipes)
     Check(Regex.Matches(row, @"\d+").Select(m => int.Parse(m.Value)).SequenceEqual(of.Select(o => o.Amount)), $"{name}: the README says {row.Trim()}");
 }
 
+// The Forge of Potential: each one's tier (1 to 8, the biomes) is that of its battle idol (Upgrader0Weapon, the wooden one, to Upgrader7Weapon), and every recipe asks for one there.
+string catalysts = File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "Catalysts.cs"));
+int[] tiers = Regex.Matches(catalysts, @"(?m)^\s+New\((\d), ").Select(m => int.Parse(m.Groups[1].Value)).ToArray();
+Check(tiers.Length == 26 && tiers.Distinct().OrderBy(t => t).SequenceEqual(Enumerable.Range(1, 8)), $"the staffs' and seals' tiers: {string.Join(" ", tiers)}");
+Check(catalysts.Contains("Idol => $\"Upgrader{Tier - 1}Weapon\"") && Regex.IsMatch(catalysts, @"m_amount = 1, m_amountPerLevel = 0, m_upgraderResource = true"), "the Forge of Potential doesn't take one battle idol of their tier");
+// Stonedigger sorceries: pickaxe damage to what is weak to it takes the place of their magic, which is all they do.
+Spell[] stone = Spells.Ordered.Where(s => s.U8(0x62) == 4).ToArray();
+Check(stone.Select(s => s.Id).OrderBy(i => i).SequenceEqual(new[] { 4100, 4110 }), "the Stonedigger sorceries: " + string.Join(", ", stone.Select(s => s.Name)));
+foreach (var (id, a) in Spells.Attacks.Where(a => a.Key / 100 == 410 || a.Key / 100 == 411))
+{
+    Check(a.U16(0x52) > 0 && a.U16(0x50) + a.U16(0x54) + a.U16(0x56) + a.U16(0x188) == 0, $"their attack {id} does more than magic damage");
+}
+string magicHits = File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "MagicHits.cs"));
+Check(Regex.IsMatch(magicHits, @"== Stonedigger && who\.GetDamageModifiers\(\)\.m_pickaxe"), "they do no pickaxe damage to creatures");
+
 Console.WriteLine($"whole casts: at most {most} shots at once");
 Console.WriteLine($"{Spells.Ordered.Length} spells, {Spells.Bullets.Count} bullets, {Spells.Attacks.Count} attacks, {Spells.Lasting.Count} lasting effects; {string.Join(", ", Spells.Catalysts.Select(c => c.Name))}");
 Console.WriteLine(wrong == 0 ? "PASS" : $"FAIL: {wrong}");

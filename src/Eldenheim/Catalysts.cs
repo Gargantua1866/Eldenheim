@@ -26,6 +26,8 @@ namespace Eldenheim
             public int Tier;
             public (string Item, int Amount, int More)[] Of;
             public bool Staff => Id < 34000000;
+            /// <summary>What Valheim's Forge of Potential takes for a level of it: a battle idol, one of its biome's, as for Valheim's own weapons (the Meadows' wooden one is the first).</summary>
+            public string Idol => $"Upgrader{Tier - 1}Weapon";
             /// <summary>The Staff of the Great Beyond, for sorceries and incantations.</summary>
             public bool Both => Id == GreatBeyond;
             public bool Casts(Spell s) => Both || Staff == s.Sorcery;
@@ -257,6 +259,18 @@ namespace Eldenheim
             }
             var attach = new GameObject("attach") { layer = made.layer };
             attach.transform.SetParent(made.transform, false);
+                if (items.TryGetValue(k.Idol, out GameObject idol))
+                {
+                    // (Only the Forge of Potential counts or shows it, and there it is all that is asked.)
+                    recipe.m_resources = recipe.m_resources.Append(new Piece.Requirement
+                    {
+                        m_resItem = idol.GetComponent<ItemDrop>(), m_amount = 1, m_amountPerLevel = 0, m_upgraderResource = true, m_recover = false,
+                    }).ToArray();
+                }
+                else
+                {
+                    Plugin.Report($"catalysts: the Forge of Potential doesn't take {k.Name}: Valheim has no {k.Idol}");
+                }
             var model = new GameObject("model", typeof(MeshFilter), typeof(MeshRenderer)) { layer = made.layer };
             model.transform.SetParent(attach.transform, false);
             model.GetComponent<MeshFilter>().sharedMesh = mesh;

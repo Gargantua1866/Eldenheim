@@ -280,6 +280,7 @@ casts the selected spell, and heavy attack casts the first one.
 **Staffs and seals:** craft them at the station listed. A bonus works
 while the staff or seal is in either hand, whichever hand casts. With `LockSpellSchools` on, the spells of a
 staff's or seal's school are locked until your character has had it in the inventory.
+Valheim's Forge of Potential takes them too, for one battle idol of their biome's tier per upgrade.
 
 | Staff or seal | Made at | Materials | Bonus |
 |---|---|---|---|
