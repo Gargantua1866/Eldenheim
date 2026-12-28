@@ -520,8 +520,8 @@ namespace Eldenheim
             _gone.ForEach(k => _worn.Remove(k));
         }
 
-        /// <summary>(An item put away for a two-handed grip on the other stays in the hand, only not drawn.)</summary>
-        private bool HandShows(bool left) => Active && Sim?.Grip != (left ? Grip.TwoHandRight : Grip.TwoHandLeft) && (left ? LeftInstance(_vis) : RightInstance(_vis)) is GameObject held && held != null && held.activeInHierarchy
+        /// <summary>(An item put away for a two-handed grip on the other, or for a skill, stays in the hand, only not drawn.)</summary>
+        private bool HandShows(bool left) => Active && Sim?.Grip != (left ? Grip.TwoHandRight : Grip.TwoHandLeft) && (left ? LeftInstance(_vis) : RightInstance(_vis)) is GameObject held && held != null && held.activeInHierarchy && !_hidden.Contains(held)
             && !(held.GetComponentInChildren<Renderer>() is Renderer r && r != null && r.forceRenderingOff);  // (Replay Mod's unseen viewer, or what it was told to hide)
 
         private void Put(Character on, int key, int effect, Func<bool> lasts, Func<List<(Vector3, Quaternion)>> where) =>

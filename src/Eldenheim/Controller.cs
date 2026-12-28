@@ -1846,7 +1846,7 @@ namespace Eldenheim
             // Valheim hangs a one-handed weapon from either hand where the main
             // hand's goes: the off-hand one hangs mirrored, as in power stance.
             _sheathMirrored = false;
-            if (_sheathedBack != null && idle == Left && Hands.IsHandWeapon(Left))
+            if (_sheathedBack != null && idle == Left && Hands.IsHandWeapon(Left) && _sheathedBack.name != Catalysts.Sheathed)
             {
                 FaceOut(_sheathedBack.transform);
                 _sheathMirrored = Mirrored(_sheathedBack.transform, out _sheathBone, out _sheathLocal);
@@ -1881,7 +1881,7 @@ namespace Eldenheim
                 return;
             }
             _usedBack = AttachBackItem.Invoke(_vis, new object[] { held.m_dropPrefab.name.GetStableHashCode(), held.m_variant, held == Right, held.m_quality }) as GameObject;
-            if (_usedBack != null && held == Left && Hands.IsHandWeapon(Left))
+            if (_usedBack != null && held == Left && Hands.IsHandWeapon(Left) && _usedBack.name != Catalysts.Sheathed)
             {
                 FaceOut(_usedBack.transform);
                 Mirrored(_usedBack.transform, out _usedBone, out _usedLocal);
@@ -1903,7 +1903,7 @@ namespace Eldenheim
                 Hang(_usedBack.transform, _usedBone, _usedLocal);
             }
             GameObject right = _vis != null ? RightBack(_vis) : null, left = _vis != null ? LeftBack(_vis) : null;
-            if (right == null || left == null || right.transform.parent != left.transform.parent)
+            if (right == null || left == null || right.transform.parent != left.transform.parent || left.name == Catalysts.Sheathed)
             {
                 _crossRight = null;
                 return;

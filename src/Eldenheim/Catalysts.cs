@@ -164,6 +164,44 @@ namespace Eldenheim
             }
             Before(typeof(ObjectDB), "UpdateRegisters", nameof(AddItems));
             Before(typeof(ZNetScene), "Awake", nameof(AddPrefabs));
+            try
+            {
+                h.Patch(AccessTools.Method(typeof(VisEquipment), "AttachBackItem"), postfix: new HarmonyMethod(typeof(Catalysts), nameof(Sheathe)));
+            }
+            catch (Exception e)
+            {
+                Plugin.Report($"patch: catalysts (VisEquipment.AttachBackItem) failed: {e.Message}");
+            }
+        }
+
+        // ---- sheathed ----
+
+        /// <summary>What a sheathed staff or seal is called: it already hangs on its own hand's side (Controller.CrossSheathed).</summary>
+        public const string Sheathed = "Eldenheim sheathed catalyst";
+
+        /// <summary>
+        /// How a staff hangs from Valheim's belt (BackTool_attach). As Elden Ring's do (its sheath 41, the body's points 50 and 49): at the hip across from its hand,
+        /// its head ahead and a little up; 8 cm further out, Valheim's body and armour being wider.
+        /// </summary>
+        private static void Hang(Transform model, bool right)
+        {
+            model.localPosition = right ? new Vector3(0.0252f, -0.545f, 0.136f) : new Vector3(0.0341f, 0.0008f, 0.2487f);
+            model.localRotation = right ? Quaternion.LookRotation(new Vector3(-0.9145f, 0.1722f, -0.366f), new Vector3(-0.2438f, 0.4874f, 0.8385f))
+                : Quaternion.LookRotation(new Vector3(-0.9171f, 0.0152f, -0.3984f), new Vector3(-0.2641f, -0.7717f, 0.5785f));
+        }
+
+        private static void Sheathe(int hash, bool rightHand, GameObject __result)
+        {
+            if (__result == null || !Array.Exists(All, k => k.Prefab.GetStableHashCode() == hash))
+            {
+                return;
+            }
+            __result.name = Sheathed;
+            Transform model = __result.transform.Find("model");
+            if (model != null)
+            {
+                Hang(model, rightHand);
+            }
         }
 
         private static Transform _shelf;
@@ -221,6 +259,18 @@ namespace Eldenheim
                 {
                     m_resItem = items[o.Item].GetComponent<ItemDrop>(), m_amount = o.Amount, m_amountPerLevel = o.More,
                 }).ToArray();
+                if (items.TryGetValue(k.Idol, out GameObject idol))
+                {
+                    // (Only the Forge of Potential counts or shows it, and there it is all that is asked.)
+                    recipe.m_resources = recipe.m_resources.Append(new Piece.Requirement
+                    {
+                        m_resItem = idol.GetComponent<ItemDrop>(), m_amount = 1, m_amountPerLevel = 0, m_upgraderResource = true, m_recover = false,
+                    }).ToArray();
+                }
+                else
+                {
+                    Plugin.Report($"catalysts: the Forge of Potential doesn't take {k.Name}: Valheim has no {k.Idol}");
+                }
                 __instance.m_recipes.Add(recipe);
             }
         }
@@ -257,32 +307,30 @@ namespace Eldenheim
             {
                 UnityEngine.Object.DestroyImmediate(c);
             }
+            // Sheathed: a staff its model again, a seal nothing at all. (Valheim takes the first of the two there is, so before the other; off, else it shows on the ground.)
+            var back = new GameObject("attach_back") { layer = made.layer };
+            back.SetActive(false);
+            back.transform.SetParent(made.transform, false);
             var attach = new GameObject("attach") { layer = made.layer };
             attach.transform.SetParent(made.transform, false);
-                if (items.TryGetValue(k.Idol, out GameObject idol))
-                {
-                    // (Only the Forge of Potential counts or shows it, and there it is all that is asked.)
-                    recipe.m_resources = recipe.m_resources.Append(new Piece.Requirement
-                    {
-                        m_resItem = idol.GetComponent<ItemDrop>(), m_amount = 1, m_amountPerLevel = 0, m_upgraderResource = true, m_recover = false,
-                    }).ToArray();
-                }
-                else
-                {
-                    Plugin.Report($"catalysts: the Forge of Potential doesn't take {k.Name}: Valheim has no {k.Idol}");
-                }
             var model = new GameObject("model", typeof(MeshFilter), typeof(MeshRenderer)) { layer = made.layer };
             model.transform.SetParent(attach.transform, false);
             model.GetComponent<MeshFilter>().sharedMesh = mesh;
             model.GetComponent<MeshRenderer>().sharedMaterial = material;
+            if (k.Staff)
+            {
+                GameObject hangs = UnityEngine.Object.Instantiate(model, back.transform);
+                hangs.name = "model";
+                Hang(hangs.transform, true);
+            }
             made.AddComponent<BoxCollider>().size = k.Staff ? new Vector3(0.12f, 0.12f, 1.4f) : new Vector3(0.15f, 0.15f, 0.15f);
 
             ItemDrop.ItemData.SharedData s = made.GetComponent<ItemDrop>().m_itemData.m_shared;
             s.m_name = k.Name;
             s.m_description = k.Says;
             s.m_itemType = ItemDrop.ItemData.ItemType.OneHandedWeapon;
-            // On the back a staff goes where Valheim's staffs go, a seal hangs at the belt.
-            s.m_attachOverride = k.Staff ? ItemDrop.ItemData.ItemType.Bow : ItemDrop.ItemData.ItemType.Tool;
+            // Sheathed at the belt, not on the back.
+            s.m_attachOverride = ItemDrop.ItemData.ItemType.Tool;
             s.m_skillType = k.Staff ? Magic.Intelligence : Magic.Faith;
             s.m_maxQuality = 4;
             s.m_weight = k.Staff ? 2f : 0.5f;
@@ -357,6 +405,11 @@ namespace Eldenheim
                 shown.sharedMaterials = look.Of;
                 k.Size = k.Staff || look.Mesh == null ? 1f : SealSize;
                 at.localScale = Vector3.one * k.Size;
+                if (k.Made.transform.Find("attach_back/model") is Transform hangs && hangs != null)
+                {
+                    hangs.GetComponent<MeshFilter>().sharedMesh = look.Mesh;
+                    hangs.GetComponent<MeshRenderer>().sharedMaterials = look.Of;
+                }
                 if (look.Icon != null)
                 {
                     k.Made.GetComponent<ItemDrop>().m_itemData.m_shared.m_icons = new[] { look.Icon };
