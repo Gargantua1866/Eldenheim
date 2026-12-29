@@ -261,6 +261,9 @@ namespace Eldenheim
 
         public static void CancelCharge(VPlayer vp) => AccessTools.Method(Plugin.TypeNamed("TherzieLibrary.ChargeThrow"), "Cancel")?.Invoke(null, new object[] { vp });
 
+        /// <summary>Warfare (2.0.2 on) drops a crossbow's sight to block when an enemy is near. The guard button only aims here: it doesn't look for one.</summary>
+        public static void KeepSight() => Set("Warfare.CrossbowSight._nextNear", float.PositiveInfinity);
+
         /// <summary>A crossbow whose guard button takes aim (Warfare's CrossbowSight).</summary>
         public static bool Sights(ItemDrop.ItemData crossbow) =>
             Controller.IsCrossbow(crossbow) && Ask("Warfare.CrossbowSight", "Get", typeof(ItemDrop.ItemData), crossbow) != null;

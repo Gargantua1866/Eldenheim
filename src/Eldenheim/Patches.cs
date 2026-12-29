@@ -410,6 +410,10 @@ namespace Eldenheim
             block = blockHold = jump = crouch = run = autoRun = dodge = false;
             // (But for the guard button Warfare's crossbows aim with, whose patches read it here.)
             _sighting = blockHold = Echo.On && __instance == Player.m_localPlayer && Controller.Local.Sighting;
+            if (_sighting)
+            {
+                Echo.KeepSight();
+            }
         }
 
         private static readonly System.Action<Character> StopEmote = AccessTools.MethodDelegate<System.Action<Character>>(AccessTools.Method(typeof(Character), "StopEmote"));
