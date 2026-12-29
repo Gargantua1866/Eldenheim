@@ -1346,10 +1346,12 @@ namespace Eldenheim
         /// <summary>
         /// Whose blasts are Valheim's explosion and Elden Ring's own effect: Roiling Magma. And those whose blasts have no sphere of light round them: Cannon and Gavel of
         /// Haima, Great Oracular Bubble, Briars of Sin, Mass and Vortex of Putrescence, Explosive Ghostflame, Rellana's Twin Moons, Gravitational Missile, Fire's Deadly Sin,
-        /// Bloodflame Talons, Shatter Earth, Rock Blaster. (Nor has any of madness: SkillFx.)
+        /// Bloodflame Talons, Shatter Earth, Loretta's Greatbow and Mastery. (Nor has any of madness: SkillFx.)
         /// </summary>
         private static readonly HashSet<int> Explodes = new HashSet<int> { 4820 };
-        private static readonly HashSet<int> NoSphere = new HashSet<int> { 4080, 4120, 5110, 4900, 2006200, 2006210, 5010, 2004320, 2004710, 7900, 6300, 4100, 4110 };
+        private static readonly HashSet<int> NoSphere = new HashSet<int> { 4080, 4120, 5110, 4900, 2006200, 2006210, 5010, 2004320, 2004710, 7900, 6300, 4100, 4380, 4381 };
+        /// <summary>Messmer's Orb coming down: its great explosion follows.</summary>
+        private static bool Lands(int shot) => shot == 210782000 || shot == 210782050;
 
         void IStage.Burst(Flying shot, float radius)
         {
@@ -1381,7 +1383,7 @@ namespace Eldenheim
             SkillFx.SpellKind burst = SkillFx.KindOf(shot.Spell, Array.IndexOf(does, does.Max()));
             if (radius > 0f)
             {
-                SkillFx.SpellBursts(burst, V(shot.At), radius, NoSphere.Contains(shot.Spell) ? 0f : 1f);
+                SkillFx.SpellBursts(burst, V(shot.At), radius, NoSphere.Contains(shot.Spell) || Lands(shot.Id) ? 0f : 1f);
             }
             else
             {
