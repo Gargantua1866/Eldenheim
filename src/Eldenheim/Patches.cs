@@ -73,6 +73,7 @@ namespace Eldenheim
             Try(h, typeof(Character), "UpdateGroundContact", prefix: nameof(GroundContact));
             Try(h, typeof(Character), nameof(Character.CustomFixedUpdate), postfix: nameof(LaunchStep));
             Try(h, typeof(Player), "HandleRadialInput", prefix: nameof(RadialInput));
+            Try(h, typeof(ZNetScene), "Awake", postfix: nameof(SceneAwake));
             Try(h, typeof(Humanoid), "DoInteractAnimation", prefix: nameof(InteractTurn), postfix: nameof(InteractAnimation));
             try
             {
@@ -85,6 +86,9 @@ namespace Eldenheim
                 Plugin.Report("patch: Player.UpdateStats failed: " + e.Message);
             }
         }
+
+        [HarmonyPriority(Priority.Last)]
+        private static void SceneAwake(System.Collections.Generic.Dictionary<int, GameObject> ___m_namedPrefabs) => BurnsBlack.List(___m_namedPrefabs);
 
         private static void InteractTurn(Humanoid __instance, out Quaternion __state) => __state = __instance.transform.rotation;
 

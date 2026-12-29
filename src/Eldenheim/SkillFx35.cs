@@ -757,11 +757,16 @@ namespace Eldenheim
                 if (t != null && t != _on.transform && _done.Add(t.gameObject))
                 {
                     Darken(t);
+                    ZNetView nview = t.GetComponent<ZNetView>();
+                    if (nview != null && nview.IsValid() && nview.IsOwner())
+                    {
+                        nview.GetZDO().Set(BurnsBlack.Key, true);
+                    }
                 }
             }
         }
 
-        private static void Darken(Transform burning)
+        internal static void Darken(Transform burning)
         {
             SkillFx.Whiten(burning.gameObject);
             foreach (ParticleSystem ps in burning.GetComponentsInChildren<ParticleSystem>(true))
@@ -777,6 +782,36 @@ namespace Eldenheim
                 l.color = new Color(0.85f, 0.88f, 1f);
             }
             Plugin.Trace($"skill fx: {burning.name} burns black");
+        }
+    }
+
+    /// <summary>On Valheim's burning itself: elsewhere (another player's game, a replay) it is an object of its own, not the enemy's child, and turns black by its owner's word.</summary>
+    public class BurnsBlack : MonoBehaviour
+    {
+        internal static readonly int Key = "eh_black".GetStableHashCode();
+        private ZNetView _nview;
+
+        /// <summary>After ZNetScene.Awake.</summary>
+        internal static void List(Dictionary<int, GameObject> prefabs)
+        {
+            foreach (GameObject prefab in prefabs.Values)
+            {
+                if (prefab != null && prefab.name.StartsWith("vfx_Burning") && prefab.GetComponent<ZNetView>() != null && prefab.GetComponent<BurnsBlack>() == null)
+                {
+                    prefab.AddComponent<BurnsBlack>();
+                }
+            }
+        }
+
+        private void Awake() => _nview = GetComponent<ZNetView>();
+
+        private void Update()
+        {
+            if (_nview.IsValid() && !_nview.IsOwner() && _nview.GetZDO().GetBool(Key))
+            {
+                BlackBurning.Darken(transform);
+                enabled = false;
+            }
         }
     }
 
