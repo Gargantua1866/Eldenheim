@@ -23,10 +23,40 @@ namespace Eldenheim.Sim
         public static bool IsFailedCast(ActionId id) => IsCast(id) && id.A == Spells.CantCast;
         /// <summary>The Starlight Shards being used.</summary>
         public static bool IsUse(ActionId id) => IsCast(id) && id.A == Spells.Uses;
-        /// <summary>Attacks and spells: what is aimed.</summary>
         /// <summary>One of Loretta's bows, being drawn, held, or let go: till its arrows are off (frame 12 of either end).</summary>
-        public bool DrawsSpellBow => (Casting == 4380 || Casting == 4381) && IsCast(Act.Id) && (Act.Id.C != Tap && Act.Id.C != HeldEnd || Act.F < 12f);
+        public bool DrawsSpellBow => IsSpellBow(Casting) && IsCast(Act.Id) && (Act.Id.C != Tap && Act.Id.C != HeldEnd || Act.F < 12f);
 
+        public static bool IsSpellBow(int spell) => spell == 4380 || spell == 4381;
+
+        /// <summary>
+        /// How far (degrees) they are aimed to either side of where the body stood once the bow was drawn, and up or down: Elden Ring's, by which its
+        /// upper body turns there (event 700 of the cast's motions, a405).
+        /// </summary>
+        public const float BowAside = 45f, BowUp = 60f;
+        /// <summary>The frame of the cast from which its motion turns the body no more.</summary>
+        private const float BowDrawn = 50f;
+        private float _bowFrom, _bowLook;
+
+        /// <summary>
+        /// Where the body turns to for a look that way: no further than the bow goes. Past that it stays at the side it went out on till the look is within
+        /// reach again (else, looked behind, it would swing from one side to the other).
+        /// </summary>
+        private float BowYaw(float look)
+        {
+            float off = SimMath.AngleDiff(_bowFrom, look), most = F.ToRadians(BowAside);
+            _bowLook = F.Abs(off) <= most ? off : _bowLook + SimMath.AngleDiff(_bowFrom + _bowLook, look);
+            return _bowFrom + F.Clamp(_bowLook, -most, most);
+        }
+
+        /// <summary>A way for its arrows: to the side no further than the bow goes, else as the body stands; nor further up or down.</summary>
+        public Vec3 BowWay(Vec3 way)
+        {
+            float yaw = SimMath.YawOf(way), flat = new Vec3(way.X, 0f, way.Z).Length(), high = flat * F.Sin(F.ToRadians(BowUp)) / F.Cos(F.ToRadians(BowUp));
+            yaw = F.Abs(SimMath.AngleDiff(_bowFrom, yaw)) <= F.ToRadians(BowAside) ? yaw : Yaw;
+            return new Vec3(F.Sin(yaw) * flat, F.Clamp(way.Y, -high, high), F.Cos(yaw) * flat);
+        }
+
+        /// <summary>Attacks and spells: what is aimed.</summary>
         private static bool Strikes(ActionId id) => id.IsAttack || IsCast(id) && !IsUse(id);
 
         /// <summary>The left hand's catalyst casts it.</summary>

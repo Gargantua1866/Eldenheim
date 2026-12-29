@@ -877,12 +877,16 @@ namespace Eldenheim
             {
                 return V(_vp.GetEyePoint() + transform.rotation * Quaternion.Euler(-((IStage)this).Pitch, 0f, 0f) * Vector3.forward * 40f);
             }
-            Vector3 seen = Seen();
+            Vector3 seen = Seen(), start = V(from);
+            if (Sim != null && SimPlayer.IsSpellBow(Sim.Casting))
+            {
+                seen = start + Space.DirToUnity(Sim.BowWay(Space.ToSim(seen - start)));
+            }
             if (Settings.AttackTowardCamera.Value)
             {
                 return V(seen);
             }
-            Vector3 start = V(from), away = seen - start;
+            Vector3 away = seen - start;
             away.y = 0f;
             return V(new Vector3(start.x, seen.y, start.z) + transform.forward * Mathf.Max(away.magnitude, 3f));
         }

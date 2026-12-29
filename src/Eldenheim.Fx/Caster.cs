@@ -586,7 +586,7 @@ namespace Eldenheim.Fx
                         // (Too fast to turn to anyone on its way: it sets out at them.)
                         aim = _stage.Ahead(at, aim - at, 20f) ?? aim;
                     }
-                    Quat way = pointed ? Pointed(b, at, turn, aim) : Aimed(id, b, at, _stage.Facing, aim);
+                    Quat way = Player.IsSpellBow(_spell.Id) ? OffBow(b, at, aim) : pointed ? Pointed(b, at, turn, aim) : Aimed(id, b, at, _stage.Facing, aim);
                     Fire(id, at, way, null, _spell.Id == Trio ? null : _met, pointed ? way * Vec3.UnitZ : (aim - at).NormalizeOrZero(), false, _stage.Locked is Vec3 locked ? _stage.Keep(locked) : null, aim, pointed);
                     every = r.Event.Params[4] != 0 ? b.F32(0x18) : 0f;
                 }
@@ -662,10 +662,18 @@ namespace Eldenheim.Fx
 
         /// <summary>The way a shot starts: ahead, or at what it is for as far aside as its table allows.</summary>
         private static Quat Aimed(int id, Row b, Vec3 at, Quat ahead, Vec3 to) =>
-            Leans(id, b) is float most && most > 0f ? Toward(ahead, to + Vec3.UnitY * b.F32(0xA0) - at, most) : ahead;
+            b.U8(0x91) > 0 ? Toward(ahead, to + Vec3.UnitY * b.F32(0xA0) - at, Free.Contains(id) ? 88f : b.U8(0x91)) : ahead;
 
-        /// <summary>(Loretta's Mastery's says 0, whose arrows then came down on what was aimed at: as far as her Greatbow's.)</summary>
-        private static float Leans(int id, Row b) => Free.Contains(id) ? 88f : id / 100 == 104381 ? 30f : b.U8(0x91);
+        /// <summary>
+        /// The way one of Loretta's bows shoots: as the body stands, up or down to what it is aimed at; from there at whom it is locked on as far as its table
+        /// allows (Mastery's: not at all, but each of its four by 5 degrees), or at what is looked at, which the bow may still be on its way to.
+        /// </summary>
+        private Quat OffBow(Row b, Vec3 at, Vec3 to)
+        {
+            float up = (float)(Math.Asin(Math.Max(-1f, Math.Min(1f, (to - at).NormalizeOrZero().Y))) * 180.0 / Math.PI);
+            Quat bow = _stage.Facing * Quat.Euler(-Math.Max(-Player.BowUp, Math.Min(Player.BowUp, up)), 0f, 0f);
+            return Toward(bow, to - at, _stage.Locked == null ? 30f : b.U8(0x91));
+        }
 
         /// <summary>A single shot thrown in an arc (no breath's and no cloud's). It doesn't turn to anyone on its way, whatever its row says: turned a little at each step, it lost its fall and went almost straight.</summary>
         private static bool Thrown(Row b) => b.U16(0x80) <= 1 && b.I16(0x84) == 0 && b.F32(0x1C) > 0f && b.F32(0x20) > 0f && b.F32(0x20) < 100f && b.F32(0x28) >= 10f && b.F32(0x10) > 1f;

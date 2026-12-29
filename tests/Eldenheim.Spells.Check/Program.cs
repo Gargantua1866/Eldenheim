@@ -225,35 +225,106 @@ foreach (int hold in new[] { 1, 300 })
     }
     Console.WriteLine($"Thorns on a troll's size, {(hold == 1 ? "tapped" : "held")}: {string.Join(" ", dealt)}");
 }
-// Loretta's bows, tapped and held, follow the look once drawn, to the side and up and down (Greatbow's one arrow straight, Mastery's four spread as much round it); once off, no more.
+// Loretta's bows, tapped and held, follow the look (or whom they are locked on) once drawn, as far as Elden Ring's go: to either side of where the body stood, and up and down.
+// (Greatbow's one arrow goes straight, Mastery's four spread round it.) Never further, no swinging across while the look goes on round behind, and a new middle with each cast.
 foreach (int bow in new[] { 4380, 4381 })
 {
-    foreach (int hold in new[] { 3, 240 })
+    foreach (int hold in new[] { 3, 420 })
     {
-        (float Yaw, float Up) Shoots(float look, float pitch)
+        const float Degrees = 57.29578f;
+        // look: the camera's yaw, or the target's bearing, at a tick (in degrees); the body's furthest to each side, its biggest step in a tick, and where it and the arrow went.
+        (float Least, float Most, float Step, float Body, float Yaw, float Up) Shoots(Func<int, float> look, float pitch, bool locked, int casts = 1)
         {
             var archer = new Player(Vec3.Zero) { Spell = bow, CastsRight = true, AttacksFaceCamera = true };
-            var range = new Field { By = archer, Sees = false, Pitch = pitch };
+            var range = new Field { By = archer, Sees = locked, Pitch = pitch };
             var draws = new Caster(range, _ => null, 1);
-            for (int t = 0; t < 600; t++)
+            float least = 0f, most = 0f, step = 0f, from = 0f, was = 0f;
+            for (int t = 0, begun = 0; t < 2000; t++)
             {
+                float to = look(t) / Degrees;
+                var target = new Vec3((float)Math.Sin(to) * 20f, 0f, (float)Math.Cos(to) * 20f);
+                range.Look = to;
+                range.Target = new Vec3(-target.X, 1.3f + 20f * (float)Math.Tan(pitch / Degrees), target.Z);
                 archer.Stamina = 100f;
-                archer.Step(new Input { Light = new Button { Pressed = t == 0, Held = t < hold, Released = t == hold }, CamYaw = t > 100 ? look / 57.29578f : 0f }, BlockLevel.Arena(), null, false);
+                archer.Step(new Input { Light = new Button { Pressed = t == begun, Held = t - begun < hold, Released = t - begun == hold }, CamYaw = to }, BlockLevel.Arena(), locked ? target : (Vec3?)null, false);
                 draws.Update(1f / 60f, archer.State == StateKind.Act && Player.IsCast(archer.Act.Id), archer.Act.Id, archer.Act.F, archer.Casting);
+                bool free = archer.State != StateKind.Act || archer.Act.Id.C == Player.Launch && archer.Act.F < 50f;
+                if (free)
+                {
+                    (from, least, most, step) = (archer.Yaw, 0f, 0f, 0f);
+                }
+                else
+                {
+                    float off = SimMath.AngleDiff(from, archer.Yaw) * Degrees;
+                    (least, most, step) = (Math.Min(least, off), Math.Max(most, off), Math.Max(step, Math.Abs(off - was)));
+                    was = off;
+                }
+                was = free ? 0f : was;
                 if (draws.Shots.Find(s => s.Goes.Length() > 1f) is Flying arrow)
                 {
-                    Check(!archer.DrawsSpellBow, $"{bow}: still aimed with its arrows off");
                     Vec3 way = arrow.Goes.NormalizeOrZero();
-                    return ((float)Math.Atan2(-way.X, way.Z) * 57.29578f, (float)Math.Asin(way.Y) * 57.29578f);
+                    if (--casts > 0)
+                    {
+                        draws.Shots.Clear();
+                        for (; archer.State == StateKind.Act && t < 2000; t++)
+                        {
+                            archer.Step(new Input { CamYaw = to }, BlockLevel.Arena(), null, false);
+                            draws.Update(1f / 60f, archer.State == StateKind.Act && Player.IsCast(archer.Act.Id), archer.Act.Id, archer.Act.F, archer.Casting);
+                        }
+                        draws.Shots.Clear();
+                        begun = t + 1;
+                        continue;
+                    }
+                    Check(!archer.DrawsSpellBow, $"{bow}: still aimed with its arrows off");
+                    float body = SimMath.AngleDiff(from, archer.Yaw) * Degrees, goes = SimMath.AngleDiff(from, (float)Math.Atan2(-way.X, way.Z)) * Degrees;
+                    return (least, most, step, body, goes, (float)Math.Asin(way.Y) * Degrees);
                 }
             }
-            return (float.NaN, float.NaN);
+            return (float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN);
         }
-        var (ahead, level) = Shoots(0f, 0f);
-        var (aside, _) = Shoots(60f, 0f);
-        var (_, up) = Shoots(0f, 20f);
-        var (_, down) = Shoots(0f, -20f);
-        Check(Math.Abs(aside - ahead - 60f) < 3f && Math.Abs(up - level - 20f) < 4f && Math.Abs(level - down - 20f) < 4f, $"{bow} held {hold}: aside {aside - ahead:0}, up {up - level:0}, down {down - level:0}");
+        bool Near(float x, float y, float by = 1f) => Math.Abs(x - y) < by;
+        // (From tick 140, with the bow drawn; a tap's arrow is off before a slow turn is done.)
+        int drawnAt = 0;
+        {
+            var archer = new Player(Vec3.Zero) { Spell = bow, CastsRight = true };
+            for (; archer.Act.F < 50f || archer.State != StateKind.Act; drawnAt++)
+            {
+                archer.Stamina = 100f;
+                archer.Step(new Input { Light = new Button { Pressed = drawnAt == 0, Held = drawnAt < hold } }, BlockLevel.Arena(), null, false);
+            }
+        }
+        Func<int, float> Then(float to) => t => t > drawnAt ? to : 0f;
+        var ahead = Shoots(_ => 0f, 0f, false);
+        Check(Near(ahead.Body, 0f), $"{bow} held {hold}: ahead {ahead}");
+        foreach (bool locked in new[] { false, true })
+        {
+            string how = $"{bow} held {hold}{(locked ? " locked on" : "")}";
+            foreach (float to in new[] { 30f, -30f, 44f, 100f, -100f, 179f, -179f })
+            {
+                float limit = Math.Max(-Player.BowAside, Math.Min(Player.BowAside, to));
+                var s = Shoots(Then(to), 0f, locked);
+                Check(Near(s.Body, limit) && s.Least > -Player.BowAside - 0.1f && s.Most < Player.BowAside + 0.1f && s.Step < 130f / 60f + 0.1f, $"{how}, looking {to}: {s}");
+                // (Locked on, Greatbow's arrow leaves for its target up to its table's 30 degrees off the bow, Mastery's up to 5.)
+                float table = bow == 4380 ? 30f : 5f, extra = locked ? Math.Max(-table, Math.Min(table, to - limit)) : 0f;
+                Check(Near(s.Yaw - ahead.Yaw, limit + extra, bow == 4381 ? 4f : 1.5f), $"{how}, looking {to}: the arrow {s.Yaw - ahead.Yaw:0.0}");
+            }
+            // Slowly on round behind, to 200: it stays at the side it went out on. Right round once: ahead again.
+            if (hold > 100)
+            {
+                var past = Shoots(t => Math.Max(0, Math.Min(200, t - drawnAt)), 0f, locked);
+                Check(Near(past.Body, Player.BowAside) && past.Least > -0.1f, $"{how}, looking on round to 200: {past}");
+                var round = Shoots(t => Math.Max(0, Math.Min(360, (t - drawnAt) * 2)), 0f, locked);
+                Check(Near(round.Body, 0f) && round.Step < 130f / 60f + 0.1f, $"{how}, right round: {round}");
+            }
+            foreach (float up in new[] { 20f, -20f, 50f })
+            {
+                Check(Near(Shoots(_ => 0f, up, locked).Up - ahead.Up, up, bow == 4381 ? 14f : 1.5f), $"{how}, {up} up: {Shoots(_ => 0f, up, locked).Up - ahead.Up:0.0}");
+            }
+            float steep = Shoots(_ => 0f, 85f, locked).Up;
+            Check(bow == 4381 ? steep < 85f : Near(steep, locked ? 85f : Player.BowUp, 2f), $"{how}, 85 up: {steep:0.0}");
+        }
+        var second = Shoots(Then(100f), 0f, false, 2);
+        Check(Near(second.Body, 0f) && Near(second.Yaw, ahead.Yaw, 4f), $"{bow} held {hold}, a second cast, already turned there: {second}");
     }
 }
 // A seal's light, cut short, is gone at once.
@@ -965,7 +1036,10 @@ internal sealed class Field : IStage
     private static bool Hurts(int attack) => Caster.Hurts(attack);
     public Vec3 Feet => Ours(By.Pos);
     public Quat Facing => Quat.Look(Ours(By.Facing()), Vec3.UnitY);
-    public Vec3 Aim(Vec3 from) => Sees ? Target : from + Facing * Quat.Euler(-Pitch, 0f, 0f) * Vec3.UnitZ * 30f;
+    /// <summary>The camera's yaw, for a spell aimed by it (as the plugin's: no further than the bow goes).</summary>
+    public float Look;
+    private Vec3 Looked() => new Vec3((float)Math.Sin(Look), (float)Math.Tan(Pitch / 57.29578f), (float)Math.Cos(Look)) * 30f;
+    public Vec3 Aim(Vec3 from) => Sees ? Target : Player.IsSpellBow(By.Casting) ? from + Ours(By.BowWay(Looked())) : from + Facing * Quat.Euler(-Pitch, 0f, 0f) * Vec3.UnitZ * 30f;
     public float Pitch { get; set; }
     /// <summary>Whoever stands there is locked on.</summary>
     public bool Sees = true;
