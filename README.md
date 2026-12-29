@@ -257,7 +257,7 @@ casts the selected spell, and heavy attack casts the first one.
 - **Weapon and shield spells:** to put one on the weapon in your right hand, cast it with a staff or seal in
   your left. Scholar's Shield and Immutable Shield are cast from the right hand onto a shield in the left.
 - **Eitr:** spells cost as much Eitr as FP in Elden Ring. The number after each spell is the cost.
-  You have 15 base Eitr without food (`StartingEitr`) and gain 5 for each boss you beat for the first
+  You have 16 base Eitr without food (`StartingEitr`) and gain 6 for each boss you beat for the first
   time (`EitrPerBoss`). Hildir's three minibosses and Lord Reto count, and so do bosses you beat before.
 - **Starlight Shards** regenerate 120 Eitr over a minute. Loot them from chests and bosses only. Uncraftable.
 - **Damage:** comes from the staff's or seal's Spell Scaling, which rises as you upgrade it, and from three new
