@@ -4763,12 +4763,18 @@ namespace Eldenheim
         private float FreeAim(Character aim)
         {
             bool attacking = Sim.State == StateKind.Act && Sim.Act.Id.IsAttack && !SimPlayer.IsJumpLanding(Sim.Act.Id.Kind) && !Sim.AirAttackState.HasValue;
-            if (!attacking || aim != null)
+            bool draws = Sim.State == StateKind.Act && Sim.DrawsSpellBow;
+            if (!attacking && !draws || aim != null)
             {
                 return 0f;
             }
-            float most = Settings.FreeAimVertical.Value * Mathf.Deg2Rad;
+            // (Loretta's bow with the body, as far as its arrows go up and down.)
+            float most = (draws ? 30f : Settings.FreeAimVertical.Value) * Mathf.Deg2Rad;
             float pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(_vp.GetLookDir().y, -1f, 1f)), -most, most);
+            if (draws)
+            {
+                return pitch;
+            }
             // Straightening up with the attack's own recovery: full until its last hit is over, none
             // by the frame it can be left by moving (or its end), so the tilt fades as the swing ends.
             ActionDef def = Sim.Act.Id.Def();

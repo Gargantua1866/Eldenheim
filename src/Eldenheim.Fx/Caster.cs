@@ -662,7 +662,10 @@ namespace Eldenheim.Fx
 
         /// <summary>The way a shot starts: ahead, or at what it is for as far aside as its table allows.</summary>
         private static Quat Aimed(int id, Row b, Vec3 at, Quat ahead, Vec3 to) =>
-            b.U8(0x91) > 0 ? Toward(ahead, to + Vec3.UnitY * b.F32(0xA0) - at, Free.Contains(id) ? 88f : b.U8(0x91)) : ahead;
+            Leans(id, b) is float most && most > 0f ? Toward(ahead, to + Vec3.UnitY * b.F32(0xA0) - at, most) : ahead;
+
+        /// <summary>(Loretta's Mastery's says 0, whose arrows then came down on what was aimed at: as far as her Greatbow's.)</summary>
+        private static float Leans(int id, Row b) => Free.Contains(id) ? 88f : id / 100 == 104381 ? 30f : b.U8(0x91);
 
         /// <summary>A single shot thrown in an arc (no breath's and no cloud's). It doesn't turn to anyone on its way, whatever its row says: turned a little at each step, it lost its fall and went almost straight.</summary>
         private static bool Thrown(Row b) => b.U16(0x80) <= 1 && b.I16(0x84) == 0 && b.F32(0x1C) > 0f && b.F32(0x20) > 0f && b.F32(0x20) < 100f && b.F32(0x28) >= 10f && b.F32(0x10) > 1f;

@@ -1339,8 +1339,9 @@ namespace Eldenheim.Sim
             {
                 Yaw = SimMath.YawOf(wish);
             }
-            // (Eldenheim: Crystal Torrent is swept from side to side as it is held, as fast as the dragons' breaths that can be; by its motion it can't be.)
-            bool sweeps = !def.CanTurn(a.F) && IsCast(a.Id) && Casting == 4520;
+            // (Eldenheim: Crystal Torrent is swept from side to side as it is held, as fast as the dragons' breaths that can be; by its motion it can't be.
+            // Nor can Loretta's bows once drawn: they are aimed as it is.)
+            bool sweeps = !def.CanTurn(a.F) && IsCast(a.Id) && (Casting == 4520 || DrawsSpellBow);
             if ((def.CanTurn(a.F) || sweeps) && !fixedFacing)
             {
                 float? goal = target.HasValue ? YawTo(target.Value) : aimed ? look : hasWish ? SimMath.YawOf(wish) : (float?)null;

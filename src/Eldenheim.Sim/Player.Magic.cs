@@ -24,6 +24,9 @@ namespace Eldenheim.Sim
         /// <summary>The Starlight Shards being used.</summary>
         public static bool IsUse(ActionId id) => IsCast(id) && id.A == Spells.Uses;
         /// <summary>Attacks and spells: what is aimed.</summary>
+        /// <summary>One of Loretta's bows, being drawn, held, or let go: till its arrows are off (frame 12 of either end).</summary>
+        public bool DrawsSpellBow => (Casting == 4380 || Casting == 4381) && IsCast(Act.Id) && (Act.Id.C != Tap && Act.Id.C != HeldEnd || Act.F < 12f);
+
         private static bool Strikes(ActionId id) => id.IsAttack || IsCast(id) && !IsUse(id);
 
         /// <summary>The left hand's catalyst casts it.</summary>
