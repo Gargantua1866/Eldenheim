@@ -181,13 +181,13 @@ namespace Eldenheim
 
         /// <summary>
         /// How a staff hangs from Valheim's belt (BackTool_attach). As Elden Ring's do (its sheath 41, the body's points 50 and 49): at the hip across from its hand,
-        /// its head ahead and a little up; 8 cm further out, Valheim's body and armour being wider.
+        /// its head ahead and a little up; 8 cm further out, Valheim's body and armour being wider, 25 cm higher and its head 5 degrees up.
         /// </summary>
         private static void Hang(Transform model, bool right)
         {
-            model.localPosition = right ? new Vector3(0.0252f, -0.545f, 0.136f) : new Vector3(0.0341f, 0.0008f, 0.2487f);
-            model.localRotation = right ? Quaternion.LookRotation(new Vector3(-0.9145f, 0.1722f, -0.366f), new Vector3(-0.2438f, 0.4874f, 0.8385f))
-                : Quaternion.LookRotation(new Vector3(-0.9171f, 0.0152f, -0.3984f), new Vector3(-0.2641f, -0.7717f, 0.5785f));
+            model.localPosition = right ? new Vector3(0.0259f, -0.4944f, -0.1088f) : new Vector3(0.0347f, 0.0514f, 0.0038f);
+            model.localRotation = right ? Quaternion.LookRotation(new Vector3(-0.8768f, 0.1875f, -0.4428f), new Vector3(-0.3036f, 0.4984f, 0.8121f))
+                : Quaternion.LookRotation(new Vector3(-0.8793f, 0.0305f, -0.4752f), new Vector3(-0.3241f, -0.7695f, 0.5503f));
         }
 
         private static void Sheathe(int hash, bool rightHand, GameObject __result)
