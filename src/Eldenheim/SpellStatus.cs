@@ -157,7 +157,7 @@ namespace Eldenheim
 
         private static bool Changes(Row r) => r.F32(0x9C) != 0f || r.I32(0xA0) != 0 || r.F32(0xA4) != 0f || r.I32(0xA8) != 0;
 
-        /// <summary>Strikes or shoots by itself (3010 is Carian Retaliation's, done as it catches a shot; the 2100s are only looks; Electrocharge's 3100 is a shot without damage, its 3105 nothing in the game's files: Controller.Charge).</summary>
+        /// <summary>Strikes or shoots by itself (3010 is Carian Retaliation's, done as it catches a shot; the 2100s are only looks; Electrocharge's 3100 and 3105 are Controller.Charge's).</summary>
         private static int Judge(Row r) => r.I32(0x98) == 3000 || r.I32(0x98) == 3005 ? 3000 : 0;
 
         /// <summary>Once each time it comes, not again and again while it lasts.</summary>
@@ -704,7 +704,7 @@ namespace Eldenheim
                 Id == Immutable ? $"take {Percent(1f - ImmutableTakes)} less poison while blocking" : "",
                 Quiet ? "make no noise enemies can hear (they still see you)" : "",
                 Id == Dark ? "neither see nor hear you (bosses still do)" : "",
-                Controller.Charges.ContainsKey(Id) ? $"strike everyone within {Controller.ChargeReach:0} metres of you with lightning every {Controller.ChargeEvery:0} seconds" : "",
+                Controller.Charges.ContainsKey(Id) ? $"strike everyone within {Controller.ChargeReach:0.#} metres of you with lightning every {Controller.ChargeEvery:0} seconds" : "",
                 _rows.Any(r => Judge(r) > 0) ? $"set enemies within {Controller.KindleReach:0} metres of you on fire, at the price of your own health" : "",
                 Id == Causality ? $"strike back at those around you after {Blows} hits taken" : "",
             }.Where(s => s.Length > 0);

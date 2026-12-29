@@ -1223,7 +1223,7 @@ namespace Eldenheim
 
         private const float Burns = 60f;
         private const int Electrocharge = 2006920;
-        internal const float KindleReach = 3f, ChargeReach = 3f, ChargeEvery = 2f;
+        internal const float KindleReach = 3f, ChargeReach = 2.5f, ChargeEvery = 2f;
         private float _kindles, _charges;
         private readonly Dictionary<Character, float> _lit = new Dictionary<Character, float>();
 
@@ -1238,8 +1238,8 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Electrocharge, and held longer: its rings of lightning (Fxr.Pulse), and its strength. (The game's tables have it go off again and again, but only a shot
-        /// without damage for it: every two seconds, a second's worth of Fire's Deadly Sin's for each, is a guess.)
+        /// Electrocharge, and held longer: its bolts all round (Fxr.Pulse), and its strength. How far it reaches is the game's (its shots 210692001 and 210692051, which
+        /// the data made from the game doesn't have: 2.5 m about the caster, 45 and 59 lightning damage, once a second); how often it goes off and how hard are ours.
         /// </summary>
         internal static readonly Dictionary<int, (int Ring, float Does)> Charges = new Dictionary<int, (int, float)> { { 21692000, (541133, 120f) }, { 21692010, (541138, 148f) } };
 
