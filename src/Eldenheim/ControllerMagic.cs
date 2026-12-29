@@ -505,7 +505,15 @@ namespace Eldenheim
                     }
                     else
                     {
-                        look?.Stop();
+                        // (A seal's light goes with it: ended as the others are, it stood for seconds where the hand had been.)
+                        if (w.Key.Item2 == -1 || w.Key.Item2 == -2)
+                        {
+                            look?.Cut();
+                        }
+                        else
+                        {
+                            look?.Stop();
+                        }
                     }
                 }
                 if (!on)

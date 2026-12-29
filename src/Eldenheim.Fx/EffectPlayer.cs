@@ -89,6 +89,8 @@ namespace Eldenheim.Fx
 
         /// <summary>Ends the effect: it emits no more, and what it has emitted lives its time out.</summary>
         public void Stop() => _ending = 1f;
+        /// <summary>Ends it with all it has emitted, at once.</summary>
+        public void Cut() => (_ending, _left) = (1f, 0f);
         /// <summary>Stopped, or on its way out by itself.</summary>
         public bool Ends => _ending > 0f || _state < 0 || Over;
         /// <summary>Makes no sound of its own: it goes on from another of the same, whose Heir it is.</summary>
