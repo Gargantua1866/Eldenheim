@@ -8,14 +8,11 @@ namespace Eldenheim.Sim
     public static class Wheel
     {
         /// <summary>
-        /// The spells as the page lists them. By default (way 0): the favorites that aren't carried, the carried in their order (at: a spell's place
-        /// in it, MaxValue for none), the rest. By cost (1: the cheapest first, -1: the dearest): the favorites, then the others; those that cost the same as by default.
+        /// The spells as the page lists them: the carried (at: a spell's place in their order, MaxValue for none), the favorites that aren't, the rest.
+        /// Each of the three by default (way 0) in its own order, or by cost (1: the cheapest first, -1: the dearest), those that cost the same as by default.
         /// </summary>
-        public static List<T> Order<T>(IEnumerable<T> spells, Func<T, int> at, Func<T, bool> favorite, Func<T, int> cost, int way)
-        {
-            IEnumerable<T> own = spells.OrderBy(s => at(s) < int.MaxValue ? 1 : favorite(s) ? 0 : 2).ThenBy(at);
-            return (way == 0 ? own : own.OrderBy(s => favorite(s) ? 0 : 1).ThenBy(s => way * cost(s))).ToList();
-        }
+        public static List<T> Order<T>(IEnumerable<T> spells, Func<T, int> at, Func<T, bool> favorite, Func<T, int> cost, int way) =>
+            spells.OrderBy(s => at(s) < int.MaxValue ? 0 : favorite(s) ? 1 : 2).ThenBy(s => way * cost(s)).ThenBy(at).ToList();
 
         /// <summary>
         /// Past either end of a page of several rounds: true, and the entry come to there (index), with the page turned (offset: how many places on

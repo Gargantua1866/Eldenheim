@@ -225,11 +225,55 @@ foreach (int hold in new[] { 1, 300 })
     }
     Console.WriteLine($"Thorns on a troll's size, {(hold == 1 ? "tapped" : "held")}: {string.Join(" ", dealt)}");
 }
-// The wheel's list: carried c and f (a favorite too), favorites e, f and a; by default as ever, by cost the favorites first, ties as by default.
+// Loretta's bows, tapped and held, follow the look once drawn, to the side and up and down (Greatbow's one arrow straight, Mastery's four spread as much round it); once off, no more.
+foreach (int bow in new[] { 4380, 4381 })
+{
+    foreach (int hold in new[] { 3, 240 })
+    {
+        (float Yaw, float Up) Shoots(float look, float pitch)
+        {
+            var archer = new Player(Vec3.Zero) { Spell = bow, CastsRight = true, AttacksFaceCamera = true };
+            var range = new Field { By = archer, Sees = false, Pitch = pitch };
+            var draws = new Caster(range, _ => null, 1);
+            for (int t = 0; t < 600; t++)
+            {
+                archer.Stamina = 100f;
+                archer.Step(new Input { Light = new Button { Pressed = t == 0, Held = t < hold, Released = t == hold }, CamYaw = t > 100 ? look / 57.29578f : 0f }, BlockLevel.Arena(), null, false);
+                draws.Update(1f / 60f, archer.State == StateKind.Act && Player.IsCast(archer.Act.Id), archer.Act.Id, archer.Act.F, archer.Casting);
+                if (draws.Shots.Find(s => s.Goes.Length() > 1f) is Flying arrow)
+                {
+                    Check(!archer.DrawsSpellBow, $"{bow}: still aimed with its arrows off");
+                    Vec3 way = arrow.Goes.NormalizeOrZero();
+                    return ((float)Math.Atan2(-way.X, way.Z) * 57.29578f, (float)Math.Asin(way.Y) * 57.29578f);
+                }
+            }
+            return (float.NaN, float.NaN);
+        }
+        var (ahead, level) = Shoots(0f, 0f);
+        var (aside, _) = Shoots(60f, 0f);
+        var (_, up) = Shoots(0f, 20f);
+        var (_, down) = Shoots(0f, -20f);
+        Check(Math.Abs(aside - ahead - 60f) < 3f && Math.Abs(up - level - 20f) < 4f && Math.Abs(level - down - 20f) < 4f, $"{bow} held {hold}: aside {aside - ahead:0}, up {up - level:0}, down {down - level:0}");
+    }
+}
+// A seal's light, cut short, is gone at once.
+foreach (int light in Spells.Catalysts.Where(c => !c.Staff && c.Effect > 0).Select(c => c.Effect).Distinct())
+{
+    Fxr Read(int id) => File.Exists($"{args[0]}/spells/effects/f{id:D9}.fxr") ? new Fxr(File.ReadAllBytes($"{args[0]}/spells/effects/f{id:D9}.fxr")) : null;
+    var seal = new EffectPlayer(Read(light), Read, 7);
+    for (int i = 0; i < 120; i++)
+    {
+        seal.Update(1f / 60f);
+    }
+    bool shone = !seal.Over;
+    seal.Cut();
+    Check(shone && seal.Over, $"the seal's light {light}: shone {shone}, gone {seal.Over}");
+}
+// The wheel's list: carried c and f (a favorite too), favorites e, f and a; the carried first, then the favorites, then the rest, each in its order or by cost.
 {
     var costs = new Dictionary<char, int> { ['a'] = 9, ['b'] = 5, ['c'] = 7, ['d'] = 5, ['e'] = 3, ['f'] = 9, ['g'] = 1 };
     string Listed(int way) => string.Concat(Wheel.Order("eafcbdg", s => s == 'c' ? 0 : s == 'f' ? 1 : int.MaxValue, "eaf".Contains, s => costs[s], way));
-    Check(Listed(0) == "eacfbdg" && Listed(1) == "eafgbdc" && Listed(-1) == "afecbdg", $"the wheel lists {Listed(0)}, by cost {Listed(1)} and {Listed(-1)}");
+    Check(Listed(0) == "cfeabdg" && Listed(1) == "cfeagbd" && Listed(-1) == "fcaebdg", $"the wheel lists {Listed(0)}, by cost {Listed(1)} and {Listed(-1)}");
 }
 // Round and round a long page, a place at a time (the rounds counted as Valheim does): every entry in turn, the first after the last and the last before the first.
 foreach (int per in new[] { 8, 12 })

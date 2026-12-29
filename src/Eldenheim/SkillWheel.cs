@@ -1006,8 +1006,8 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// The spells to carry: those starred and not carried, those carried, in their order, then all the staff or the seal in hand casts
-        /// (every one without either), in Elden Ring's; or by cost (Sort).
+        /// The spells to carry: those carried, in their order, those starred, then all the staff or the seal in hand casts
+        /// (every one without either), in Elden Ring's; or each of the three by cost (Sort).
         /// Picking one takes it up or puts it away, with the Use key held it becomes the first; one dragged onto another takes its place. The page stays open.
         /// </summary>
         internal class SpellGroupConfig : ItemGroupConfig, IRadialConfig
