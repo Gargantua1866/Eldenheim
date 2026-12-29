@@ -704,7 +704,7 @@ namespace Eldenheim
                 Id == Immutable ? $"take {Percent(1f - ImmutableTakes)} less poison while blocking" : "",
                 Quiet ? "make no noise enemies can hear (they still see you)" : "",
                 Id == Dark ? "neither see nor hear you (bosses still do)" : "",
-                Controller.Charges.ContainsKey(Id) ? $"strike everyone within {Controller.ChargeReach:0.#} metres of you with lightning every {Controller.ChargeEvery:0} seconds" : "",
+                Controller.Charges.ContainsKey(Id) ? $"strike everyone within {Controller.ChargeReach:0.#} metres of you with lightning every second" : "",
                 _rows.Any(r => Judge(r) > 0) ? $"set enemies within {Controller.KindleReach:0} metres of you on fire, at the price of your own health" : "",
                 Id == Causality ? $"strike back at those around you after {Blows} hits taken" : "",
             }.Where(s => s.Length > 0);

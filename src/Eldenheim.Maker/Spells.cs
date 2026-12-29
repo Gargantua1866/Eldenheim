@@ -45,6 +45,8 @@ namespace Eldenheim.Maker
         /// <summary>The Starlight Shards (EquipParamGoods; Eldenheim.Shards' item): using them is a cast of a motion of its own (Sim's Spells.Uses), in one animation, and what it brings.</summary>
         private const int Shards = 1290, ShardsMotion = 254, ShardsAnimation = 50520, ShardsStatus = 501290, GoodsUsed = 65;
         private static readonly int[] ShardsEffects = { 302220, 302221 };
+        /// <summary>What Electrocharge lets go each second as it lasts, and held longer (Bullet; Eldenheim's Controller.Charge).</summary>
+        private static readonly int[] Pulses = { 210692001, 210692051 };
 
         /// <summary>What a cast's animation says that the mod acts on, besides what ActionDef holds.</summary>
         private static readonly int[] Kept = { 64, 66, 67, 96, 110, 112, 114, 115, 118, 119, 120, 121, 122, 123, 138, 139, 145, 193, 320, 795 };
@@ -116,6 +118,7 @@ namespace Eldenheim.Maker
             effects.UnionWith(SkillEffects);
             effects.UnionWith(ShardsEffects);
             tables.Need("SpEffectParam", ShardsStatus);
+            Array.ForEach(Pulses, p => tables.Need("Bullet", p));
             sounds.Add(RuneArc);
             tables.Follow(effects, sounds);
             effects.RemoveWhere(id => id <= 0);

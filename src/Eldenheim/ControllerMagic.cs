@@ -43,7 +43,7 @@ namespace Eldenheim
                 string file = Path.Combine(GameData.Dir, "spells", "effects", $"f{id:D9}.fxr");
                 try
                 {
-                    f = Fxr.Pulse(id, LoadEffect) ?? (File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null);
+                    f = File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
                 }
                 catch (Exception e)
                 {
@@ -1223,7 +1223,7 @@ namespace Eldenheim
 
         private const float Burns = 60f;
         private const int Electrocharge = 2006920;
-        internal const float KindleReach = 3f, ChargeReach = 2.5f, ChargeEvery = 2f;
+        internal const float KindleReach = 3f, ChargeReach = 2.5f, ChargeEvery = 1f;
         private float _kindles, _charges;
         private readonly Dictionary<Character, float> _lit = new Dictionary<Character, float>();
 
@@ -1238,10 +1238,10 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Electrocharge, and held longer: its bolts all round (Fxr.Pulse), and its strength. How far it reaches is the game's (its shots 210692001 and 210692051, which
-        /// the data made from the game doesn't have: 2.5 m about the caster, 45 and 59 lightning damage, once a second); how often it goes off and how hard are ours.
+        /// Electrocharge, and held longer: the game's shots for it, one each second: their effect (Fxr.Pulse), and 45 and 59 lightning damage to all within 2.5 m
+        /// of the caster, that make nobody flinch.
         /// </summary>
-        internal static readonly Dictionary<int, (int Ring, float Does)> Charges = new Dictionary<int, (int, float)> { { 21692000, (541133, 120f) }, { 21692010, (541138, 148f) } };
+        internal static readonly Dictionary<int, int> Charges = new Dictionary<int, int> { { 21692000, 210692001 }, { 21692010, 210692051 } };
 
         private EffectPlayer _pulse;
 
@@ -1258,10 +1258,14 @@ namespace Eldenheim
                 return;
             }
             _charges = Time.time + ChargeEvery;
-            _pulse = _caster.Play(Charges[on].Ring, V(transform.position), Q(transform.rotation), Electrocharge);
-            if (!Remote && Magic.Auras.TryGetValue(on, out Magic.Cast cast))
+            if (!Spells.Bullets.TryGetValue(Charges[on], out Row shot))
             {
-                Magic.Around(_vp, cast, new[] { 0f, 0f, 0f, Charges[on].Does, 0f }, 1, 5f, 1, ChargeReach, Suits);
+                return;
+            }
+            _pulse = _caster.Play(shot.I32(4), V(transform.position), Q(transform.rotation), Electrocharge);
+            if (!Remote && Magic.Auras.TryGetValue(on, out Magic.Cast cast) && Spells.Attacks.TryGetValue(shot.I32(0), out Row a))
+            {
+                Magic.Around(_vp, cast, Magic.Does(a), 1, a.F32(0x84), a.U8(0x72), ChargeReach, Suits);
             }
         }
 

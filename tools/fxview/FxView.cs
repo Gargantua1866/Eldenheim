@@ -310,7 +310,7 @@ public static class FxView
         Fxr Load(int id)
         {
             string file = Path.Combine(folder, $"f{id:D9}.fxr");
-            return effects.TryGetValue(id, out Fxr f) ? f : effects[id] = Fxr.Pulse(id, Load) ?? (File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null);
+            return effects.TryGetValue(id, out Fxr f) ? f : effects[id] = File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
         }
 
         var sun = new GameObject("Sun").AddComponent<Light>();

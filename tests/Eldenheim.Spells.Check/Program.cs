@@ -992,15 +992,17 @@ Check(fell.Y < -8f && Math.Abs(fell.X) + Math.Abs(fell.Z) < 2f, $"Rain of Fire's
 // Dragonbolt of Florissax is an aura, Electrocharge a body's buff: both last.
 Check(Spells.Lasting[21691000].U16(0x13E) != Spells.Lasting[21692000].U16(0x13E), "Florissax and Electrocharge share a slot");
 // Electrocharge's pulse is Elden Ring's (541133, 541138): so many bolts, scattered all round, each sweeping about the caster in a long arc, no two pulses alike, out to where it strikes (2.5 m, and who is struck
-// has a body of its own), and no circle that grows.
-foreach ((int id, int bolts) in new[] { (541133, 12), (541138, 16) })
+// has a body of its own), and no circle that grows. Together they come to a broken circle: seen from above, most of the way round.
+foreach ((int id, int bolts, int shot, int does) in new[] { (541133, 12, 210692001, 45), (541138, 16, 210692051, 59) })
 {
-    var (outs, longs, ways, beginnings) = (new List<float>(), new List<float>(), new HashSet<int>(), new HashSet<string>());
+    Row struck = Spells.Attacks[Spells.Bullets[shot].I32(0)];
+    Check(Spells.Bullets[shot].I32(4) == id && Spells.Bullets[shot].F32(0x44) == 2.5f && struck.U16(0x56) == does && struck.F32(0x84) == 0f && struck.U8(0x72) == 0, $"Electrocharge's shot {shot} isn't as expected");
+    var (outs, longs, rounds, beginnings) = (new List<float>(), new List<float>(), new List<int>(), new HashSet<string>());
     for (uint seed = 1; seed <= 20; seed++)
     {
-        var pulse = new EffectPlayer(Fxr.Pulse(id, Kept), Kept, seed);
-        int seenAtOnce = 0, frames = 0;
-        for (; frames < 60 && !pulse.Over; frames++)
+        var pulse = new EffectPlayer(Kept(id), Kept, seed);
+        int seenAtOnce = 0, seenTo = 0, round = 0;
+        for (int frames = 0; frames < 60; frames++)
         {
             pulse.Update(1f / 60f);
             List<Drawn> now = Seen(pulse);
@@ -1008,27 +1010,44 @@ foreach ((int id, int bolts) in new[] { (541133, 12), (541138, 16) })
             Check(now.Where(d => d.Look.Kind == Kind.Sprite).All(d => d.At.Length() > 2.4f), $"Electrocharge's pulse {id} has something in the middle");
             List<Drawn> lit = now.Where(d => d.Look.Kind == Kind.Trail && d.Color.W * d.Alpha > 0.05f).ToList();
             seenAtOnce = Math.Max(seenAtOnce, lit.Count);
+            seenTo = now.Any(d => d.Color.W * d.Alpha > 0.01f && d.Look.Kind != Kind.Light) ? frames : seenTo;
+            // (Of 24 parts of the way round, those a bolt goes through.)
+            var ways = new HashSet<int>();
             longs.AddRange(lit.Select(d => Enumerable.Range(1, d.Trail.Count - 1).Sum(i => d.Trail[i].At.Distance(d.Trail[i - 1].At))));
             foreach (Vec3 at in lit.SelectMany(d => d.Trail).Select(t => t.At))
             {
                 outs.Add((float)Math.Sqrt(at.X * at.X + at.Z * at.Z));
-                ways.Add((int)((Math.Atan2(at.X, at.Z) + Math.PI) * 6 / Math.PI) % 12);
             }
+            foreach (Drawn d in lit)
+            {
+                for (int i = 1; i < d.Trail.Count; i++)
+                {
+                    for (float f = 0f; f <= 1f; f += 0.1f)
+                    {
+                        Vec3 at = d.Trail[i - 1].At + (d.Trail[i].At - d.Trail[i - 1].At) * f;
+                        ways.Add((int)((Math.Atan2(at.X, at.Z) + Math.PI) * 12 / Math.PI) % 24);
+                    }
+                }
+            }
+            round = Math.Max(round, ways.Count);
             if (frames == 0)
             {
                 beginnings.Add(string.Join(" ", lit.Select(d => d.Trail[0].At)));
             }
         }
-        Check(seenAtOnce > bolts / 2 && seenAtOnce <= bolts && pulse.Over && frames < 60, $"Electrocharge's pulse {id}: {seenAtOnce} bolts at once, over after {frames} frames");
+        Check(seenAtOnce > bolts / 2 && seenAtOnce <= bolts && seenTo < 40, $"Electrocharge's pulse {id}: {seenAtOnce} bolts at once, seen for {seenTo} frames");
+        rounds.Add(round);
     }
     outs.Sort();
     longs.Sort();
     Check(longs[longs.Count / 2] > 2f, $"Electrocharge's bolts {id} are only {longs[longs.Count / 2]:0.0} m long");
-    Check(ways.Count == 12 && beginnings.Count == 20, $"Electrocharge's bolts {id} aren't scattered: {ways.Count} of 12 ways, {beginnings.Count} of 20 pulses their own");
+    Check(beginnings.Count == 20, $"Electrocharge's bolts {id} aren't scattered: {beginnings.Count} of 20 pulses their own");
+    Check(rounds.Min() >= 17 && rounds.Average() > 21, $"Electrocharge's bolts {id} don't come to a circle: {rounds.Min()} of 24 parts of it at least, {rounds.Average():0.0} on average");
+    Check(Kept(id).Sounds().Contains(id) && soundNames.Contains("s" + id), $"Electrocharge's pulse {id} has no sound");
     Check(outs[0] > 1.3f && Math.Abs(outs[outs.Count / 2] - 2.5f) < 0.2f && Math.Abs(outs[(int)(outs.Count * 0.95f)] - 3.2f) < 0.2f && outs[^1] < 4f,
         $"Electrocharge's bolts {id} are {outs[0]:0.00} to {outs[^1]:0.00} m out, half within {outs[outs.Count / 2]:0.00}");
 }
-Check(System.IO.File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here()), "..", "..", "src", "Eldenheim", "ControllerMagic.cs")).Contains("ChargeReach = 2.5f"), "Electrocharge doesn't strike as far as in Elden Ring");
+Check(System.IO.File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here()), "..", "..", "src", "Eldenheim", "ControllerMagic.cs")).Contains("ChargeReach = 2.5f, ChargeEvery = 1f"), "Electrocharge doesn't strike as far and as often as in Elden Ring");
 // A blade of glintstone let go breaks into sparks, and those end.
 foreach (int id in new[] { 523742, 523762, 523892 })
 {

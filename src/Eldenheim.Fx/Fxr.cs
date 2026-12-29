@@ -28,75 +28,27 @@ namespace Eldenheim.Fx
             Id = I32(0xC);
             States = List(I32(0x18), I32(0x1C), 0x10, ReadState);
             Root = ReadNode(I32(0x28));
-        }
-
-        private Fxr(int id, Fxr of, Node[] nodes)
-        {
-            (Id, States) = (id, of.States);
-            Root = new Node { Type = of.Root.Type, Configs = of.Root.Configs, Actions = of.Root.Actions, Nodes = nodes };
+            if (Id == 541133 || Id == 541138)
+            {
+                Pulse();
+            }
         }
 
         /// <summary>
-        /// Electrocharge as it lasts: the game's own pulse for it (541133, and 541138 of one held longer), which the data made from the game doesn't have, of the parts that are
-        /// in its cast's blast too (541132, 541137), with the pulse's own numbers: bolts let go all round, 1.5 m out and 0.5 to 1.5 m up, sweeping round and outward, then
-        /// flashes 2.5 m out, and the light. Two of its parts are left out, a glow on the ground and one upright that grow from 2.25 to 3 m: no expanding circle was asked for.
-        /// Null: not one of the two, or there is no blast.
+        /// Electrocharge as it lasts (541133, and 541138 of one held longer), but for the two of its parts that grow from 2.25 to 3 m, a glow on the ground and one upright (no
+        /// expanding circle was asked for). Its bolts go round with what lets them go, half a turn and less and less: in Elden Ring they sweep about the caster in long arcs that
+        /// together come to a broken circle. By their own field for it, 0, they would not turn, and so it is read for all other effects.
         /// </summary>
-        public static Fxr Pulse(int id, Func<int, Fxr> load)
+        private void Pulse()
         {
-            bool held = id == 541138;
-            if (id != 541133 && !held || !(load(id - 1) is Fxr blast))
+            foreach (Node n in Below(Root).ToList())
             {
-                return null;
+                n.Nodes = n.Nodes.Where(k => !k.Configs.Any(c => c.Any(a => a.Type == 604))).ToArray();
+                foreach (Action[] bolts in n.Configs.Where(c => c.Any(a => a.Type == 10012)))
+                {
+                    bolts.First(a => a.Type == 65).A[2] = 1;
+                }
             }
-            Property Is(float v) => new Property { Kind = 2, Size = 1, Values = new[] { v }, Modifiers = new Modifier[0] };
-            // An action like that one, with other fields, and other properties from the first on.
-            Action Like(Action of, (int At, float To)[] fields = null, params float[] p)
-            {
-                var a = new Action { Type = of.Type, A = (int[])of.A.Clone(), B = of.B, P = p.Select(Is).Concat(of.P.Skip(p.Length)).ToArray(), Q = (Property[])of.Q.Clone(), Lists = of.Lists };
-                Array.ForEach(fields ?? new (int, float)[0], f => a.A[f.At] = BitConverter.ToInt32(BitConverter.GetBytes(f.To), 0));
-                return a;
-            }
-            Action New(int type, int[] fields, params float[] p) => new Action { Type = type, A = fields, B = new int[0], P = p.Select(Is).ToArray(), Q = new Property[0], Lists = new int[0][] };
-            Action Bright(Action of, float light, float alpha)
-            {
-                Action a = Like(of);
-                (a.Q[0], a.Q[1]) = (Is(light), Is(alpha));
-                return a;
-            }
-            Node Of(Action[] config) => new Node { Type = Node.Basic, Configs = new[] { config }, Actions = new Action[0], Nodes = new Node[0] };
-            Action[][] parts = Below(blast.Root).SelectMany(n => n.Configs).Select(c => (Action[])c.Clone()).ToArray();
-            var nodes = new List<Node>();
-            // (The blast has these twice, let go in a ball: each time one lot that turns one way and one the other.)
-            foreach (Action[] bolts in parts.Where(c => c.Any(a => a.Type == 10012) && c.Any(a => a.Type == 65)).Take(2))
-            {
-                bolts[1] = Like(bolts[1], new[] { (1, 1f), (3, 0f) });
-                bolts[4] = Like(bolts[4], null, 1f / 30f, 2f, held ? 4f : 3f);
-                bolts[5] = New(405, new[] { 0, 0, 1 }, 1.5f, 1f);
-                bolts[6] = New(501, new[] { 1 }, 90f, 0f);
-                // (They go round with what lets them go, half a turn and less and less: in Elden Ring they sweep about the caster in long arcs. By its own field for it, 0,
-                // they would not turn, and so it is read for all other effects.)
-                bolts[10] = Like(bolts[10], new[] { (2, 1f) });
-                bolts[9] = Bright(bolts[9], held ? 30f : 20f, held ? 15f : 10f);
-                nodes.Add(Of(bolts));
-            }
-            const int flash = 33015;
-            Action[] flashes = parts.First(c => c.Any(a => a.Type == 603 && a.P[0].Kind == 2 && a.P[0].Values[0] == flash));
-            flashes[0] = Like(flashes[0], new[] { (0, 1f / 3f) }, 0.2f);
-            flashes[4] = Like(flashes[4], null, 0f, held ? 6f : 3f);
-            flashes[5] = New(405, new[] { 0, 0, 1 }, 2.5f, 1f);
-            flashes[6] = New(502, new[] { 1 }, 90f, 22.5f, 0f);
-            flashes[9] = Bright(flashes[9], held ? 50f : 37.5f, held ? 25f : 18.75f);
-            flashes[10] = Like(flashes[10], null, 0f, 0f);
-            nodes.Add(Of(flashes));
-            Action[] light = parts.First(c => c.Any(a => a.Type == 609));
-            light[0] = Like(light[0], new[] { (0, 1f / 3f) });
-            float glow = held ? 6.4f : 3.2f;
-            light[8] = Like(light[8], null, 0.3f);
-            light[9] = Bright(light[9], 2.5f, 1f);
-            light[9].Q[3] = light[9].Q[4] = new Property { Kind = 4, Size = 1, Times = new[] { 0f, 0.1f, 0.3f }, Values = new[] { glow, 2f * glow, 0f }, Modifiers = new Modifier[0] };
-            nodes.Add(Of(light));
-            return new Fxr(id, blast, nodes.ToArray());
         }
 
         /// <summary>The ids of the sounds it can play.</summary>
