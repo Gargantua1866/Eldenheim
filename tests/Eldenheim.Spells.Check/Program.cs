@@ -153,8 +153,14 @@ foreach (int id in new[] { 4000, 6000 })
     var other = new Player(new Vec3(0f, 0f, 0f));
     Check(PoseState.Read(PoseState.Write(own), other) && other.CastPace == 1.2f && other.Casting == id, "a pose doesn't tell the others how fast");
 }
-// Carian Retaliation's blades are as strong as Magic Glintblade's, whose first bullets are only to be seen.
-Check(Spells.Blow(Spells.Get(4390)).Attack?.U16(0x52) == 182, "Magic Glintblade has no blow: Carian Retaliation's blades don't come");
+// Magic Glintblade's first bullets are only to be seen.
+Check(Spells.Blow(Spells.Get(4390)).Attack?.U16(0x52) == 182, "Magic Glintblade has no blow");
+// What strikes by itself has the game's own shot: Carian Retaliation's blades, Law of Causality's blast; Fire's Deadly Sin's, that ours doesn't go by; Electrocharge's.
+foreach ((int judge, int shot, int at, int does, float reach) in new[] { (3010, 10464003, 0x52, 248, 0.1f), (3020, 10676001, 0x188, 487, 4f), (3000, 10790000, 0x54, 45, 2f), (3005, 10790050, 0x54, 59, 2f), (3100, 210692001, 0x56, 45, 2.5f), (3105, 210692051, 0x56, 59, 2.5f) })
+{
+    (Row Bullet, Row Attack)? own = Spells.Judged(judge);
+    Check(own != null && own.Value.Bullet == Spells.Bullets[shot] && own.Value.Attack.U16(at) == does && own.Value.Bullet.F32(0x44) == reach, $"what strikes by itself as {judge} isn't the shot {shot}");
+}
 // What the coats add are whole numbers.
 foreach ((int coat, int kind, float much) in new[] { (1446000, 1, 75f), (1626000, 2, 65f), (1632000, 2, 40f), (1696000, 3, 75f), (1677000, 4, 75f) })
 {

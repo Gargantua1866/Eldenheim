@@ -284,8 +284,7 @@ namespace Eldenheim.Maker
                         case "SpEffectParam":
                             Each("SpEffectParam", StatusNext);
                             Each("SpEffectVfxParam", StatusLooks);
-                            int judge = row.I32(0x98);
-                            Need("BehaviorParam_PC", judge > 0 ? judge / 1000 * 100000000 + judge % 1000 : 0);
+                            Need("BehaviorParam_PC", row.I32(0x98));
                             break;
                         case "SpEffectVfxParam":
                             effects.UnionWith(LookEffects.Select(a => row.I32(a)));

@@ -563,7 +563,13 @@ namespace Eldenheim
             }
             if (id == SpellStatus.Blast)
             {
-                SkillFx.SpellBursts(SkillFx.SpellKind.Holy, on.GetCenterPoint(), 3f);
+                float reach = 3f;
+                if (Spells.Judged(3020) is var (shot, _))
+                {
+                    _caster.Play(shot.I32(4), V(on.GetCenterPoint()), Quat.Identity);
+                    reach = shot.F32(0x44);
+                }
+                SkillFx.SpellBursts(SkillFx.SpellKind.Holy, on.GetCenterPoint(), reach);
             }
             bool blade = e.U8(0x158) == 1;
             Row own = SpellStatus.Of(id)?.Stays ?? look;
@@ -1192,24 +1198,19 @@ namespace Eldenheim
         /// <summary>(RumbleCamParam's strengths aren't read: how much each jolts is a guess.)</summary>
         void IStage.Shake(int id) => GameCamera.instance?.AddShake(transform.position, 25f, id <= 60 ? 0.4f : id == 65 ? 0.7f : id == 66 ? 1f : 1.4f, false);
 
-        /// <summary>An effect that strikes or shoots by itself (an aura): its row of the behaviours, from the body.</summary>
+        /// <summary>
+        /// An effect that strikes by itself (an aura), round the body: Law of Causality with its shot's own strength and reach, Fire's Deadly Sin by lighting them.
+        /// (The game's for that is 45 fire, 59 held longer, within 2 m; ours was asked for as it is.)
+        /// </summary>
         internal void Judge(int judge, Magic.Cast cast)
         {
-            if (_caster == null || !Spells.Behaviours.TryGetValue(judge / 1000 * 100000000 + judge % 1000, out Row b) || cast == null)
+            if (_caster == null || cast == null)
             {
                 return;
             }
-            if (b.U8(9) == 1)
+            if (judge == 3020 && Spells.Judged(judge) is var (shot, a))
             {
-                (object by, _caster.By) = (_caster.By, cast);
-                _caster.Fire(b.I32(0xC), ((IStage)this).Feet + Vec3.UnitY, ((IStage)this).Facing);
-                _caster.By = by;
-                return;
-            }
-            // Round the body. (Fire's Deadly Sin's flames have no damage in the row this comes to: 15 fire each quarter second, and how far both reach, are guesses.)
-            if (judge == 3020 && Spells.Attacks.TryGetValue(b.I32(0xC), out Row a))
-            {
-                Magic.Around(_vp, cast, Magic.Does(a), 1, a.F32(0x84), a.U8(0x72), 3f, Suits);
+                Magic.Around(_vp, cast, Magic.Does(a), 1, a.F32(0x84), a.U8(0x72), shot.F32(0x44), Suits, a.F32(0x10));
             }
             else if (judge == 3000 && Time.time >= _kindles)
             {
@@ -1280,13 +1281,10 @@ namespace Eldenheim
 
         internal bool HoldsCatalyst => Active && Sim != null && (Sim.CastsRight || Sim.CastsLeft);
 
-        private const int MagicGlintblade = 4390;
-
-        /// <summary>Carian Retaliation caught a shot: three glintblades, the skill Glintblade Phalanx's, wait over the caster, each as strong as Magic Glintblade's.</summary>
+        /// <summary>Carian Retaliation caught a shot: three glintblades, the skill Glintblade Phalanx's, wait over the caster, each as strong as the game's own for it.</summary>
         private bool Retaliate(Magic.Cast cast)
         {
-            (Row bullet, Row attack) = Spells.Blow(Spells.Get(MagicGlintblade));
-            if (cast != null && attack != null)
+            if (cast != null && Spells.Judged(3010) is var (bullet, attack))
             {
                 Show(Look.Glintblades, null, transform.position, default, (on, at) =>
                 {

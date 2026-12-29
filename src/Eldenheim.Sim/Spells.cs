@@ -194,6 +194,18 @@ namespace Eldenheim.Sim
             return (null, null);
         }
 
+        /// <summary>What an effect that strikes by itself lets go (its row's number at 0x98): the last of its shots that hurts, the one that flies (a glintblade waits as another), with its attack.</summary>
+        public static (Row Bullet, Row Attack)? Judged(int judge)
+        {
+            (Row, Row)? found = null;
+            int id = Behaviours.TryGetValue(judge, out Row of) && of.U8(9) == 1 ? of.I32(0xC) : 0;
+            for (int far = 0; far < 10 && Bullets.TryGetValue(id, out Row b); id = b.I32(0x68), far++)
+            {
+                found = Hurts(b.I32(0)) ? (b, Attacks[b.I32(0)]) : found;
+            }
+            return found;
+        }
+
         /// <summary>Whom an effect is for, of those its shot or blow reaches: 1 enemies, 2 allies, 4 the caster.</summary>
         private static int For(Row effect) => effect.Bits(0x16C, 0, 3);
 

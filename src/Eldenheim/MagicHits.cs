@@ -237,12 +237,12 @@ namespace Eldenheim
         private static readonly string[] Metals = { "Copper", "Tin", "Iron", "Silver", "Bronze", "BlackMetal", "Flametal" };
 
         /// <summary>Everyone about the caster, once: an aura's turn, a retaliation, a body of thorns.</summary>
-        internal static void Around(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, float radius, Func<Character, int, bool> suits)
+        internal static void Around(VPlayer by, Cast cast, float[] does, int kind, float poise, int level, float radius, Func<Character, int, bool> suits, float moves = 0f)
         {
             Vector3 middle = by.GetCenterPoint();
             foreach (Character c in Character.GetAllCharacters().Where(c => c != by && Vector3.Distance(c.GetCenterPoint(), middle) < radius + c.GetRadius() && !c.IsDodgeInvincible() && suits(c, 1)).ToList())
             {
-                Hit(by, cast, does, kind, poise, level, c.gameObject, c, c.GetCollider(), c.GetCenterPoint(), c.GetCenterPoint() - middle);
+                Hit(by, cast, does, kind, poise, level, c.gameObject, c, c.GetCollider(), c.GetCenterPoint(), c.GetCenterPoint() - middle, moves);
             }
         }
 
