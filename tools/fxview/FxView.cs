@@ -23,7 +23,7 @@ public static class FxView
 
     private sealed class Cue
     {
-        public float From, Until, Speed, Gravity, Blue, Thick;
+        public float From, Until, Speed, Gravity, Blue, Thick, Dark;
         public int Effect;
         public Vector3 At;
         public Quaternion Turn;
@@ -310,7 +310,7 @@ public static class FxView
         Fxr Load(int id)
         {
             string file = Path.Combine(folder, $"f{id:D9}.fxr");
-            return effects.TryGetValue(id, out Fxr f) ? f : effects[id] = File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
+            return effects.TryGetValue(id, out Fxr f) ? f : effects[id] = Fxr.Pulse(id, Load) ?? (File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null);
         }
 
         var sun = new GameObject("Sun").AddComponent<Light>();
@@ -400,7 +400,7 @@ public static class FxView
             camera.transform.position = new Vector3(N(head, 2), N(head, 3), N(head, 4));
             camera.transform.LookAt(new Vector3(N(head, 5), N(head, 6), N(head, 7)));
             target.transform.position = new Vector3(0f, 1f, N(head, 8, -100f));
-            // time effect x y z until [speed gravity yaw pitch blue thick]
+            // time effect x y z until [speed gravity yaw pitch blue thick dark]
             Field field = null;
             float hold = 1.5f;
             Caster caster = null;
@@ -427,7 +427,7 @@ public static class FxView
             List<Cue> cues = lines.Skip(1).Select(l => new Cue
             {
                 From = N(l, 0), Effect = (int)N(l, 1), At = new Vector3(N(l, 2), N(l, 3), N(l, 4)), Until = N(l, 5, 1000f),
-                Speed = N(l, 6), Gravity = N(l, 7), Turn = Quaternion.Euler(N(l, 9), N(l, 8), 0f), Blue = N(l, 10), Thick = N(l, 11, 1f),
+                Speed = N(l, 6), Gravity = N(l, 7), Turn = Quaternion.Euler(N(l, 9), N(l, 8), 0f), Blue = N(l, 10), Thick = N(l, 11, 1f), Dark = N(l, 12),
             }).ToList();
             draw.Playing.Clear();
             string frames = Path.Combine(into, name);
@@ -469,7 +469,7 @@ public static class FxView
                     if (c.Player == null)
                     {
                         Fxr f = Load(c.Effect) ?? throw new Exception("no effect " + c.Effect);
-                        draw.Playing.Add(c.Player = new EffectPlayer(f, Load, (uint)(c.Effect + 7)) { Blue = c.Blue, Thick = c.Thick });
+                        draw.Playing.Add(c.Player = new EffectPlayer(f, Load, (uint)(c.Effect + 7)) { Blue = c.Blue, Thick = c.Thick, Dark = c.Dark });
                     }
                     if (t >= c.Until - 0.001f)
                     {

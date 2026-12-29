@@ -30,6 +30,60 @@ namespace Eldenheim.Fx
             Root = ReadNode(I32(0x28));
         }
 
+        private Fxr(int id, Fxr of, Node[] nodes)
+        {
+            (Id, States) = (id, of.States);
+            Root = new Node { Type = of.Root.Type, Configs = of.Root.Configs, Actions = of.Root.Actions, Nodes = nodes };
+        }
+
+        /// <summary>Above 0 its trails are bent round it, this far out, and go with it (Pulse).</summary>
+        internal float Round;
+        /// <summary>How much of the way round one arc of a ring takes (degrees).</summary>
+        internal const float Arc = 48f;
+
+        /// <summary>
+        /// Electrocharge as it lasts: rings of lightning, one over another, and no blast. Their numbers are those of the game's own pulse for it (541133, and 541138 of one held
+        /// longer: 1.5 m out, from 0.5 to 1.5 m up, let go in three or four goes), which the data made from the game doesn't have, and whose bolts lie about any way: made of the bolts
+        /// and the light of its cast's blast (541132, 541137), which it does. Null: not one of the two, or there is no blast.
+        /// </summary>
+        public static Fxr Pulse(int id, Func<int, Fxr> load)
+        {
+            int rings = id == 541133 ? 3 : id == 541138 ? 4 : 0;
+            if (rings == 0 || !(load(id - 1) is Fxr blast))
+            {
+                return null;
+            }
+            Action[] With(int look, int moves) => Below(blast.Root).SelectMany(n => n.Configs).First(c => c.Any(a => a.Type == look) && (moves == 0 || c.Any(a => a.Type == moves)));
+            Action Set(Action of, params (int At, float To)[] fields)
+            {
+                var a = new Action { Type = of.Type, A = (int[])of.A.Clone(), B = of.B, P = of.P, Q = of.Q, Lists = of.Lists };
+                Array.ForEach(fields, f => a.A[f.At] = BitConverter.ToInt32(BitConverter.GetBytes(f.To), 0));
+                return a;
+            }
+            Node Of(Action[] config) => new Node { Type = Node.Basic, Configs = new[] { config }, Actions = new Action[0], Nodes = new Node[0] };
+            Action none = new Action { A = new int[0], B = new int[0], P = new Property[0], Q = new Property[0], Lists = new int[0][] };
+            Action[] bolt = With(10012, 65), light = With(609, 0);
+            Action once = light[4], still = light[5], place = light[1];
+            // (The blast's light is four times as strong as the pulse's.)
+            Action dim = Set(light[9]);
+            dim.Q = (Property[])dim.Q.Clone();
+            dim.Q[3] = dim.Q[4] = new Property { Kind = 4, Size = 1, Times = dim.Q[3].Times, Values = dim.Q[3].Values.Select(v => v / 4f).ToArray(), Modifiers = new Modifier[0] };
+            var nodes = new List<Node>();
+            Action[] glow = (Action[])light.Clone();
+            // (An effect of these starts as if it had played for a third of a second, when the bolts are first seen.)
+            (glow[0], glow[1], glow[9]) = (Set(light[0], (0, 1f / 3f)), Set(place, (1, 1f)), dim);
+            nodes.Add(Of(glow));
+            const int around = 9;
+            for (int i = 0; i < rings * around; i++)
+            {
+                int ring = i / around;
+                Action[] arc = (Action[])bolt.Clone();
+                (arc[0], arc[1], arc[2], arc[4], arc[5], arc[10]) = (Set(bolt[0], (0, ring / 30f)), Set(place, (1, 0.5f + ring / (rings - 1f)), (4, (i + ring / (float)rings) * 360f / around)), none, once, still, none);
+                nodes.Add(Of(arc));
+            }
+            return new Fxr(id, blast, nodes.ToArray()) { Round = 1.5f };
+        }
+
         /// <summary>The ids of the sounds it can play.</summary>
         public IEnumerable<int> Sounds() => Below(Root).SelectMany(n => n.Configs).SelectMany(c => c).Where(a => a.Type == 75 && a.A.Length > 0).Select(a => a.A[0]);
 

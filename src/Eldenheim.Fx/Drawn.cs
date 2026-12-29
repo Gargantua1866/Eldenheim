@@ -703,6 +703,17 @@ namespace Eldenheim.Fx
 
         private void Extend(Live n, Particle p, Drawing look, float dt)
         {
+            if (_effect.Round > 0f)
+            {
+                const int parts = 8;
+                p.Trail.Clear();
+                for (int i = 0; i <= parts; i++)
+                {
+                    float f = i / (float)parts, way = f * Fxr.Arc * (float)Math.PI / 180f;
+                    p.Trail.Add(new TrailPoint { At = n.At + n.Turn * new Vec3((float)Math.Sin(way), 0f, (float)Math.Cos(way)) * _effect.Round, Born = p.Age + f * 0.01f, U = f });
+                }
+                return;
+            }
             Fxr.Action a = look.Action;
             float on = a.P[12].At(p.Age, p.Id, _external) * dt / Tick;
             Vec3 at = Attached(n) ? n.At + n.Turn * p.At : p.At;

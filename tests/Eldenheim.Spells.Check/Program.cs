@@ -980,6 +980,31 @@ Vec3 fell = (Middle(drops) - middle) * 20f;
 Check(fell.Y < -8f && Math.Abs(fell.X) + Math.Abs(fell.Z) < 2f, $"Rain of Fire's flames go {fell} m/s by themselves");
 // Dragonbolt of Florissax is an aura, Electrocharge a body's buff: both last.
 Check(Spells.Lasting[21691000].U16(0x13E) != Spells.Lasting[21692000].U16(0x13E), "Florissax and Electrocharge share a slot");
+// Electrocharge's pulse, on someone who runs: rings one over another that stay as wide as they are and go along, and nothing else but light.
+foreach ((int id, int rings) in new[] { (541133, 3), (541138, 4) })
+{
+    var pulse = new EffectPlayer(Fxr.Pulse(id, Kept), Kept, 1);
+    var heights = new HashSet<int>();
+    int bright = 0, frames = 0;
+    for (int i = 0; i < 60 && !pulse.Over; i++)
+    {
+        pulse.At = new Vec3(0f, 30f, 7f * i / 60f);
+        pulse.Update(1f / 60f);
+        List<Drawn> now = Seen(pulse);
+        Check(now.TrueForAll(d => d.Look.Kind == Kind.Trail || d.Look.Kind == Kind.Light), $"Electrocharge's pulse {id} has more than its bolts");
+        foreach (TrailPoint p in now.Where(d => d.Look.Kind == Kind.Trail).SelectMany(d => d.Trail))
+        {
+            Vec3 off = p.At - pulse.At;
+            float wide = (float)Math.Sqrt(off.X * off.X + off.Z * off.Z);
+            Check(wide > 1.4f && wide < 1.55f, $"Electrocharge's ring {id} is {wide} m wide after {i} frames");
+            heights.Add((int)Math.Round(off.Y * 100f));
+        }
+        bright += now.Exists(d => d.Look.Kind == Kind.Trail && d.Color.W * d.Alpha > 0.05f) ? 1 : 0;
+        frames++;
+    }
+    Check(heights.Count == rings && heights.Min() == 50 && heights.Max() == 150, $"Electrocharge's rings {id} are at {string.Join(", ", heights)} cm");
+    Check(pulse.Over && frames < 60 && bright > 8, $"Electrocharge's pulse {id} is seen for {bright} frames of {frames}");
+}
 // A blade of glintstone let go breaks into sparks, and those end.
 foreach (int id in new[] { 523742, 523762, 523892 })
 {

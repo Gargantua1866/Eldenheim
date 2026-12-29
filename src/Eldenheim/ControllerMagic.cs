@@ -43,7 +43,7 @@ namespace Eldenheim
                 string file = Path.Combine(GameData.Dir, "spells", "effects", $"f{id:D9}.fxr");
                 try
                 {
-                    f = File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null;
+                    f = Fxr.Pulse(id, LoadEffect) ?? (File.Exists(file) ? new Fxr(File.ReadAllBytes(file)) : null);
                 }
                 catch (Exception e)
                 {
@@ -1205,13 +1205,19 @@ namespace Eldenheim
         }
 
         /// <summary>
-        /// Electrocharge, and held longer: the ring of lightning its cast makes, and its strength. (The game's tables have it go off again and again, but only a shot
+        /// Electrocharge, and held longer: its rings of lightning (Fxr.Pulse), and its strength. (The game's tables have it go off again and again, but only a shot
         /// without damage for it: every two seconds, a second's worth of Fire's Deadly Sin's for each, is a guess.)
         /// </summary>
-        internal static readonly Dictionary<int, (int Ring, float Does)> Charges = new Dictionary<int, (int, float)> { { 21692000, (541132, 120f) }, { 21692010, (541137, 148f) } };
+        internal static readonly Dictionary<int, (int Ring, float Does)> Charges = new Dictionary<int, (int, float)> { { 21692000, (541133, 120f) }, { 21692010, (541138, 148f) } };
+
+        private EffectPlayer _pulse;
 
         private void Charge(HashSet<int> lasting)
         {
+            if (_pulse != null)
+            {
+                _pulse.At = V(transform.position);
+            }
             int on = lasting.FirstOrDefault(Charges.ContainsKey);
             if (on == 0 || Time.time < _charges)
             {
@@ -1219,7 +1225,7 @@ namespace Eldenheim
                 return;
             }
             _charges = Time.time + ChargeEvery;
-            _caster.Play(Charges[on].Ring, V(_vp.GetCenterPoint()), Q(transform.rotation), Electrocharge);
+            _pulse = _caster.Play(Charges[on].Ring, V(transform.position), Q(transform.rotation), Electrocharge);
             if (!Remote && Magic.Auras.TryGetValue(on, out Magic.Cast cast))
             {
                 Magic.Around(_vp, cast, new[] { 0f, 0f, 0f, Charges[on].Does, 0f }, 1, 5f, 1, ChargeReach, Suits);
