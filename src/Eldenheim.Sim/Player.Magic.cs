@@ -33,17 +33,29 @@ namespace Eldenheim.Sim
         /// upper body turns there (event 700 of the cast's motions, a405).
         /// </summary>
         public const float BowAside = 45f, BowUp = 60f;
-        /// <summary>The frame of the cast from which its motion turns the body no more.</summary>
-        private const float BowDrawn = 50f;
+        /// <summary>Crystal Torrent, and how far it is swept to either side: Elden Ring's in both hands (a407; in one it has none), as long as it is held.</summary>
+        private const int Torrent = 4520;
+        public const float TorrentAside = 55f;
+
+        /// <summary>How far (degrees) a cast may turn from where the body stood, from the frame on that its own motion turns it no more; null: as its motion does.</summary>
+        private float? AimLimit(Act a)
+        {
+            if (Casting == Torrent && IsCast(a.Id))
+            {
+                return (a.Id.C == Launch ? a.F >= 43f : a.Id.C != Tap || a.F < 26f) ? TorrentAside : (float?)null;
+            }
+            return DrawsSpellBow && (a.Id.C != Launch || a.F >= 50f) ? BowAside : (float?)null;
+        }
+
         private float _bowFrom, _bowLook;
 
         /// <summary>
-        /// Where the body turns to for a look that way: no further than the bow goes. Past that it stays at the side it went out on till the look is within
+        /// Where the body turns to for a look that way: no further than the bow (or Crystal Torrent) goes. Past that it stays at the side it went out on till the look is within
         /// reach again (else, looked behind, it would swing from one side to the other).
         /// </summary>
-        private float BowYaw(float look)
+        private float BowYaw(float look, float aside)
         {
-            float off = SimMath.AngleDiff(_bowFrom, look), most = F.ToRadians(BowAside);
+            float off = SimMath.AngleDiff(_bowFrom, look), most = F.ToRadians(aside);
             _bowLook = F.Abs(off) <= most ? off : _bowLook + SimMath.AngleDiff(_bowFrom + _bowLook, look);
             return _bowFrom + F.Clamp(_bowLook, -most, most);
         }

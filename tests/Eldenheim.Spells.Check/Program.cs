@@ -327,6 +327,50 @@ foreach (int bow in new[] { 4380, 4381 })
         Check(Near(second.Body, 0f) && Near(second.Yaw, ahead.Yaw, 4f), $"{bow} held {hold}, a second cast, already turned there: {second}");
     }
 }
+// Crystal Torrent, in one hand and in both, tapped and held on: its beam's caster turns 55 degrees to either side at most, from one middle however long it is held; a new cast has a new one.
+foreach (Grip grip in new[] { Grip.OneHand, Grip.TwoHandRight })
+{
+    foreach (bool locked in new[] { false, true })
+    {
+        foreach (int hold in new[] { 3, 900 })
+        {
+            foreach (var (to, slow) in new[] { (30f, false), (-30f, false), (100f, false), (-100f, false), (179f, false), (200f, true), (-200f, true), (360f, true) })
+            {
+                var mage = new Player(Vec3.Zero) { Spell = 4520, CastsRight = true, AttacksFaceCamera = true, Grip = grip };
+                float from = 0f, leftmost = 0f, rightmost = 0f, step = 0f, last = 0f, end = 0f, second = float.NaN;
+                int since = -1, begun = 0, casts = 0;
+                for (int t = 0; t < 2400; t++)
+                {
+                    float look = (since < 0 ? 0f : !slow ? to : Math.Sign(to) * Math.Min(Math.Abs(to), t - since)) / 57.29578f;
+                    if (casts == 0 && mage.State == StateKind.Act && mage.Act.Id.C == Player.Launch && mage.Act.F >= 43f && since < 0)
+                    {
+                        (since, from, last) = (t, mage.Yaw, 0f);
+                    }
+                    mage.Stamina = 100f;
+                    var way = new Vec3((float)Math.Sin(look) * 20f, 0f, (float)Math.Cos(look) * 20f);
+                    mage.Step(new Input { Light = new Button { Pressed = t == begun, Held = t - begun < hold, Released = t - begun == hold }, CamYaw = look }, BlockLevel.Arena(), locked ? way : (Vec3?)null, false);
+                    bool casting = mage.State == StateKind.Act && Player.IsCast(mage.Act.Id);
+                    if (since >= 0 && casts == 0 && casting && (mage.Act.Id.C != Player.Tap || mage.Act.F < 26f))
+                    {
+                        float off = SimMath.AngleDiff(from, mage.Yaw) * 57.29578f;
+                        (leftmost, rightmost, step, last, end) = (Math.Min(leftmost, off), Math.Max(rightmost, off), Math.Max(step, Math.Abs(off - last)), off, off);
+                    }
+                    if (since >= 0 && casts == 0 && !casting)
+                    {
+                        (casts, begun) = (1, t + 60);  // (turned there by now, or by the next one's wind-up)
+                    }
+                    if (casts == 1 && casting && mage.Act.Id.C == Player.Fire && float.IsNaN(second))
+                    {
+                        second = SimMath.AngleDiff(mage.Yaw, look) * 57.29578f;
+                    }
+                }
+                float at = to == 360f && hold > 3 ? 0f : Math.Max(-Player.TorrentAside, Math.Min(Player.TorrentAside, to));
+                Check(leftmost > -Player.TorrentAside - 0.1f && rightmost < Player.TorrentAside + 0.1f && step < 130f / 60f + 0.1f && Math.Abs(second) < 1f && (slow && hold == 3 || Math.Abs(end - at) < 1f),
+                    $"Crystal Torrent {grip}{(locked ? " locked on" : "")}, held {hold}, looking {to}: {leftmost:0.0} to {rightmost:0.0}, a step {step:0.0}, at its end {end:0.0}, the next off by {second:0.0}");
+            }
+        }
+    }
+}
 // A seal's light, cut short, is gone at once.
 foreach (int light in Spells.Catalysts.Where(c => !c.Staff && c.Effect > 0).Select(c => c.Effect).Distinct())
 {

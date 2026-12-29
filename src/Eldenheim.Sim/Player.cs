@@ -1317,7 +1317,7 @@ namespace Eldenheim.Sim
             // (With no blow of its own, a stance or a buff, until it can be left.)
             bool aimed = !target.HasValue && (Aims(a.Id) || AttacksFaceCamera && Strikes(a.Id) && !IsRangedAct(a.Id) && a.F < (def.Hits.Length > 0 ? def.LastHitEnd : def.CancelMove));
             float look = Aims(a.Id) ? ShotYaw ?? inp.CamYaw : inp.CamYaw;
-            bool bow = DrawsSpellBow, drawn = bow && (a.Id.C != Launch || a.F >= BowDrawn);
+            float? aside = AimLimit(a);
             if (Aims(a.Id))
             {
                 // A bow or crossbow follows the look (or the target) all through.
@@ -1325,7 +1325,7 @@ namespace Eldenheim.Sim
                 Yaw = SimMath.TurnToward(Yaw, at ?? Yaw, F.ToRadians(Consts.TURN_LOCKED) * Consts.DT);
                 _aimYaw = null;
             }
-            else if (aimed && !drawn && a.F < (def.FirstHit?.From ?? def.CancelMove))
+            else if (aimed && !aside.HasValue && a.F < (def.FirstHit?.From ?? def.CancelMove))
             {
                 TurnToAim();
             }
@@ -1340,20 +1340,19 @@ namespace Eldenheim.Sim
             {
                 Yaw = SimMath.YawOf(wish);
             }
-            // (Eldenheim: Crystal Torrent is swept from side to side as it is held, as fast as the dragons' breaths that can be; by its motion it can't be.
-            // So are Loretta's bows, once drawn, as far as Elden Ring's upper body turns with them.)
-            bool sweeps = drawn || !def.CanTurn(a.F) && IsCast(a.Id) && Casting == 4520;
-            if ((def.CanTurn(a.F) || sweeps) && !fixedFacing)
+            // (Eldenheim: Crystal Torrent and Loretta's bows are swept from side to side as they are held, as far as Elden Ring's upper body turns with them
+            // and as fast as the dragons' breaths that can be; by their motions the feet stay.)
+            if ((def.CanTurn(a.F) || aside.HasValue) && !fixedFacing)
             {
                 float? goal = target.HasValue ? YawTo(target.Value) : aimed ? look : hasWish ? SimMath.YawOf(wish) : (float?)null;
                 if (goal.HasValue)
                 {
-                    goal = drawn ? BowYaw(goal.Value) : goal;
-                    Yaw = SimMath.TurnToward(Yaw, goal.Value, F.ToRadians(sweeps ? 130f : def.TurnRate(a.F)) * Consts.DT);
+                    goal = aside.HasValue ? BowYaw(goal.Value, aside.Value) : goal;
+                    Yaw = SimMath.TurnToward(Yaw, goal.Value, F.ToRadians(aside.HasValue ? 130f : def.TurnRate(a.F)) * Consts.DT);
                 }
             }
 
-            if (bow && !drawn)
+            if (!aside.HasValue && IsCast(a.Id) && a.Id.C == Launch)
             {
                 (_bowFrom, _bowLook) = (Yaw, 0f);
             }
