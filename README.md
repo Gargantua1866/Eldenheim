@@ -1,8 +1,8 @@
 # Eldenheim
 
-Eldenheim uses the Elden Ring movement and combat sandbox
+Eldenheim adds 74 weapon movesets, 113 weapon skills, and 205 spells. The Elden Ring movement and combat sandbox
 ([ELDEN-RING-Combat-Rewrite](https://github.com/Funny-Bones/ELDEN-RING-Combat-Rewrite))
-to control Valheim's player. Melee weapons and bare fists use the
+controls Valheim's player. Melee weapons and bare fists use the
 sandbox's simulation to attack, move, dodge, jump, guard, and take hits,
 all with Elden Ring's frame data and animations. Spellcasting, Weapon skills,
 and Ranged weapons have been added separately.
@@ -14,7 +14,7 @@ by pressing middle-click:
 - **Weapon Skill** for swapping skills
 - **Spells** for equipping spells
 
-<img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="150" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="150" alt="Scrolling through the weapon skill wheel"> <img src="docs/wheel-spells.gif" width="150" alt="Scrolling through the spell wheel">
+<img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-movesets.gif" width="150" alt="Scrolling through the moveset wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-skills.gif" width="150" alt="Scrolling through the weapon skill wheel"> <img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/wheel-spells.gif" width="150" alt="Scrolling through the spell wheel">
 
 Showcase video
 
@@ -62,7 +62,7 @@ You can also set `EldenRingFolder` in F1 → 1 - General or in your mod manager'
 tables, skills' texts and icons, and sounds. To unpack them it loads
 Elden Ring's own decompression library, `oo2core_6_win64.dll`, from the same folder.
 
-**Where the data goes:** `BepInEx\cache\Eldenheim` (about 190 MB). It is made again
+**Where the data goes:** `BepInEx\cache\Eldenheim` (about 520 MB). It is made again
 when a new version of the mod needs other data, or when Elden Ring is patched.
 Deleting the folder is safe: the next start makes it again. Don't share it: it's
 made from Elden Ring.
@@ -129,7 +129,7 @@ backstep's attack. Milady's unique attack chain is included.
 
 ### Weapon skills
 
-Eldenheim has 112 Elden Ring weapon skills (Ashes of War): 101 melee, 10 bow and 1 crossbow. Pick one for each Valheim weapon class in F1 → 5b - Weapon Skills. Any melee skill fits any melee class.
+Eldenheim has 113 Elden Ring weapon skills (Ashes of War): 102 melee, 10 bow and 1 crossbow. Pick one for each Valheim weapon class in F1 → 5b - Weapon Skills. Any melee skill fits any melee class.
 
 | Weapon skills | | | |
 |---|---|---|---|
@@ -405,6 +405,7 @@ hotbar, beside the Forsaken power, under the food icons, or off.
 
 ## Controls
 
+Enable Valheim's 'Show button hints' in gameplay settings if you are new to Eldenheim!
 These are the defaults. To rebind, open F1, click "Set", then press a
 button.
 
