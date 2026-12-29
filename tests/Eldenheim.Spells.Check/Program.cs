@@ -161,6 +161,10 @@ foreach ((int judge, int shot, int at, int does, float reach) in new[] { (3010, 
     (Row Bullet, Row Attack)? own = Spells.Judged(judge);
     Check(own != null && own.Value.Bullet == Spells.Bullets[shot] && own.Value.Attack.U16(at) == does && own.Value.Bullet.F32(0x44) == reach, $"what strikes by itself as {judge} isn't the shot {shot}");
 }
+// Law of Causality's blast staggers though it is all holy: Valheim counts only physical damage and lightning, Magic.Staggers all of a spell's.
+Check(Spells.Judged(3020) is var (_, causality) && causality.F32(0x84) == 7f && causality.U8(0x72) == 7, "Law of Causality's blast hasn't the game's poise damage");
+string Plugin(string file) => File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here()), "..", "..", "src", "Eldenheim", file));
+Check(Plugin("Magic.cs").Contains(@"After(typeof(Character), ""AddStaggerDamage"", null, nameof(Staggers));") && Plugin("MagicHits.cs").Contains("damage = hit.m_damage.GetTotalDamage() * hit.m_staggerMultiplier;"), "magic and holy damage don't stagger");
 // What the coats add are whole numbers.
 foreach ((int coat, int kind, float much) in new[] { (1446000, 1, 75f), (1626000, 2, 65f), (1632000, 2, 40f), (1696000, 3, 75f), (1677000, 4, 75f) })
 {
