@@ -999,8 +999,26 @@ Vec3 middle = Middle(drops);
 drops.Update(0.05f);
 Vec3 fell = (Middle(drops) - middle) * 20f;
 Check(fell.Y < -8f && Math.Abs(fell.X) + Math.Abs(fell.Z) < 2f, $"Rain of Fire's flames go {fell} m/s by themselves");
-// Dragonbolt of Florissax is an aura, Electrocharge a body's buff: both last.
-Check(Spells.Lasting[21691000].U16(0x13E) != Spells.Lasting[21692000].U16(0x13E), "Florissax and Electrocharge share a slot");
+// Of each of the game's groups of buffs one lasts at a time, cast held after tapped too; what is of none (Law of Causality, Unseen Form...) goes with all.
+int[][] groups =
+{
+    new[] { 1605000, 1606000, 1627000, 1633000, 1634000, 1645000, 1646000, 1647000, 1697001, 1697100, 1733000, 1790000, 1790010, 1790300, 21692000, 21692010 },  // body
+    new[] { 1660000, 21691000 }, new[] { 1643000, 1643001, 1643100, 1643101, 1685000 }, new[] { 1651000, 1651002 },  // auras, slow healing, quiet steps
+    new[] { 1446000, 1449000, 1466000, 1626000, 1632000, 1677000, 1696000, 1697000, 1723000 }, new[] { 1447000, 1674000 },  // armament, shield
+};
+int[] free = { 1414000, 1467000, 1467002, 1676000, 1676010, 21490000, 21490001, Spells.ShardsStatus }, buffs = groups.SelectMany(g => g).Concat(free).ToArray();
+foreach (int a in buffs)
+{
+    foreach (int b in buffs.Where(b => b != a))
+    {
+        bool one = groups.Any(g => g.Contains(a) && g.Contains(b));
+        Check(Spells.Ends(Spells.Lasting[a], Spells.Lasting[b], false) == one && Spells.Ends(Spells.Lasting[a], Spells.Lasting[b], true) == one, $"buff {a} {(one ? "doesn't end" : "ends")} {b}");
+    }
+    Check(!Spells.Ends(Spells.Lasting[a], Spells.Lasting[a], true), $"buff {a} ends itself");
+}
+// (Adula's Moonblade brings two of a group on whom it strikes.)
+Check(!Spells.Ends(Spells.Lasting[1443101], Spells.Lasting[1443100], true) && Spells.Ends(Spells.Lasting[1443101], Spells.Lasting[1501000], false), "what one blow brings ends itself");
+Check(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here()), "..", "..", "src", "Eldenheim", "SpellStatus.cs")).Contains("Spells.Ends(_rows[0], old._rows[0], old._spell == _spell)"), "buffs don't end those of their group");
 // Electrocharge's pulse is Elden Ring's (541133, 541138): so many bolts, scattered all round, each sweeping about the caster in a long arc, no two pulses alike, out to where it strikes (2.5 m, and who is struck
 // has a body of its own), and no circle that grows. Together they come to a broken circle: seen from above, most of the way round.
 foreach ((int id, int bolts, int shot, int does) in new[] { (541133, 12, 210692001, 45), (541138, 16, 210692051, 59) })

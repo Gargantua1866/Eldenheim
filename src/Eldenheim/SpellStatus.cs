@@ -34,12 +34,6 @@ namespace Eldenheim
         private ItemDrop.ItemData _weapon;
         private int _spell;
 
-        /// <summary>
-        /// Its kind, of which one lasts at a time, the newest: a body's (151), an aura (160), a slow healing (161), an armament's (162),
-        /// a shield's (163), quiet steps (154), what weakens (157), a poison, a rot, a frostbite. Lower ones go with anything.
-        /// </summary>
-        private int Kind => _rows[0].U16(0x13E);
-
         private const int Bait = 481, Causality = 1676000, Thorns = 21490000, Immutable = 1674000, Unheard = 1651000, UnheardToo = 1651002;
         /// <summary>Law of Causality struck back: a second of gathering, then the blast. Law of Regression: on its caster, on the others near.</summary>
         private const int Gathers = 1676010, Regresses = 1673000, RegressesToo = 1673020;
@@ -211,7 +205,7 @@ namespace Eldenheim
             }
             foreach (StatusEffect se in m_character.GetSEMan().GetStatusEffects())
             {
-                if (Kind >= 100 && se is SpellStatus old && old != this && old.Kind == Kind && old._spell != _spell)
+                if (se is SpellStatus old && old != this && Spells.Ends(_rows[0], old._rows[0], old._spell == _spell))
                 {
                     old.m_ttl = 0.01f;
                 }
@@ -222,7 +216,7 @@ namespace Eldenheim
                 Mine.EndSkillBuffs(_weapon);
             }
             // (One picture a spell, however many effects it is of.)
-            bool told = m_character.GetSEMan().GetStatusEffects().Any(se => se is SpellStatus other && other != this && other._spell == _spell && other.m_icon != null);
+            bool told = m_character.GetSEMan().GetStatusEffects().Any(se => se is SpellStatus other && other != this && other._spell == _spell && other.m_icon != null && other.m_ttl > 0.01f);
             if (Spells.Get(itemLevel) is Spell spell && m_character.IsPlayer() && m_ttl >= 5f && !told)
             {
                 m_name = spell.Name;

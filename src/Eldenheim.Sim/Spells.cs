@@ -209,6 +209,16 @@ namespace Eldenheim.Sim
         /// <summary>Whom an effect is for, of those its shot or blow reaches: 1 enemies, 2 allies, 4 the caster.</summary>
         private static int For(Row effect) => effect.Bits(0x16C, 0, 3);
 
+        /// <summary>
+        /// Which of the game's groups an effect is of (spCategory), of which one lasts at a time, the newest: a body's (151), an aura (160), a slow healing (161), an armament's (162),
+        /// a shield's (163), quiet steps (154), what weakens (157), a poison, a rot, a frostbite. Those under 100 go with anything: Law of Causality, Unseen Form, Mantle of Thorns, Starlight (20).
+        /// </summary>
+        public static int Group(Row effect) => effect.U16(0x13E);
+
+        /// <summary>Whether an effect ends another that lasts. (Above 1000 are what blows bring on enemies: there one spell may bring several of a group at once.)</summary>
+        public static bool Ends(Row effect, Row other, bool sameSpell) =>
+            effect != other && Group(effect) >= 100 && Group(effect) == Group(other) && (!sameSpell || Group(effect) < 1000);
+
         public static bool IsFor(Row effect, int whom) => (For(effect) & whom) != 0;
 
         /// <summary>
