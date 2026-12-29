@@ -18,6 +18,33 @@ namespace Eldenheim.Sim
         /// <summary>The spell being cast, or the last one.</summary>
         public int Casting;
         private Req _castWith;
+        /// <summary>Which cast this is, of those that wear the catalyst: all of a rapid spell's that go on from one another are one.</summary>
+        private int _castNo, _woreFor;
+
+        /// <summary>Asked as a cast takes its price: whether that wears the catalyst. Once for each, however long it is held on and however often it is paid for.</summary>
+        public bool WearsNow()
+        {
+            if (_woreFor == _castNo || !IsCast(Act.Id) || IsUse(Act.Id))
+            {
+                return false;
+            }
+            _woreFor = _castNo;
+            return true;
+        }
+
+        /// <summary>Held on, or its button tapped as fast (Divine Bird Feathers; Surge, O Flame!): from its tap the next may follow almost at once, by the game's motion. The others' next is a cast of its own.</summary>
+        public static bool IsRapid(Spell spell)
+        {
+            const float atOnce = 5f;
+            for (int hand = 0; hand < 3; hand++)
+            {
+                if (ErData.Action(Spells.CastId(spell.Motion, hand, Held)) != null && Spells.Cast(Spells.CastId(spell.Motion, hand, Tap)) is CastInfo tap && tap.Again <= atOnce)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         public static bool IsCast(ActionId id) => id.Tag == ActionTag.Cast;
         public static bool IsFailedCast(ActionId id) => IsCast(id) && id.A == Spells.CantCast;
@@ -131,6 +158,10 @@ namespace Eldenheim.Sim
                 {
                     next = Part(spell.Motion, hand, Low) ?? next;
                 }
+            }
+            if (next is ActionId to && !(from is ActionId was && IsCast(was) && Casting == id && was.A == to.A && was.B == to.B && IsRapid(spell)))
+            {
+                _castNo++;
             }
             bool low = Crouching && next is ActionId n && n.C >= Low;
             Start(next ?? Spells.CastId(Spells.CantCast, hand, 0));
@@ -248,6 +279,7 @@ namespace Eldenheim.Sim
                 return false;
             }
             Start(cast);
+            _castNo++;
             Casting = id;
             _castWith = req;
             ActFalling = true;

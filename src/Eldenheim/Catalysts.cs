@@ -26,6 +26,11 @@ namespace Eldenheim
             public int Tier;
             public (string Item, int Amount, int More)[] Of;
             public bool Staff => Id < 34000000;
+            /// <summary>What it blocks: a staff more by its tier, a seal next to nothing.</summary>
+            public float Blocks => Staff ? StaffBlocks : 1f;
+            private float StaffBlocks => 4f + 4f * Tier;
+            /// <summary>How much of Valheim's wear for a block it takes: that is the damage over the block power, all of it for a seal, so a seal wears as a staff of its tier does.</summary>
+            public float BlockWear => Blocks / StaffBlocks;
             /// <summary>What Valheim's Forge of Potential takes for a level of it: a battle idol, one of its biome's, as for Valheim's own weapons (the Meadows' wooden one is the first).</summary>
             public string Idol => $"Upgrader{Tier - 1}Weapon";
             /// <summary>The Staff of the Great Beyond, for sorceries and incantations.</summary>
@@ -341,9 +346,9 @@ namespace Eldenheim
             s.m_damagesPerLevel = new HitData.DamageTypes { m_damage = k.PowerMore };
             s.m_attackForce = 10f;
             s.m_backstabBonus = 1f;
-            s.m_blockPower = k.Staff ? 4f + 4f * k.Tier : 1f;
+            s.m_blockPower = k.Blocks;
             s.m_blockPowerPerLevel = 0f;
-            // (The rest is the club's: a blow or a weapon skill that hits takes 1, a block the damage over the block power, a spell nothing; at 0 it is put away, not lost, and its station mends it.)
+            // (The rest is the club's: a blow or a weapon skill that hits takes 1, a block the damage over the block power (a seal's less: BlockWear), a cast 1 (Controller.WearCatalyst); at 0 it is put away, not lost, and its station mends it.)
             s.m_useDurability = true;
             s.m_maxDurability = 300f;
             s.m_durabilityPerLevel = 50f;

@@ -188,6 +188,7 @@ namespace Eldenheim
                 _caster = new Caster(this, LoadEffect, UnityEngine.Random.Range(1, int.MaxValue));
             }
             Slow();
+            PutAwayWornOut();
             ActionId act = Casting ? Sim.Act.Id : default;
             float frame = Casting ? Sim.Act.F : 0f;
             if (Casting)
@@ -1130,9 +1131,41 @@ namespace Eldenheim
             cast.Earns = Sim.Act.Id.C == SimPlayer.Held || _paidIn == (Sim.Act.Id, _castStart) ? 0.2f : 1f;
             _paidIn = (Sim.Act.Id, _castStart);
             _vp.UseEitr(Cost(cast.Spell, more));
+            if (Sim.WearsNow())
+            {
+                WearCatalyst(Sim.CastsWithLeft ? Left : Right);
+            }
             // (As Valheim's staffs: for the shot, whether it hits or not.)
             CombatLog.AdrenalineReason = cast.Spell.Name;
             _vp.AddAdrenaline(AdrenalineEach * seconds * Caster.Earns(cast.Spell));
+        }
+
+        /// <summary>The one worn out by the cast that is on: it lasts till that is over (Valheim puts away what is at 0 at once, and the cast would end with it).</summary>
+        private ItemDrop.ItemData _wornOut;
+        private const float LastBit = 0.01f;
+
+        /// <summary>A cast takes 1 of its catalyst's durability, as a shot does of Valheim's own staffs.</summary>
+        private void WearCatalyst(ItemDrop.ItemData with)
+        {
+            if (with == null || !with.m_shared.m_useDurability)
+            {
+                return;
+            }
+            with.m_durability -= with.m_shared.m_useDurabilityDrain * Game.m_durabilityRate;
+            if (with.m_durability <= LastBit)
+            {
+                (with.m_durability, _wornOut) = (LastBit, with);
+            }
+        }
+
+        /// <summary>The cast is over that wore it out: Valheim's rule for what is worn out.</summary>
+        private void PutAwayWornOut()
+        {
+            if (_wornOut != null && !(Casting && !SimPlayer.IsFailedCast(Sim.Act.Id)))
+            {
+                _wornOut.m_durability = _wornOut.m_durability <= LastBit ? 0f : _wornOut.m_durability;
+                _wornOut = null;
+            }
         }
 
         /// <summary>The catalysts in the hands (two alike are both there: each does its part for a school's damage; what else they do counts once).</summary>
@@ -1406,6 +1439,11 @@ namespace Eldenheim
             Spell s = Spells.Get(spell);
             Catalysts.Kind with = Catalysts.Of(left ? Left : Right);
             if (s == null || with == null || !with.Casts(s) || _vp.GetEitr() < Cost(s, more))
+            {
+                return false;
+            }
+            // (Worn out by the cast before, it does no other; that one goes on as long as it is held.)
+            if (!more && (left ? Left : Right) is ItemDrop.ItemData item && item.m_shared.m_useDurability && item.m_durability <= LastBit)
             {
                 return false;
             }

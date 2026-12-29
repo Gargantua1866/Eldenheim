@@ -471,8 +471,10 @@ namespace Eldenheim
         // reactions (GuardBreak from the block meter, knockdowns) stand in for it.
         private static bool Stagger(Character __instance) => Owning(__instance) == null;
 
-        private static void BlockStart(Humanoid __instance)
+        private static void BlockStart(Humanoid __instance, out (ItemDrop.ItemData With, float Had) __state)
         {
+            ItemDrop.ItemData with = (object)__instance == Player.m_localPlayer ? Owning(__instance)?.Blocker ?? __instance.GetCurrentWeapon() : null;
+            __state = (with, with?.m_durability ?? 0f);
             Owning(__instance)?.BlockStarting(__instance.GetStaggerPercentage());
             if ((object)__instance == Player.m_localPlayer)
             {
@@ -492,8 +494,12 @@ namespace Eldenheim
             !(_blocking && Settings.On && Settings.RemoveBlockForce.Value && (object)__instance != Player.m_localPlayer
               && hit.GetTotalDamage() <= 0f && hit.m_pushForce > 0f);
 
-        private static void BlockEnd(Humanoid __instance)
+        private static void BlockEnd(Humanoid __instance, (ItemDrop.ItemData With, float Had) __state)
         {
+            if (Catalysts.Of(__state.With) is Catalysts.Kind kind && __state.With.m_durability < __state.Had)
+            {
+                __state.With.m_durability = __state.Had - (__state.Had - __state.With.m_durability) * kind.BlockWear;
+            }
             if ((object)__instance == Player.m_localPlayer)
             {
                 Controller.Local?.LoudParry();

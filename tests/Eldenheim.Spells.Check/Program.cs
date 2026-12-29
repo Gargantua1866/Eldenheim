@@ -1128,6 +1128,67 @@ foreach (string name in recipes.Keys)
         Check(lasts == 250f + 50f * level, $"{name} at level {level} has a durability of {lasts}");
     }
 }
+// A cast wears its catalyst by 1, the one that casts it: once however long it is held on, and once for a rapid spell's whole chain of taps.
+(Field Field, int Casts) Worn(int id, Func<int, Button> press, Grip grip = Grip.OneHand, bool? withLeft = null, bool can = true)
+{
+    bool left = withLeft ?? ErData.Action(Spells.CastId(Spells.Get(id).Motion, 0, Player.Launch)) == null;
+    int casts = 0;
+    var p = new Player(Vec3.Zero) { Spell = id, FirstSpell = id, CastsRight = true, CastsLeft = true, Grip = grip };
+    p.CanCast = (_, _, more) =>
+    {
+        casts += more ? 0 : 1;
+        return can;
+    };
+    var field = new Field { By = p, Target = new Vec3(0f, 1f, 8f) };
+    var caster = new Caster(field, _ => null, 1);
+    for (int t = 0; t < 60 * 20; t++)
+    {
+        Button b = press(t);
+        p.Stamina = 100f;
+        p.Step(left && grip == Grip.OneHand ? new Input { Guard = b } : new Input { Light = b }, BlockLevel.Arena(), null, false);
+        bool on = p.State == StateKind.Act && Player.IsCast(p.Act.Id) && !Player.IsFailedCast(p.Act.Id);
+        caster.Update(1f / 60f, on, p.Act.Id, p.Act.F, p.Casting);
+    }
+    return (field, casts);
+}
+Button Taps(int t, int till, int each) => new Button { Pressed = t < till && t % each == 0, Held = t < till && t % each < 2, Released = t < till && t % each == 2 };
+var rapid = new List<string>();
+var holds = new List<string>();
+foreach (Spell s in Spells.Ordered)
+{
+    bool lefts = ErData.Action(Spells.CastId(s.Motion, 0, Player.Launch)) == null;
+    foreach (int hold in new[] { 3, 600 })
+    {
+        Field f = Worn(s.Id, t => new Button { Pressed = t == 0, Held = t < hold, Released = t == hold }).Field;
+        Check((lefts ? f.WoreLeft : f.WoreRight) == 1 && f.WoreLeft + f.WoreRight == 1, $"{s.Name}, held {hold}: wears {f.WoreRight} right, {f.WoreLeft} left");
+        if (hold == 600 && ErData.Action(Spells.CastId(s.Motion, lefts ? 1 : 0, Player.Held)) != null)
+        {
+            holds.Add(s.Name);
+        }
+    }
+    (Field chain, int casts) = Worn(s.Id, t => Taps(t, 480, 6));
+    Check(casts > 1 && chain.WoreLeft + chain.WoreRight == (Player.IsRapid(s) ? 1 : casts), $"{s.Name}, tapped on: {casts} casts wear {chain.WoreLeft + chain.WoreRight}");
+    if (Player.IsRapid(s))
+    {
+        rapid.Add(s.Name);
+        (Field apart, int _) = Worn(s.Id, t => t < 480 ? Taps(t, 40, 6) : Taps(t - 480, 40, 6));
+        Check(apart.WoreLeft + apart.WoreRight == 2, $"{s.Name}, two chains: wear {apart.WoreLeft + apart.WoreRight}");
+    }
+    Field none = Worn(s.Id, t => Taps(t, 480, 6), can: false).Field;
+    Check(none.WoreLeft + none.WoreRight == 0, $"{s.Name}: wears without being cast");
+}
+Check(string.Join(", ", rapid.OrderBy(n => n)) == "Divine Bird Feathers, Surge, O Flame!", "the rapid spells: " + string.Join(", ", rapid));
+Console.WriteLine($"held on, one cast each: {string.Join(", ", holds)}; and tapped on: {string.Join(", ", rapid)}");
+foreach ((Grip grip, bool withLeft) in new[] { (Grip.OneHand, false), (Grip.OneHand, true), (Grip.TwoHandRight, false), (Grip.TwoHandLeft, true) })
+{
+    Field f = Worn(4000, t => new Button { Pressed = t == 0, Held = t < 3, Released = t == 3 }, grip, withLeft).Field;
+    Check((f.WoreLeft, f.WoreRight) == (withLeft ? (1, 0) : (0, 1)), $"a catalyst in each hand, {grip}, left {withLeft}: wears {f.WoreRight} right, {f.WoreLeft} left");
+}
+string castSource = File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "ControllerMagic.cs"));
+Check(castSource.Contains("WearCatalyst(Sim.CastsWithLeft ? Left : Right);") && Regex.Matches(castSource, @"\bWearCatalyst\(").Count == 2, "a cast doesn't wear the catalyst that casts it");
+// A block wears by Valheim's damage over block power; a seal, which blocks 1, as a staff of its tier. (The block powers stay.)
+Check(catalysts.Contains("Blocks => Staff ? StaffBlocks : 1f;") && catalysts.Contains("StaffBlocks => 4f + 4f * Tier;") && catalysts.Contains("BlockWear => Blocks / StaffBlocks;") && catalysts.Contains("s.m_blockPower = k.Blocks;"), "what the staffs and seals block, or wear by it");
+Check(File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "Patches.cs")).Contains("(__state.Had - __state.With.m_durability) * kind.BlockWear"), "a block doesn't wear a seal less");
 // Stonedigger sorceries: pickaxe damage to what is weak to it takes the place of their magic, which is all they do.
 Spell[] stone = Spells.Ordered.Where(s => s.U8(0x62) == 4).ToArray();
 Check(stone.Select(s => s.Id).OrderBy(i => i).SequenceEqual(new[] { 4100, 4110 }), "the Stonedigger sorceries: " + string.Join(", ", stone.Select(s => s.Name)));
@@ -1243,8 +1304,14 @@ internal sealed class Field : IStage
     public void Affect(int effect) => Brought.Add(effect);
 
     public float Seconds;
+    /// <summary>How often a cast wore the right hand's catalyst, and the left's.</summary>
+    public int WoreRight, WoreLeft;
     public void Pay(bool more, float seconds)
     {
+        if (By.WearsNow())
+        {
+            _ = By.CastsWithLeft ? WoreLeft++ : WoreRight++;
+        }
         Paid++;
         Seconds += seconds;
     }
