@@ -658,11 +658,20 @@ namespace Eldenheim
             // (The Prince of Death's root is a pale one too, its grain lost in the light.)
             // (The Great Beyond's and the Maternal Staff's fingers are pale: as bright as the wood they burnt out to white in Valheim's sun.)
             float light = Array.Exists(f.Parts, p => p.Material.EndsWith("_finger") || p.Material.EndsWith("_leather")) ? 0.85f : f.Parts[0].Material.EndsWith("_metal") ? 0.9f : Path.GetFileName(model) == "wp_a_1327" ? 1f : 1.4f;
-            // (Azur's is crystal nearly all over: as bright as a stone set in wood it was a lamp.)
-            float shine = Path.GetFileName(model) == "wp_a_1340" ? 0.18f : 1f;
+            // (Azur's and Lusat's are crystal nearly all over: as bright as a stone set in wood they were lamps.
+            // The Meteorite Staff's and Gelmir's are dark stones in Elden Ring.)
+            string which = Path.GetFileName(model);
+            float shine = which == "wp_a_1340" || which == "wp_a_1341" ? 0.18f : which == "wp_a_1324" || which == "wp_a_1307" ? 0.2f : 1f;
             // (A seal glows a third more, as its effect does: Drawn.OfSeal.)
             float glow = Array.Exists(Spells.Catalysts, c => !c.Staff && c.Model == Path.GetFileName(model)) ? 1.33f : 1f;
-            return (mesh, new[] { Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? glow : 0f)), Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * (shine * glow)) });
+            Material body = Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? glow : 0f)), stone = Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * (shine * glow));
+            if (which == "wp_a_1319")
+            {
+                // The Astrologer's is a ball of dark glass, blue to violet, with a bright edge. Its material has no picture (the staff's is white there): lit as the others it was a flat purple lamp.
+                stone = Of(new Color(0.3f, 0.3f, 0.8f), looks, new Color(0.12f, 0.125f, 0.36f));
+                stone.SetFloat("_Glossiness", 0.9f);
+            }
+            return (mesh, new[] { body, stone });
         }
 
         /// <summary>
