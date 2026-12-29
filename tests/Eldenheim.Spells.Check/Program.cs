@@ -26,6 +26,54 @@ void Check(bool ok, string what)
     }
 }
 
+// The button hints of every way to hold things: (light, heavy, guard), "-" for Valheim's own words.
+{
+    int sword = Array.FindIndex(ErData.Weapons, w => w.Name == "Longsword"), axe = Array.FindIndex(ErData.Weapons, w => w.Name == "Battle Axe");
+    int bow = Array.FindIndex(ErData.Weapons, w => Player.IsBow(Array.IndexOf(ErData.Weapons, w))), crossbow = Array.FindIndex(ErData.Weapons, w => Player.IsCrossbow(Array.IndexOf(ErData.Weapons, w)));
+    int none = ErData.FIST, shield = ErData.SHIELD, torch = ErData.TORCH;
+    Check(sword >= 0 && axe >= 0 && bow >= 0 && crossbow >= 0, "hints: weapons not found");
+    void Hint(string what, int right, int left, Grip grip, string expected, bool castsRight = false, bool castsLeft = false, bool blocks = false, bool guards = false, bool pair = false, int spell = 4000)
+    {
+        var p = new Player(new Vec3(0f, 0f, 0f)) { Weapon = right, Left = left, Grip = grip, CastsRight = castsRight, CastsLeft = castsLeft, RangedGuards = blocks, EmptyHandGuards = guards, PairedOnLight = pair };
+        p.Spell = p.FirstSpell = castsRight || castsLeft ? spell : 0;
+        var (light, heavy, guard) = p.Hints();
+        string got = $"{light ?? "-"}, {heavy ?? "-"}, {guard ?? "-"}";
+        Check(got == expected, $"hints, {what}: {got}, not {expected}");
+    }
+    const Grip one = Grip.OneHand, twoR = Grip.TwoHandRight, twoL = Grip.TwoHandLeft;
+    Hint("bow", none, bow, twoL, "-, Second ammo, Aim");
+    Hint("bow, BowBlock", none, bow, twoL, "-, Second ammo, -", blocks: true);
+    Hint("crossbow two-handed", crossbow, none, twoR, "-, Second ammo, Aim");
+    Hint("crossbow two-handed, BowBlock", crossbow, none, twoR, "-, Second ammo, -", blocks: true);
+    Hint("crossbow alone in the right hand", crossbow, none, one, "-, Second ammo, Aim");
+    Hint("crossbow alone in the right hand, BowBlock", crossbow, none, one, "-, Second ammo, -", blocks: true);
+    Hint("crossbow and shield", crossbow, shield, one, "-, Second ammo, -");
+    Hint("crossbow and sword", crossbow, sword, one, "-, Second ammo, Attack");
+    Hint("crossbow and catalyst", crossbow, sword, one, "-, Second ammo, Cast", castsLeft: true);
+    Hint("two crossbows", crossbow, crossbow, one, "-, Second ammo, Attack");
+    Hint("two crossbows, BowBlock", crossbow, crossbow, one, "-, Second ammo, Attack", blocks: true);
+    Hint("sword and crossbow", sword, crossbow, one, "-, -, Attack");
+    Hint("left crossbow two-handed", sword, crossbow, twoL, "-, Second ammo, Aim");
+    Hint("sword and catalyst", sword, axe, one, "-, -, Cast", castsLeft: true);
+    Hint("left catalyst two-handed", sword, axe, twoL, "Cast, First spell, -", castsLeft: true);
+    Hint("sword two-handed over a left catalyst", sword, axe, twoR, "-, -, -", castsLeft: true);
+    Hint("catalyst and nothing", axe, none, one, "Cast, First spell, Attack", castsRight: true);
+    Hint("catalyst and nothing, EmptyHandGuard", axe, none, one, "Cast, First spell, -", castsRight: true, guards: true);
+    Hint("catalyst and shield", axe, shield, one, "Cast, First spell, -", castsRight: true);
+    Hint("catalyst and sword", axe, sword, one, "Cast, First spell, Attack", castsRight: true);
+    Hint("catalyst two-handed", axe, none, twoR, "Cast, First spell, -", castsRight: true);
+    Hint("two catalysts", axe, axe, one, "Cast, First spell, Cast", castsRight: true, castsLeft: true);
+    Hint("two catalysts, no spells", axe, axe, one, "-, -, Attack", castsRight: true, castsLeft: true, spell: 0);
+    Hint("two swords", sword, sword, one, "-, -, Attack");
+    Hint("a pair in one item", sword, sword, one, "-, -, -", pair: true);
+    Hint("sword two-handed", sword, none, twoR, "-, -, -");
+    Hint("sword and shield", sword, shield, one, "-, -, -");
+    Hint("sword and torch", sword, torch, one, "-, -, Attack");
+    Hint("sword and nothing", sword, none, one, "-, -, Attack");
+    Hint("sword and nothing, EmptyHandGuard", sword, none, one, "-, -, -", guards: true);
+    Hint("bare hands", none, none, one, "-, -, Attack");
+}
+
 // Plays the light button (the guard's for the left hand) held for so many ticks each time, and tells the parts and when they began.
 List<(int Part, float At)> Cast(int id, int hand, int hold, int presses = 1, Func<int, bool, bool, bool> can = null)
 {

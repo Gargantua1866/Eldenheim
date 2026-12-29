@@ -412,6 +412,15 @@ namespace Eldenheim.Sim
         public bool GuardsWithRight() => Grip == Grip.OneHand && Weapon != ErData.FIST &&
             (IsRanged(Weapon) ? RangedGuards && RangedAlone() : EmptyHandGuards && Left == ErData.FIST || PairedOnLight && Left == Weapon && !CastsLeft);
 
+        /// <summary>What the light, heavy and guard buttons do with what is held, for the host's button hints (null: its own words, for a plain attack and a guard).</summary>
+        public (string Light, string Heavy, string Left) Hints()
+        {
+            LeftButton left = LeftButtonDoes();
+            return (Casts(Req.Light) ? "Cast" : null,
+                Casts(Req.Heavy) ? "First spell" : IsRanged(Moveset().Weapon) ? "Second ammo" : null,
+                left == LeftButton.Aim ? "Aim" : left == LeftButton.Guard ? null : Casts(Req.Left) ? "Cast" : "Attack");
+        }
+
         /// <summary>A staff and a seal have no heavy attack in Elden Ring: the button's is their light one.</summary>
         private bool LightOnly() => !Casts(Req.Heavy) && !IsRanged(Moveset().Weapon) && !Moveset().Has(AttackKind.Heavy1) && Moveset().Has(AttackKind.Light1);
 

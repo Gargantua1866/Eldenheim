@@ -58,6 +58,7 @@ namespace Eldenheim
                 (Plugin.TypeNamed("TherzieLibrary.BowBendTW"), "UpdateArrow", nameof(OwnArrow), null),
                 (Plugin.TypeNamed("TherzieLibrary.Scythes.GripKeys"), "Pose", nameof(OwnGrip), null),
                 (Plugin.TypeNamed("Warfare.BowGripShiftTW"), "Pose", nameof(OwnHold), null),
+                (Plugin.TypeNamed("Warfare.RangedAttackTooltip+KeyHints_UpdateHints_Ranged"), "Postfix", nameof(OwnHints), null),
             })
             {
                 if (type == null)
@@ -100,6 +101,9 @@ namespace Eldenheim
 
         /// <summary>For its Multi-Shot, Warfare shifts the bow in the hand and bends the body to the aim, over its own clips.</summary>
         private static bool OwnHold(MonoBehaviour __instance) => !Posed(__instance.GetComponentInParent<VPlayer>());
+
+        /// <summary>Its button hints for bows and crossbows (Multi-Shot, Zoom, Sight): not over Eldenheim's.</summary>
+        private static bool OwnHints() => !ButtonHints.Ours;
 
         /// <summary>The weapon whose area special is going off.</summary>
         public static ItemDrop.ItemData AreaOf;

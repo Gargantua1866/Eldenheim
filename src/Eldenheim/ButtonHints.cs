@@ -6,16 +6,19 @@ using UnityEngine.InputSystem;
 
 namespace Eldenheim
 {
-    /// <summary>Valheim's button hints in the screen's corner, while it shows a weapon's: also changing spells, and the weapon skill; and the button that dodges.</summary>
+    /// <summary>Valheim's button hints in the screen's corner, while it shows a weapon's: what the attack and guard buttons do with what is held, changing spells, the weapon skill; and the button that dodges.</summary>
     internal static class ButtonHints
     {
         private static KeyHints _on;
         // The gamepad's and the keyboard's.
-        private static GameObject[] _spell, _skill, _first;
+        private static GameObject[] _spell, _skill, _heavy;
         private static float _next;
 
         public static void Apply(Harmony h) =>
             h.Patch(AccessTools.Method(typeof(KeyHints), "UpdateHints"), postfix: new HarmonyMethod(typeof(ButtonHints), nameof(Show)));
+
+        /// <summary>The attack and guard hints have Eldenheim's words: Warfare's own (Multi-Shot, Sight) stay away until Valheim's are back.</summary>
+        public static bool Ours { get; private set; }
 
         private static void Show(KeyHints __instance)
         {
@@ -29,7 +32,7 @@ namespace Eldenheim
                 _on = __instance;
                 _skill = Make("EldenheimSkillHint");
                 _spell = Make("EldenheimSpellHint");
-                _first = Make("EldenheimFirstSpellHint");
+                _heavy = Make("EldenheimHeavyHint");
             }
             Controller c = Controller.Local;
             bool active = c != null && c.Active && c.Sim != null;
@@ -37,7 +40,42 @@ namespace Eldenheim
             string key = Button("SpellSwitch", false);
             Set(_spell, active && c.HoldsCatalyst && c.Equipped.Length > 1, "Switch spell", PadSpell(), key.Length > 0 ? key : Button("NextSpell", false));
             Dodge(active);
-            Set(_first, active && c.HoldsCatalyst && c.Equipped.Length > 0, "First spell", Button("HeavyAttack", true), Button("HeavyAttack", false));
+            Attacks(active ? c.Sim : null);
+        }
+
+        /// <summary>Valheim's "Attack", "Secondary attack" and "Block", as they are with what is held. Null: Valheim's own again.</summary>
+        private static void Attacks(Sim.Player p)
+        {
+            if (p == null && !Ours)
+            {
+                return;
+            }
+            Ours = p != null;
+            _ = Echo.On;  // (Warfare's hints are kept off from the first: it remembers the words it finds as Valheim's.)
+            (string light, string heavy, string left) = p != null ? p.Hints() : default;
+            if (left == "Aim" && Settings.BowBlock.Value)
+            {
+                left = "Sight";  // BowBlock leaves Warfare's crossbows their sight.
+            }
+            Transform keys = _on.m_primaryAttackKB.transform.parent, pad = _on.m_primaryAttackGP.transform.parent;
+            Name(_on.m_primaryAttackGP.transform, _on.m_primaryAttackKB.transform, light, "$settings_attack", "Attack", "LightAttack");
+            Name(_on.m_secondaryAttackGP.transform, _on.m_secondaryAttackKB.transform, heavy, "$settings_secondaryattack", "SecondaryAttack", "HeavyAttack");
+            Name(pad.Find("Text - Block"), keys.Find("Block"), left, "$settings_block", "Block", "Guard");
+            // (Valheim has no secondary attack hint for bows, crossbows and most staffs.)
+            Set(_heavy, heavy != null && !_on.m_secondaryAttackKB.activeSelf, heavy, Button("HeavyAttack", true), Button("HeavyAttack", false));
+        }
+
+        private static void Name(Transform pad, Transform key, string what, string own, string valheim, string action)
+        {
+            string label = Localization.instance.Localize(what ?? own);
+            if (pad != null)
+            {
+                Say(pad.GetComponent<TMP_Text>(), $"{label} <mspace=0.6em> {(Ours ? Button(action, true) : Localization.instance.GetBoundKeyString("Joy" + valheim, true))}</mspace>");
+            }
+            if (key != null)
+            {
+                Say(key.Find("Text").GetComponent<TMP_Text>(), label);
+            }
         }
 
         private static bool _dodge;
