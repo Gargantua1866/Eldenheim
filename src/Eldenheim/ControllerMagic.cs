@@ -558,9 +558,10 @@ namespace Eldenheim
             }
             bool blade = e.U8(0x158) == 1;
             Row own = SpellStatus.Of(id)?.Stays ?? look;
-            // (The shards' own point is up the spine: at the neck of Valheim's shorter back, with the glow round the head.)
-            int stays = id == Spells.ShardsStatus ? Torso : own.I16(0x24);
-            Put(on, id, own.I32(0), lasts, () => blade ? AlongBlade() : Spot(stays));
+            // (The shards' own point is up the spine: at the neck of Valheim's shorter back, with the glow round the head. And its light is 0.2 m over its point.)
+            bool shards = id == Spells.ShardsStatus;
+            int stays = shards ? Torso : own.I16(0x24);
+            Put(on, id, own.I32(0), lasts, () => blade ? AlongBlade() : shards ? Spot(stays)?.Select(s => (s.Item1 + Vector3.down * 0.15f, s.Item2)).ToList() : Spot(stays));
         }
 
         /// <summary>A creature's, where its own game runs; the others are told once, with how long it lasts (shortcut: not that it ended sooner or began anew, until creatures have a synced list as players do).</summary>
