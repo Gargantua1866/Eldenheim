@@ -1117,6 +1117,17 @@ string catalysts = File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "Cata
 int[] tiers = Regex.Matches(catalysts, @"(?m)^\s+New\((\d), ").Select(m => int.Parse(m.Groups[1].Value)).ToArray();
 Check(tiers.Length == 26 && tiers.Distinct().OrderBy(t => t).SequenceEqual(Enumerable.Range(1, 8)), $"the staffs' and seals' tiers: {string.Join(" ", tiers)}");
 Check(catalysts.Contains("Idol => $\"Upgrader{Tier - 1}Weapon\"") && Regex.IsMatch(catalysts, @"m_amount = 1, m_amountPerLevel = 0, m_upgraderResource = true"), "the Forge of Potential doesn't take one battle idol of their tier");
+// Durability: 300 new and 50 more a level, all of them (Valheim's sum), and nothing else says so for one of them.
+float Says(string field) => Regex.Matches(catalysts, $@"\bs\.{field} = ([\d.]+)f;") is { Count: 1 } said ? float.Parse(said[0].Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : -1f;
+Check(Regex.Matches(catalysts, "m_useDurability = ").Count == 1 && catalysts.Contains("s.m_useDurability = true;"), "the staffs and seals have no durability");
+foreach (string name in recipes.Keys)
+{
+    for (int level = 1; level <= 8; level++)
+    {
+        float lasts = Says("m_maxDurability") + Math.Max(0, level - 1) * Says("m_durabilityPerLevel");
+        Check(lasts == 250f + 50f * level, $"{name} at level {level} has a durability of {lasts}");
+    }
+}
 // Stonedigger sorceries: pickaxe damage to what is weak to it takes the place of their magic, which is all they do.
 Spell[] stone = Spells.Ordered.Where(s => s.U8(0x62) == 4).ToArray();
 Check(stone.Select(s => s.Id).OrderBy(i => i).SequenceEqual(new[] { 4100, 4110 }), "the Stonedigger sorceries: " + string.Join(", ", stone.Select(s => s.Name)));

@@ -343,7 +343,11 @@ namespace Eldenheim
             s.m_backstabBonus = 1f;
             s.m_blockPower = k.Staff ? 4f + 4f * k.Tier : 1f;
             s.m_blockPowerPerLevel = 0f;
-            s.m_useDurability = false;
+            // (The rest is the club's: a blow or a weapon skill that hits takes 1, a block the damage over the block power, a spell nothing; at 0 it is put away, not lost, and its station mends it.)
+            s.m_useDurability = true;
+            s.m_maxDurability = 300f;
+            s.m_durabilityPerLevel = 50f;
+            made.GetComponent<ItemDrop>().m_itemData.m_durability = s.m_maxDurability;
             s.m_movementModifier = 0f;
             made.GetComponent<ItemDrop>().m_itemData.m_dropPrefab = made;
             k.Made = made;  // (now: it is dressed only once it is there)
