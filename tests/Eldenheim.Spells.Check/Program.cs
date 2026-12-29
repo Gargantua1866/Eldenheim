@@ -871,16 +871,27 @@ foreach ((int id, int hits) in new[] { (4380, 1), (4390, 1), (2004310, 3), (4220
 var rain = new List<Vec3>();
 Whole(4210, 3, new Vec3(4f, 1f, 14f), true, (p, c) => rain.AddRange(c.Shots.Where(b => b.Id == 10421006).Select(b => b.At)));
 Check(rain.Count > 20 && rain.All(v => v.Distance(new Vec3(4f, 0f, 14f)) < 8f), $"Founding Rain of Stars: {rain.Count} stars, {rain.Select(v => v.Distance(new Vec3(4f, 0f, 14f))).DefaultIfEmpty(0f).Max():0.0} m off at most");
-// Twelve give Eitr for good, each once: a fight in parts by one of its names, a boss beaten again not again. All of them, with what one begins with: 75.
+string repo = Path.Combine(Path.GetDirectoryName(Here()), "..", ".."), readme = File.ReadAllText(Path.Combine(repo, "README.md"));
+// Twelve give Eitr for good, each once: a fight in parts by one of its names, a boss beaten again not again. All of them, with what one begins with: 88.
 {
+    string settings = System.IO.File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "Settings.cs"));
+    float standard(string key) => float.Parse(Regex.Match(settings, $@"COMBAT, ""{key}"", (\d+)f").Groups[1].Value);
     var kills = new Dictionary<string, float> { ["$enemy_eikthyr"] = 3f, ["$enemy_frozenking"] = 2f, ["$enemy_goblinbrute_hildircombined"] = 1f, ["$enemy_goblin_hildir"] = 1f, ["$enemy_goblinbrute_hildir"] = 1f, ["$enemy_troll"] = 9f };
     Check(BossCredit.Beaten(n => kills.TryGetValue(n, out float k) ? k : 0f) == 2, "Eikthyr three times, and Zil and Thungr, aren't two bosses");
-    Check(BossCredit.Names.Distinct().Count() == 12 && 15 + 5 * BossCredit.Beaten(_ => 1f) == 75 && BossCredit.Counts("$enemy_charred_melee_Dyrnwyn"), "the bosses that give Eitr");
-    // The defaults of before, 20 and 10, go; a value that is someone's own stays, the old numbers too once they are chosen again.
+    Check(BossCredit.Names.Distinct().Count() == 12 && standard("StartingEitr") + standard("EitrPerBoss") * BossCredit.Beaten(_ => 1f) == 88f && BossCredit.Counts("$enemy_charred_melee_Dyrnwyn"), "the bosses that give Eitr");
+    // The defaults of before, 20 and 10, then 15 and 5, go; a value that is someone's own stays, the old numbers too once they are chosen again.
     string[] File(string standard, string value) => new[] { "[6 - Combat (server)]", "", "## Eitr = all of it.", "# Setting type: Single", "# Default value: 7", "Other = 20", "", "# Setting type: Single", "# Default value: " + standard, "StartingEitr = " + value };
     Check(SettingsFile.AtOldDefault(File("20", "20"), "StartingEitr", 20f) && !SettingsFile.AtOldDefault(File("20", "35"), "StartingEitr", 20f)
         && !SettingsFile.AtOldDefault(File("15", "20"), "StartingEitr", 20f) && !SettingsFile.AtOldDefault(File("20", "20"), "Other", 20f) && !SettingsFile.AtOldDefault(new string[0], "StartingEitr", 20f), "a settings file's old defaults");
-    Check(Spells.Get(6420).Name == "Urgent Heal" && Spells.Carried("4000,4070,6000,6420", 12).Length == 4, "the first spells");
+    Check(SettingsFile.AtOldDefault(File("15", "15"), "StartingEitr", 15f) && !SettingsFile.AtOldDefault(File("15", "150"), "StartingEitr", 15f) && !SettingsFile.AtOldDefault(File("16", "15"), "StartingEitr", 15f)
+        && new[] { "(\"StartingEitr\", 20f)", "(\"EitrPerBoss\", 10f)", "(\"StartingEitr\", 15f)", "(\"EitrPerBoss\", 5f)" }.All(settings.Contains), "a settings file's defaults of 15 and 5");
+    // A new character carries four, Urgent Heal among them: there is room, no school's lock holds them back, and the first seal casts it from full Eitr, at no other price than its own.
+    string magic = System.IO.File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "ControllerMagic.cs")), kinds = System.IO.File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "Catalysts.cs"));
+    int room = int.Parse(Regex.Match(settings, @"COMBAT, ""MemorySlots"", (\d+)").Groups[1].Value);
+    Spell[] first = Spells.Carried(Regex.Match(magic, @"FirstSpells = ""([\d,]+)""").Groups[1].Value, room);
+    Check(first.Select(s => s.Name).SequenceEqual(new[] { "Glintstone Pebble", "Glintstone Arc", "Catch Flame", "Urgent Heal" }) && first.All(s => Array.IndexOf(Spells.OfClasses, s.Id) >= 0), "the first spells: " + string.Join(", ", first.Select(s => s.Name)));
+    Check(!first[3].Sorcery && first[3].Fp == 16 && first[3].Fp <= standard("StartingEitr") && magic.Contains("Held().Distinct().Where(k => s.Sorcery)") && magic.Contains("_vp.GetEitr() < Cost(s, more)")
+        && Regex.IsMatch(kinds, @"New\(1, 34\d+, ""\w+"", ""Finger Seal"""), $"a new character can't cast Urgent Heal with the Finger Seal: {first[3].Fp} Eitr");
 }
 // What goes round is the stretch the recording says, and it meets its own beginning without a step (a click).
 {
@@ -1100,7 +1111,6 @@ Check(shown.Length > 0 || azur >= 8 && azur <= 14, $"Comet Azur, held for five s
 Check(never.TrueForAll(n => n == "4440 Carian Slicer"), "never struck: " + string.Join(", ", never));
 
 // The staffs' and seals' recipes, by the source (the plugin itself needs the game): four things or fewer, no upgrade dearer than half of it, and the README's table the same.
-string repo = Path.Combine(Path.GetDirectoryName(Here()), "..", ".."), readme = File.ReadAllText(Path.Combine(repo, "README.md"));
 var recipes = Regex.Matches(File.ReadAllText(Path.Combine(repo, "src", "Eldenheim", "Catalysts.cs")), @"New\(\d, \w+, ""\w+"", ""([^""]+)"".*\n\s*((?:\(""\w+"", \d+, \d+\)(?:, )?)+)\)")
     .ToDictionary(m => m.Groups[1].Value, m => Regex.Matches(m.Groups[2].Value, @"\(""(\w+)"", (\d+), (\d+)\)").Select(o => (Item: o.Groups[1].Value, Amount: int.Parse(o.Groups[2].Value), More: int.Parse(o.Groups[3].Value))).ToArray());
 Check(recipes.Count == 26, $"{recipes.Count} staffs and seals have recipes, not 26");

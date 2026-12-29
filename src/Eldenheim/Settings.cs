@@ -478,9 +478,9 @@ namespace Eldenheim
                 _orphans?.Remove(gone);
             }
 
-            // What was 20 and 10 at first and never changed goes to the new defaults.
+            // What was 20 and 10 at first, then 15 and 5, and never changed goes to the new defaults.
             string[] file = System.IO.File.Exists(c.ConfigFilePath) ? System.IO.File.ReadAllLines(c.ConfigFilePath) : new string[0];
-            foreach ((string key, float was) in new[] { ("StartingEitr", 20f), ("EitrPerBoss", 10f) })
+            foreach ((string key, float was) in new[] { ("StartingEitr", 20f), ("EitrPerBoss", 10f), ("StartingEitr", 15f), ("EitrPerBoss", 5f) })
             {
                 if (Sim.SettingsFile.AtOldDefault(file, key, was))
                 {
@@ -696,8 +696,8 @@ namespace Eldenheim
                 "poison clouds and bleeding. Normal attacks don't change, not even those a skill has buffed or the jump attacks out of Raptor of the Mists."), balance);
             SpellDamageScale = Bind(c, COMBAT, "SpellDamageScale", 1f, Combat("Multiplies the damage of sorceries and incantations only, on top of DamageScale; SkillDamageScale doesn't change them. This includes " +
                 "their explosions, poison, bleeding and burning, and the damage a spell adds to your weapon. The health a spell costs you and what it heals don't change."));
-            StartingEitr = Bind(c, COMBAT, "StartingEitr", 15f, Combat("Eitr everyone has without eating for it, for casting spells."));
-            EitrPerBoss = Bind(c, COMBAT, "EitrPerBoss", 5f, Combat("Eitr added to StartingEitr for each boss, the first time your character beats it. Hildir's three minibosses and Lord Reto count as bosses. Everyone near the boss when it dies gets it. Bosses beaten earlier count too."));
+            StartingEitr = Bind(c, COMBAT, "StartingEitr", 16f, Combat("Eitr everyone has without eating for it, for casting spells."));
+            EitrPerBoss = Bind(c, COMBAT, "EitrPerBoss", 6f, Combat("Eitr added to StartingEitr for each boss, the first time your character beats it. Hildir's three minibosses and Lord Reto count as bosses. Everyone near the boss when it dies gets it. Bosses beaten earlier count too."));
             MemorySlots = Bind(c, COMBAT, "MemorySlots", 12, Combat("How many memory slots you have for the spells you carry. Most spells take one slot, some take two or three. " +
                 "12 is the most Elden Ring gives. 0: you carry no spells. -1: no limit."));
             LockSpellSchools = Bind(c, COMBAT, "LockSpellSchools", false, Combat("On: the spells a staff or seal strengthens are locked until your character has had that staff or seal in the inventory. " +
