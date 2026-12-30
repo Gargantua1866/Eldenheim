@@ -99,7 +99,7 @@ namespace Eldenheim
                     {
                         _spinTrail[i].Tint(new Color(2.2f, 1.85f, 1.1f, 1f));
                     }
-                    else if (skill == Settings.StaffSkill)
+                    else if (skill == Settings.StaffSkill && SimPlayer.FullSkill(_sim.Act.Id))
                     {
                         _spinTrail[i].Tint(MoonBlue);
                     }

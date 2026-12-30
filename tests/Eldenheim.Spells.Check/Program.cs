@@ -725,6 +725,11 @@ foreach (string kind in new[] { "Staff", "Seal" })
     // The staffs' skill is the one it was.
     int spin = ErData.SkillIndex("Carian Spinning Weapon");
     Check(kind == "Seal" || ErData.Action(ActionId.SkillAction(weapon, spin, AttackKind.Skill1))?.Hits.Length == ErData.Action(ActionId.SkillAction(sword, spin, AttackKind.Skill1)).Hits.Length, $"{kind} has no Carian Spinning Weapon");
+    // Without its FP: 55% a blow (Elden Ring's a799_040005), no XP, no blue, and the sound of the spin without its magic's.
+    Hit[] unpaid = ErData.Action(ActionId.SkillAction(weapon, spin, AttackKind.Skill1Weak)).Hits;
+    Check(unpaid.Length == 4 && unpaid.All(h => Math.Abs(h.Mv - 0.55f) < 0.001f), $"{kind}: Carian Spinning Weapon without adrenaline strikes {string.Join(" ", unpaid.Select(h => h.Mv))}");
+    Check(!Player.FullSkill(ActionId.SkillAction(weapon, spin, AttackKind.Skill1Weak)) && Regex.IsMatch(Plugin("Combat.cs"), @"if \(!struckWith && !\(SkillName\(p\) == Settings\.StaffSkill && !SimPlayer\.FullSkill\(p\.Act\.Id\)\)\)\s*\{\s*vp\.RaiseSkill\("), "Carian Spinning Weapon teaches without adrenaline");
+    Check(Plugin("SkillFx35.cs").Contains("skill == Settings.StaffSkill && SimPlayer.FullSkill(_sim.Act.Id)") && Plugin("SkillFx.cs").Contains("plain && s.Part == AttackKind.Skill1 && s.Id != 450412 && s.Id != 450415"), "Carian Spinning Weapon without adrenaline has its magic's look or sound");
 }
 // Whatever ends a cast stands the body up again.
 foreach ((string how, Action<Player> ends) in new (string, Action<Player>)[] { ("knocked down", p => p.Knockdown(new Vec3(0f, 0f, 3f))), ("dead", p => p.State = StateKind.Dead), ("falling", p => p.State = StateKind.Air) })

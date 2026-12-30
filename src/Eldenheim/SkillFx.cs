@@ -344,6 +344,7 @@ namespace Eldenheim
             (Settings.StaffSkill, AttackKind.Skill1, 64f, 450413, 0.6f),
             (Settings.StaffSkill, AttackKind.Skill1, 67f, 450413, 0.6f),
             (Settings.StaffSkill, AttackKind.Skill1, 70f, 450413, 0.6f),
+            (Settings.StaffSkill, AttackKind.Skill1Weak, 73f, 450413, 0.6f),
             (Settings.StaffSkill, AttackKind.Skill1, 76f, 450414, 2.5f),
             ("Spinning Weapon", AttackKind.Skill1, 16f, 450412, 0.6f),
             ("Spinning Weapon", AttackKind.Skill1, 19f, 450413, 0.6f),
@@ -910,7 +911,9 @@ namespace Eldenheim
             }
             // (A stance's own moves cost nothing: never "paid in full", but as loud.)
             bool stance = acting && !dry && (p.Act.Id.Kind == AttackKind.SkillStance || p.Act.Id.Kind == AttackKind.SkillStanceEnd);
-            if (full || stance)
+            // (Without its FP, Elden Ring's scepter spins as loud: a799_040005, all but the two of its magic.)
+            bool plain = acting && skill == Settings.StaffSkill && p.Act.Id.Kind == AttackKind.Skill1Weak;
+            if (full || stance || plain)
             {
                 Character who = _body.GetComponent<Character>();
                 foreach (var s in ErSkillSounds)
@@ -923,7 +926,7 @@ namespace Eldenheim
                         _purpleUntil = Time.time + PurpleGlowFor + PurpleLead / 30f;
                         Plugin.Trace($"skill fx: violet at frame {f:0.0} (sound {s.Id} at {s.Frame})");
                     }
-                    if (s.Skill == skill && s.Part == SimPlayer.AsFirst(p.Act.Id.Kind) && from < s.Frame && f >= s.Frame)
+                    if (s.Skill == skill && (s.Part == SimPlayer.AsFirst(p.Act.Id.Kind) || plain && s.Part == AttackKind.Skill1 && s.Id != 450412 && s.Id != 450415) && from < s.Frame && f >= s.Frame)
                     {
                         // Once: Elden Ring's data names some twice a frame or two apart (the animation and its effect), and a charge let go starts
                         // its release with the sounds its wind-up has just played.

@@ -1132,7 +1132,8 @@ namespace Eldenheim
                     Echo.Run(echo, "OnAttackTrigger", Wear);
                 }
             }
-            if (!struckWith)
+            // (Carian Spinning Weapon without its adrenaline teaches nothing.)
+            if (!struckWith && !(SkillName(p) == Settings.StaffSkill && !SimPlayer.FullSkill(p.Act.Id)))
             {
                 vp.RaiseSkill(skill, (attack?.m_raiseSkillAmount ?? 1f) * (character != null ? 1.5f : 1f));
             }
