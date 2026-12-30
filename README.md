@@ -276,12 +276,10 @@ casts the selected spell, and heavy attack casts the first one.
   `LockSpellSchools` under 6 - Combat (server), `EitrRegenScale` under 7 - Stamina & Movement (server), and
   `SpellVolumePercent` under 9 - Sound.
 - **From your own game:** the spells' animations, effects and sounds are made from your copy of Elden Ring.
-- Staffs and seals have 300 durability, plus 50 per upgrade, and each cast uses 1.
 
 **Staffs and seals:** craft them at the station listed. A bonus works
 while the staff or seal is in either hand, whichever hand casts. With `LockSpellSchools` on, the spells of a
 staff's or seal's school are locked until your character has had it in the inventory.
-Valheim's Forge of Potential takes them too, for one battle idol of their biome's tier per upgrade.
 
 | Staff or seal | Made at | Materials | Bonus |
 |---|---|---|---|
