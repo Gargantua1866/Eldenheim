@@ -341,7 +341,7 @@ public static class FxView
             var like = new Material(Shader.Find("Standard"));
             like.EnableKeyword("_EMISSION");
             like.EnableKeyword("_NORMALMAP");
-            (hand.GetComponent<MeshFilter>().sharedMesh, hand.GetComponent<Renderer>().sharedMaterials) = FxDraw.Held(Path.Combine(Data, "spells", "catalysts", c.Model), like);
+            (hand.GetComponent<MeshFilter>().sharedMesh, hand.GetComponent<Renderer>().sharedMaterials) = FxDraw.Held(Path.Combine(Data, "spells", "catalysts", c.Model), like, Shader.Find("Eldenheim/Sheen"));
         }
         Thing(PrimitiveType.Cube, new Vector3(0f, -0.5f, 10f), new Vector3(60f, 1f, 60f), 0.3f);
         GameObject self = Thing(PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 0.9f, 0.5f), 0.45f);  // the caster
@@ -384,6 +384,21 @@ public static class FxView
             RenderTexture.active = ldr;
             picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
             File.WriteAllBytes(Path.Combine(into, "catalysts.png"), picture.EncodeToPNG());
+            // And the heads of those asked for, from near by.
+            foreach (Catalyst c in Spells.Catalysts.Where(c => (Arg("-only") ?? "").Split(',').Contains(c.Id.ToString())))
+            {
+                GameObject one = Thing(PrimitiveType.Cube, new Vector3(100f, 3f, 0f), Vector3.one * (c.Staff ? 1f : 1.5f), 1f);
+                one.transform.rotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
+                Wield(one, c);
+                Bounds held = one.GetComponent<Renderer>().bounds;
+                camera.transform.position = new Vector3(held.center.x, held.max.y - 0.13f, held.center.z - 0.55f);
+                camera.Render();
+                Finish(hdr, ldr, post);
+                RenderTexture.active = ldr;
+                picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                File.WriteAllBytes(Path.Combine(into, c.Id + ".png"), picture.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(one);
+            }
             return;
         }
         Clips clips = null;

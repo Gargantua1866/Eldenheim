@@ -9,7 +9,7 @@
     --fired: five pictures a row, from just after each spell goes off; --bloom: with Valheim's Bloom setting on
     --night: as at night in Valheim (else a clear day)
     python tools/fxview/view.py time DATA_DIR [ID...]       what whole spells cost a frame at 1920 x 1080, the dearest first
-    python tools/fxview/view.py catalysts DATA_DIR OUT_DIR  all the staffs and seals, in one picture
+    python tools/fxview/view.py catalysts DATA_DIR OUT_DIR [ID...]  all the staffs and seals, in one picture, and the heads of these near by
     python tools/fxview/view.py bundle                      the effects' shader for the mod: build/eldenheimfx.bundle, which
                                                             its next build takes into Eldenheim.dll
 
@@ -71,7 +71,7 @@ def main():
         return
     if catalysts:
         out.mkdir(parents=True, exist_ok=True)
-        unity("Run", "-fx", fx / "spells" / "effects", "-out", out, "-catalysts", 1, *night)
+        unity("Run", "-fx", fx / "spells" / "effects", "-out", out, "-catalysts", 1, "-only", ",".join(rest) or "none", *night)
         return
     if rest and rest[0] == "cast":
         shots, fx = PROJECT / "casts.txt", fx / "spells" / "effects"

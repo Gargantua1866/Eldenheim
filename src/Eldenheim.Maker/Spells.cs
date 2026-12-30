@@ -175,6 +175,8 @@ namespace Eldenheim.Maker
                     WritePoints(w, Model(Path.Combine(directory, "catalysts"), archives, $"wp_a_{model:0000}", materials));
                 }
             }
+            // The clouds in crystal, of the game's pictures that all weapons share.
+            File.WriteAllBytes(Path.Combine(directory, "catalysts", "aat100_crystal_g.dds"), IconFiles.Tpf(archives, archives.ReadFile("/parts/common_body.tpf.dcx"))["AAT100_Crystal_g"].ToArray());
             progress(0.1);
 
             var icons = spells.Select(id => (id.ToString(), (int)goods[id].U16(GoodsIcon), false)).Concat(Catalysts.Select(c => (c.ToString(), (int)src.Weapons[c].U16(WeaponIcon), false)))

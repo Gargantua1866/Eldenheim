@@ -144,6 +144,11 @@ Check(Parts(6810, 0, 5).Take(4).SequenceEqual(new[] { 0, 10, 20, 30 }), "Stone o
 Check(Parts(4200, 400, 1).Take(3).SequenceEqual(new[] { 0, 10, 12 }), "Comet Azur isn't held on");
 Check(Spells.Get(4080).Fp == 38 && Spells.Get(6001).Fp == 16 && Spells.Get(4460).Fp == 25 && Spells.Get(6810).Fp == 15, "the four spells' prices");
 Check(Spells.Catalysts.Length == 27 && Spells.Catalysts[4].Name == "Astrologer's Staff" && Spells.Catalysts[16].Name == "Finger Seal" && Spells.Catalysts.Count(c => c.Staff) == 16, "the catalysts");
+// The stones that name no picture of their staff's are three glass balls, and the clouds in them are there.
+string held = Path.Combine(args[0], "spells", "catalysts");
+string[] balls = Spells.Catalysts.Where(c => new Flver(File.ReadAllBytes(Path.Combine(held, c.Model + ".flver"))).Parts
+    .Select(p => new Matbin(File.ReadAllBytes(Path.Combine(args[0], "spells", "effects", p.Material + ".matbin")))).Any(m => m.Crystal != null && !m.Colours.Contains(c.Model + "_a"))).Select(c => c.Name).ToArray();
+Check(balls.SequenceEqual(new[] { "Astrologer's Staff", "Staff of the Great Beyond", "Maternal Staff" }) && new FileInfo(Path.Combine(held, "aat100_crystal_g.dds")) is { Exists: true, Length: > 128 }, "the glass balls: " + string.Join(", ", balls));
 // Spells are cast that much quicker with Azur's staff, but for the turns of one held on.
 foreach (int id in new[] { 4000, 6000 })
 {

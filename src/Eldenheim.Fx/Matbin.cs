@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -17,6 +18,9 @@ namespace Eldenheim.Fx
         public Vec4 Halo = new Vec4(0f, 0f, 0f, -1f);
         /// <summary>A crystal's colour (its picture is grey), or null: how deep it is and how it is lit, together, and as deep again as light that went through it.</summary>
         public Vec3? Crystal;
+        /// <summary>The names of all its colour pictures, the world's own too, and how often its shared one repeats.</summary>
+        public readonly HashSet<string> Colours = new HashSet<string>();
+        public float Across = 1f, Down = 1f;
         /// <summary>The colour of one whose picture is plain white, or null.</summary>
         public Vec3? Plain;
         /// <summary>What such a one shines with, how strongly, the more the further it is turned from the eye, and by what power of that (Maliketh's black blade: a red all over but for black flecks); no power: it doesn't.</summary>
@@ -53,6 +57,10 @@ namespace Eldenheim.Fx
                 if (name == "g_AlphaRef")
                 {
                     Cut = I(at) / 255f;
+                }
+                else if (name == "group_3_CommonUV-UVParam")
+                {
+                    (Across, Down) = (F(at), F(at + 4));
                 }
                 else if (name == "g_DiffuseColorPower")
                 {
@@ -103,6 +111,10 @@ namespace Eldenheim.Fx
             for (int i = 0; i < pictures; i++, p += 0x30)
             {
                 string kind = Text(I(p)), path = Text(I(p + 8)), file = Name(path);
+                if (kind.Contains("AlbedoMap"))
+                {
+                    Colours.Add(file);
+                }
                 if (file.Length < 2 || file[0] != 's' || !char.IsDigit(file[1]))  // (the world's own, in packs of their own)
                 {
                     continue;

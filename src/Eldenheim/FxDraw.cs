@@ -602,9 +602,9 @@ namespace Eldenheim
 
         /// <summary>
         /// A catalyst's model made as Valheim's items are: its grip at the origin, its head along Z. Its second part is its crystal.
-        /// And what both are of, after `like` (Unity's Standard, with bumps and a glow). No mesh: it is no more than its effect.
+        /// And what both are of, after `like` (Unity's Standard, with bumps and a glow), and the light at a glass ball's edge, drawn over it with `sheen` (or null). No mesh: it is no more than its effect.
         /// </summary>
-        internal static (Mesh Mesh, Material[] Of) Held(string model, Material like)
+        internal static (Mesh Mesh, Material[] Of) Held(string model, Material like, Shader sheen)
         {
             var f = new Flver(File.ReadAllBytes(model + ".flver"));
             if (f.At.Length == 0)
@@ -627,11 +627,15 @@ namespace Eldenheim
             };
             var corners = new[] { new List<int>(), new List<int>() };
             Vec3 tint = new Vec3(1f, 1f, 1f);
+            Matbin ball = null;
             foreach (Flver.Part p in f.Parts)
             {
                 string of = Path.Combine(Path.GetDirectoryName(model), "..", "effects", p.Material + ".matbin");
-                Vec3? crystal = File.Exists(of) ? new Matbin(File.ReadAllBytes(of)).Crystal : null;
+                Matbin made = File.Exists(of) ? new Matbin(File.ReadAllBytes(of)) : null;
+                Vec3? crystal = made?.Crystal;
                 tint = crystal ?? tint;
+                // A stone that names no picture of the staff's is a ball of glass: only the clouds all crystal shares are in it.
+                ball = crystal != null && !made.Colours.Contains(mesh.name + "_a") ? made : ball;
                 corners[crystal != null ? 1 : 0].AddRange(p.Triangles);
             }
             for (int part = 0; part < 2; part++)
@@ -665,13 +669,28 @@ namespace Eldenheim
             // (A seal glows a third more, as its effect does: Drawn.OfSeal.)
             float glow = Array.Exists(Spells.Catalysts, c => !c.Staff && c.Model == Path.GetFileName(model)) ? 1.33f : 1f;
             Material body = Of(new Color(light, light, light), glows, new Color(1f, 1f, 1f) * (glows != null ? glow : 0f)), stone = Of(hue * (shine < 1f ? 0.8f : 1.4f), looks, hue * (shine * glow));
-            if (which == "wp_a_1319")
+            string clouds = Path.Combine(Path.GetDirectoryName(model), "aat100_crystal_g.dds");
+            if (ball == null || !File.Exists(clouds))
             {
-                // The Astrologer's is a ball of dark glass, blue to violet, with a bright edge. Its material has no picture (the staff's is white there): lit as the others it was a flat purple lamp.
-                stone = Of(new Color(0.3f, 0.3f, 0.8f), looks, new Color(0.12f, 0.125f, 0.36f));
-                stone.SetFloat("_Glossiness", 0.9f);
+                return (mesh, new[] { body, stone });
             }
-            return (mesh, new[] { body, stone });
+            // (The staff's own picture has something else there: black at the Maternal Staff's, the fingers' skin at the Great Beyond's.)
+            looks = Dds(File.ReadAllBytes(clouds), "aat100_crystal_g", true);
+            bumps = null;
+            // The Astrologer's is dark, blue to violet; the Maternal Staff's nearly black, its edge olive; the Great Beyond's a grey mist, its edge golden.
+            (Color lit, Color own, Vector4 edge) = which == "wp_a_1319" ? (new Color(0.35f, 0.35f, 0.9f), new Color(0.14f, 0.145f, 0.42f), Vector4.zero)
+                : which == "wp_a_1338" ? (new Color(0.2f, 0.22f, 0.24f), new Color(0.16f, 0.17f, 0.175f), new Vector4(0.9f, 0.42f, 0.09f, 3f))
+                : (new Color(0.2f, 0.2f, 0.06f), new Color(0.05f, 0.05f, 0.012f), new Vector4(0.16f, 0.16f, 0.04f, 3f));
+            stone = Of(lit, which == "wp_a_1338" ? null : looks, own);  // (its mist is thin: light all through it)
+            stone.mainTextureScale = new Vector2(ball.Across, ball.Down);
+            stone.SetFloat("_Glossiness", 0.9f);
+            if (edge.w == 0f || sheen == null)
+            {
+                return (mesh, new[] { body, stone });
+            }
+            var rim = new Material(sheen);
+            rim.SetVector("_Edge", edge);
+            return (mesh, new[] { body, stone, rim });  // (one more than the mesh has parts is drawn over the last)
         }
 
         /// <summary>

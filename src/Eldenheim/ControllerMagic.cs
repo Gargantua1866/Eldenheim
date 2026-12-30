@@ -65,25 +65,11 @@ namespace Eldenheim
             Effects.Clear();
             Prepared.Clear();
             _preparing = null;
-            using (Stream s = typeof(Controller).Assembly.GetManifestResourceStream("eldenheimfx"))
+            LoadShaders();
+            if (_shader == null || !_shader.isSupported)
             {
-                Shader shader = _shader;
-                if (shader == null && s != null)
-                {
-                    var bytes = new byte[s.Length];
-                    for (int at = 0, n; at < bytes.Length && (n = s.Read(bytes, at, bytes.Length - at)) > 0; at += n)
-                    {
-                    }
-                    AssetBundle bundle = AssetBundle.LoadFromMemory(bytes);
-                    shader = _shader = bundle?.LoadAsset<Shader>("Assets/EldenheimFx.shader");
-                    _unseenShader = bundle?.LoadAsset<Shader>("Assets/EldenheimUnseen.shader");
-                    _sheenShader = bundle?.LoadAsset<Shader>("Assets/EldenheimSheen.shader");
-                }
-                if (shader == null || !shader.isSupported)
-                {
-                    Plugin.Report($"spells: no effects are drawn, the shader {(shader == null ? "is missing" : "doesn't run on this graphics card")}");
-                    return _fxDraw = null;
-                }
+                Plugin.Report($"spells: no effects are drawn, the shader {(_shader == null ? "is missing" : "doesn't run on this graphics card")}");
+                return _fxDraw = null;
             }
             var under = new GameObject("Eldenheim spell lights");
             DontDestroyOnLoad(under);
@@ -93,6 +79,35 @@ namespace Eldenheim
         }
 
         private static Shader _shader, _unseenShader, _sheenShader;
+
+        private static void LoadShaders()
+        {
+            using (Stream s = typeof(Controller).Assembly.GetManifestResourceStream("eldenheimfx"))
+            {
+                if (_shader != null || s == null)
+                {
+                    return;
+                }
+                var bytes = new byte[s.Length];
+                for (int at = 0, n; at < bytes.Length && (n = s.Read(bytes, at, bytes.Length - at)) > 0; at += n)
+                {
+                }
+                AssetBundle bundle = AssetBundle.LoadFromMemory(bytes);
+                _shader = bundle?.LoadAsset<Shader>("Assets/EldenheimFx.shader");
+                _unseenShader = bundle?.LoadAsset<Shader>("Assets/EldenheimUnseen.shader");
+                _sheenShader = bundle?.LoadAsset<Shader>("Assets/EldenheimSheen.shader");
+            }
+        }
+
+        /// <summary>What draws light at a thing's edges, or null where it can't.</summary>
+        internal static Shader SheenShader
+        {
+            get
+            {
+                LoadShaders();
+                return _sheenShader != null && _sheenShader.isSupported ? _sheenShader : null;
+            }
+        }
 
         /// <summary>Effects that are no cast's: SpellLook's.</summary>
         private static readonly List<EffectPlayer> Loose = new List<EffectPlayer>();
@@ -742,7 +757,7 @@ namespace Eldenheim
                     if ((r is SkinnedMeshRenderer || r is MeshRenderer) && r.name != SheenName && !_faded.ContainsKey(r))
                     {
                         _faded[r] = r.sharedMaterials;
-                        r.sharedMaterials = r.sharedMaterials.Select(m => m == null ? null : new Material(m) { shader = _unseenShader, renderQueue = 3000 }).ToArray();
+                        r.sharedMaterials = r.sharedMaterials.Where(m => m == null || m.shader != _sheenShader).Select(m => m == null ? null : new Material(m) { shader = _unseenShader, renderQueue = 3000 }).ToArray();
                         moves = true;
                     }
                 }

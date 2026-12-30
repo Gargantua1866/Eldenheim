@@ -406,7 +406,7 @@ namespace Eldenheim
                 MeshRenderer shown = at.GetComponent<MeshRenderer>();
                 if (!Looks.TryGetValue(k.Id, out var look))
                 {
-                    (Mesh mesh, Material[] of) = FxDraw.Held(Path.Combine(_dir, "catalysts", c.Model), shown.sharedMaterial);
+                    (Mesh mesh, Material[] of) = FxDraw.Held(Path.Combine(_dir, "catalysts", c.Model), shown.sharedMaterial, Controller.SheenShader);
                     Looks[k.Id] = look = (mesh, of, Icon(k.Id));
                 }
                 // (Three of the seals are no more than the effect that is always on them.)
