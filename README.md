@@ -18,7 +18,7 @@ by pressing middle-click:
 
 Showcase video
 
-<a href="https://youtu.be/Zsm3BN0oWgk"><img src="https://img.youtube.com/vi/Zsm3BN0oWgk/maxresdefault.jpg" width="50%" alt="Eldenheim showcase video"></a>
+<a href="https://youtu.be/mCN5QyZFJnA"><img src="https://raw.githubusercontent.com/Gargantua1866/Eldenheim/main/docs/showcase-thumbnail.jpg" width="50%" alt="Eldenheim showcase video"></a>
 
 > [!IMPORTANT]
 > **Eldenheim looks for the Elden Ring folder on your PC and reads your own game
