@@ -488,7 +488,7 @@ Check(new[] { "s523042", "s523043", "s522003" }.All(soundNames.Contains), "Caria
     bool left = ErData.Action(Spells.CastId(Spells.Get(id).Motion, 0, Player.Launch)) == null;
     var p = new Player(new Vec3(0f, 0f, 0f)) { Spell = id, CastsRight = !left, CastsLeft = left };
     var field = new Field { By = p, Target = target, Sees = locked, Pitch = pitch };
-    var caster = new Caster(field, load ?? (_ => null), 1);
+    var caster = field.On = new Caster(field, load ?? (_ => null), 1);
     int busy = 0;
     for (int t = 0; t < 60 * 30 && (t < 10 || p.State == StateKind.Act || !caster.Idle); t++)
     {
@@ -525,6 +525,12 @@ foreach ((int id, float least, float greatest) in new[] { (4000, 1f, 1.15f), (60
     Check(earned[id] >= least && earned[id] <= greatest, $"{Spells.Get(Math.Abs(id)).Name}{(id < 0 ? ", held," : "")} earns for {earned[id]:0.00} s");
 }
 Console.WriteLine("adrenaline, tapped: " + string.Join(", ", new[] { 2007740, 6000, 4000, 5000, 4021, 4220, 6100, 6421, 4360, 7240 }.Select(id => $"{Spells.Get(id).Name} {earned[id] * Caster.Earns(Spells.Get(id)) * 3f / 0.79f:0.0}")));
+// Every spell at one enemy, near and far, tapped and held: what teaches by reaching them, as Magic.Land has it (what it paid for strikes, or only poisons or chills them).
+string[] harmless = Spells.Ordered.Where(s => !new[] { 1.5f, 2.5f, 5f, 8f, 12f }.Any(far => new[] { 3, 300 }.Any(hold => Whole(s.Id, hold, new Vec3(0f, 1f, far), true).Field.Taught > 0))
+                                              && !Spells.Brings(s).Any(b => (b.Value & 4) != 0 && (Spells.Lasting[b.Key].I32(0xA0) < 0 || Spells.Lasting[b.Key].F32(8) >= 5f))).Select(s => s.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+Check(harmless.SequenceEqual(new[] { "Carian Retaliation", "Cure Poison", "Darkness", "Eternal Darkness", "Flame, Cleanse Me", "Law of Regression", "Lord's Aid", "Miriam's Vanishing", "Shadow Bait", "Terra Magica", "Thops's Barrier" }),
+      $"teach nothing: {string.Join(", ", harmless)}");
+Check(Regex.IsMatch(Plugin("MagicHits.cs"), @"void Fill\([^{]*\{[^}]*if \(foe\)\s*\{\s*Earn\(by, cast\);"), "what only poisons doesn't teach");
 // Skill: 1 a payment, 0.2 for the same part's again; Divine Bird Feathers alone half of both.
 foreach (Spell s in Spells.Ordered)
 {
@@ -1359,6 +1365,7 @@ internal sealed class Field : IStage
         }
         shot.Met[this] = shot.Now;
         shot.MetAt = _nearest;
+        Teach(shot.By, shot.Attack, shot.Of);
         if (Hurts(shot.Attack))
         {
             Struck[shot.Id] = Struck.TryGetValue(shot.Id, out int n) ? n + 1 : 1;
@@ -1374,6 +1381,10 @@ internal sealed class Field : IStage
     public void Swing(int attack, object swing, List<(Vec3 A, Vec3 B, float Radius)> where)
     {
         Armed |= Hurts(attack);
+        if (where.Any(w => Near(w.A, w.B, w.Radius)))
+        {
+            Teach(On?.By, attack, null);
+        }
         if (Hurts(attack) && where.Any(w => Near(w.A, w.B, w.Radius)) && _swings.Add(swing))
         {
             Struck[attack] = Struck.TryGetValue(attack, out int n) ? n + 1 : 1;
@@ -1384,6 +1395,26 @@ internal sealed class Field : IStage
     public readonly HashSet<int> Brought = new HashSet<int>();
 
     public void Affect(int effect) => Brought.Add(effect);
+
+    /// <summary>Whose shots these are; each payment's first use to the one who stands there teaches.</summary>
+    public Caster On;
+    public int Taught;
+    private sealed class Paying { public bool Used; }
+
+    private void Teach(object by, int attack, Row bullet)
+    {
+        Spells.Attacks.TryGetValue(attack, out Row a);
+        bool Fills(Row e) => e != null && new[] { 0xCC, 0xD0, 0xD4, 0x1A8, 0x33C }.Any(at => e.I32(at) > 0);
+        bool Brings(int id) => Spells.Lasting.TryGetValue(id, out Row e) && Spells.IsFor(e, 1)
+            && (id == 1502000 || id == 1504001 || id == 1442000 || Fills(e) || Spells.Lasting.TryGetValue(e.I32(0x128), out Row next) && Fills(next));
+        bool uses = a != null && (Damage(attack) > 0 || a.F32(0x10) != 0f && a.U8(0x72) != 0)
+            || Enumerable.Range(0, 5).Any(i => a != null && Brings(a.I32(0x18 + 4 * i)) || bullet != null && Brings(bullet.I32(0x6C + 4 * i)));
+        if (uses && by is Paying p && !p.Used)
+        {
+            p.Used = true;
+            Taught++;
+        }
+    }
 
     public float Seconds;
     /// <summary>How often a cast wore the right hand's catalyst, and the left's.</summary>
@@ -1396,6 +1427,10 @@ internal sealed class Field : IStage
         }
         Paid++;
         Seconds += seconds;
+        if (On != null)
+        {
+            On.By = new Paying();
+        }
     }
 
     public readonly List<int> Heard = new List<int>();

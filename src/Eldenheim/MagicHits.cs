@@ -459,6 +459,10 @@ namespace Eldenheim
         {
             float full = Combat.Boss(on) ? BossBar : Bar;
             much *= cast.Spell.Id == Flies ? FliesFill : 1f;
+            if (foe)
+            {
+                Earn(by, cast);  // (Poison Mist does nothing else to them)
+            }
             if (foe && kind < Bleeding)
             {
                 // Valheim's poison, at once: as long of it as this is of a full bar (SpellStatus.Poison).
