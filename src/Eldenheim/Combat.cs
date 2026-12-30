@@ -714,10 +714,17 @@ namespace Eldenheim
             bool disc = SkillFx.Spins(SkillName(p)) && !p.AirAttackState.HasValue;
             if (disc)
             {
-                SpinDisc(vp.transform, Item(vp, main), out Vector3 centre, out float half);
-                int n = Physics.OverlapBoxNonAlloc(centre, new Vector3(half, half, SpinThick), _overlap, vp.transform.rotation, AttackMask, QueryTriggerInteraction.Ignore);
+                bool staff = SkillName(p) == Settings.StaffSkill, full = SimPlayer.FullSkill(p.Act.Id);
+                SpinDisc(vp.transform, Item(vp, main), full, out Vector3 centre, out float half);
+                int n = staff && full
+                    ? Physics.OverlapCapsuleNonAlloc(centre - vp.transform.forward * (SpinAhead - SpinNear), centre, SpinWide, _overlap, AttackMask, QueryTriggerInteraction.Ignore)
+                    : Physics.OverlapBoxNonAlloc(centre, new Vector3(half, half, staff ? SpinThickWeak : SpinThick), _overlap, vp.transform.rotation, AttackMask, QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < n; c++)
                 {
+                    if (staff && Walled(vp, _overlap[c]))
+                    {
+                        continue;
+                    }
                     landed |= Strike(vp, p, Item(vp, main), hit, _overlap[c], centre, 0f, log, swing: true);
                 }
             }
@@ -880,6 +887,12 @@ namespace Eldenheim
         private static bool Shared(Attack attack) =>
             attack != null && attack.m_multiHit && attack.m_lowerDamagePerHit && attack.m_attackType != Attack.AttackType.Area;
 
+        /// <summary>Something solid stands between the player's middle and this creature's.</summary>
+        private static bool Walled(VPlayer vp, Collider on) =>
+            Projectile.FindHitObject(on)?.GetComponent<Character>() is Character who && who != null
+            && Physics.Linecast(vp.GetCenterPoint(), who.GetCenterPoint(), out RaycastHit wall, GroundMask, QueryTriggerInteraction.Ignore)
+            && wall.collider.GetComponentInParent<Character>() == null;
+
         private bool Strike(VPlayer vp, SimPlayer p, ItemDrop.ItemData weapon, ActiveHit hit, Collider collider, Vector3 bladeMid, float stop, List<string> log,
                             Thrown thrown = null, bool slam = false, Vector3? pull = null, bool swing = false)
         {
@@ -1012,6 +1025,11 @@ namespace Eldenheim
             };
             data.SetAttacker(vp);
             data.m_damage.Modify(factor * bonus);
+            if (swing && SkillName(p) == Settings.StaffSkill && SimPlayer.FullSkill(p.Act.Id))
+            {
+                // Its magic: as strong as a spell of that many. (A staff's own damage is magic already; SkillDamageScale is below, for all of it.)
+                data.m_damage.Modify(1f + (_window == 3 ? SpinMagicLast : SpinMagic) / motion);
+            }
             if (skill == Skills.SkillType.Crossbows && CrossbowWeak.Contains(_asSkill ?? SkillName(p)))
             {
                 // (Valheim's stagger is the damage times this: as much as before.)

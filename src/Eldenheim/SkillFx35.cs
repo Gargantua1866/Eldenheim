@@ -126,7 +126,7 @@ namespace Eldenheim
                 if (kind == Floating.Disc)
                 {
                     // Upright across the front, its point going round.
-                    Combat.SpinDisc(_body, item, out centre, out _);
+                    Combat.SpinDisc(_body, item, SimPlayer.FullSkill(_sim.Act.Id), out centre, out _);
                     point = Quaternion.AngleAxis(_spinAngle, axis) * _body.up;
                 }
                 else

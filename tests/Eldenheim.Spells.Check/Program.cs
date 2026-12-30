@@ -742,6 +742,12 @@ foreach (string kind in new[] { "Staff", "Seal" })
     Hit[] unpaid = ErData.Action(ActionId.SkillAction(weapon, spin, AttackKind.Skill1Weak)).Hits;
     Check(unpaid.Length == 4 && unpaid.All(h => Math.Abs(h.Mv - 0.55f) < 0.001f), $"{kind}: Carian Spinning Weapon without adrenaline strikes {string.Join(" ", unpaid.Select(h => h.Mv))}");
     Check(!Player.FullSkill(ActionId.SkillAction(weapon, spin, AttackKind.Skill1Weak)) && Regex.IsMatch(Plugin("Combat.cs"), @"if \(!struckWith && !\(SkillName\(p\) == Settings\.StaffSkill && !SimPlayer\.FullSkill\(p\.Act\.Id\)\)\)\s*\{\s*vp\.RaiseSkill\("), "Carian Spinning Weapon teaches without adrenaline");
+    // With it, Elden Ring's magic on each blow (30, 30, 30, 35 against a pebble's 152): 24% more in all; where the staff is drawn is where it strikes.
+    Hit[] paid = ErData.Action(ActionId.SkillAction(weapon, spin, AttackKind.Skill1)).Hits;
+    float before = paid.Sum(h => h.Mv), magic = (3f * 30f + 35f) / 152f;
+    Check(kind == "Seal" || paid.Length == 4 && Math.Abs(before - 3.45f) < 0.001f && Math.Abs((before + magic) / before - 1.238f) < 0.001f, $"{kind}: Carian Spinning Weapon strikes {before}, with its magic {before + magic}");
+    Check(Plugin("Combat33.cs").Contains("SpinMagic = 30f / 152f, SpinMagicLast = 35f / 152f") && Regex.IsMatch(Plugin("Combat.cs"), @"SkillName\(p\) == Settings\.StaffSkill && SimPlayer\.FullSkill\(p\.Act\.Id\)\)\s*\{[^}]*_window == 3 \? SpinMagicLast : SpinMagic\) / motion")
+          && Plugin("Combat.cs").Contains("SpinDisc(vp.transform, Item(vp, main), full,") && Plugin("SkillFx35.cs").Contains("SpinDisc(_body, item, SimPlayer.FullSkill(_sim.Act.Id),"), "Carian Spinning Weapon's magic or reach");
     Check(Plugin("SkillFx35.cs").Contains("skill == Settings.StaffSkill && SimPlayer.FullSkill(_sim.Act.Id)") && Plugin("SkillFx.cs").Contains("plain && s.Part == AttackKind.Skill1 && s.Id != 450412 && s.Id != 450415"), "Carian Spinning Weapon without adrenaline has its magic's look or sound");
 }
 // Whatever ends a cast stands the body up again.

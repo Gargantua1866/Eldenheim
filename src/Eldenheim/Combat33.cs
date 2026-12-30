@@ -474,11 +474,17 @@ namespace Eldenheim
             return again;
         }
 
-        /// <summary>Where the weapon spins (its middle), upright across the player's front (a staff a little further off), and half its length.</summary>
-        public static void SpinDisc(Transform body, ItemDrop.ItemData item, out Vector3 centre, out float half)
+        /// <summary>
+        /// Carian Spinning Weapon as Elden Ring has it (its rows 303309900 to 303309907, a799_040000's and 040005's scepter): how far ahead the staff spins with its FP and
+        /// without; with it, all within 0.8 m of a line from 0.77 m ahead to the staff is struck, with this much magic more, against a Glintstone Pebble's; without, 0.35 m about it.
+        /// </summary>
+        public const float SpinAhead = 1.7f, SpinAheadWeak = 0.7f, SpinWide = 0.8f, SpinNear = 0.77f, SpinThickWeak = 0.35f, SpinMagic = 30f / 152f, SpinMagicLast = 35f / 152f;
+
+        /// <summary>Where the weapon spins (its middle), upright across the player's front, and half its length.</summary>
+        public static void SpinDisc(Transform body, ItemDrop.ItemData item, bool full, out Vector3 centre, out float half)
         {
             half = Mathf.Max(0.5f, item != null ? ThrownReach(item) / ThrownReachShare * 0.5f : 0.5f);
-            centre = body.position + Vector3.up * 1.25f + body.forward * (Catalysts.Of(item) != null ? 1.3f : 0.95f);
+            centre = body.position + Vector3.up * 1.25f + body.forward * (Catalysts.Of(item) == null ? 0.95f : full ? SpinAhead : SpinAheadWeak);
         }
 
         /// <summary>
