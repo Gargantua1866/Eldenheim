@@ -1133,8 +1133,8 @@ namespace Eldenheim
             }
             _cast = null;
             Magic.Cast cast = Now();
-            // As much Eitr as it costs FP. The same part again (a spell held on) is a turn of it: Valheim's ice shards' skill, not a fireball's.
-            cast.Earns = Sim.Act.Id.C == SimPlayer.Held || _paidIn == (Sim.Act.Id, _castStart) ? 0.2f : 1f;
+            // As much Eitr as it costs FP. (The same part again: a turn of a spell held on.)
+            cast.Earns = Caster.Teaches(cast.Spell, Sim.Act.Id.C == SimPlayer.Held || _paidIn == (Sim.Act.Id, _castStart));
             _paidIn = (Sim.Act.Id, _castStart);
             _vp.UseEitr(Cost(cast.Spell, more));
             if (Sim.WearsNow())

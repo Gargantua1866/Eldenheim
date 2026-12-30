@@ -525,6 +525,13 @@ foreach ((int id, float least, float greatest) in new[] { (4000, 1f, 1.15f), (60
     Check(earned[id] >= least && earned[id] <= greatest, $"{Spells.Get(Math.Abs(id)).Name}{(id < 0 ? ", held," : "")} earns for {earned[id]:0.00} s");
 }
 Console.WriteLine("adrenaline, tapped: " + string.Join(", ", new[] { 2007740, 6000, 4000, 5000, 4021, 4220, 6100, 6421, 4360, 7240 }.Select(id => $"{Spells.Get(id).Name} {earned[id] * Caster.Earns(Spells.Get(id)) * 3f / 0.79f:0.0}")));
+// Skill: 1 a payment, 0.2 for the same part's again; Divine Bird Feathers alone half of both.
+foreach (Spell s in Spells.Ordered)
+{
+    float share = s.Id == 2007740 ? 0.5f : 1f;
+    Check(Caster.Teaches(s, false) == share && Caster.Teaches(s, true) == 0.2f * share, $"{s.Name} teaches {Caster.Teaches(s, false)}, then {Caster.Teaches(s, true)}");
+}
+Check(Plugin("ControllerMagic.cs").Contains("cast.Earns = Caster.Teaches(cast.Spell, Sim.Act.Id.C == SimPlayer.Held || _paidIn == (Sim.Act.Id, _castStart));"), "a cast doesn't teach by Caster.Teaches");
 // Cast again and again, as fast as it goes: no spell faster than that staff.
 foreach (Spell s in Spells.Ordered)
 {

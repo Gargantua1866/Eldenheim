@@ -440,6 +440,9 @@ namespace Eldenheim.Fx
         /// <summary>How much of what a second of Valheim's Staff of Embers earns (35 Eitr a shot) one of this spell's does: by what it costs, and never more. (Divine Bird Feathers' 3 are for each of ten feathers a second.)</summary>
         public static float Earns(Spell spell) => spell.Id == BirdFeathers ? 0.27f : Math.Min(1f, spell.Fp / 35f);
 
+        /// <summary>The skill a payment is worth, once what it paid for reaches someone: Valheim's fireball's, and the same part's again its ice shard's. (Half for Divine Bird Feathers, the fastest of all.)</summary>
+        public static float Teaches(Spell spell, bool again) => (again ? 0.2f : 1f) * (spell.Id == BirdFeathers ? 0.5f : 1f);
+
         /// <summary>A part that shoots, and is paid for, again and again: how long goes by how long it is held.</summary>
         private bool Sprays(CastEvent e)
         {
